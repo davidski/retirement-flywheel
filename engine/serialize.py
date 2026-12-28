@@ -13,6 +13,7 @@ from .compare import Settings
 from .core import Scenario
 
 FORMAT, VERSION = "rpmng-scenario", 1
+MAX_DIGITS = 64  # longest decimal string `loads` accepts
 
 
 def to_data(v):
@@ -57,8 +58,10 @@ def from_data(t, v, path="$"):
             raise _bad(path, "an object", v)
         return {k: from_data(args[1], x, f"{path}.{k}") for k, x in v.items()}
     if t is Decimal:
-        if not (isinstance(v, str) and len(v) <= 64):
+        if not isinstance(v, str):
             raise _bad(path, "a decimal string", v)
+        if len(v) > MAX_DIGITS:
+            raise ValueError(f"{path}: decimal longer than {MAX_DIGITS} characters ({len(v)})")
         try:
             d = Decimal(v)
         except InvalidOperation:
@@ -89,8 +92,18 @@ def from_data(t, v, path="$"):
 
 
 def dumps(scenario: Scenario, settings: Settings | None = None) -> str:
-    return json.dumps({"format": FORMAT, "version": VERSION, "scenario": to_data(scenario),
-                       "settings": to_data(settings or Settings())}, indent=2) + "\n"
+    """The file text. Refuses (ValueError) anything `loads` would not read back identically, such as a
+    Decimal made from a float (68 digits) or 1E+16, so a good file is never replaced by a dead one."""
+    settings = settings or Settings()
+    text = json.dumps({"format": FORMAT, "version": VERSION, "scenario": to_data(scenario),
+                       "settings": to_data(settings)}, indent=2) + "\n"
+    try:
+        back = loads(text)
+    except ValueError as e:
+        raise ValueError(f"cannot save: {e}") from None
+    if back != (scenario, settings):
+        raise ValueError("cannot save: the scenario does not read back identically")
+    return text
 
 
 def _no_dups(pairs):
