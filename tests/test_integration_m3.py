@@ -291,3 +291,37 @@ def test_senior_deduction_phase_out_uses_magi_with_excluded_foreign_income():
     )
     assert project(s).rows[0].tax.deduction == 16100 + 2050 + 5700
     assert project(dataclasses.replace(s, medicare=MedicareConfig())).rows[0].tax.deduction == 16100 + 2050 + 6000
+
+
+def test_survivor_without_own_social_security_gets_the_deceaseds():
+    """Review 1 #1 (SPEC 5.1): person 2 has no benefit entry; after person 1 dies in 2026 they get person 1's."""
+    s = Scenario(
+        start_year=2026, years=3, round_to=D("0.01"), people=(Person(1955, death_age=71), Person(1955)), accounts=(),
+        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0), ss=(SSBenefit(owner=0, current=D(30000)),),
+    )
+    assert [r.household.ss for r in project(s).rows] == [(D(30000), 0), (0, D(30000)), (0, D(30000))]
+
+
+def test_spousal_excess_unreduced_when_it_begins_at_fra():
+    """Review 1 #2 (20 CFR 404.410(b)): both born 1964 (FRA 67). Person 2 claims own at 62: 10,000 x 0.70 = 7,000.
+    Person 1 claims at 67 in 2031; the spousal excess 40,000 / 2 - 10,000 = 10,000 begins then, at person 2's
+    FRA, so it is not reduced: 17,000."""
+    s = Scenario(
+        start_year=2026, years=6, round_to=D("0.01"), people=(Person(1964), Person(1964)), accounts=(),
+        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0), ss_spousal=True,
+        ss=(SSBenefit(owner=0, pia=D(40000), claim_age=67), SSBenefit(owner=1, pia=D(10000), claim_age=62)),
+    )
+    rows = project(s).rows
+    assert rows[0].household.ss == (0, D(7000)) and rows[5].household.ss == (D(40000), D(17000))
+
+
+def test_entered_conversion_rounds_to_round_to():
+    """Review 1 #3 (SPEC 3.2): an entered 12,345.67 converts as 12,300 at Round_To $100."""
+    s = Scenario(
+        start_year=2026, years=1, people=(Person(1960),),
+        accounts=(Account("ira", "ira", D(100000), D(0)), Account("conv", "roth", D(0), D(0))),
+        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0),
+        conversions=Conversions("ira", "conv", entered=((2026, D("12345.67")),)),
+    )
+    r = project(s).rows[0]
+    assert (r.conversion, r.end["ira"], r.end["conv"]) == (D(12300), D(87700), D(12300))

@@ -99,6 +99,7 @@ def convert(c: Conversions | None, name: str, year: int, age: int, left: Decimal
         return D(0)
     if c.entered:
         want = dict(c.entered).get(year)
+        want = None if want is None else r(want)  # entered amounts round to Round_To too (SPEC 3.2)
     elif c.schedule:
         want = next_amount(c.schedule, age, last.get((name, -2)), r)
         if want is not None:

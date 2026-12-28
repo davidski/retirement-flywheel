@@ -283,11 +283,13 @@ Per person:
   (parity: P10).
 - Optional year from which federal tax on benefits ends (8, step 2).
 - Spousal benefits (optional): own reduced benefit plus the excess of half the
-  partner's PIA over own PIA, reduced for early claiming, no delayed credits,
-  from the later of the two claims (that claimant's first-year months apply).
+  partner's PIA over own PIA, no delayed credits, from the later of the two
+  claims (that claimant's first-year months apply). The excess is reduced by
+  the months before the spouse's FRA at the age the spousal benefit begins
+  (20 CFR 404.410(b)), not the age of the spouse's own claim.
   Needs the entered PIA of both people.
-- Survivor: on a death, the survivor keeps the larger of their own benefit and
-  the deceased's benefit as it would have run (COLA and cut included), with no
+- Survivor: on a death, the survivor keeps the larger of their own benefit (0
+  without a benefit of their own) and the deceased's benefit as it would have run (COLA and cut included), with no
   widow(er) reduction, from the year after the death. A benefit earns no
   delayed credits after its owner's death: a deceased who had not claimed is
   treated as claiming at the death age, never below FRA. The smaller benefit
@@ -507,6 +509,7 @@ Per person:
   opening balance counts.
 - Counted in AGI, provisional income, Medicare MAGI and state IRA income.
 - Plan only: the baseline has none.
+- Entered conversions round to `Round_To` (3.2).
 - Conversion-account withdrawals: entered by year, or calculated (amount,
   change, start and end age; if the balance is short, the balance is taken).
   They can draw the year's conversion, never its earnings. Tax on conversions

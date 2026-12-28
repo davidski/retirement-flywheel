@@ -141,16 +141,19 @@ def ss_schedule(s, years, d_at, r) -> dict[int, tuple[Decimal, ...]]:
                 start = max(start_y[i], start_y[j])
                 later = by_owner[i] if start_y[i] >= start_y[j] else by_owner[j]  # the later claim sets the first-year months
                 months = 12 if later.current is not None else later.first_months
-                factor = claim_factor(by_owner[i].claim_age * 12, fra[i], d, spousal=True) if by_owner[i].current is None else D(1)
+                # reduced by the months before FRA when the spousal benefit begins (20 CFR 404.410(b)), not at the own
+                # claim; both benefits already started: the entered amounts run unadjusted
+                both_started = by_owner[i].current is not None and by_owner[j].current is not None
+                factor = D(1) if both_started else claim_factor((start - s.people[i].birth_year) * 12, fra[i], d, spousal=True)
                 raw = excess * (1 + by_owner[i].cola) ** (start - y1) * factor
                 spousal[i] = _path(years, start, raw, by_owner[i].cola, cut, y1, s.parity, r, months)
     out = {}
     for y in years:
         row = [D(0)] * n
-        for i in by_owner:
+        for i in range(n):  # a survivor with no benefit of their own still gets the deceased's (own = 0)
             if death[i] is not None and y > death[i]:
                 continue
-            mine = own[i].get(y, D(0))
+            mine = own.get(i, {}).get(y, D(0))
             j = 1 - i if n == 2 else None
             if j in by_owner and death[j] is not None and y > death[j]:
                 mine = max(mine, notional[j].get(y, D(0)))  # survivor: larger of own and deceased's, no reduction

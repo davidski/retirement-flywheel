@@ -95,9 +95,9 @@ def test_spousal_top_up_is_own_plus_excess_from_later_claim():
     s = with_ss(dataclasses.replace(COUPLE, people=(Person(1960), Person(1964))),
                 SSBenefit(0, pia=D(30000), claim_age=67), SSBenefit(1, pia=D(10000), claim_age=62),
                 years=3, ss_spousal=True)
-    # person 2 claims at 62 (FRA 67): own 10,000 x 0.70 = 7,000 from 2026; excess 5,000 x (1 - 36 x 25/36% - 24 x 5/12%)
-    # = 3,250 from the later claim (2027)
-    assert ss_paid(s, 1) == [7000, 10250, 10250]
+    # person 2 claims at 62 (FRA 67): own 10,000 x 0.70 = 7,000 from 2026; the excess 5,000 starts with the later
+    # claim (2027), reduced for person 2's age then, 63 (20 CFR 404.410(b)): 1 - 36 x 25/36% - 12 x 5/12% = 0.70 -> 3,500
+    assert ss_paid(s, 1) == [7000, 10500, 10500]
     assert ss_paid(dataclasses.replace(s, ss_spousal=False), 1) == [7000] * 3
     # claiming late earns credits on the own benefit only: 10,000 x (1 + 44 x 2/3%) + 5,000
     late = dataclasses.replace(s, people=(Person(1960), Person(1956)),
