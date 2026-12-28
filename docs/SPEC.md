@@ -64,9 +64,11 @@ switch:
   their income. For a single person, a death age shortens the horizon to that
   year.
 - Filing status switches to single the year after the first death, unless the
-  user overrides the switch year.
+  user overrides the switch year. An override must fall after the first death
+  year. With a death age for everyone, the plan ends with the last death.
 - On death, the survivor takes ownership of the deceased's traditional IRAs,
-  and RMDs are recalculated on the survivor's age.
+  and RMDs are recalculated on the survivor's age and RMD start age. The
+  deceased's scheduled withdrawals keep their own age timeline.
 - All amounts are nominal dollars. A present-value view uses a user-set real
   discount rate (section 9.2).
 
@@ -261,24 +263,33 @@ Per person:
   grows from the full amount. Claiming months are otherwise not modeled.
 - Optional additional benefit (for benefits outside the model): amount in
   today's dollars, start and end age; grown by COLA to the start age, no
-  claiming factor.
+  claiming factor, no first-year proration, none after its owner's death.
+- Already-started benefits (the entered amount is the current benefit) are paid
+  in full from year 1. A claiming age before the owner's year-1 age needs the
+  started form. Birth years before 1943 are not supported.
 - Optional across-the-board cut from a given year: every benefit paid that
-  year or later is reduced by the percentage, permanently (parity: P10).
+  year or later, the additional benefit included, is reduced by the percentage
+  once, in the later of its start year and the cut year, permanently
+  (parity: P10).
 - Optional year from which federal tax on benefits ends (8, step 2).
 - Spousal benefits (optional): own reduced benefit plus the excess of half the
   partner's PIA over own PIA, reduced for early claiming, no delayed credits,
-  from the later of the two claims.
+  from the later of the two claims (that claimant's first-year months apply).
+  Needs the entered PIA of both people.
 - Survivor: on a death, the survivor keeps the larger of their own benefit and
   the deceased's benefit as it would have run (COLA and cut included), with no
-  widow(er) reduction. A benefit earns no delayed credits after its owner's
-  death. The smaller benefit stops after the death year.
+  widow(er) reduction, from the year after the death. A benefit earns no
+  delayed credits after its owner's death: a deceased who had not claimed is
+  treated as claiming at the death age, never below FRA. The smaller benefit
+  stops after the death year. The spousal top-up stops at a death.
 
 ### 5.2 Pensions, other income and earned income
 
 - Up to two pensions, two other-income streams and earned income (wages,
-  self-employment). Each: owner (default person 1), annual amount, yearly
+  self-employment; one stream per person). Each: owner (default person 1), annual amount, yearly
   change (may be negative), start and end ages of the owner, survivor
-  percentage (default 100%).
+  percentage (default 100%; 0% for earned income): after the owner's death
+  the stream pays that share of what it would have paid.
 - The start year pays the entered amount (no growth before the start). Each
   later year: last year's rounded amount × (1 + change). The end age is the
   last year paid; blank means to the horizon. A stream that reaches 0 stays 0.
@@ -470,12 +481,13 @@ Federal, per year:
    single-filing year. From the "tax on benefits ends" year, taxable benefits
    are 0, federal and state.
 3. AGI, then the larger of standard and itemized deduction. Standard includes
-   age 65+ additions (each person's own age) and any temporary deductions in
+   age 65+ additions (each living filer's own age, so a survivor is judged
+   on their own) and any temporary deductions in
    law. These come from reference data, not user input. Example: the 65+
    deduction under the One Big Beautiful Bill Act (OBBBA) is $6,000 per person
    aged 65+ for 2025-2028, then $0. Each person's amount is reduced, not below
    0, by 6% of MAGI (AGI plus excluded foreign income) over $75,000 single /
-   $150,000 joint (parity: P11). It applies with either deduction. Itemized:
+   $150,000 joint (IRC sec. 151(d)(5)(C)(iii); parity: P11). It applies with either deduction. Itemized:
    first-year amount, own growth rate, end age.
 4. Ordinary taxable income = taxable income − qualified dividends/LTCG, floored
    at 0. Ordinary brackets on that; qualified dividends and LTCG stacked on top

@@ -76,7 +76,7 @@ def test_defaults_round_to_100():
     {"taxable_balance": D(-1)},
     {"taxable_return": D(-1)},
     {"people": (Person(2028),)},
-    {"people": (Person(1952), Person(1950))},  # one person only in this slice
+    {"people": (Person(1952), Person(1950), Person(1949))},  # at most two people
     {"round_to": D(0)},
     {"withdrawal_order": ("nope",)},
     {"start_year": 2025},
