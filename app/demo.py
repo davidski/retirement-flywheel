@@ -6,8 +6,17 @@ from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs
 
-from engine import Account, IncomeStream, MedicareConfig, Person, Scenario, SSBenefit, StateRules, project
+from app import store
+from engine import Account, IncomeStream, MedicareConfig, Person, Scenario, Settings, SSBenefit, StateRules, compare
 from engine.conversions import Conversions, Schedule
+
+SETTINGS = Settings()  # the form's defaults for the comparison settings
+
+
+def txt(d):
+    """A Decimal as plain canonical text: 4.00 -> "4", 4E+5 -> "400000"."""
+    return format(d.normalize(), "f")
+
 
 # (group, [(field, label, default)]). Rates are entered in percent. Person-2 fields are ignored when people = 1.
 GROUPS = [
@@ -30,6 +39,9 @@ GROUPS = [
     ("Roth conversions (P1 IRA to P1 Roth; 0 = none)", [
         ("conv_amount", "Start amount", "40000"), ("conv_change", "Yearly change %", "0"),
         ("conv_from", "From age", "65"), ("conv_to", "To age (blank = horizon)", "74")]),
+    ("Comparison with the baseline (no conversions)", [
+        ("discount_rate", "Real discount rate %", txt(SETTINGS.discount_rate * 100)),
+        ("heirs_rate", "Heirs' tax rate %", txt(SETTINGS.heirs_rate * 100))]),
 ]
 CHECKS = {"auto": ("Automatic withdrawals", True), "medicare": ("Medicare (IRMAA)", True),
           "parity": ("Parity (RPM quirk P11: no senior-deduction phase-out)", False)}
@@ -43,7 +55,7 @@ fieldset{margin:.6rem 0}.g{display:grid;grid-template-columns:repeat(auto-fill,m
 .g label{display:block}.g input{width:100%;box-sizing:border-box}
 .wide{overflow-x:auto}table{border-collapse:collapse;font-size:12px}
 td,th{border:1px solid #ccc;padding:.15rem .4rem;text-align:right;white-space:nowrap}th{background:#eee}
-.err{color:#b00;font-weight:bold}.warn{color:#850}svg{max-width:100%}"""
+.err{color:#b00;font-weight:bold}.ok{color:#060;font-weight:bold}th:first-child{text-align:left}.warn{color:#850}svg{max-width:100%}"""
 
 
 def num(v, key, lo=0, hi=BIG):
@@ -101,11 +113,17 @@ def build(v, c):
     )
 
 
+def settings_of(v):
+    return Settings(discount_rate=pct(v, "discount_rate"), heirs_rate=pct(v, "heirs_rate", 0, 100))
+
+
 def compute(v, c):
-    """Form values -> (Scenario, Projection). ValueError carries a message fit for the form."""
+    """Form values -> (Scenario, plan Projection, Comparison with its baseline). ValueError carries a message
+    fit for the form."""
     try:
         s = build(v, c)
-        return s, project(s)
+        cmp = compare(s, settings=settings_of(v))
+        return s, cmp.plan, cmp
     except FileNotFoundError:
         raise ValueError(f"no reference data for year {v['start_year']}") from None
     except (InvalidOperation, ArithmeticError, KeyError):
@@ -117,13 +135,57 @@ def compute(v, c):
                          "conversion ages, ...)") from None
 
 
+def form_of(s, st):
+    """The form values and checkboxes that build to scenario `s` with settings `st`: the inverse of `build`. Refuses
+    (ValueError) a scenario the form cannot express, so a loaded file is shown exactly or not at all. Person-2 fields
+    of a one-person scenario keep their defaults."""
+    why = "this scenario was not made by the demo form (it uses inputs the form cannot show)"
+    try:
+        v, n = dict(DEFAULTS), len(s.people)
+        acct = {a.name: a for a in s.accounts}
+        v.update(start_year=str(s.start_year), years=str(s.years), round_to=txt(s.round_to), people=str(n),
+                 taxable_balance=txt(s.taxable_balance), taxable_return=txt(s.taxable_return * 100),
+                 qualified_share=txt(s.qualified_share * 100), taxable_minimum=txt(s.taxable_minimum),
+                 living_expenses=txt(s.living_expenses), inflation=txt(s.inflation * 100),
+                 state_rate=txt(s.states[0].flat_rate * 100) if s.states else "0",
+                 discount_rate=txt(st.discount_rate * 100), heirs_rate=txt(st.heirs_rate * 100))
+        for i, p in enumerate(s.people, 1):
+            v[f"p{i}_birth"], v[f"p{i}_death"] = str(p.birth_year), "" if p.death_age is None else str(p.death_age)
+            for kind, label in (("ira", "IRA"), ("roth", "Roth")):
+                a = acct[f"P{i} {label}"]
+                v[f"p{i}_{kind}"], v[f"p{i}_{kind}_return"] = txt(a.balance), txt(a.rate * 100)
+            b = next((b for b in s.ss if b.owner == i - 1), None)
+            v[f"p{i}_ss"] = txt(b.pia) if b else "0"
+            if b:
+                v[f"p{i}_ss_age"] = str(b.claim_age)
+        v["pension"] = "0"
+        if s.incomes:
+            i = s.incomes[0]
+            v.update(pension=txt(i.amount), pension_change=txt(i.change * 100), pension_age=str(i.start_age))
+        v["conv_amount"] = "0"
+        if s.conversions:
+            sc = s.conversions.schedule
+            v.update(conv_amount=txt(sc.amount), conv_change=txt(sc.change * 100), conv_from=str(sc.start_age),
+                     conv_to="" if sc.end_age is None else str(sc.end_age))
+        c = {"auto": s.auto_withdrawals, "medicare": s.medicare is not None, "parity": s.parity}
+        if build(v, c) != s or settings_of(v) != st:
+            raise ValueError(why)
+        return v, c
+    except (ValueError, KeyError, IndexError, AttributeError, TypeError, ArithmeticError):
+        raise ValueError(why) from None
+
+
 def fmt(x):
     return f"{x:,.0f}"
 
 
-def chart(rows):
+def chart(rows, base=None):
+    """End balances by account and in total; `base` (the baseline's rows) adds its total as a dashed line."""
     w, h, l, b, t = 760, 300, 70, 30, 10
-    series = {"Total": [sum(r.end.values()) for r in rows], **{("Taxable" if k == "taxable" else k): [r.end[k] for r in rows] for k in rows[0].end}}
+    series = {"Total": [sum(r.end.values()) for r in rows]}
+    if base:
+        series["Baseline total"] = [sum(r.end.values()) for r in base]
+    series.update({("Taxable" if k == "taxable" else k): [r.end[k] for r in rows] for k in rows[0].end})
     lo, hi = min(0, min(min(s) for s in series.values())), max(1, max(max(s) for s in series.values()))
     x = lambda i: l + (w - l - 10) * i / max(len(rows) - 1, 1)
     y = lambda val: t + (h - t - b) * (hi - val) / (hi - lo)
@@ -134,10 +196,16 @@ def chart(rows):
                    f'<text x="{l - 4}" y="{y(val) + 4:.1f}" text-anchor="end">{val / 1_000_000:.2f}M</text>')
     for i in (0, len(rows) - 1):
         out.append(f'<text x="{x(i):.1f}" y="{h - b + 14}" text-anchor="middle">{rows[i].year}</text>')
+    k = 0  # colour index: the baseline reuses the total's black, dashed
     for j, (name, vals) in enumerate(series.items()):
+        dashed = name == "Baseline total"
+        color = colors[0 if dashed else k % 7]
+        k += not dashed
+        dash = ' stroke-dasharray="6 4"' if dashed else ""
         pts = " ".join(f"{x(i):.1f},{y(val):.1f}" for i, val in enumerate(vals))
-        out.append(f'<polyline fill="none" stroke="{colors[j % 7]}" stroke-width="{2.5 if j == 0 else 1.5}" points="{pts}"/>'
-                   f'<text x="{l + 110 * j}" y="{h + 12}" fill="{colors[j % 7]}">&#9632; {escape(name)}</text>')
+        out.append(f'<polyline fill="none" stroke="{color}" stroke-width="{2.5 if j == 0 else 1.5}"'
+                   f'{dash} points="{pts}"/>'
+                   f'<text x="{l + 110 * j}" y="{h + 12}" fill="{color}">{"- - " if dashed else "&#9632; "}{escape(name)}</text>')
     return "".join(out) + "</svg>"
 
 
@@ -157,27 +225,45 @@ def table(s, p):
     return ('<div class="wide"><table><tr>' + "".join(f"<th>{x}</th>" for x in head) + "</tr>" + "".join(body) + "</table></div>")
 
 
-def compare_slot(s, p):
-    # COMPARE-WITH-BASELINE: milestone 4 (scenario compare) plugs in here. Return an HTML section built from `s`
-    # (the Scenario) and `p` (its Projection); nothing here depends on it yet.
-    return "<!-- compare with baseline: not built yet -->"
+def compare_slot(cmp):
+    """COMPARE-WITH-BASELINE (SPEC 9): plan, baseline and plan minus baseline, lifetime figures."""
+    p, b, d = cmp.plan_summary, cmp.baseline_summary, cmp.diff
+    n = lambda x: "n/a" if x is None else fmt(x)  # parity P3 has no baseline PV of the ending portfolio
+    rows = [("Ending portfolio", "ending"), ("Ending portfolio, present value", "ending_pv"),
+            ("Federal + state taxes, lifetime", "taxes"), ("After-tax income, lifetime", "after_tax_income"),
+            ("RMDs from owners' IRAs, lifetime", "rmds"), ("Heirs' tax, year after the plan", "heirs_tax")]
+    body = "".join(f"<tr><th>{lab}</th>" + "".join(f"<td>{n(getattr(x, k))}</td>" for x in (p, b, d)) + "</tr>"
+                   for lab, k in rows)
+    return ("<h2>Plan against baseline (no Roth conversions)</h2><div class=\"wide\"><table class=\"cmp\"><tr><th></th><th>Plan</th>"
+            f"<th>Baseline</th><th>Plan &minus; baseline</th></tr>{body}</table></div>"
+            f"<p>Heirs' tax benefit (baseline minus plan, SPEC 9.3): <b>{fmt(cmp.heirs_benefit)}</b>. "
+            f"The plan's portfolio ends above the baseline's in {cmp.years_above} years and below it in {cmp.years_below}. "
+            "After-tax income is RPM's: account growth + income - tax, not spendable income.</p>")
 
 
-def page(v, c, error=None, result=None):
+def page(v, c, error=None, result=None, name="", notice=None):
     e = escape
     form = "".join(
         f'<fieldset><legend>{e(g)}</legend><div class="g">' + "".join(
             f'<label>{e(lab)}<input type="text" name="{k}" value="{e(v[k])}"></label>' for k, lab, _ in fs) + "</div></fieldset>"
         for g, fs in GROUPS)
     form += "".join(f'<label><input type="checkbox" name="{k}"{" checked" if c[k] else ""}> {e(lab)}</label>' for k, (lab, _) in CHECKS.items())
+    saved = store.names()
+    opts = "".join(f'<option>{e(x)}</option>' for x in saved)
+    form += ('<fieldset><legend>Scenarios</legend><div class="g">'
+             f'<label>Scenario name<input type="text" name="scenario_name" value="{e(name)}"></label>'
+             f'<label>Saved scenarios<select name="load"{"" if saved else " disabled"}>{opts}</select></label></div>'
+             '<button name="action" value="save">Save</button> '
+             f'<button name="action" value="load"{"" if saved else " disabled"}>Load</button></fieldset>')
     out = f'<p class="err">{e(error)}</p>' if error else ""
+    out += f'<p class="ok">{e(notice)}</p>' if notice else ""
     if result:
-        s, p = result
-        out += (f"<h2>Projection: {len(p.rows)} years</h2>" + chart(p.rows) + "<h2>Year by year</h2>" + table(s, p)
-                + "<h2>Warnings</h2>" + ("<ul>" + "".join(f'<li class="warn">{e(w)}</li>' for w in p.warnings) + "</ul>" if p.warnings else "<p>none</p>")
-                + compare_slot(s, p))
+        s, p, cmp = result
+        out += (f"<h2>Projection: {len(p.rows)} years</h2>" + chart(p.rows, cmp.baseline.rows) + compare_slot(cmp)
+                + "<h2>Year by year</h2>" + table(s, p)
+                + "<h2>Warnings</h2>" + ("<ul>" + "".join(f'<li class="warn">{e(w)}</li>' for w in p.warnings) + "</ul>" if p.warnings else "<p>none</p>"))
     return (f"<!doctype html><meta charset=utf-8><title>RPMng demo</title><style>{CSS}</style>"
-            f"<h1>RPMng demo</h1><form method=post>{form}<p><button>Run</button></p></form>{out}").encode()
+            f'<h1>RPMng demo</h1><form method=post>{form}<p><button name="action" value="run">Run</button></p></form>{out}').encode()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -202,13 +288,32 @@ class Handler(BaseHTTPRequestHandler):
         form = parse_qs(self.rfile.read(n).decode("utf-8", "replace"), keep_blank_values=True)
         v = {k: form.get(k, [d])[0] for k, d in DEFAULTS.items()}
         c = {k: k in form for k in CHECKS}  # an unchecked box is absent
+        name, action = form.get("scenario_name", [""])[0].strip(), form.get("action", ["run"])[0]
+        notice = None
         try:
+            if action == "load":  # replaces the form with the saved scenario, then runs it
+                name = form.get("load", [""])[0]
+                try:
+                    v, c = form_of(*store.load(name))
+                except FileNotFoundError:
+                    raise ValueError("no saved scenario with that name") from None
+                except OSError:
+                    raise ValueError("could not read that scenario") from None
+                notice = f"Loaded {name}"
+            elif action not in ("run", "save"):
+                raise ValueError("unknown action")
             result = compute(v, c)
+            if action == "save":
+                try:
+                    store.save(name, result[0], settings_of(v))
+                except OSError:
+                    raise ValueError("could not write the scenario") from None
+                notice = f"Saved {name}"
         except ValueError as exc:
-            return self.send(400, page(v, c, str(exc)))
+            return self.send(400, page(v, c, str(exc), name=name))
         except Exception:  # never leak a traceback to the browser
-            return self.send(500, page(v, c, "internal error"))
-        self.send(200, page(v, c, result=result))
+            return self.send(500, page(v, c, "internal error", name=name))
+        self.send(200, page(v, c, result=result, name=name, notice=notice))
 
     def log_message(self, *args):
         pass
