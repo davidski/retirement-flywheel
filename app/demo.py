@@ -54,7 +54,7 @@ def flat(obj, prefix=""):
     for k, v in items:
         if isinstance(v, dict) or is_dataclass(v):
             yield from flat(v, f"{prefix}{k}.")
-        else:
+        elif not isinstance(v, (tuple, list)):  # per-person tuples (household) are not scalars
             yield f"{prefix}{k}", v
 
 
