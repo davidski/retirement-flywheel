@@ -1,0 +1,210 @@
+"""Scenario JSON (SPEC 11): round trip of every Scenario field type, and the load boundary."""
+import dataclasses
+import json
+import typing
+from decimal import Decimal as D
+
+import pytest
+
+from app import store
+from engine import (Account, Allocation, ClassReturns, Event, Inherited, IncomeStream, MedicareConfig, Mix, Person,
+                    SSBenefit, Scenario, Spia, StateRules, Withdrawal)
+from engine.compare import Settings
+from engine.conversions import Contribution, Conversions, Qcd, Schedule
+from engine.core import Expense
+from engine.serialize import dumps, from_data, loads, to_data
+
+NAMES = ["ira1", "ira2", "roth1", "conv", "inh1", "inh2"]
+MIX = Mix(D("0.5"), D("0.25"))
+TAXABLE_MIX = Mix(D("0.4"), D("0.2"), D("0.1"))  # tax-exempt bonds: the taxable account only
+SINK = Scenario(
+    start_year=2026, years=20, round_to=D("0.01"), federal_index=D("0.025"), parity=True, single_year=2046,
+    people=(Person(1962, rmd_start_age=75, qcd_offset=D("123.45")), Person(1965, death_age=80)),
+    accounts=(
+        Account("ira1", "ira", D("100000.10"), D("0.05"), withdrawals=(Withdrawal(D(1000), D("0.03"), 65, 80),
+                                                                       Withdrawal(D(500), D(0), 70)),
+                contribution=Contribution(D(2000), D("0.01"), 60, 64), spouse_birth_year=1965),
+        Account("ira2", "ira", D(50000), D("0.04"), owner=1),
+        Account("roth1", "roth", D(30000), D("0.06"), contribution=Contribution(D(500))),
+        Account("conv", "roth", D(1000), D("0.06"), withdrawals=(Withdrawal(D(100)),)),
+        Account("inh1", "ira", D(20000), D("0.03"), inherited=Inherited(2024, "ten_year", None, (D("0.05"),) * 9 + (D(1),)),
+                withdrawals=(Withdrawal(D(300), D(0), 64, 70),)),
+        Account("inh2", "ira", D(10000), D("0.03"), owner=1, inherited=Inherited(2030)),  # default 1/10 .. 1/1 schedule
+    ),
+    taxable_balance=D(250000), taxable_return=D("0.035"), qualified_share=D("0.4"), living_expenses=D(60000),
+    inflation=D("0.02"), steps=((70, D("-0.1")), (80, D("-0.05"))), temporary_expenses=(Expense(D(12000), 2026, 2030),),
+    auto_withdrawals=True, taxable_minimum=D(10000), withdrawal_order=("ira2", "ira1", "roth1"),
+    ss=(SSBenefit(0, D(30000), 67, 800, 9, D("0.02"), None, D(1200), 62, 70), SSBenefit(1, D(20000), current=D(18000))),
+    ss_spousal=True, ss_cut=(D("0.2"), 2034), ss_tax_ends=2040,
+    incomes=(IncomeStream("pension", D(12000), D("0.01"), 65, 90, 0, D("0.5")), IncomeStream("pension", D(1)),
+             IncomeStream("other", D(500), D("-0.02"), owner=1), IncomeStream("other", D(7)),
+             IncomeStream("earned", D(40000), D(0), 60, 64)),
+    states=(StateRules("Statia", flat_rate=D("0.05"), flat_base="agi", deduction="itemized",
+                       include=(("ss", D(0)), ("pension1", D("0.5"))), agi_adjustments=((2027, D(1000)),)),
+            StateRules("Otherland", brackets=((D(0), D("0.02")), (D(20000), D("0.04"))),
+                       brackets_mfj=((D(0), D("0.02")), (D(40000), D("0.04"))), standard_deduction=D(5000),
+                       exemption=D(1000), escalation=D("0.02"))),
+    state_move_year=2032,
+    conversions=Conversions("ira1", "conv", entered=((2026, D("1000.5")), (2027, D(2000))), withdrawals=((2030, D(500)),)),
+    qcds=(Qcd("ira1", 71, D(1000), 3),),
+    medicare=MedicareConfig((D(1), D(2)), True, D(30), True, False, ((2030, D(100)),)),
+    spia=Spia(D(20000), "ira2", 70, 71, D(1500), 90, D("0.02"), D(0), 1, D("0.5")),
+    events=(Event(70, 1, D(5000), D(1000), D(200), "gift"), Event(75)),
+    itemized=D(30000), itemized_change=D("0.01"), itemized_end_year=2040,
+    allocation=Allocation("c", "r-t", ClassReturns(D("0.07"), D("0.03"), D("0.02"), D("0.01")),
+                          {"taxable": TAXABLE_MIX, **{n: MIX for n in NAMES}}, D("0.6"), 70, {n: Mix(D("0.3")) for n in ["taxable", *NAMES]},
+                          D("0.4"), D("0.1"), D("0.2")),
+    ss_baseline=(SSBenefit(0, D(30000), 65),), base_withdrawal_adjust=(("ira1", 0, D(-500)),),
+)
+SINK2 = dataclasses.replace(  # the other conversion form, a stretch inherited IRA, a taxable-funded SPIA
+    SINK, conversions=Conversions("ira1", "conv", schedule=Schedule(D(5000), D("0.1"), 65, 75)),
+    accounts=SINK.accounts[:4] + (dataclasses.replace(SINK.accounts[4], inherited=Inherited(2024, "stretch", 65)),) + SINK.accounts[5:],
+    spia=Spia(D(20000), "taxable", 70, 71, D(1500), exclusion_ratio=D("0.3")))
+SETTINGS = Settings(D("0.025"), D("0.22"), D("16.5"), (("taxable", D("0.04")), ("ira1", D("0.05"))))
+
+
+def classes(t, out):
+    """Dataclasses reachable through the annotations of `t`."""
+    if dataclasses.is_dataclass(t):
+        if t not in out:
+            out.add(t)
+            for h in typing.get_type_hints(t).values():
+                classes(h, out)
+    else:
+        for a in typing.get_args(t):
+            classes(a, out)
+    return out
+
+
+def touched(v, out):
+    """(class, field) pairs of `v` holding a non-default value."""
+    if dataclasses.is_dataclass(v):
+        for f in dataclasses.fields(v):
+            x, d = getattr(v, f.name), f.default if f.default is not dataclasses.MISSING else (
+                f.default_factory() if f.default_factory is not dataclasses.MISSING else dataclasses.MISSING)
+            if x != d:
+                out.add((type(v).__name__, f.name))
+            touched(x, out)
+    elif isinstance(v, (tuple, list)):
+        for x in v:
+            touched(x, out)
+    elif isinstance(v, dict):
+        for x in v.values():
+            touched(x, out)
+
+
+def test_sink_sets_every_field():
+    """The fixtures below only prove a round trip for the fields they set: all of them are set."""
+    seen = set()
+    for x in (SINK, SINK2, SETTINGS):
+        touched(x, seen)
+    want = {(c.__name__, f.name) for c in classes(Scenario, set()) | classes(Settings, set()) for f in dataclasses.fields(c)}
+    assert sorted(want - seen) == []
+
+
+@pytest.mark.parametrize("obj", [SINK, SINK2])
+def test_round_trip_scenario(obj):
+    text = dumps(obj, SETTINGS)
+    back, settings = loads(text)
+    assert back == obj and settings == SETTINGS
+    assert dumps(back, settings) == text  # stable
+    # every Decimal came back as the same digits, not merely an equal value
+    assert repr(back.accounts[0].balance) == "Decimal('100000.10')"
+    assert back.accounts[5].inherited.schedule == obj.accounts[5].inherited.schedule
+    assert [repr(x) for x in back.accounts[5].inherited.schedule] == [repr(x) for x in obj.accounts[5].inherited.schedule]
+
+
+def test_decimals_are_strings_in_the_file():
+    doc = json.loads(dumps(SINK))
+    assert doc["scenario"]["taxable_balance"] == "250000"
+    assert doc["scenario"]["accounts"][0]["rate"] == "0.05"
+    assert doc["scenario"]["parity"] is True and doc["scenario"]["ss_cut"] == ["0.2", 2034]
+
+
+def doc(**over):
+    d = json.loads(dumps(SINK))
+    d["scenario"].update(over)
+    return json.dumps(d)
+
+
+@pytest.mark.parametrize("text, msg", [
+    ("not json", "not valid JSON"),
+    ("[1]", "not an RPMng"),
+    ('{"format": "other", "version": 1, "scenario": {}}', "not an RPMng"),
+    (doc().replace('"version": 1', '"version": 2'), "version"),
+    (doc(taxable_balance=250000), "taxable_balance: expected a decimal string"),  # a JSON number is never exact
+    (doc(taxable_balance="1e999"), "out of range"),
+    (doc(taxable_balance="NaN"), "out of range"),
+    (doc(taxable_balance="x" * 70), "decimal string"),
+    (doc(start_year=True), "start_year: expected an integer"),
+    (doc(start_year="2026"), "start_year: expected an integer"),
+    (doc(parity=1), "parity: expected bool"),
+    (doc(surprise=1), "unknown fields"),
+    (doc(years=0), "invalid scenario"),  # the dataclass's own validation
+    (doc(years=None), "years: expected an integer"),
+    (doc(people=[]), "invalid scenario"),
+    (doc(ss_cut=["0.2"]), "expected 2 items"),
+    (doc(accounts={}), "expected a list"),
+    (doc(accounts=[{"name": "x"}]), "invalid Account"),  # required fields missing
+    ('{"format": "rpmng-scenario", "version": 1, "scenario": {"years": 1, "years": 2}}', "duplicate keys"),
+    ('{"format": "rpmng-scenario", "version": 1, "scenario": {"inflation": NaN}}', "not allowed"),
+    ("[" * 5000, "not valid JSON"),
+])
+def test_load_rejects(text, msg):
+    with pytest.raises(ValueError, match=msg):
+        loads(text)
+
+
+def test_load_defaults_and_settings_are_optional():
+    d = json.loads(dumps(SINK))
+    del d["settings"], d["scenario"]["inflation"]
+    s, settings = loads(json.dumps(d))
+    assert s.inflation == 0 and settings == Settings()
+    d["extra"] = 1
+    with pytest.raises(ValueError, match="exactly"):
+        loads(json.dumps(d))
+
+
+def test_dump_rejects_nonfinite():
+    with pytest.raises(ValueError, match="finite"):
+        to_data(D("NaN"))
+    with pytest.raises(TypeError):
+        from_data(float, 1.0)
+
+
+def test_store_save_load_names(tmp_path):
+    assert store.names(tmp_path) == []
+    path = store.save("Our plan 1", SINK, SETTINGS, tmp_path)
+    assert path == tmp_path / "Our plan 1.json" and not list(tmp_path.glob("*.tmp"))
+    assert store.load("Our plan 1", tmp_path) == (SINK, SETTINGS)
+    store.save("Our plan 1", SINK2, folder=tmp_path)  # replaces
+    assert store.load("Our plan 1", tmp_path) == (SINK2, Settings())
+    store.save("another", SINK, folder=tmp_path)
+    (tmp_path / "junk name!.json").write_text("{}")
+    assert store.names(tmp_path) == ["Our plan 1", "another"]
+
+
+@pytest.mark.parametrize("name", ["", ".hidden", "../x", "a/b", "a\\b", "x" * 65, "a\nb", " lead"])
+def test_store_rejects_names(tmp_path, name):
+    with pytest.raises(ValueError, match="invalid scenario name"):
+        store.save(name, SINK, folder=tmp_path)
+    with pytest.raises(ValueError, match="invalid scenario name"):
+        store.load(name, tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_store_refuses_huge_or_bad_files(tmp_path):
+    (tmp_path / "big.json").write_text(" " * (store.MAX_BYTES + 1))
+    (tmp_path / "bad.json").write_text("{")
+    with pytest.raises(ValueError, match="too large"):
+        store.load("big", tmp_path)
+    with pytest.raises(ValueError, match="not valid JSON"):
+        store.load("bad", tmp_path)
+    with pytest.raises(FileNotFoundError):
+        store.load("missing", tmp_path)
+
+
+def test_store_default_dir_from_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("RPMNG_SCENARIOS", str(tmp_path / "mine"))
+    store.save("s", SINK)
+    assert (tmp_path / "mine" / "s.json").exists() and store.names() == ["s"]

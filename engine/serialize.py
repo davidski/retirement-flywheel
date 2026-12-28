@@ -1,0 +1,119 @@
+"""Scenario <-> JSON (SPEC 11), driven by the dataclass annotations. Pure: no file I/O (see app/store.py).
+
+Decimals are strings, so they round-trip exactly; a JSON number where a Decimal is expected is rejected.
+Loading is the trust boundary: strict types, unknown keys, bounded numbers, then the dataclasses' own validation.
+"""
+import json
+import types
+import typing
+from dataclasses import fields, is_dataclass
+from decimal import Decimal, InvalidOperation
+
+from .compare import Settings
+from .core import Scenario
+
+FORMAT, VERSION = "rpmng-scenario", 1
+
+
+def to_data(v):
+    """JSON-ready form of a scenario, settings or any dataclass tree of them."""
+    if isinstance(v, Decimal):
+        if not v.is_finite():
+            raise ValueError(f"not a finite number: {v}")
+        return str(v)
+    if is_dataclass(v):
+        return {f.name: to_data(getattr(v, f.name)) for f in fields(v)}
+    if isinstance(v, (tuple, list)):
+        return [to_data(x) for x in v]
+    if isinstance(v, dict):
+        return {k: to_data(x) for k, x in v.items()}
+    return v
+
+
+def _bad(path, want, v):
+    return ValueError(f"{path}: expected {want}, got {type(v).__name__}")
+
+
+def from_data(t, v, path="$"):
+    """Build a `t` from JSON data, or raise ValueError naming the path."""
+    o, args = typing.get_origin(t), typing.get_args(t)
+    if o in (typing.Union, types.UnionType):
+        if v is None and type(None) in args:
+            return None
+        (arm,) = (a for a in args if a is not type(None))
+        return from_data(arm, v, path)
+    if o is tuple:
+        if not isinstance(v, list):
+            raise _bad(path, "a list", v)
+        if args[-1:] == (Ellipsis,):
+            arms = [args[0]] * len(v)
+        elif len(v) == len(args):
+            arms = args
+        else:
+            raise ValueError(f"{path}: expected {len(args)} items, got {len(v)}")
+        return tuple(from_data(a, x, f"{path}[{i}]") for i, (a, x) in enumerate(zip(arms, v)))
+    if o is dict:
+        if not isinstance(v, dict):
+            raise _bad(path, "an object", v)
+        return {k: from_data(args[1], x, f"{path}.{k}") for k, x in v.items()}
+    if t is Decimal:
+        if not (isinstance(v, str) and len(v) <= 64):
+            raise _bad(path, "a decimal string", v)
+        try:
+            d = Decimal(v)
+        except InvalidOperation:
+            raise ValueError(f"{path}: not a decimal: {v!r}") from None
+        if not d.is_finite() or (d and not -40 <= d.adjusted() <= 15):
+            raise ValueError(f"{path}: decimal out of range: {v!r}")
+        return d
+    if t is bool or t is str:
+        if not isinstance(v, t):
+            raise _bad(path, t.__name__, v)
+        return v
+    if t is int:
+        if not isinstance(v, int) or isinstance(v, bool):
+            raise _bad(path, "an integer", v)
+        return v
+    if is_dataclass(t):
+        if not isinstance(v, dict):
+            raise _bad(path, "an object", v)
+        hints = typing.get_type_hints(t)
+        if extra := v.keys() - hints.keys():
+            raise ValueError(f"{path}: unknown fields {sorted(extra)}")
+        kw = {f.name: from_data(hints[f.name], v[f.name], f"{path}.{f.name}") for f in fields(t) if f.name in v}
+        try:
+            return t(**kw)
+        except (ArithmeticError, TypeError, KeyError, IndexError, AttributeError) as e:
+            raise ValueError(f"{path}: invalid {t.__name__}: {e}") from e  # TypeError: a missing required field
+    raise TypeError(f"{path}: no JSON form for {t}")
+
+
+def dumps(scenario: Scenario, settings: Settings | None = None) -> str:
+    return json.dumps({"format": FORMAT, "version": VERSION, "scenario": to_data(scenario),
+                       "settings": to_data(settings or Settings())}, indent=2) + "\n"
+
+
+def _no_dups(pairs):
+    d = dict(pairs)
+    if len(d) != len(pairs):
+        raise ValueError("duplicate keys")
+    return d
+
+
+def _no_constants(name):
+    raise ValueError(f"not allowed: {name}")
+
+
+def loads(text: str) -> tuple[Scenario, Settings]:
+    """Parse a file written by `dumps`. Every failure is a ValueError."""
+    try:
+        doc = json.loads(text, object_pairs_hook=_no_dups, parse_constant=_no_constants)
+    except (json.JSONDecodeError, RecursionError) as e:
+        raise ValueError(f"not valid JSON: {e}") from None
+    if not isinstance(doc, dict) or doc.get("format") != FORMAT:
+        raise ValueError("not an RPMng scenario file")
+    if doc.get("version") != VERSION:
+        raise ValueError(f"unsupported scenario file version: {doc.get('version')!r}")
+    if doc.keys() - {"format", "version", "scenario", "settings"} or "scenario" not in doc:
+        raise ValueError("scenario file needs exactly: format, version, scenario, settings")
+    return from_data(Scenario, doc["scenario"], "scenario"), from_data(Settings, doc.get("settings", {}), "settings")
