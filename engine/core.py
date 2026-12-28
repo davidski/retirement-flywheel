@@ -8,6 +8,8 @@ from .conversions import (Contribution, Conversions, Qcd, contribution, convert,
 from .household import Household, HouseholdYear, valid_household
 from .income import IncomeStream, SSBenefit
 from .state import StateRules, state_schedule, state_tax, valid_states
+from .events import Event, EventYear, Spia, SpiaState, SpiaYear, events_for
+from .medicare import Medicare, MedicareConfig, MedicareYear
 from .tax import Tax, federal_tax, rnd, year_data
 
 D = Decimal
@@ -79,7 +81,7 @@ class Scenario:
     withdrawal_order: tuple[str, ...] | None = None  # account names; None = IRAs then Roths
     round_to: Decimal = D(100)  # SPEC 3.2; 0.01 = exact cents
     federal_index: Decimal = D(0)  # indexing rate after the last data year (SPEC 8.1)
-    parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P10, P11
+    parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P2, P4, P10, P11
     single_year: int | None = None  # year a survivor files single; None = the year after the first death (SPEC 3)
     ss: tuple[SSBenefit, ...] = ()  # Social Security, one per person (SPEC 5.1)
     ss_spousal: bool = False
@@ -90,6 +92,9 @@ class Scenario:
     state_move_year: int | None = None
     conversions: Conversions | None = None  # SPEC 7.6
     qcds: tuple[Qcd, ...] = ()  # SPEC 7.5
+    medicare: MedicareConfig | None = None  # None = no IRMAA, premiums or ACA flags (SPEC 6)
+    spia: Spia | None = None  # SPEC 5.3
+    events: tuple[Event, ...] = ()  # SPEC 5.4
 
     def __post_init__(self):
         names = [a.name for a in self.accounts]
@@ -117,6 +122,8 @@ class Scenario:
             and all(a.spouse_birth_year in (None, self.people[1 - a.owner].birth_year)  # a couple: the partner
                     for a in self.accounts if len(self.people) == 2 and 0 <= a.owner < 2)
             and all(p.birth_year <= self.start_year for p in self.people)
+            and all(e.person < len(self.people) for e in self.events)
+            and (self.spia is None or self.spia.kind(self.accounts) is not None)
             and all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people)
             and (self.withdrawal_order is None or (
                 set(self.withdrawal_order) <= set(names)
@@ -148,6 +155,9 @@ class YearRow:
     contributions: Decimal = D(0)  # all accounts (SPEC 7.1)
     qcd: Decimal = D(0)  # paid to charity from the IRAs (SPEC 7.5)
     inherited_rmd: Decimal = D(0)  # the part of `rmd` paid by inherited IRAs (SPEC 9.2 reports it apart)
+    medicare: MedicareYear | None = None
+    events: EventYear | None = None
+    spia: SpiaYear | None = None
 
 
 @dataclass
@@ -190,6 +200,8 @@ def project(s: Scenario, data_for=None) -> Projection:
     last_amount: dict[tuple[str, int], Decimal] = {}  # uncapped scheduled amount, by (account, index)
     living, prior_tax = None, D(0)
     h = Household(s, data_for)
+    med = Medicare(s.medicare, s.inflation, s.federal_index, s.round_to, s.start_year, s.parity) if s.medicare else None
+    spia = SpiaState(s.spia, s.spia.kind(s.accounts), r) if s.spia else None
     rows, warns = [], []
     state_years = state_schedule(s.states, s.state_move_year, s.start_year, s.years, s.round_to)
 
@@ -198,6 +210,13 @@ def project(s: Scenario, data_for=None) -> Projection:
         ages = [year - p.birth_year for p in s.people]
         d = data_for(year)
         hy = h.year(year)
+
+        # 3.1 step 3: SPIA purchase (5.3) and events (5.4), judged on start balances.
+        sp = spia.year(year, ages[0], taxable if s.spia.funding == "taxable" else bal[s.spia.funding]) if spia else SpiaYear()
+        if sp.warning:
+            warns.append(sp.warning)
+        ev = events_for(s.events, ages, hy.alive, r)  # while the person is alive (5.4)
+        buy = {s.spia.funding: sp.purchase} if spia else {}
 
         # 3.1 step 3: RMD on the start balance, then scheduled withdrawals, each capped at what is left.
         rmd, sched, avail, contrib, taxed_rmd, conv_in = {}, {}, {}, {}, {}, {}
@@ -225,6 +244,7 @@ def project(s: Scenario, data_for=None) -> Projection:
             # a QCD counts toward the RMD: the IRA pays the larger, only the rest is taxable income (SPEC 7.5)
             taxed_rmd[name] = rmd[name] - min(rmd[name], qcd.get(name, D(0)))
             left = bal[name] + arrive[name] + contrib[name] + conv_in.get(name, D(0)) - max(rmd[name], qcd.get(name, D(0)))
+            left -= buy.get(name, D(0))  # SPIA purchase: after the RMD, before withdrawal 1 and the conversion (3.1)
             paid, cv = D(0), None
             for i, w in enumerate(a.withdrawals):
                 if i == 1:  # the conversion comes after scheduled withdrawal 1 and before 2 (SPEC 3.1)
@@ -248,7 +268,11 @@ def project(s: Scenario, data_for=None) -> Projection:
             left, paid = left - take, paid + take
             sched[name], avail[name] = paid, left  # avail: before automatic withdrawals and earnings
 
-        # Step 5: living expenses (year 1 as entered, then inflation and step changes), temporary expenses.
+        # Step 5: IRMAA from two years earlier (6.1), added to living expenses unless reported only.
+        iy = med.begin(year, ages, h.death, hy.mfj) if med else None
+        irmaa = iy.irmaa if iy and s.medicare.irmaa_in_expenses else D(0)
+
+        # Living expenses (year 1 as entered, then inflation and step changes), temporary expenses.
         if living is None:
             living = r(s.living_expenses)
         else:
@@ -261,8 +285,10 @@ def project(s: Scenario, data_for=None) -> Projection:
 
         # Steps 6-8: earnings, automatic withdrawals and tax. Automatic withdrawals W are flows in the
         # earnings average (4.1) and add taxable income, so everything is evaluated for a given W.
+        premiums = iy.premiums if iy else D(0)
+        taxable_buy = sp.purchase if spia and s.spia.funding == "taxable" else D(0)
         cash = (taxable + sum(taxed_rmd.values()) + sum(sched.values()) + hy.income - sum(contrib.values())
-                - living - temp)  # taxable, before W/earnings/tax
+                - living - irmaa - temp - premiums + sp.payment + ev.net - taxable_buy)  # taxable, before W/earnings/tax
         caps = {nm: _drain_cap(rate[nm], bal[nm], avail[nm], r) for nm in order}
         capacity = sum(caps.values())
 
@@ -280,12 +306,13 @@ def project(s: Scenario, data_for=None) -> Projection:
             dist = sum((taxed_rmd[nm] + sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
             dist += conv_total  # IRA distributions and conversions, net of QCDs (state "ira" stream, 8.2)
             ira = dist - sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))  # IRA contributions deducted
-            ordinary = ira + interest + hy.ordinary
-            hy.ss_taxable = h.taxable_ss(hy, ordinary + qd)  # SPEC 8 step 2 (tax-exempt interest: later slice)
-            tax = federal_tax(d, hy.filer_ages[0], ordinary + hy.ss_taxable, qd, interest + qd, s.round_to, s.parity,
-                              mfj=hy.mfj, ages=hy.filer_ages)
+            ordinary = ira + interest + hy.ordinary + sp.taxable
+            ltcg = qd + ev.ltcg
+            hy.ss_taxable = h.taxable_ss(hy, ordinary + ltcg)  # SPEC 8 step 2 (tax-exempt interest: later slice)
+            tax = federal_tax(d, hy.filer_ages[0], ordinary + hy.ss_taxable, ltcg, interest + ltcg + sp.nii, s.round_to,
+                              s.parity, mfj=hy.mfj, ages=hy.filer_ages)
             if state_years:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
-                streams = {"ira": dist, "ltcg": qd, "ss": hy.ss_taxable, **hy.by_stream}
+                streams = {"ira": dist, "ltcg": ltcg, "ss": hy.ss_taxable, **hy.by_stream}
                 st = state_tax(state_years[n], tax.agi, streams, s.round_to, count=2 if hy.mfj else 1)
                 tax = replace(tax, state=st, total=tax.total + st.tax)
             return W - left, take, earn_t, earn, interest, qd, tax
@@ -317,12 +344,14 @@ def project(s: Scenario, data_for=None) -> Projection:
                 warns.append(f"{year}: {', '.join(idle)} not in the withdrawal order, never drawn automatically")
         warns += [f"{year}: {k} ended negative ({v})" for k, v in end.items() if v < 0]
         warns += inh.deadline_warnings(accts, end, year, s.start_year)
+        nontaxable_ss = sum(hy.ss, D(0)) - hy.ss_taxable  # ACA MAGI adds it (6.2)
+        my = med.end(year, ages, hy.alive, 2 if hy.mfj else 1, iy, tax.agi, nontaxable_ss=nontaxable_ss) if med else None
 
         rows.append(YearRow(
             year, ages[0], {"taxable": taxable, **bal}, {"taxable": earn_t, **earn}, end,
             sum(rmd.values(), D(0)), sum(sched.values(), D(0)), paid_auto, interest, qd,
-            living, temp, tax, iters, hy, conv_total, sum(contrib.values(), D(0)), sum(qcd.values(), D(0)),
-            sum((v for k, v in rmd.items() if accts[k].inherited), D(0)),
+            living + irmaa, temp, tax, iters, hy, conv_total, sum(contrib.values(), D(0)), sum(qcd.values(), D(0)),
+            sum((v for k, v in rmd.items() if accts[k].inherited), D(0)), my, ev if s.events else None, sp if spia else None,
         ))
         taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
 

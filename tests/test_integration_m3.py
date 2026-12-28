@@ -2,7 +2,7 @@
 import dataclasses
 from decimal import Decimal as D
 
-from engine import Account, Inherited, Person, Scenario, StateRules, project
+from engine import Account, IncomeStream, Inherited, MedicareConfig, Person, SSBenefit, Scenario, StateRules, project
 from engine.conversions import Contribution, Conversions, Qcd, Schedule
 
 from test_golden_household import EXPECTED as HH, S as COUPLE
@@ -85,3 +85,35 @@ def test_inherited_ira_keeps_its_schedule_after_the_beneficiarys_death():
     # ira2: person 2 (start age 73) is 71 and 72; in 2028 the survivor, 78: 60,000 / 22.0
     assert [rows[y].rmd - rows[y].inherited_rmd for y in rows] == [D(0), D(0), D("2727.27")]
     assert rows[2026].qcd == 5000 and rows[2026].tax.agi == D("6111.11")
+
+
+def test_couple_irmaa_joint_thresholds_then_survivor_hold():
+    """Couples x IRMAA (SPEC 6.1): joint thresholds and two enrolled while married; after person 2 dies in
+    2027 the survivor keeps the death-year tier for 2028-2029, then follows their own lookback (0)."""
+    s = Scenario(
+        start_year=2026, years=5, round_to=D("0.01"),
+        people=(Person(1960), Person(1960, death_age=67)), accounts=(),
+        taxable_balance=D(500000), taxable_return=D(0), qualified_share=D(0),
+        medicare=MedicareConfig(prior_magi=(D(230000), D(230000))),
+    )
+    rows = project(s).rows
+    m = [(r.medicare.tier, r.medicare.enrolled, r.medicare.irmaa) for r in rows]
+    # 230,000 is tier 1 on the joint table (218,000 / 224,000), tier 4 on the single one
+    # 81.20 x 2 x 12; 83.70 x 2 x 12; from 2028 the indexed increment rounds to $1 (3.2): 84 x 1 x 12
+    assert m == [(1, 2, D("1948.80")), (1, 2, D("2008.80")), (1, 1, D(1008)), (1, 1, D(1008)), (0, 1, D(0))]
+    assert [r.living_expenses for r in rows] == [x[2] for x in m]
+
+
+def test_aca_household_size_follows_filing_status_and_deaths():
+    """Household x ACA (SPEC 6.2): ACA MAGI = AGI + non-taxable SS; size 2 while married, then 1; the dead
+    are not flagged. 2027: 70,000 is under 4 x 21,640 but over 4 x 15,960."""
+    s = Scenario(
+        start_year=2026, years=2, round_to=D("0.01"),
+        people=(Person(1963), Person(1963, death_age=63)), accounts=(),
+        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0),
+        ss=(SSBenefit(owner=0, current=D(20000)),), incomes=(IncomeStream("pension", D(50000)),),
+        medicare=MedicareConfig(),
+    )
+    r26, r27 = project(s).rows
+    assert (r26.tax.agi, r27.tax.agi) == (D(67000), D(67000))  # taxable SS 17,000 (85% cap) both years
+    assert r26.medicare.aca == (True, True) and r27.medicare.aca == (False, False)
