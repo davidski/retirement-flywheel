@@ -2,7 +2,7 @@
 import dataclasses
 from decimal import Decimal as D
 
-from engine import Account, IncomeStream, Inherited, MedicareConfig, Person, SSBenefit, Scenario, StateRules, project
+from engine import Account, Allocation, ClassReturns, Mix, IncomeStream, Inherited, MedicareConfig, Person, SSBenefit, Scenario, StateRules, project
 from engine.conversions import Contribution, Conversions, Qcd, Schedule
 
 from test_golden_household import EXPECTED as HH, S as COUPLE
@@ -117,3 +117,57 @@ def test_aca_household_size_follows_filing_status_and_deaths():
     r26, r27 = project(s).rows
     assert (r26.tax.agi, r27.tax.agi) == (D(67000), D(67000))  # taxable SS 17,000 (85% cap) both years
     assert r26.medicare.aca == (True, True) and r27.medicare.aca == (False, False)
+
+
+def test_tax_exempt_earnings_reach_provisional_income_magi_and_state():
+    """Allocation x taxable earnings split (SPEC 4.4, 6.1, 8 step 2, 8.2): taxable earns 10% on 100,000,
+    half tax-exempt. Provisional income 20,000 + 5,000 + 5,000 = 30,000 -> taxable SS 2,500 (0 without
+    the tax-exempt half); Medicare MAGI and state AGI add the 5,000 back."""
+    s = Scenario(
+        start_year=2026, years=1, round_to=D("0.01"), people=(Person(1956),), accounts=(),
+        taxable_balance=D(100000), taxable_return=D("0.10"), qualified_share=D(0), living_expenses=D(40000),
+        ss=(SSBenefit(owner=0, current=D(40000)),), allocation=Allocation(tax_exempt_share=D("0.5")),
+        medicare=MedicareConfig(), states=(StateRules("Statia", flat_rate=D("0.05"), flat_base="agi",
+                                                      include=(("exempt_interest", D(1)),)),),
+    )
+    r = project(s).rows[0]
+    assert (r.earnings["taxable"], r.tax_exempt, r.interest) == (D(10000), D(5000), D(5000))
+    assert r.household.ss_taxable == D(2500) and r.tax.agi == D(7500)
+    assert r.medicare.magi == D(12500) and r.tax.state.agi == D(12500) and r.tax.state.tax == D(625)
+
+
+def _classes(**kw):
+    return Allocation(method="c", returns=ClassReturns(D("0.10"), D("0.04"), D(0), D(0)), **kw)
+
+
+def test_rebalancing_puts_the_conversion_account_after_the_roths():
+    """Allocation x conversions (SPEC 4.3 r-t: Roth 1, Roth 2, conversion account, ...): listed first, the
+    conversion account still places stock after roth1. Target 50% of 200,000 = 100,000: roth1 takes its
+    100,000 desired stock, the conversion account none, so it earns the bond return."""
+    s = Scenario(
+        start_year=2026, years=1, round_to=D("0.01"), people=(Person(1960),),
+        accounts=(Account("conv", "roth", D(100000), D(0)), Account("roth1", "roth", D(100000), D(0)),
+                  Account("ira1", "ira", D(0), D(0))),
+        taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0),
+        conversions=Conversions("ira1", "conv"),
+        allocation=_classes(mode="r-t", target=D("0.5"), mixes={n: Mix(D(1)) for n in ("taxable", "conv", "roth1", "ira1")}),
+    )
+    e = project(s).rows[0].earnings
+    assert (e["roth1"], e["conv"]) == (D(10000), D(4000))
+
+
+def test_inherited_ira_arriving_under_rebalancing_p4():
+    """Allocation x inherited (SPEC 7.4, P4): an IRA arriving at the end of 2027 earns nothing that year in
+    r-t; with parity it earns a full year as a start balance. 50/50 mixes and a 50% target place every
+    account at its desired stock, so each earns 7%: ira1 7% of 107,000, the arriving IRA 7% of 50,000."""
+    mixes = {n: Mix(D("0.5"), D("0.5")) for n in ("taxable", "ira1", "inh")}
+    s = Scenario(
+        start_year=2026, years=2, round_to=D("0.01"), people=(Person(1960),),
+        accounts=(Account("ira1", "ira", D(100000), D(0)),
+                  Account("inh", "ira", D(50000), D(0), inherited=Inherited(2027))),
+        taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0),
+        allocation=_classes(mode="r-t", target=D("0.5"), mixes=mixes),
+    )
+    for parity, inh_earn in ((False, D(0)), (True, D(3500))):
+        r = project(dataclasses.replace(s, parity=parity)).rows[1]
+        assert (r.earnings["ira1"], r.earnings["inh"], r.end["inh"]) == (D(7490), inh_earn, 50000 + inh_earn), parity

@@ -3,6 +3,7 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from . import inherited as inh
+from .allocation import Allocation
 from .conversions import (Contribution, Conversions, Qcd, contribution, convert, entered_withdrawal,
                           qcd_amounts, rmd_divisor, scenario_ok)
 from .household import Household, HouseholdYear, valid_household
@@ -81,7 +82,7 @@ class Scenario:
     withdrawal_order: tuple[str, ...] | None = None  # account names; None = IRAs then Roths
     round_to: Decimal = D(100)  # SPEC 3.2; 0.01 = exact cents
     federal_index: Decimal = D(0)  # indexing rate after the last data year (SPEC 8.1)
-    parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P2, P4, P10, P11
+    parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P2, P4-P11
     single_year: int | None = None  # year a survivor files single; None = the year after the first death (SPEC 3)
     ss: tuple[SSBenefit, ...] = ()  # Social Security, one per person (SPEC 5.1)
     ss_spousal: bool = False
@@ -95,6 +96,7 @@ class Scenario:
     medicare: MedicareConfig | None = None  # None = no IRMAA, premiums or ACA flags (SPEC 6)
     spia: Spia | None = None  # SPEC 5.3
     events: tuple[Event, ...] = ()  # SPEC 5.4
+    allocation: Allocation | None = None  # SPEC 4.2-4.4; None = account rates, no 4.4 split beyond qualified_share
 
     def __post_init__(self):
         names = [a.name for a in self.accounts]
@@ -124,6 +126,7 @@ class Scenario:
             and all(p.birth_year <= self.start_year for p in self.people)
             and all(e.person < len(self.people) for e in self.events)
             and (self.spia is None or self.spia.kind(self.accounts) is not None)
+            and (self.allocation is None or self.allocation.valid_for(names))
             and all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people)
             and (self.withdrawal_order is None or (
                 set(self.withdrawal_order) <= set(names)
@@ -158,6 +161,8 @@ class YearRow:
     medicare: MedicareYear | None = None
     events: EventYear | None = None
     spia: SpiaYear | None = None
+    tax_exempt: Decimal = D(0)  # taxable account's tax-exempt earnings (4.4)
+    undistributed: Decimal = D(0)  # taxable earnings never taxed (4.4)
 
 
 @dataclass
@@ -197,6 +202,10 @@ def project(s: Scenario, data_for=None) -> Projection:
     bal = {n: D(0) if inh.arrives(a, s.start_year, s.parity) else r(a.balance) for n, a in accts.items()}
     taxable = r(s.taxable_balance)
     unlisted_warned = False
+    al = s.allocation
+    conv_acct = s.conversions.target if s.conversions else None
+    kinds = {"taxable": "taxable", **{n: "inherited" if a.inherited else "conversion" if n == conv_acct else a.kind
+                                      for n, a in accts.items()}}  # the 4.3 rebalancing orders
     last_amount: dict[tuple[str, int], Decimal] = {}  # uncapped scheduled amount, by (account, index)
     living, prior_tax = None, D(0)
     h = Household(s, data_for)
@@ -210,6 +219,9 @@ def project(s: Scenario, data_for=None) -> Projection:
         ages = [year - p.birth_year for p in s.people]
         d = data_for(year)
         hy = h.year(year)
+        rate = {"taxable": s.taxable_return, **{n: a.rate for n, a in accts.items()}}
+        if al:
+            rate = al.rates(ages[0], rate)  # SPEC 4.2: class-mix rates, glide path
 
         # 3.1 step 3: SPIA purchase (5.3) and events (5.4), judged on start balances.
         sp = spia.year(year, ages[0], taxable if s.spia.funding == "taxable" else bal[s.spia.funding]) if spia else SpiaYear()
@@ -225,7 +237,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         # Inherited IRAs arriving this year join at year end: no RMD or earnings (rate 0), but withdrawable (7.4).
         arrive = {n: r(a.balance) if inh.arrives(a, s.start_year, s.parity) and a.inherited.year == year else D(0)
                   for n, a in accts.items()}
-        rate = {n: D(0) if arrive[n] else a.rate for n, a in accts.items()}
+        rate.update({n: D(0) for n in accts if arrive[n]})
         for name, a in sorted(accts.items(), key=lambda kv: kv[1].kind == "roth"):  # IRAs first: they feed the conversion account
             owner, age = s.people[a.owner], ages[a.owner]
             rmd[name] = D(0)
@@ -297,25 +309,40 @@ def project(s: Scenario, data_for=None) -> Projection:
             for name in order:
                 take[name] = min(left, caps[name])
                 left -= take[name]
-            earn_t = _earnings(s.taxable_return, taxable, cash + W - left, r)
+            earn_t = _earnings(rate["taxable"], taxable, cash + W - left, r)
             earn = {name: _account_earnings(rate[name], bal[name], avail[name], take.get(name, D(0)),
                                             caps.get(name, D(0)), r) for name, a in accts.items()}
+            te, undist = D(0), D(0)
+            if al:  # SPEC 4.3 rebalancing replaces the rate-based earnings; 4.4 split
+                end_b = {"taxable": cash + W - left, **{nm: avail[nm] - take.get(nm, D(0)) for nm in accts}}
+                keep = {nm for nm in accts if take.get(nm, D(0)) > 0 and take[nm] >= caps[nm]}  # drained: 7.7
+                start_b = {"taxable": taxable, **bal}
+                for nm in (nm for nm in accts if arrive[nm]):  # an inherited IRA arriving this year (7.4)
+                    if s.parity and al.mode != "o":
+                        start_b[nm] = arrive[nm]  # P4: it earns a full year, as if a start balance
+                    else:
+                        end_b[nm] = D(0)  # outside the portfolio until it arrives at year end: no earnings
+                e, te = al.earnings(ages[0], start_b, end_b, kinds, s.parity, r,
+                                    {"taxable": earn_t, **earn}, keep)
+                earn_t, earn = e["taxable"], {nm: e[nm] for nm in accts}
             income = max(D(0), earn_t)  # a loss lowers the balance but is not income
             qd = r(s.qualified_share * income)
             interest = income - qd
+            if al:
+                te, undist, qd, interest = al.split(income, te, s.qualified_share, r)
             dist = sum((taxed_rmd[nm] + sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
             dist += conv_total  # IRA distributions and conversions, net of QCDs (state "ira" stream, 8.2)
             ira = dist - sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))  # IRA contributions deducted
             ordinary = ira + interest + hy.ordinary + sp.taxable
             ltcg = qd + ev.ltcg
-            hy.ss_taxable = h.taxable_ss(hy, ordinary + ltcg)  # SPEC 8 step 2 (tax-exempt interest: later slice)
+            hy.ss_taxable = h.taxable_ss(hy, ordinary + ltcg + te)  # SPEC 8 step 2: provisional income
             tax = federal_tax(d, hy.filer_ages[0], ordinary + hy.ss_taxable, ltcg, interest + ltcg + sp.nii, s.round_to,
                               s.parity, mfj=hy.mfj, ages=hy.filer_ages)
             if state_years:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
-                streams = {"ira": dist, "ltcg": ltcg, "ss": hy.ss_taxable, **hy.by_stream}
+                streams = {"ira": dist, "ltcg": ltcg, "ss": hy.ss_taxable, "exempt_interest": te, **hy.by_stream}
                 st = state_tax(state_years[n], tax.agi, streams, s.round_to, count=2 if hy.mfj else 1)
                 tax = replace(tax, state=st, total=tax.total + st.tax)
-            return W - left, take, earn_t, earn, interest, qd, tax
+            return W - left, take, earn_t, earn, interest, qd, tax, te, undist
 
         W, iters, out = D(0), 0, None
         out = settle(W)
@@ -331,7 +358,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                     break
             else:
                 warns.append(f"{year}: automatic withdrawal did not converge in {MAX_ITER} iterations")
-        paid_auto, take, earn_t, earn, interest, qd, tax = out
+        paid_auto, take, earn_t, earn, interest, qd, tax, te, undist = out
 
         # Step 9: tax is paid from the taxable account; end balances.
         end = {"taxable": r(cash + paid_auto + earn_t - tax.total)}
@@ -345,13 +372,14 @@ def project(s: Scenario, data_for=None) -> Projection:
         warns += [f"{year}: {k} ended negative ({v})" for k, v in end.items() if v < 0]
         warns += inh.deadline_warnings(accts, end, year, s.start_year)
         nontaxable_ss = sum(hy.ss, D(0)) - hy.ss_taxable  # ACA MAGI adds it (6.2)
-        my = med.end(year, ages, hy.alive, 2 if hy.mfj else 1, iy, tax.agi, nontaxable_ss=nontaxable_ss) if med else None
+        my = med.end(year, ages, hy.alive, 2 if hy.mfj else 1, iy, tax.agi, te, nontaxable_ss) if med else None
 
         rows.append(YearRow(
             year, ages[0], {"taxable": taxable, **bal}, {"taxable": earn_t, **earn}, end,
             sum(rmd.values(), D(0)), sum(sched.values(), D(0)), paid_auto, interest, qd,
             living + irmaa, temp, tax, iters, hy, conv_total, sum(contrib.values(), D(0)), sum(qcd.values(), D(0)),
             sum((v for k, v in rmd.items() if accts[k].inherited), D(0)), my, ev if s.events else None, sp if spia else None,
+            te, undist,
         ))
         taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
 
