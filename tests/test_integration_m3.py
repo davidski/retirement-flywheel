@@ -62,7 +62,8 @@ def test_state_ira_stream_is_distributions_and_conversions_net_of_qcds():
     )
     r = project(s).rows[0]
     assert (r.rmd, r.qcd, r.conversion, r.contributions) == (D(10000), D(4000), D(20000), D(2000))  # 265,000 / 26.5
-    assert r.tax.agi == 10000 - 4000 + 20000 - 2000
+    # the 2,000 contribution at 73 makes 2,000 of the QCD taxable (408(d)(8)(A)); it is IRA income for the state too
+    assert r.qcd_taxable == 2000 and r.tax.agi == 10000 - 4000 + 2000 + 20000 - 2000
     assert r.tax.state.agi == -2000 and r.tax.state.tax == 0
 
 
@@ -213,3 +214,30 @@ def test_federal_itemized_larger_of_and_state_itemized_mode():
     assert [r.tax.deduction for r in rows] == [D(30010) + 4500, D(33000) + 4500, D(18700) + 4500]
     assert [r.tax.state.deduction for r in rows] == [D(30010), D(33000), D(0)]
     assert [r.tax.state.tax for r in rows] == [D("3499.50"), D(3350), D(5000)]
+
+
+def test_qcd_offset_is_cumulative_and_takes_a_pre_plan_amount():
+    """Refuter finding 1: offset 3,000 from before the plan + 2,000 contributed at 73 = 5,000. QCDs of
+    4,000 use 4,000 of it in 2026 and the last 1,000 in 2027."""
+    s = Scenario(
+        start_year=2026, years=2, round_to=D("0.01"), people=(Person(1953, qcd_offset=D(3000)),),
+        accounts=(Account("ira", "ira", D(100000), D(0), contribution=Contribution(D(2000), end_age=73)),),
+        taxable_balance=D(50000), taxable_return=D(0), qualified_share=D(0), qcds=(Qcd("ira", 73, D(4000), 2),),
+    )
+    assert [r.qcd_taxable for r in project(s).rows] == [D(4000), D(1000)]
+
+
+def test_survivor_age_for_qcds_and_contributions_stop_at_death():
+    """Decision a (SPEC 7.1, 7.5): person 1 dies in 2026. Their Roth contribution stops after 2026. The QCD
+    stream on the IRA person 2 takes over runs on person 2's age: 69 and 70 are below 70 1/2 (warned, no
+    QCD); at 71 (2029) it pays."""
+    s = Scenario(
+        start_year=2026, years=4, round_to=D("0.01"), people=(Person(1950, death_age=76), Person(1958)),
+        accounts=(Account("ira1", "ira", D(100000), D(0), owner=0),
+                  Account("roth1", "roth", D(0), D(0), owner=0, contribution=Contribution(D(1000)))),
+        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0), qcds=(Qcd("ira1", 69, D(5000), 3),),
+    )
+    p = project(s)
+    assert [r.contributions for r in p.rows] == [D(1000), 0, 0, 0]
+    assert [r.qcd for r in p.rows] == [0, 0, 0, D(5000)]
+    assert sum("before the eligible age" in w for w in p.warnings) == 2

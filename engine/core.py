@@ -7,7 +7,7 @@ from decimal import Decimal
 from . import inherited as inh
 from .allocation import Allocation
 from .conversions import (Contribution, Conversions, Qcd, contribution, convert, entered_withdrawal,
-                          qcd_amounts, rmd_divisor, scenario_ok)
+                          qcd_amounts, qcd_taxable, rmd_divisor, scenario_ok)
 from .household import Household, HouseholdYear, valid_household
 from .income import IncomeStream, SSBenefit
 from .state import StateRules, state_schedule, state_tax, valid_states
@@ -53,6 +53,7 @@ class Person:
     birth_year: int
     rmd_start_age: int | None = None  # None = SECURE 2.0 age for the birth year (data file)
     death_age: int | None = None  # last full year of income (SPEC 3)
+    qcd_offset: Decimal = D(0)  # before the plan: deductible IRA contributions from age 70 1/2, less QCD reductions (7.5)
 
 
 @dataclass(frozen=True)
@@ -166,6 +167,7 @@ class Scenario:
             and (self.spia is None or self.spia.kind(self.accounts) is not None)
             and (self.allocation is None or self.allocation.valid_for(names))
             and all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people)
+            and all(p.qcd_offset >= 0 for p in self.people)
             and (self.withdrawal_order is None or (
                 set(self.withdrawal_order) <= set(names)
                 and len(set(self.withdrawal_order)) == len(self.withdrawal_order)))
@@ -201,6 +203,7 @@ class YearRow:
     spia: SpiaYear | None = None
     tax_exempt: Decimal = D(0)  # taxable account's tax-exempt earnings (4.4)
     undistributed: Decimal = D(0)  # taxable earnings never taxed (4.4)
+    qcd_taxable: Decimal = D(0)  # QCD not excluded because of contributions after 70 1/2 (7.5)
 
 
 @dataclass
@@ -250,6 +253,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     med = Medicare(s.medicare, s.inflation, s.federal_index, s.round_to, s.start_year, s.parity) if s.medicare else None
     spia = SpiaState(s.spia, s.spia.kind(s.accounts), r) if s.spia else None
     rows, warns = [], []
+    qcd_offset = [p.qcd_offset for p in s.people]
     state_years = state_schedule(s.states, s.state_move_year, s.start_year, s.years, s.round_to)
 
     for n in range(h.n):
@@ -273,7 +277,9 @@ def project(s: Scenario, data_for=None) -> Projection:
 
         # 3.1 step 3: RMD on the start balance, then scheduled withdrawals, each capped at what is left.
         rmd, sched, avail, contrib, taxed_rmd, conv_in = {}, {}, {}, {}, {}, {}
-        qcd = qcd_amounts(s.qcds, accts, ages, d, year, s.federal_index, bal, r, warns)
+        # an IRA taken over at a death is the survivor's for QCDs; an inherited IRA stays its beneficiary's (7.5)
+        qown = {n: a.owner if a.inherited else h.rmd_person(a.owner, year) for n, a in accts.items()}
+        qcd = qcd_amounts(s.qcds, qown, ages, d, year, s.federal_index, bal, r, warns)
         conv_total = D(0)
         # Inherited IRAs arriving this year join at year end: no RMD or earnings (rate 0), but withdrawable (7.4).
         arrive = {n: r(a.balance) if inh.arrives(a, s.start_year, s.parity) and a.inherited.year == year else D(0)
@@ -282,7 +288,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         for name, a in sorted(accts.items(), key=lambda kv: kv[1].kind == "roth"):  # IRAs first: they feed the conversion account
             owner, age = s.people[a.owner], ages[a.owner]
             rmd[name] = D(0)
-            contrib[name] = contribution(a, age, last_amount, r)
+            contrib[name] = contribution(a, age, last_amount, r) if h.alive(a.owner, year) else D(0)  # none after death
             if a.inherited:  # the beneficiary's own timeline, also after their death (not SPEC 3's survivor rule)
                 rmd[name] = inh.rmd(a, year, owner.birth_year, bal[name], d, r, s.parity)
             elif a.kind == "ira":
@@ -320,6 +326,8 @@ def project(s: Scenario, data_for=None) -> Projection:
             take = entered_withdrawal(s.conversions, name, year, left, r, warns)  # conversion account, entered by year
             left, paid = left - take, paid + take
             sched[name], avail[name] = paid, left  # avail: before automatic withdrawals and earnings
+
+        qcd_tax = qcd_taxable(qcd, qown, qcd_offset, contrib, accts, ages, d)
 
         # Step 5: IRMAA from two years earlier (6.1), added to living expenses unless reported only.
         iy = med.begin(year, ages, h.death, hy.mfj) if med else None
@@ -372,7 +380,7 @@ def project(s: Scenario, data_for=None) -> Projection:
             if al:
                 te, undist, qd, interest = al.split(income, te, s.qualified_share, r)
             dist = sum((taxed_rmd[nm] + sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
-            dist += conv_total  # IRA distributions and conversions, net of QCDs (state "ira" stream, 8.2)
+            dist += conv_total + sum(qcd_tax.values())  # IRA distributions and conversions, net of excluded QCDs (8.2)
             ira = dist - sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))  # IRA contributions deducted
             ordinary = ira + interest + hy.ordinary + sp.taxable
             ltcg = qd + ev.ltcg
@@ -420,7 +428,7 @@ def project(s: Scenario, data_for=None) -> Projection:
             sum(rmd.values(), D(0)), sum(sched.values(), D(0)), paid_auto, interest, qd,
             living + irmaa, temp, tax, iters, hy, conv_total, sum(contrib.values(), D(0)), sum(qcd.values(), D(0)),
             sum((v for k, v in rmd.items() if accts[k].inherited), D(0)), my, ev if s.events else None, sp if spia else None,
-            te, undist,
+            te, undist, sum(qcd_tax.values(), D(0)),
         ))
         taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
 

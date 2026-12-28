@@ -1,4 +1,5 @@
-"""docs/examples/golden-conversions.md: contributions, QCD, Joint Life RMD, calculated conversions."""
+"""docs/examples/golden-conversions.md: contributions, QCD (with the post-70 1/2 contribution offset), Joint Life
+RMD, calculated conversions."""
 from decimal import Decimal as D
 
 from engine import Account, Person, Scenario, Withdrawal, project
@@ -21,12 +22,12 @@ S = Scenario(
 # year: (rmd, qcd, conversion, contributions, ordinary income (agi), deduction, taxable income, tax,
 #        end ira, end roth, end conv, end taxable)
 EXPECTED = {
-    2026: ("10489.51", 10000, 30000, 7000, "24489.51", 24150, "339.51", "33.95",
-           "279648.25", "53020.00", "52100.00", "63455.56"),
-    2027: ("10095.60", 10000, 33000, 7600, "26495.60", 24700, "1795.60", "179.56",
-           "256222.67", "56160.80", "89216.00", "25771.60"),
+    2026: ("10489.51", 10000, 30000, 7000, "30489.51", 24150, "6339.51", "633.95",
+           "279648.25", "53020.00", "52100.00", "62855.56"),
+    2027: ("10095.60", 10000, 33000, 7600, "33095.60", 24700, "8395.60", "839.56",
+           "256222.67", "56160.80", "89216.00", "24511.60"),
     2028: ("9560.55", 0, 36300, 1000, "45860.55", 24700, "21160.55", "2283.27",
-           "222026.74", "59427.23", "126807.96", "7048.88"),
+           "222026.74", "59427.23", "126807.96", "5788.88"),
 }
 
 
@@ -39,4 +40,6 @@ def test_golden_conversions():
                r.tax.total, r.end["ira"], r.end["roth"], r.end["conv"], r.end["taxable"])
         assert got == want, r.year
     assert [r.scheduled for r in p.rows] == [0, 0, 5000]
+    # IRC 408(d)(8)(A): the contributions at 73 and 74 (6,000; 6,600) reduce the excluded QCD
+    assert [r.qcd_taxable for r in p.rows] == [6000, 6600, 0]
     assert [r.earnings["ira"] for r in p.rows] == [D("14137.76"), D("13070.02"), D("11664.62")]

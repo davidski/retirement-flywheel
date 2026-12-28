@@ -133,13 +133,14 @@ def qcd_limit(d: dict, year: int, index_rate: Decimal) -> Decimal:
     return lim if year <= last else rnd(lim * (1 + index_rate) ** (year - last), D(1000))
 
 
-def qcd_amounts(qcds, accts: dict, ages: list, d: dict, year: int, index_rate: Decimal, bal: dict, r, warns) -> dict:
-    """SPEC 7.5: QCD paid this year per source IRA. Streams apply in order; an amount that is before the
-    eligible age, over the owner's annual limit or over the IRA's start balance is cut and warned."""
+def qcd_amounts(qcds, owner: dict, ages: list, d: dict, year: int, index_rate: Decimal, bal: dict, r, warns) -> dict:
+    """SPEC 7.5: QCD paid this year per source IRA. `owner` maps an IRA to the person whose age and limit
+    apply (the survivor for an IRA taken over at a death). Streams apply in order; an amount that is
+    before the eligible age, over the owner's annual limit or over the IRA's start balance is cut and warned."""
     out, used = {}, {}
     for q in qcds:
-        a = accts[q.source]
-        age = ages[a.owner]
+        own = owner[q.source]
+        age = ages[own]
         if not q.start_age <= age < q.start_age + q.years:
             continue
         want = r(q.amount)
@@ -147,11 +148,25 @@ def qcd_amounts(qcds, accts: dict, ages: list, d: dict, year: int, index_rate: D
             warns.append(f"{year}: QCD from {q.source} before the eligible age (owner is {age})")
             continue
         limit = qcd_limit(d, year, index_rate)
-        got = max(D(0), min(want, limit - used.get(a.owner, D(0)), bal[q.source] - out.get(q.source, D(0))))
+        got = max(D(0), min(want, limit - used.get(own, D(0)), bal[q.source] - out.get(q.source, D(0))))
         if got < want:
             warns.append(f"{year}: QCD from {q.source} capped at {got} (wanted {want}; annual limit {limit})")
         out[q.source] = out.get(q.source, D(0)) + got
-        used[a.owner] = used.get(a.owner, D(0)) + got
+        used[own] = used.get(own, D(0)) + got
+    return out
+
+
+def qcd_taxable(qcd: dict, owner: dict, offset: list, contrib: dict, accts: dict, ages: list, d: dict) -> dict:
+    """IRC 408(d)(8)(A), last sentence: the excluded QCD is reduced by deductible IRA contributions for
+    years the owner is 70 1/2 or older (this year's included), less reductions already made. `offset`
+    holds each person's remaining amount and is updated. Returns the non-excluded part per source IRA."""
+    for n, c in contrib.items():
+        if accts[n].kind == "ira" and ages[accts[n].owner] >= d["conversions"]["qcd"]["eligible_age"]:
+            offset[accts[n].owner] += c
+    out = {}
+    for n, q in qcd.items():
+        out[n] = min(q, offset[owner[n]])
+        offset[owner[n]] -= out[n]
     return out
 
 
