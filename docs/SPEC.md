@@ -182,7 +182,8 @@ code change.
 ## 11. Architecture
 
 - `engine/`: pure Python library. Input: a scenario (validated with dataclasses
-  or Pydantic). Output: a per-year table. No I/O, no web code.
+  or Pydantic). Output: a per-year table. No I/O except reading the reference
+  data in `data/<year>.toml`; no web code.
 - `app/`: local web UI (FastAPI or similar plus a small front end): forms for
   scenario inputs, results tables, charts, scenario compare. Runs on localhost.
 - Scenarios are stored as JSON files in a user folder.
