@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
+from .allocation import Allocation
 from .tax import Tax, federal_tax, rnd, year_data
 
 D = Decimal
@@ -70,6 +71,7 @@ class Scenario:
     round_to: Decimal = D(100)  # SPEC 3.2; 0.01 = exact cents
     federal_index: Decimal = D(0)  # indexing rate after the last data year (SPEC 8.1)
     parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P11
+    allocation: Allocation | None = None  # SPEC 4.2-4.4; None = account rates, no 4.4 split beyond qualified_share
 
     def __post_init__(self):
         names = [a.name for a in self.accounts]
@@ -93,6 +95,7 @@ class Scenario:
             and all(a.kind in ("ira", "roth") and a.balance >= 0 and a.rate > -1
                     and 0 <= a.owner < len(self.people) for a in self.accounts)
             and all(p.birth_year <= self.start_year for p in self.people)
+            and (self.allocation is None or self.allocation.valid_for(names))
             and all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people)
             and (self.withdrawal_order is None or (
                 set(self.withdrawal_order) <= set(names)
@@ -118,6 +121,8 @@ class YearRow:
     temporary_expenses: Decimal
     tax: Tax
     iterations: int  # automatic-withdrawal solver passes (0 = not run)
+    tax_exempt: Decimal = D(0)  # taxable account's tax-exempt earnings (4.4)
+    undistributed: Decimal = D(0)  # taxable earnings never taxed (4.4)
 
 
 @dataclass
@@ -157,6 +162,8 @@ def project(s: Scenario, data_for=None) -> Projection:
     bal = {n: r(a.balance) for n, a in accts.items()}
     taxable = r(s.taxable_balance)
     unlisted_warned = False
+    al = s.allocation
+    kinds = {"taxable": "taxable", **{n: a.kind for n, a in accts.items()}}
     last_amount: dict[tuple[str, int], Decimal] = {}  # uncapped scheduled amount, by (account, index)
     living, prior_tax = None, D(0)
     rows, warns = [], []
@@ -165,6 +172,9 @@ def project(s: Scenario, data_for=None) -> Projection:
         year = s.start_year + n
         ages = [year - p.birth_year for p in s.people]
         d = data_for(year)
+        rate = {"taxable": s.taxable_return, **{n: a.rate for n, a in accts.items()}}
+        if al:
+            rate = al.rates(ages[0], rate)  # SPEC 4.2: class-mix rates, glide path
 
         # 3.1 step 3: RMD on the start balance, then scheduled withdrawals, each capped at what is left.
         rmd, sched, avail = {}, {}, {}
@@ -203,7 +213,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         # Steps 6-8: earnings, automatic withdrawals and tax. Automatic withdrawals W are flows in the
         # earnings average (4.1) and add taxable income, so everything is evaluated for a given W.
         cash = taxable + sum(rmd.values()) + sum(sched.values()) - living - temp  # taxable, before W/earnings/tax
-        caps = {nm: _drain_cap(accts[nm].rate, bal[nm], avail[nm], r) for nm in order}
+        caps = {nm: _drain_cap(rate[nm], bal[nm], avail[nm], r) for nm in order}
         capacity = sum(caps.values())
 
         def settle(W):
@@ -211,15 +221,24 @@ def project(s: Scenario, data_for=None) -> Projection:
             for name in order:
                 take[name] = min(left, caps[name])
                 left -= take[name]
-            earn_t = _earnings(s.taxable_return, taxable, cash + W - left, r)
-            earn = {name: _account_earnings(a.rate, bal[name], avail[name], take.get(name, D(0)),
+            earn_t = _earnings(rate["taxable"], taxable, cash + W - left, r)
+            earn = {name: _account_earnings(rate[name], bal[name], avail[name], take.get(name, D(0)),
                                             caps.get(name, D(0)), r) for name, a in accts.items()}
+            te, undist = D(0), D(0)
+            if al:  # SPEC 4.3 rebalancing replaces the rate-based earnings; 4.4 split
+                end_b = {"taxable": cash + W - left, **{nm: avail[nm] - take.get(nm, D(0)) for nm in accts}}
+                keep = {nm for nm in accts if take.get(nm, D(0)) > 0 and take[nm] >= caps[nm]}  # drained: 7.7
+                e, te = al.earnings(ages[0], {"taxable": taxable, **bal}, end_b, kinds, s.parity, r,
+                                    {"taxable": earn_t, **earn}, keep)
+                earn_t, earn = e["taxable"], {nm: e[nm] for nm in accts}
             income = max(D(0), earn_t)  # a loss lowers the balance but is not income
             qd = r(s.qualified_share * income)
             interest = income - qd
+            if al:
+                te, undist, qd, interest = al.split(income, te, s.qualified_share, r)
             ira = sum((rmd[nm] + sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
             tax = federal_tax(d, ages[0], ira + interest, qd, interest + qd, s.round_to, s.parity)
-            return W - left, take, earn_t, earn, interest, qd, tax
+            return W - left, take, earn_t, earn, interest, qd, tax, te, undist
 
         W, iters, out = D(0), 0, None
         out = settle(W)
@@ -235,7 +254,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                     break
             else:
                 warns.append(f"{year}: automatic withdrawal did not converge in {MAX_ITER} iterations")
-        paid_auto, take, earn_t, earn, interest, qd, tax = out
+        paid_auto, take, earn_t, earn, interest, qd, tax, te, undist = out
 
         # Step 9: tax is paid from the taxable account; end balances.
         end = {"taxable": r(cash + paid_auto + earn_t - tax.total)}
@@ -251,7 +270,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         rows.append(YearRow(
             year, ages[0], {"taxable": taxable, **bal}, {"taxable": earn_t, **earn}, end,
             sum(rmd.values(), D(0)), sum(sched.values(), D(0)), paid_auto, interest, qd,
-            living, temp, tax, iters,
+            living, temp, tax, iters, te, undist,
         ))
         taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
 
