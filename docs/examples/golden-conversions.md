@@ -53,7 +53,7 @@ AGI is far below $75,000, so the senior deduction is not phased out. The spouse 
 | IRA before earnings | 295,510.49 − 30,000 | 265,510.49 |
 | IRA earnings | 5% × (300,000 + 265,510.49) / 2 = 5% × 282,755.245 = 14,137.76225 | 14,137.76 |
 | IRA end | 265,510.49 + 14,137.76 | 279,648.25 |
-| Roth before earnings, earnings, end | 50,000 + 1,000; 4% × (50,000 + 51,000) / 2 = 2,020; | 53,020.00 |
+| Roth before earnings; earnings, end | 50,000 + 1,000 = 51,000; 4% × (50,000 + 51,000) / 2 = 2,020; 51,000 + 2,020 | 53,020.00 |
 | Conversion account before earnings | 20,000 + 30,000 | 50,000 |
 | Conversion account earnings, end | 6% × (20,000 + 50,000) / 2 = 2,100; 50,000 + 2,100 | 52,100.00 |
 | Ordinary income | 489.51 + 30,000 − 6,000 (deducted IRA contribution) | 24,489.51 |
