@@ -135,7 +135,7 @@ def doc(**over):
     (doc(taxable_balance=250000), "taxable_balance: expected a decimal string"),  # a JSON number is never exact
     (doc(taxable_balance="1e999"), "out of range"),
     (doc(taxable_balance="NaN"), "out of range"),
-    (doc(taxable_balance="x" * 70), "decimal string"),
+    (doc(taxable_balance="1" * 70), "decimal longer than 64 characters"),
     (doc(start_year=True), "start_year: expected an integer"),
     (doc(start_year="2026"), "start_year: expected an integer"),
     (doc(parity=1), "parity: expected bool"),
@@ -208,3 +208,54 @@ def test_store_default_dir_from_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("RPMNG_SCENARIOS", str(tmp_path / "mine"))
     store.save("s", SINK)
     assert (tmp_path / "mine" / "s.json").exists() and store.names() == ["s"]
+
+
+UNSAVABLE = [  # Decimals that `loads` refuses: a float's 68 digits, an exponent past 15
+    dataclasses.replace(SINK, inflation=D(0.0001)), dataclasses.replace(SINK, living_expenses=D("1E16")),
+]
+
+
+@pytest.mark.parametrize("bad", UNSAVABLE)
+def test_dumps_refuses_what_loads_refuses(bad):
+    with pytest.raises(ValueError, match="cannot save"):
+        dumps(bad)
+    with pytest.raises(ValueError, match="cannot save"):
+        dumps(SINK, Settings(heirs_returns=(("taxable", D(0.0001)),)))
+
+
+@pytest.mark.parametrize("bad", UNSAVABLE)
+def test_store_keeps_the_good_file_when_save_is_refused(tmp_path, bad):
+    path = store.save("keep", SINK, folder=tmp_path)
+    before = path.read_text()
+    with pytest.raises(ValueError, match="cannot save"):
+        store.save("keep", bad, folder=tmp_path)
+    assert path.read_text() == before and store.load("keep", tmp_path)[0] == SINK
+    assert [p.name for p in tmp_path.iterdir()] == ["keep.json"]  # no temp file left
+
+
+def test_store_refuses_symlinks(tmp_path):
+    out, folder = tmp_path / "outside", tmp_path / "scenarios"
+    out.mkdir()
+    folder.mkdir()
+    secret = store.save("secret", SINK, folder=out)
+    (folder / "link.json").symlink_to(secret)
+    (folder / "dangling.json.tmp").symlink_to(out / "nowhere")
+    with pytest.raises(ValueError, match="not a plain file"):
+        store.load("link", folder)
+    before = secret.read_text()
+    with pytest.raises(ValueError, match="not a plain file"):
+        store.save("link", SINK2, folder=folder)  # would otherwise be replaced or written through
+    with pytest.raises(ValueError, match="not a plain file"):
+        store.save("dangling", SINK, folder=folder)  # its temp file is a symlink
+    assert secret.read_text() == before and not (out / "nowhere").exists()
+    assert store.names(folder) == []  # a symlink is not a scenario
+    store.save("plain", SINK, folder=folder)  # the folder still works
+    assert store.names(folder) == ["plain"]
+
+
+def test_store_folder_may_itself_be_a_symlink(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "alias").symlink_to(real)
+    store.save("s", SINK, folder=tmp_path / "alias")
+    assert store.load("s", tmp_path / "alias")[0] == SINK and (real / "s.json").exists()

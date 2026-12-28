@@ -16,17 +16,25 @@ def default_dir() -> Path:
 
 
 def _path(name: str, folder) -> Path:
+    """The scenario's file inside `folder`. A symlink, or anything resolving outside the folder, is refused."""
     if not NAME.fullmatch(name):
         raise ValueError(f"invalid scenario name: {name!r} (1-64 letters, digits, space, . _ -)")
-    return Path(folder or default_dir()) / f"{name}.json"
+    base = Path(folder or default_dir()).resolve()
+    path = base / f"{name}.json"
+    if path.is_symlink() or path.resolve().parent != base:
+        raise ValueError(f"{path.name} is not a plain file in the scenario folder")
+    return path
 
 
 def save(name: str, scenario: Scenario, settings: Settings | None = None, folder=None) -> Path:
     """Write (or replace) the named scenario; the file is never left half-written."""
+    text = dumps(scenario, settings)  # refuses what loads would refuse, before the file is touched
     path = _path(name, folder)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(dumps(scenario, settings), encoding="utf-8")
+    if tmp.is_symlink():
+        raise ValueError(f"{tmp.name} is not a plain file in the scenario folder")
+    tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, path)
     return path
 
@@ -40,4 +48,4 @@ def load(name: str, folder=None) -> tuple[Scenario, Settings]:
 
 def names(folder=None) -> list[str]:
     d = Path(folder or default_dir())
-    return sorted(p.stem for p in d.glob("*.json") if NAME.fullmatch(p.stem)) if d.is_dir() else []
+    return sorted(p.stem for p in d.glob("*.json") if NAME.fullmatch(p.stem) and not p.is_symlink()) if d.is_dir() else []
