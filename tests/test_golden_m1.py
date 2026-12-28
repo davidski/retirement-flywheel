@@ -79,6 +79,8 @@ def test_defaults_round_to_100():
     {"people": (Person(1952), Person(1950))},  # one person only in this slice
     {"round_to": D(0)},
     {"withdrawal_order": ("nope",)},
+    {"start_year": 2025},
+    {"start_year": 2026.5},
 ])
 def test_invalid_scenario_rejected(bad):
     with pytest.raises(ValueError):

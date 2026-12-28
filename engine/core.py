@@ -75,6 +75,10 @@ class Scenario:
         names = [a.name for a in self.accounts]
         ok = (
             len(self.people) == 1  # ponytail: couples arrive with the next slice
+            and isinstance(self.start_year, int)
+            and self.start_year >= 2026  # first data/<year>.toml
+            and "taxable" not in names  # reserved for the taxable account
+            and all(len(a.withdrawals) <= 2 for a in self.accounts)  # SPEC 7.2
             and 1 <= self.years <= 40  # SPEC 1
             and self.round_to > 0
             and self.living_expenses >= 0
@@ -90,8 +94,9 @@ class Scenario:
                     and 0 <= a.owner < len(self.people) for a in self.accounts)
             and all(p.birth_year <= self.start_year for p in self.people)
             and all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people)
-            and set(self.withdrawal_order or names) <= set(names)
-            and len(set(self.withdrawal_order or ())) == len(self.withdrawal_order or ())
+            and (self.withdrawal_order is None or (
+                set(self.withdrawal_order) <= set(names)
+                and len(set(self.withdrawal_order)) == len(self.withdrawal_order)))
         )
         if not ok:
             raise ValueError(f"invalid scenario: {self}")
@@ -148,7 +153,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     r = lambda x: rnd(x, s.round_to)
     data_for = data_for or (lambda y: year_data(y, s.federal_index, s.round_to))
     accts = {a.name: a for a in s.accounts}
-    order = s.withdrawal_order or tuple(sorted(accts, key=lambda n: accts[n].kind == "roth"))
+    order = s.withdrawal_order if s.withdrawal_order is not None else tuple(sorted(accts, key=lambda n: accts[n].kind == "roth"))
     bal = {n: r(a.balance) for n, a in accts.items()}
     taxable = r(s.taxable_balance)
     unlisted_warned = False

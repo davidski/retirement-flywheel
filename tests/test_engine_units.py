@@ -184,3 +184,15 @@ def test_withdrawal_order_duplicates_rejected_subsets_warn_once():
 def test_invalid_inputs_rejected(make):
     with pytest.raises(ValueError):
         make()
+
+
+def test_review_round2_boundaries():
+    ira = Account("ira", "ira", D(10000), D(0))
+    with pytest.raises(ValueError):
+        dataclasses.replace(BASE, accounts=(Account("taxable", "ira", D(1), D(0)),))
+    w = Withdrawal(D(1000), D(0), 0, 120)
+    with pytest.raises(ValueError):
+        dataclasses.replace(BASE, accounts=(Account("ira", "ira", D(1), D(0), withdrawals=(w, w, w)),))
+    s = dataclasses.replace(BASE, accounts=(ira,), withdrawal_order=(), auto_withdrawals=True,
+                            living_expenses=D(5000))
+    assert all(row.automatic == 0 for row in project(s).rows)  # empty order draws nothing
