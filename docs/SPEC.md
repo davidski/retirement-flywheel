@@ -308,9 +308,13 @@ Per person:
 
 ### 5.3 Single-premium immediate annuity (SPIA)
 
-- Inputs: price, funding account (taxable, person 1's IRA or Roth), purchase
+- Inputs: annuitant (person 1 or 2; the ages below are the annuitant's),
+  price, funding account (taxable, or the annuitant's IRA or Roth), purchase
   age, start age, end age (blank = horizon), annual income, COLA, exclusion
-  ratio (taxable-funded only).
+  ratio (taxable-funded only), survivor percentage (default 0).
+- Single life on the annuitant: payments stop after the annuitant's death
+  year, unless a survivor percentage is entered (a joint annuity): the
+  household then gets that share of each payment as it would have run.
 - Purchase in the year of the purchase age, if the price is no more than the
   funding account's start-of-year balance; otherwise no purchase, no income,
   and a warning. A purchase age before the plan means the SPIA is already
@@ -330,7 +334,8 @@ Per person:
 
 - Any number of events. Each has a person, an age, and one or more of: cash in
   (inheritance, sale proceeds), cash out (large purchase), an LTCG amount
-  (taxed, not cash), an inherited IRA (7.4).
+  (taxed, not cash). An inheritance of an IRA is not an event: it is an
+  inherited IRA (7.4) whose year inherited sets when it arrives.
 - An event fires in the year the person reaches its age, while they are alive;
   its amounts are rounded to `Round_To`.
 - Cash is nominal: no inflation, no tax, no basis. It enters the taxable
@@ -373,7 +378,10 @@ Per person:
   were joint), then follows their own lookback MAGI and single thresholds.
 - Tiers come from reference data as CMS prints them (each tier's total monthly
   surcharge); the code takes the increments. After the last data year
-  thresholds and increments grow at the living-expense inflation rate.
+  thresholds and increments grow at the living-expense inflation rate. The
+  top tier's $500,000 / $750,000 is fixed through 2027 and indexed from 2028
+  (42 U.S.C. 1395r(i)(5)(C)); the data years cover the fixed years, so it is
+  indexed with the others.
 - Option (default on): add the surcharge to living expenses. Off, it is
   reported only.
 
@@ -398,7 +406,8 @@ Per person:
   (a start age already passed starts in year 1), with the entered amount; then
   grows from last year's rounded amount. Not allowed into the conversion account.
 - Paid from the taxable account. Traditional contributions are deducted from
-  AGI. No IRS limits or eligibility tests.
+  AGI. No IRS limits or eligibility tests. A person's contributions stop after
+  their death year.
 
 ### 7.2 Scheduled withdrawals
 
@@ -475,6 +484,15 @@ Per person:
   over the owner's annual limit, or over the IRA's start balance is cut: the
   cut part is not paid, with a warning (9.4). The limit applies to each owner's
   streams together.
+- Owner: a QCD from an IRA the survivor took over (section 3) uses the
+  survivor's age, limit and offset; an inherited IRA's QCD stays its
+  beneficiary's.
+- Offset (IRC 408(d)(8)(A), last sentence): the excluded amount is reduced by
+  the owner's deductible traditional IRA contributions for years in which the
+  owner is 70½ or older (the year's own included), less the reductions already
+  made in earlier years. The reduced part is taxable like an IRA distribution
+  (federal and state) and still goes to charity. Input: each person's offset
+  carried in from before the plan (default 0).
 - Same in both scenarios.
 
 ### 7.6 Roth conversions
@@ -501,7 +519,8 @@ Per person:
 - Off by default. When on, if the taxable account would end the year below a
   minimum (input; blank = 0), withdraw the shortfall.
 - Default order: person 1 IRA, person 2 IRA, inherited IRA 1, inherited IRA 2,
-  person 1 Roth, person 2 Roth, conversion account (configurable). Each account
+  person 1 Roth, person 2 Roth, conversion account (configurable), whatever
+  the order the accounts are entered in. Each account
   is drawn to zero, including that year's earnings, before the next: the most
   an account gives up is T with `avail - T + earnings(T) = 0`, where `avail` is
   its balance after other flows and earnings use the 4.1 average with T as a
@@ -538,7 +557,11 @@ Federal, per year:
    aged 65+ for 2025-2028, then $0. Each person's amount is reduced, not below
    0, by 6% of MAGI (AGI plus excluded foreign income) over $75,000 single /
    $150,000 joint (IRC sec. 151(d)(5)(C)(iii); parity: P11). It applies with either deduction. Itemized:
-   first-year amount, own growth rate, end age.
+   first-year amount (used as entered), yearly change (later years from the
+   prior year's figure, to $50), end year (the last year it applies; blank =
+   horizon). The larger of itemized and standard (with its 65+ additions)
+   applies; the senior deduction is added to either. MAGI's excluded foreign
+   income is the Medicare input of that name (6.1); without it, MAGI = AGI.
 4. Ordinary taxable income = taxable income − qualified dividends/LTCG, floored
    at 0. Ordinary brackets on that; qualified dividends and LTCG stacked on top
    at 0/15/20%, using total taxable income (so unused deductions shelter
@@ -578,7 +601,8 @@ Federal, per year:
   tax-exempt interest fraction adds that interest, which is outside federal
   AGI (default 0). The adjustment is entered per year.
 - Deduction: state standard deduction per person, or the federal itemized
-  amount. Exemption per person. Count: 2 while married, 1 after. State
+  amount (the year's entered itemized figure, 0 after its end year, even when
+  the federal return takes the standard deduction). Exemption per person. Count: 2 while married, 1 after. State
   taxable income = state AGI − deduction − exemptions, floored at 0.
 - A state escalation rate indexes deduction, exemption and bracket tops from
   plan year 2. Each state escalates from plan year 1 whether or not it is the
