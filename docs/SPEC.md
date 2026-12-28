@@ -85,7 +85,9 @@ Each year, for each scenario, in this order:
 5. Expenses: living expenses (with IRMAA from two years earlier), temporary
    expenses, one-off adjustments.
 6. Earnings on every account (4.1).
-7. Automatic withdrawals, if on (7.7), sized as in 8.3.
+7. Automatic withdrawals, if on (7.7), sized as in 8.3. They are flows in the
+   step 6 earnings average (4.1), so steps 6 to 8 are solved together; the
+   listed order is only the order of presentation.
 8. Federal and state tax on the year's income.
 9. Tax is paid from the taxable account in the same year. End balances.
 10. The year's Medicare MAGI is stored for the IRMAA test two years later.
@@ -164,7 +166,9 @@ Flows in the average, per account:
 - Roth: contributions, scheduled and automatic withdrawals, SPIA purchase.
 - Conversion account: conversions in, scheduled and automatic withdrawals out.
 
-An account whose end balance before earnings is zero or less earns nothing.
+An account whose end balance before earnings is zero or less earns nothing,
+except one that automatic withdrawals draw past its balance before earnings
+(7.7): it keeps earning on the average above.
 In the rebalancing modes (4.3) earnings come from the rebalancing calculation.
 
 ### 4.2 Returns and allocation
@@ -368,6 +372,9 @@ Per person:
 
 - Up to two schedules per traditional IRA and per Roth, one per inherited IRA.
   Each: amount, yearly change, start and end age (blank = horizon).
+- A schedule starts in the first plan year in which its owner's age is at or
+  after the start age, paying the entered amount (also when that age is before
+  the plan starts).
 - The amount grows each year from the prior scheduled amount, whether or not a
   cap applied.
 - They are in addition to RMDs and capped at what is available (3.1 order):
@@ -434,7 +441,15 @@ Per person:
   minimum (input; blank = 0), withdraw the shortfall.
 - Default order: person 1 IRA, person 2 IRA, inherited IRA 1, inherited IRA 2,
   person 1 Roth, person 2 Roth, conversion account (configurable). Each account
-  is drawn to zero, including that year's earnings, before the next.
+  is drawn to zero, including that year's earnings, before the next: the most
+  an account gives up is T with `avail - T + earnings(T) = 0`, where `avail` is
+  its balance after other flows and earnings use the 4.1 average with T as a
+  flow (`T = (avail + rate × (start + avail) / 2) / (1 + rate / 2)`), rounded
+  (3.2). A drained account ends at 0.
+- The order may list only some accounts; an unlisted account is never drawn
+  automatically (RPM never draws Roth 2). No account may be listed twice. The
+  model warns once if an unlisted account has a balance while taxable ends
+  below its minimum.
 - The shortfall counts every taxable-account flow of the year. Sizing: 8.3.
 - Taxed like scheduled withdrawals.
 
@@ -507,12 +522,17 @@ Federal, per year:
 
 Earnings exclude same-year taxes (4.1), so tax never feeds back into earnings.
 The only loop is automatic withdrawals (7.7): they are sized to cover the
-year's shortfall, which includes the year's tax, which depends on the
-withdrawals.
+year's shortfall, which includes the year's tax and the taxable account's
+earnings, both of which depend on the withdrawals. The solve covers earnings
+as well as tax: each trial withdrawal is evaluated for earnings, tax and
+shortfall together.
 
 - Default: solve each year exactly by fixed-point iteration on the withdrawal
   amount (tolerance $1, max 50 iterations). With `Round_To` above $1, stop when
-  two successive withdrawals round to the same amount. Report non-convergence.
+  two successive withdrawals round to the same amount (with rounded trial
+  amounts, that is the same test as the tolerance). Report non-convergence;
+  rounding can make the trial amounts alternate between two values, which also
+  ends as a non-convergence warning after 50 iterations.
   Never depend on spreadsheet-style iterative calculation.
 - `parity`: size the shortfall with the prior year's total tax, 0 in year 1
   (P1). The taxable account may then end below its minimum.
@@ -595,7 +615,9 @@ to each account's rate in the final plan year. Each step is rounded (3.2).
 
 - Negative end balance in any account, any year (count of years per case).
 - Non-convergence of the automatic-withdrawal solve.
-- Taxable account below its minimum after automatic withdrawals.
+- Taxable account below its minimum after automatic withdrawals (by more than
+  the larger of $1 and `Round_To`), and an unlisted account holding a balance
+  then (7.7).
 - An entered conversion or scheduled withdrawal capped by the available balance.
 - SPIA purchase skipped (price above the funding account's start balance).
 - QCD before the eligible age or above the annual limit.
