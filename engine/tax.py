@@ -1,0 +1,103 @@
+"""Reference data, rounding (SPEC 3.2), indexing (8.1) and federal tax (8) for a single filer."""
+import tomllib
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+
+D = Decimal
+HUNDRED, FIFTY = D(100), D(50)
+DATA_DIR = Path(__file__).parent.parent / "data"
+
+
+def rnd(x: Decimal, unit: Decimal) -> Decimal:
+    """Nearest multiple of `unit`, halves away from zero (SPEC 3.2)."""
+    return (x / unit).quantize(D(1), ROUND_HALF_UP) * unit
+
+
+def load_year(year: int) -> dict:
+    path = DATA_DIR / f"{year}.toml"
+    return tomllib.loads(path.read_text(), parse_float=D)
+
+
+def year_data(year: int, index_rate: Decimal = D(0), round_to: Decimal = HUNDRED) -> dict:
+    """Reference data for `year`: its file if one exists, else the last file indexed (SPEC 8.1).
+
+    Indexed: standard deduction, 65+ additions, ordinary bracket tops, LTCG thresholds.
+    Not indexed: Social Security and NIIT thresholds, the OBBBA amount, RMD tables.
+    Each year builds on the prior year's rounded figures, except the 65+ addition,
+    which compounds the last data year's amount (SPEC 3.2).
+    """
+    last = max(int(p.stem) for p in DATA_DIR.glob("*.toml"))
+    d = load_year(min(year, last))
+    if year <= last:
+        return d
+    f, unit, up = d["federal"], min(round_to, HUNDRED), 1 + index_rate
+    add65 = dict(f["additional_65"])
+    for n in range(1, year - last + 1):
+        for k, v in f["standard_deduction"].items():
+            f["standard_deduction"][k] = rnd(v * up, FIFTY)
+        for k, v in add65.items():
+            f["additional_65"][k] = rnd(v * up**n, FIFTY)
+        for status in ("single", "mfj"):
+            f["brackets"][status] = [[rnd(lo * up, unit), rate] for lo, rate in f["brackets"][status]]
+            f["qdcg"][status] = {k: rnd(v * up, unit) for k, v in f["qdcg"][status].items()}
+    d["year"] = year
+    return d
+
+
+@dataclass(frozen=True)
+class Tax:
+    agi: Decimal
+    deduction: Decimal
+    taxable_income: Decimal
+    ordinary_taxable: Decimal
+    ordinary_tax: Decimal
+    qd_taxed_0: Decimal  # qualified dividends/LTCG in the 0% band
+    qd_tax: Decimal
+    niit: Decimal
+    total: Decimal
+
+
+def federal_tax(
+    d: dict, age: int, ordinary: Decimal, qd: Decimal, nii: Decimal, round_to: Decimal, parity: bool = False
+) -> Tax:
+    """Single filer. `ordinary` is ordinary income before the deduction (interest, IRA
+    distributions, ...); `qd` is qualified dividends/LTCG; `nii` is net investment income
+    for NIIT (interest + qd). Parity = quirk P11 (no senior phase-out)."""
+    r = lambda x: rnd(x, round_to)
+    fed = d["federal"]
+    agi = ordinary + qd
+
+    deduction = fed["standard_deduction"]["single"]
+    if age >= 65:
+        deduction += fed["additional_65"]["unmarried"]
+        sd = fed["senior_deduction"]
+        if sd["first_year"] <= d["year"] <= sd["last_year"]:
+            senior = sd["per_person"]
+            if not parity:  # MAGI = AGI (no excluded foreign income modeled)
+                over = max(D(0), agi - sd["phase_out_threshold"]["single"])
+                senior = max(D(0), senior - sd["phase_out_rate"] * over)
+            deduction += senior
+    deduction = r(deduction)
+    taxable_income = max(D(0), agi - deduction)
+
+    qd_split = max(D(0), min(qd, taxable_income))
+    ordinary_taxable = taxable_income - qd_split
+
+    brackets = fed["brackets"]["single"]
+    ordinary_tax = D(0)
+    for i, (lo, rate) in enumerate(brackets):
+        hi = brackets[i + 1][0] if i + 1 < len(brackets) else None
+        top = ordinary_taxable if hi is None else min(ordinary_taxable, hi)
+        ordinary_tax += r(max(D(0), top - lo) * rate)
+
+    zero_top, fifteen_top = fed["qdcg"]["single"]["zero_top"], fed["qdcg"]["single"]["fifteen_top"]
+    base, top = ordinary_taxable, ordinary_taxable + qd_split
+    in0 = max(D(0), min(top, zero_top) - base)
+    in15 = max(D(0), min(top, fifteen_top) - max(base, zero_top))
+    in20 = qd_split - in0 - in15
+    qd_tax = r(in15 * D("0.15")) + in20 * D("0.20")  # the 20% tier is not rounded (SPEC 3.2)
+
+    niit = r(fed["niit"]["rate"] * max(D(0), min(nii, agi - fed["niit"]["single"])))
+    total = ordinary_tax + qd_tax + niit
+    return Tax(agi, deduction, taxable_income, ordinary_taxable, ordinary_tax, in0, qd_tax, niit, total)
