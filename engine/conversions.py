@@ -1,0 +1,164 @@
+"""Contributions, Roth conversions, QCDs and RMD divisors (SPEC 7.1, 7.3, 7.5, 7.6).
+
+Pure helpers: engine/core.py calls them from the year loop and keeps the account balances.
+"""
+from dataclasses import dataclass
+from decimal import Decimal
+
+from .tax import DATA_DIR, rnd
+
+D = Decimal
+
+
+@dataclass(frozen=True)
+class Schedule:
+    """Amount, yearly change, first and last owner age. Starts the first plan year at or after
+    `start_age` with `amount`, then grows from last year's rounded amount (SPEC 7.1, 7.2, 7.6)."""
+    amount: Decimal
+    change: Decimal = D(0)
+    start_age: int = 0
+    end_age: int | None = None  # last age paid; None = horizon
+
+    def __post_init__(self):
+        if not (self.amount >= 0 and self.change > -1 and self.start_age >= 0
+                and (self.end_age is None or self.end_age >= self.start_age)):
+            raise ValueError(f"invalid schedule: {self}")
+
+
+@dataclass(frozen=True)
+class Contribution(Schedule):
+    """IRA or Roth contribution (SPEC 7.1). Paid from taxable; a traditional one is deducted."""
+
+
+@dataclass(frozen=True)
+class Conversions:
+    """Roth conversions from a traditional IRA to the conversion account (SPEC 7.6).
+
+    Either `entered` ((year, amount) pairs) or a calculated `schedule`. `withdrawals` are entered
+    (year, amount) draws on the conversion account; calculated ones are Account.withdrawals."""
+    source: str  # traditional IRA name
+    target: str  # Roth-kind conversion account, same owner
+    entered: tuple[tuple[int, Decimal], ...] = ()
+    schedule: Schedule | None = None
+    withdrawals: tuple[tuple[int, Decimal], ...] = ()
+
+
+@dataclass(frozen=True)
+class Qcd:
+    """QCD stream (SPEC 7.5): `amount` a year for `years` years from the source IRA owner's `start_age`."""
+    source: str  # traditional IRA name
+    start_age: int
+    amount: Decimal
+    years: int
+
+    def __post_init__(self):
+        if not (self.amount >= 0 and self.years >= 1 and self.start_age >= 0):
+            raise ValueError(f"invalid QCD: {self}")
+
+
+def scenario_ok(s) -> bool:
+    """Validation of the fields this module adds to Account and Scenario."""
+    accts = {a.name: a for a in s.accounts}
+    c = s.conversions
+    pairs = (lambda t: len({y for y, _ in t}) == len(t) and all(a >= 0 for _, a in t))
+    return (
+        all(a.spouse_birth_year is None or (a.kind == "ira" and a.spouse_birth_year >= 1850) for a in s.accounts)
+        and all(q.source in accts and accts[q.source].kind == "ira" for q in s.qcds)
+        and (c is None or (
+            c.source in accts and accts[c.source].kind == "ira"
+            and c.target in accts and accts[c.target].kind == "roth"
+            and accts[c.source].owner == accts[c.target].owner
+            and accts[c.target].contribution is None
+            and not (c.entered and c.schedule)
+            and pairs(c.entered) and pairs(c.withdrawals)))
+    )
+
+
+def next_amount(sch: Schedule, age: int, prev: Decimal | None, r) -> Decimal | None:
+    """This year's amount of a schedule, or None outside its ages. `prev` = last year's uncapped amount."""
+    if age < sch.start_age or (sch.end_age is not None and age > sch.end_age):
+        return None
+    return r(sch.amount) if prev is None else max(D(0), r(prev * (1 + sch.change)))
+
+
+def contribution(a, age: int, last: dict, r) -> Decimal:
+    """SPEC 7.1: this year's contribution to account `a` (state kept in `last`)."""
+    if a.contribution is None:
+        return D(0)
+    amt = next_amount(a.contribution, age, last.get((a.name, -1)), r)
+    if amt is None:
+        return D(0)
+    last[a.name, -1] = amt
+    return amt
+
+
+def convert(c: Conversions | None, name: str, year: int, age: int, left: Decimal, last: dict, r, warns) -> Decimal:
+    """SPEC 7.6: the conversion out of IRA `name`, capped at `left` (balance + contributions - RMD -
+    scheduled withdrawal 1). The calculated amount grows from the uncapped prior amount."""
+    if c is None or name != c.source:
+        return D(0)
+    if c.entered:
+        want = dict(c.entered).get(year)
+    elif c.schedule:
+        want = next_amount(c.schedule, age, last.get((name, -2)), r)
+        if want is not None:
+            last[name, -2] = want
+    else:
+        want = None
+    if not want:
+        return D(0)
+    take = min(want, max(D(0), left))
+    if take < want:
+        warns.append(f"{year}: conversion from {name} capped at {take} (wanted {want})")
+    return take
+
+
+def entered_withdrawal(c: Conversions | None, name: str, year: int, left: Decimal, r, warns) -> Decimal:
+    """SPEC 7.6: entered draw on the conversion account, capped at what it holds after this year's conversion."""
+    want = r(dict(c.withdrawals).get(year, D(0))) if c is not None and name == c.target else D(0)
+    take = min(want, max(D(0), left))
+    if take < want:
+        warns.append(f"{year}: scheduled withdrawal from {name} capped at {take} (wanted {want})")
+    return take
+
+
+def last_data_year() -> int:
+    return max(int(p.stem) for p in DATA_DIR.glob("*.toml"))
+
+
+def qcd_limit(d: dict, year: int, index_rate: Decimal) -> Decimal:
+    """Annual QCD limit per person. After the last data year: that year's limit compounded at the federal
+    indexing rate, to the nearest $1,000 (IRC 408(d)(8)(M); like the 65+ addition in SPEC 3.2)."""
+    lim, last = d["conversions"]["qcd"]["limit"], last_data_year()
+    return lim if year <= last else rnd(lim * (1 + index_rate) ** (year - last), D(1000))
+
+
+def qcd_amounts(qcds, accts: dict, ages: list, d: dict, year: int, index_rate: Decimal, bal: dict, r, warns) -> dict:
+    """SPEC 7.5: QCD paid this year per source IRA. Streams apply in order; an amount that is before the
+    eligible age, over the owner's annual limit or over the IRA's start balance is cut and warned."""
+    out, used = {}, {}
+    for q in qcds:
+        a = accts[q.source]
+        age = ages[a.owner]
+        if not q.start_age <= age < q.start_age + q.years:
+            continue
+        want = r(q.amount)
+        if age < d["conversions"]["qcd"]["eligible_age"]:
+            warns.append(f"{year}: QCD from {q.source} before the eligible age (owner is {age})")
+            continue
+        limit = qcd_limit(d, year, index_rate)
+        got = max(D(0), min(want, limit - used.get(a.owner, D(0)), bal[q.source] - out.get(q.source, D(0))))
+        if got < want:
+            warns.append(f"{year}: QCD from {q.source} capped at {got} (wanted {want}; annual limit {limit})")
+        out[q.source] = out.get(q.source, D(0)) + got
+        used[a.owner] = used.get(a.owner, D(0)) + got
+    return out
+
+
+def rmd_divisor(d: dict, age: int, spouse_age: int | None = None) -> Decimal:
+    """SPEC 7.3: Joint Life factor when the sole-beneficiary spouse is more than 10 years younger, else
+    Uniform Lifetime. Ages past a table's end use its last row (120) or column."""
+    if spouse_age is not None and age - spouse_age > 10:
+        row = d["conversions"]["joint_life"][str(min(age, 120))]
+        return row[min(max(spouse_age, 20) - 20, len(row) - 1)]
+    return d["rmd"]["uniform"][str(min(age, 120))]
