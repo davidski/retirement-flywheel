@@ -22,6 +22,11 @@ class Withdrawal:
     start_age: int = 0
     end_age: int | None = None  # last age paid; None = horizon
 
+    def __post_init__(self):
+        if not (self.amount >= 0 and self.change > -1 and self.start_age >= 0
+                and (self.end_age is None or self.end_age >= self.start_age)):
+            raise ValueError(f"invalid withdrawal: {self}")
+
 
 @dataclass(frozen=True)
 class Account:
@@ -40,6 +45,10 @@ class Expense:
     amount: Decimal
     start_year: int
     end_year: int
+
+    def __post_init__(self):
+        if not (self.amount >= 0 and self.start_year <= self.end_year):
+            raise ValueError(f"invalid expense: {self}")
 
 
 @dataclass(frozen=True)
@@ -66,8 +75,13 @@ class Scenario:
         names = [a.name for a in self.accounts]
         ok = (
             len(self.people) == 1  # ponytail: couples arrive with the next slice
-            and self.years >= 1
+            and 1 <= self.years <= 40  # SPEC 1
             and self.round_to > 0
+            and self.living_expenses >= 0
+            and self.taxable_minimum >= 0
+            and self.inflation > -1
+            and self.federal_index > -1
+            and all(pct > -1 for _, pct in self.steps)
             and 0 <= self.qualified_share <= 1
             and self.taxable_balance >= 0
             and self.taxable_return > -1
@@ -77,6 +91,7 @@ class Scenario:
             and all(p.birth_year <= self.start_year for p in self.people)
             and all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people)
             and set(self.withdrawal_order or names) <= set(names)
+            and len(set(self.withdrawal_order or ())) == len(self.withdrawal_order or ())
         )
         if not ok:
             raise ValueError(f"invalid scenario: {self}")
@@ -111,6 +126,24 @@ def _earnings(rate, start, end_before, r):
     return D(0) if end_before <= 0 else r(rate * (start + end_before) / 2)
 
 
+def _account_earnings(rate, start, avail, take, cap, r):
+    """IRA/Roth earnings with an automatic draw `take` (4.1). An account drained to its cap ends at
+    exactly 0 (7.7); one with nothing left before automatic draws earns nothing."""
+    if avail <= 0:
+        return D(0)
+    if take > 0 and take >= cap:
+        return take - avail
+    return r(rate * (start + avail - take) / 2)
+
+
+def _drain_cap(rate, start, avail, r):
+    """Largest automatic withdrawal T that leaves the account at zero after its own earnings (SPEC 7.7):
+    avail - T + rate x (start + avail - T) / 2 = 0, the 4.1 average with T as a flow."""
+    if avail <= 0:
+        return D(0)
+    return max(D(0), r((avail + rate * (start + avail) / 2) / (1 + rate / 2)))
+
+
 def project(s: Scenario, data_for=None) -> Projection:
     r = lambda x: rnd(x, s.round_to)
     data_for = data_for or (lambda y: year_data(y, s.federal_index, s.round_to))
@@ -118,6 +151,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     order = s.withdrawal_order or tuple(sorted(accts, key=lambda n: accts[n].kind == "roth"))
     bal = {n: r(a.balance) for n, a in accts.items()}
     taxable = r(s.taxable_balance)
+    unlisted_warned = False
     last_amount: dict[tuple[str, int], Decimal] = {}  # uncapped scheduled amount, by (account, index)
     living, prior_tax = None, D(0)
     rows, warns = [], []
@@ -164,16 +198,17 @@ def project(s: Scenario, data_for=None) -> Projection:
         # Steps 6-8: earnings, automatic withdrawals and tax. Automatic withdrawals W are flows in the
         # earnings average (4.1) and add taxable income, so everything is evaluated for a given W.
         cash = taxable + sum(rmd.values()) + sum(sched.values()) - living - temp  # taxable, before W/earnings/tax
-        capacity = sum(max(D(0), avail[nm]) for nm in order)
+        caps = {nm: _drain_cap(accts[nm].rate, bal[nm], avail[nm], r) for nm in order}
+        capacity = sum(caps.values())
 
         def settle(W):
             take, left = {}, W
             for name in order:
-                take[name] = min(left, max(D(0), avail[name]))
+                take[name] = min(left, caps[name])
                 left -= take[name]
             earn_t = _earnings(s.taxable_return, taxable, cash + W - left, r)
-            earn = {name: _earnings(a.rate, bal[name], avail[name] - take.get(name, D(0)), r)
-                    for name, a in accts.items()}
+            earn = {name: _account_earnings(a.rate, bal[name], avail[name], take.get(name, D(0)),
+                                            caps.get(name, D(0)), r) for name, a in accts.items()}
             income = max(D(0), earn_t)  # a loss lowers the balance but is not income
             qd = r(s.qualified_share * income)
             interest = income - qd
@@ -202,6 +237,10 @@ def project(s: Scenario, data_for=None) -> Projection:
         end.update({name: r(avail[name] - take.get(name, D(0)) + earn[name]) for name in accts})
         if s.auto_withdrawals and end["taxable"] < s.taxable_minimum - max(TOL, s.round_to):
             warns.append(f"{year}: taxable ends at {end['taxable']}, below its minimum {s.taxable_minimum}")
+            idle = [nm for nm in accts if nm not in order and end[nm] > 0]
+            if idle and not unlisted_warned:
+                unlisted_warned = True
+                warns.append(f"{year}: {', '.join(idle)} not in the withdrawal order, never drawn automatically")
         warns += [f"{year}: {k} ended negative ({v})" for k, v in end.items() if v < 0]
 
         rows.append(YearRow(

@@ -123,3 +123,64 @@ def test_roth_and_ira_order_in_automatic_withdrawals():
     r = project(s).rows[0]
     assert r.automatic == D(10000) + r.tax.total  # IRA drained first, then Roth makes up the rest
     assert r.end["ira"] == 0 and r.end["roth"] == D(50000) - (r.automatic - D(2000))
+
+
+def test_drain_includes_same_year_earnings():
+    # IRA 2,000 at 5%: T solves 2,000 - T + 5% x (2,000 + 2,000 - T) / 2 = 0, T = 2,100 / 1.025 = 2,048.78
+    s = dataclasses.replace(
+        BASE, years=1, living_expenses=D(10000), auto_withdrawals=True,
+        accounts=(Account("ira", "ira", D(2000), D("0.05")), Account("roth", "roth", D(50000), D(0))),
+    )
+    r = project(s).rows[0]
+    assert r.end["ira"] == 0 and r.earnings["ira"] == D("48.78")
+    assert r.tax.total == 0 and r.automatic == D(10000)
+    assert r.end["roth"] == D(50000) - (D(10000) - D("2048.78"))
+    assert project(s).warnings == []
+
+
+def test_drain_cap_with_round_to_and_negative_rate():
+    s = dataclasses.replace(
+        BASE, years=1, living_expenses=D(10000), auto_withdrawals=True, round_to=D(100),
+        accounts=(Account("ira", "ira", D(2000), D("-0.10")), Account("roth", "roth", D(50000), D(0))),
+    )
+    r = project(s).rows[0]  # T = (2,000 - 0.1 x 4,000 / 2) / 0.95 = 1,894.74 -> 1,900
+    assert r.end["ira"] == 0 and r.earnings["ira"] == D(-100)
+
+
+def test_withdrawal_order_duplicates_rejected_subsets_warn_once():
+    ira = Account("ira", "ira", D(2000), D(0))
+    roth = Account("roth", "roth", D(50000), D(0))
+    with pytest.raises(ValueError):
+        dataclasses.replace(BASE, accounts=(ira, roth), withdrawal_order=("ira", "ira"))
+    s = dataclasses.replace(
+        BASE, accounts=(ira, roth), withdrawal_order=("ira",), living_expenses=D(10000),
+        auto_withdrawals=True,
+    )
+    p = project(s)
+    assert [r.end["roth"] for r in p.rows] == [D(50000)] * 3
+    assert sum("not in the withdrawal order" in w for w in p.warnings) == 1
+    assert [w for w in p.warnings if "not in the withdrawal order" in w][0].startswith("2026: roth")
+
+
+@pytest.mark.parametrize("make", [
+    lambda: Withdrawal(D(-1)),
+    lambda: Withdrawal(D(1), change=D(-1)),
+    lambda: Withdrawal(D(1), start_age=-1),
+    lambda: Withdrawal(D(1), start_age=70, end_age=69),
+    lambda: Expense(D(-1), 2026, 2026),
+    lambda: Expense(D(1), 2027, 2026),
+    lambda: dataclasses.replace(BASE, years=0),
+    lambda: dataclasses.replace(BASE, years=41),
+    lambda: dataclasses.replace(BASE, living_expenses=D(-1)),
+    lambda: dataclasses.replace(BASE, taxable_minimum=D(-1)),
+    lambda: dataclasses.replace(BASE, inflation=D(-1)),
+    lambda: dataclasses.replace(BASE, federal_index=D(-1)),
+    lambda: dataclasses.replace(BASE, steps=((70, D(-1)),)),
+    lambda: dataclasses.replace(BASE, accounts=(Account("a", "ira", D(1), D(0), owner=1),)),
+    lambda: dataclasses.replace(BASE, accounts=(Account("a", "ira", D(1), D(0)), Account("a", "roth", D(1), D(0)))),
+    lambda: dataclasses.replace(BASE, accounts=(Account("a", "401k", D(1), D(0)),)),
+    lambda: dataclasses.replace(BASE, people=(Person(1966, rmd_start_age=70),)),
+])
+def test_invalid_inputs_rejected(make):
+    with pytest.raises(ValueError):
+        make()
