@@ -194,3 +194,22 @@ def test_scenario_rejects_floats_ints_and_bools_where_decimals_or_ints_belong():
     for kw in bad:
         with pytest.raises(ValueError, match="invalid type"):
             Scenario(**{**base, **kw})
+
+
+def test_federal_itemized_larger_of_and_state_itemized_mode():
+    """Refuter finding 2 (SPEC 8 step 3, 3.2, 8.2): itemized 30,010 in 2026, then x 1.10 to the nearest $50
+    (33,011 -> 33,000) through its end year 2027. Federal takes the larger of itemized and standard + 65+
+    addition, then adds the senior deduction, phased out by 6% of (100,000 - 75,000) = 1,500 -> 4,500.
+    The state's "itemized" mode takes the federal itemized amount (0 once it has ended)."""
+    s = Scenario(
+        start_year=2026, years=3, round_to=D("0.01"), people=(Person(1960),), accounts=(),
+        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0),
+        incomes=(IncomeStream("other", D(100000)),),
+        itemized=D(30010), itemized_change=D("0.10"), itemized_end_year=2027,
+        states=(StateRules("Statia", flat_rate=D("0.05"), deduction="itemized"),),
+    )
+    rows = project(s).rows
+    # 2028: standard 16,600 + 2,100 (2027 figures, unindexed) = 18,700, plus 4,500
+    assert [r.tax.deduction for r in rows] == [D(30010) + 4500, D(33000) + 4500, D(18700) + 4500]
+    assert [r.tax.state.deduction for r in rows] == [D(30010), D(33000), D(0)]
+    assert [r.tax.state.tax for r in rows] == [D("3499.50"), D(3350), D(5000)]

@@ -64,8 +64,6 @@ def valid_states(states: tuple[StateRules, ...], move_year: int | None, start_ye
         len(states) <= 2
         and (move_year is not None) == (len(states) == 2)
         and (move_year is None or move_year >= start_year)
-        # ponytail: the engine has no itemized deduction yet; lift once it does (core passes itemized=0)
-        and all(st.deduction == "standard" for st in states)
     )
 
 

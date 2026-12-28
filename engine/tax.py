@@ -71,11 +71,12 @@ class Tax:
 
 def federal_tax(
     d: dict, age: int, ordinary: Decimal, qd: Decimal, nii: Decimal, round_to: Decimal, parity: bool = False,
-    *, mfj: bool = False, ages: tuple[int, ...] | None = None,
+    *, mfj: bool = False, ages: tuple[int, ...] | None = None, itemized: Decimal = D(0), foreign: Decimal = D(0),
 ) -> Tax:
     """Single or joint filer (`mfj`; `ages` = ages of the living filers, default `(age,)`). `ordinary` is ordinary income before the deduction (interest, IRA
     distributions, ...); `qd` is qualified dividends/LTCG; `nii` is net investment income
-    for NIIT (interest + qd). Parity = quirk P11 (no senior phase-out)."""
+    for NIIT (interest + qd). `itemized` replaces the standard deduction when larger (SPEC 8 step 3);
+    `foreign` is excluded foreign income, in the senior-deduction MAGI. Parity = quirk P11 (no senior phase-out)."""
     r = lambda x: rnd(x, round_to)
     fed = d["federal"]
     agi = ordinary + qd
@@ -85,11 +86,13 @@ def federal_tax(
     deduction = fed["standard_deduction"][st]
     if n65:
         deduction += fed["additional_65"]["married_each" if mfj else "unmarried"] * n65
+    deduction = max(deduction, itemized)  # the 65+ additions are part of the standard deduction
+    if n65:
         sd = fed["senior_deduction"]
         if sd["first_year"] <= d["year"] <= sd["last_year"]:
             senior = sd["per_person"]
-            if not parity:  # MAGI = AGI (no excluded foreign income modeled); each person's amount is reduced
-                over = max(D(0), agi - sd["phase_out_threshold"][st])
+            if not parity:  # MAGI = AGI + excluded foreign income; each person's amount is reduced
+                over = max(D(0), agi + foreign - sd["phase_out_threshold"][st])
                 senior = max(D(0), senior - sd["phase_out_rate"] * over)
             deduction += senior * n65
     deduction = r(deduction)

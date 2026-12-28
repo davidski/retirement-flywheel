@@ -127,6 +127,9 @@ class Scenario:
     medicare: MedicareConfig | None = None  # None = no IRMAA, premiums or ACA flags (SPEC 6)
     spia: Spia | None = None  # SPEC 5.3
     events: tuple[Event, ...] = ()  # SPEC 5.4
+    itemized: Decimal = D(0)  # federal itemized deduction, year 1 (SPEC 8 step 3); 0 = none
+    itemized_change: Decimal = D(0)  # yearly change; later years round to $50 (3.2)
+    itemized_end_year: int | None = None  # last year it applies; None = horizon
     allocation: Allocation | None = None  # SPEC 4.2-4.4; None = account rates, no 4.4 split beyond qualified_share
 
     def __post_init__(self):
@@ -143,6 +146,8 @@ class Scenario:
             and self.round_to > 0
             and valid_states(self.states, self.state_move_year, self.start_year)
             and self.living_expenses >= 0
+            and self.itemized >= 0 and self.itemized_change > -1
+            and (self.itemized_end_year is None or self.itemized_end_year >= self.start_year)
             and self.taxable_minimum >= 0
             and self.inflation > -1
             and self.federal_index > -1
@@ -252,6 +257,9 @@ def project(s: Scenario, data_for=None) -> Projection:
         ages = [year - p.birth_year for p in s.people]
         d = data_for(year)
         hy = h.year(year)
+        item = s.itemized if n == 0 else rnd(item * (1 + s.itemized_change), D(50))  # grows from the rounded figure
+        itemized = item if s.itemized_end_year is None or year <= s.itemized_end_year else D(0)
+        foreign = dict(s.medicare.excluded_foreign_income).get(year, D(0)) if s.medicare else D(0)
         rate = {"taxable": s.taxable_return, **{n: a.rate for n, a in accts.items()}}
         if al:
             rate = al.rates(ages[0], rate)  # SPEC 4.2: class-mix rates, glide path
@@ -370,10 +378,10 @@ def project(s: Scenario, data_for=None) -> Projection:
             ltcg = qd + ev.ltcg
             hy.ss_taxable = h.taxable_ss(hy, ordinary + ltcg + te)  # SPEC 8 step 2: provisional income
             tax = federal_tax(d, hy.filer_ages[0], ordinary + hy.ss_taxable, ltcg, interest + ltcg + sp.nii, s.round_to,
-                              s.parity, mfj=hy.mfj, ages=hy.filer_ages)
+                              s.parity, mfj=hy.mfj, ages=hy.filer_ages, itemized=itemized, foreign=foreign)
             if state_years:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
                 streams = {"ira": dist, "ltcg": ltcg, "ss": hy.ss_taxable, "exempt_interest": te, **hy.by_stream}
-                st = state_tax(state_years[n], tax.agi, streams, s.round_to, count=2 if hy.mfj else 1)
+                st = state_tax(state_years[n], tax.agi, streams, s.round_to, count=2 if hy.mfj else 1, itemized=itemized)
                 tax = replace(tax, state=st, total=tax.total + st.tax)
             return W - left, take, earn_t, earn, interest, qd, tax, te, undist
 

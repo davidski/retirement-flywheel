@@ -1,5 +1,4 @@
 """Unit tests for engine/state.py (SPEC 8.2). Synthetic states only."""
-import dataclasses
 from decimal import Decimal as D
 
 import pytest
@@ -127,8 +126,7 @@ def test_invalid_scenario_state_combinations_rejected():
     a, b = StateRules("A", flat_rate=D("0.01")), StateRules("B", flat_rate=D("0.02"))
     scenario(states=(a, b), state_move_year=2027)  # valid
     for kw in [dict(states=(a, b)), dict(states=(a,), state_move_year=2027), dict(states=(), state_move_year=2027),
-               dict(states=(a, b), state_move_year=2025), dict(states=(a, a, b), state_move_year=2027),
-               dict(states=(dataclasses.replace(a, deduction="itemized"),))]:
+               dict(states=(a, b), state_move_year=2025), dict(states=(a, a, b), state_move_year=2027)]:
         with pytest.raises(ValueError):
             scenario(**kw)
 
