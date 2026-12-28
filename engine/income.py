@@ -41,9 +41,10 @@ class IncomeStream:
         return self.survivor if self.survivor is not None else D(0) if self.kind == "earned" else D(1)
 
 
-def valid_income(s) -> bool:
+def valid_income(s, ss=None) -> bool:
+    """Checks the income fields of scenario `s`; `ss` replaces `s.ss` (the baseline's benefits, SPEC 9.1)."""
     n = len(s.people)
-    ss, inc = s.ss, s.incomes
+    ss, inc = s.ss if ss is None else ss, s.incomes
     kinds = [i.kind for i in inc]
     return (
         len({b.owner for b in ss}) == len(ss)
