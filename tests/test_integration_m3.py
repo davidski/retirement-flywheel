@@ -118,6 +118,11 @@ def test_aca_household_size_follows_filing_status_and_deaths():
     r26, r27 = project(s).rows
     assert (r26.tax.agi, r27.tax.agi) == (D(67000), D(67000))  # taxable SS 17,000 (85% cap) both years
     assert r26.medicare.aca == (True, True) and r27.medicare.aca == (False, False)
+    # SS only: AGI 0 (provisional 10,000 is under both base amounts), ACA MAGI = the 20,000 non-taxable SS:
+    # under 21,150 for two in 2026; over 15,960 for one in 2027, when only the living survivor is flagged.
+    r26, r27 = project(dataclasses.replace(s, incomes=())).rows
+    assert (r26.tax.agi, r27.tax.agi) == (0, 0)
+    assert r26.medicare.aca == (False, False) and r27.medicare.aca == (True, False)
 
 
 def test_tax_exempt_earnings_reach_provisional_income_magi_and_state():
