@@ -5,3 +5,4 @@ oracle/
 private/
 .venv/
 __pycache__/
+.worktrees/
