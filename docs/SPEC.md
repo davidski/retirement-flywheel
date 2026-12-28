@@ -1,6 +1,6 @@
 # RPMng specification
 
-Status: draft 0.1, 2026-12-28.
+Status: draft 0.2, 2026-12-28.
 
 ## 1. Purpose
 
@@ -30,115 +30,498 @@ Contributors must not commit spreadsheets (`*.xls*` is ignored) or any real
 household's data. Only synthetic example households and pass/fail results may
 enter this repository.
 
+**Quirk policy.** Where RPM v27 differs from law or first principles (a
+"quirk"), RPMng's default follows law and first principles. A quirk is
+reproduced only if it changes results within the parity scope below. It then
+sits behind the engine's `parity` switch (off by default), with a test. Every
+other quirk is fixed and listed as a documented divergence. Section 14 lists
+both, plus differences in RPM's built-in data. The research behind them is in
+[docs/research/](research/README.md).
+
+**Parity scope.** The features that decide which quirks get the `parity`
+switch:
+
+- Uses: single filer; Roth conversions entered year by year; two inherited
+  IRAs (one 10-year rule, one stretch); asset-class returns with Roth-first
+  rebalancing and an allocation change age, with a tax-exempt bond class; a
+  Social Security benefit cut; one pension and one other-income stream;
+  flat-percent state tax on state AGI with Social Security untaxed by the
+  state; standard deductions.
+- Does not use: IRA contributions, automatic withdrawals, QCDs, a SPIA, cash
+  events, a conversion-account opening balance or withdrawals, a scheduled
+  tax-law change, an alternative Social Security case.
+
 ## 3. Household and timeline
 
 - One or two people (married filing jointly or single). Each has a birthdate,
   an optional death age, and the plan year in which a survivor switches to
-  single filing.
+  single filing. Person 1 is the primary person: unless a rule names an owner,
+  ages in schedules (expenses, withdrawals, conversions, events) are person 1's.
 - Plan runs from a start year for N years. Age for a year is the age reached in
   that year.
-- Amounts are annual; nothing is prorated except first-year Social Security
-  (section 5). A person's death age is the last full year of their income.
+- Amounts are annual; nothing is prorated except the first year of a Social
+  Security benefit (section 5.1). A person's death age is the last full year of
+  their income. For a single person, a death age shortens the horizon to that
+  year.
 - Filing status switches to single the year after the first death, unless the
   user overrides the switch year.
-- Optional: on death, the survivor takes ownership of the deceased's traditional
-  IRAs, and RMDs are recalculated on the survivor's age.
+- On death, the survivor takes ownership of the deceased's traditional IRAs,
+  and RMDs are recalculated on the survivor's age.
 - All amounts are nominal dollars. A present-value view uses a user-set real
-  discount rate.
+  discount rate (section 9.2).
+
+### 3.1 Year loop
+
+Each year, for each scenario, in this order:
+
+1. Start balances: year 1 from inputs; later years equal the prior year's end
+   balances. Both are rounded (3.2).
+2. Rates for the year (4.2).
+3. Scheduled flows. Within each traditional IRA: contributions; the RMD on the
+   start balance; a SPIA purchase; scheduled withdrawal 1; the Roth conversion;
+   scheduled withdrawal 2. Then inherited-IRA RMDs and withdrawals, Roth and
+   conversion-account withdrawals, QCDs and events.
+4. Income: Social Security, pensions, other and earned income, SPIA payments.
+5. Expenses: living expenses (with IRMAA from two years earlier), temporary
+   expenses, one-off adjustments.
+6. Earnings on every account (4.1).
+7. Automatic withdrawals, if on (7.7), sized as in 8.3.
+8. Federal and state tax on the year's income.
+9. Tax is paid from the taxable account in the same year. End balances.
+10. The year's Medicare MAGI is stored for the IRMAA test two years later.
+
+All income, withdrawals, RMDs and event cash land in the taxable account.
+Contributions, expenses, QCDs, taxes and taxable-funded SPIA purchases leave it.
+Balances may go negative: the model warns (9.4) and continues. After the last
+plan year everything is zero; nothing is liquidated or sold at the end.
+
+### 3.2 Rounding
+
+`Round_To` is a scenario input: default $100; $0.01 means exact cents. It
+applies in every mode, not only for display. Each amount below is rounded to
+the nearest multiple of `Round_To`, halves away from zero, where it is
+computed. Later steps use the rounded value, so rounding is cumulative: a
+series that grows by a rate grows from last year's rounded amount.
+
+Rounded to `Round_To`:
+
+- start balances (year 1 inputs and each carried balance);
+- earnings of each account (the stock and non-stock pieces inside
+  rebalancing, 4.3, are not rounded); the taxable account's tax-exempt,
+  undistributed and qualified/LTCG amounts (4.4);
+- each year's Social Security benefit per stream, pension, other income and
+  SPIA payment;
+- contributions, scheduled and automatic withdrawals, RMDs, conversions, QCDs;
+- living expenses (after inflation, step change and IRMAA, before temporary
+  expenses); the IRMAA surcharge; Medicare MAGI; the SPIA exclusion;
+- in the Social Security worksheet: half of benefits, and the final taxable
+  amounts;
+- the total deduction; the tax in each ordinary bracket; LTCG tax at 15% (not
+  at 20%); NIIT; each state bracket's tax, or the percent-method state tax;
+- present values and each step of the heirs' tax (section 9).
+
+Rounding of indexed figures (section 8.1), each year from the prior year's
+rounded figure unless noted:
+
+- federal bracket tops and LTCG thresholds: nearest min(`Round_To`, $100);
+- standard deduction, state standard deduction and state exemption: nearest $50;
+- 65+ additional deduction: the last data year's amount compounded, then
+  nearest $50 (not built on the prior year's rounded figure);
+- itemized deduction: nearest $50, then the total deduction to `Round_To`;
+- state bracket tops: nearest min(`Round_To`, $100);
+- IRMAA thresholds: nearest $0.10; monthly surcharges: nearest $1.
+
+Not rounded: figures for a year that has a data file; lifetime totals (plain
+sums of rounded years).
 
 ## 4. Accounts
 
 | Account | Owner | Notes |
 |---|---|---|
-| Taxable | joint | Earnings split into taxable interest/dividends, qualified dividends/LTCG, tax-exempt, and unrealized growth |
+| Taxable | joint | Earnings split into taxable interest/dividends, qualified dividends/LTCG, tax-exempt, and undistributed growth (4.4) |
 | Traditional IRA (one per person) | person | 401(k)s and IRAs pooled; all contributions assumed deductible |
 | Roth IRA (one per person) | person | |
-| Roth conversion account | person who converts | Tracked separately so conversions can be compared |
-| Inherited IRA (per person, optional) | person | 10-year rule or life-expectancy stretch |
-| Cash buffer (optional) | joint | Funds expenses during conversion years |
+| Roth conversion account | person who converts | Receives all conversions; own return; may have an opening balance |
+| Inherited IRA (up to two) | person | 10-year rule or life-expectancy stretch (7.4) |
 
-Each account has a starting balance and either a single nominal return or an
-asset-class allocation (stocks, bonds, tax-exempt bonds, money market) with
-per-class returns. An allocation may change at a chosen age (glide path).
-Rebalancing either keeps each account's allocation or keeps the
-whole-portfolio allocation.
+### 4.1 Earnings convention
 
-**Earnings convention.** An account earns its rate on the average of its
-start-of-year balance and its end-of-year balance before earnings and taxes:
+An account earns its rate on the average of its start-of-year balance and its
+end-of-year balance before earnings and taxes:
 `earnings = rate × (start + end_before_earnings_and_taxes) / 2`. So cash
 flowing in or out during the year (an RMD deposited into the taxable account,
 expenses paid from it) earns for half a year. Taxes are excluded from the
 average, so earnings do not depend on the year's tax.
 
+Flows in the average, per account:
+
+- Taxable: every cash flow in 3.1 except tax: income, withdrawals and RMDs from
+  all accounts (scheduled and automatic), events, contributions paid, QCDs,
+  living expenses, a taxable-funded SPIA purchase.
+- Traditional IRA: contributions, scheduled and automatic withdrawals, RMD,
+  conversions out, SPIA purchase.
+- Inherited IRA: RMD, scheduled and automatic withdrawals.
+- Roth: contributions, scheduled and automatic withdrawals, SPIA purchase.
+- Conversion account: conversions in, scheduled and automatic withdrawals out.
+
+An account whose end balance before earnings is zero or less earns nothing.
+In the rebalancing modes (4.3) earnings come from the rebalancing calculation.
+
+### 4.2 Returns and allocation
+
+- Method `a` (account): one nominal return per account.
+- Method `c` (asset class): four classes (stocks, bonds, tax-exempt bonds,
+  money market) with one return each, used exactly. Each account has a class
+  mix; its rate is the mix-weighted return. Money market is the remainder of
+  the mix. Tax-exempt bonds are allowed only in the taxable account.
+- Each inherited IRA has its own return or mix. (RPM ties inherited IRA 1 and 2
+  to traditional IRA 1 and 2; enter the same values for parity.)
+- Glide path: one allocation change at a chosen person-1 age, method `c` only.
+  From that year each account uses its second mix and the portfolio its second
+  stock target. Class returns do not change.
+
+### 4.3 Rebalancing
+
+Modes:
+
+- `o` (original): each account keeps its own mix; the portfolio drifts.
+- `t-r` (taxable first) and `r-t` (Roth first): each year, place stocks to
+  meet a portfolio stock target. Both need method `c`.
+
+Each year in `t-r` and `r-t`, before earnings:
+
+1. The year's portfolio is every account's start balance plus every account's
+   flows before earnings and tax (4.1). The stock target is that amount × the
+   portfolio's target stock share.
+2. Each account's desired stock = its start balance × its own stock share.
+3. Accounts receive stock in a fixed order, each up to its desired stock and
+   capped by the target not yet placed (never below 0). Counting each
+   account's flows (step 5), stock across all accounts ends equal to the
+   target. IRA 1 comes last and takes the rest of the target, up to its
+   balance. When desired stock exceeds the target, accounts late in the order
+   lose stock first.
+   - `r-t`: Roth 1, Roth 2, conversion account, taxable, IRA 2, inherited
+     IRA 1, inherited IRA 2, IRA 1.
+   - `t-r`: taxable, Roth 1, Roth 2, conversion account, IRA 2, inherited
+     IRA 1, inherited IRA 2, IRA 1.
+4. When total desired stock is below the target, the shortfall goes to
+   accounts with room (balance minus desired stock), in this order:
+   - `r-t`: Roth 1, Roth 2, conversion account, taxable, IRA 1, IRA 2,
+     inherited IRA 1, inherited IRA 2.
+   - `t-r`: taxable, Roth 1, Roth 2, conversion account, IRA 1, IRA 2,
+     inherited IRA 1, inherited IRA 2.
+5. Each account's flows split into stock and non-stock by its own stock share.
+   A stock outflow cannot exceed the stock held.
+6. Non-stock dollars keep the account's non-stock mix (bonds, tax-exempt
+   bonds, money market). Each part earns its class return on the 4.1 average.
+   The account's earnings are the sum, rounded (3.2).
+
+Parity quirks here: P5-P8. The AA Summary page (start-of-year mix, ignoring
+flows) is not reproduced.
+
+### 4.4 Taxable-account earnings split
+
+1. Tax-exempt earnings: the earnings of the taxable account's tax-exempt
+   bonds. In mode `o`, that is the tax-exempt share of its start balance and
+   flows (by the mix in force that year), at the tax-exempt class return, on
+   the 4.1 average. In `t-r` and `r-t`, it comes from step 6 of 4.3. Under
+   method `a`, an input "tax-exempt share of taxable earnings" (default 0)
+   replaces this (parity: P8, P9).
+2. An undistributed share (input) of the non-tax-exempt earnings is never
+   taxed in the plan.
+3. A qualified-dividend/LTCG share (input) of the non-tax-exempt earnings is
+   taxed at LTCG rates.
+4. What remains is ordinary interest and dividends.
+
+Both shares are fixed for the whole plan, whatever the allocation.
+
+User-entered capital gains for a year (for example on an asset sale) are taxed
+as LTCG and are not cash (the sale amount is the cash).
+
 ## 5. Income
 
-- Social Security per person: benefit at claiming age, COLA, months of benefit
-  in the first plan year (1-12, default 12; claiming months otherwise not
-  modeled),
-  spousal and survivor benefits, an optional across-the-board cut starting in a
-  given year, and an optional year in which federal tax on benefits ends. On a
-  death, the spousal benefit ends and the survivor keeps the higher benefit.
-- Up to two pensions and two other income streams: start/end ages, COLA, and
-  survivor percentage.
-- Single-premium immediate annuity (SPIA): purchase price, funding account,
-  payout and start age.
-- Earned income (wages, self-employment) with start/end ages.
+### 5.1 Social Security
+
+Per person:
+
+- Inputs: PIA (benefit at full retirement age in first-plan-year dollars), FRA
+  (default from birth year), claiming age in whole years (62-70), months of
+  benefit in the first benefit year (1-12, default 12), COLA, and whether
+  benefits have already started (then the entered amount is the current
+  benefit, unadjusted).
+- Starting benefit = PIA × (1 + COLA)^(claiming age − age in year 1) ×
+  claiming factor. Factors (early reduction, delayed credits) come from
+  reference data.
+- Each later year: last year's rounded benefit × (1 + COLA).
+- The first benefit year pays months/12 of the annual amount. The next year
+  grows from the full amount. Claiming months are otherwise not modeled.
+- Optional additional benefit (for benefits outside the model): amount in
+  today's dollars, start and end age; grown by COLA to the start age, no
+  claiming factor.
+- Optional across-the-board cut from a given year: every benefit paid that
+  year or later is reduced by the percentage, permanently (parity: P10).
+- Optional year from which federal tax on benefits ends (8, step 2).
+- Spousal benefits (optional): own reduced benefit plus the excess of half the
+  partner's PIA over own PIA, reduced for early claiming, no delayed credits,
+  from the later of the two claims.
+- Survivor: on a death, the survivor keeps the larger of their own benefit and
+  the deceased's benefit as it would have run (COLA and cut included), with no
+  widow(er) reduction. A benefit earns no delayed credits after its owner's
+  death. The smaller benefit stops after the death year.
+
+### 5.2 Pensions, other income and earned income
+
+- Up to two pensions, two other-income streams and earned income (wages,
+  self-employment). Each: owner (default person 1), annual amount, yearly
+  change (may be negative), start and end ages of the owner, survivor
+  percentage (default 100%).
+- The start year pays the entered amount (no growth before the start). Each
+  later year: last year's rounded amount × (1 + change). The end age is the
+  last year paid; blank means to the horizon. A stream that reaches 0 stays 0.
+- Federal: ordinary income. State: an inclusion fraction per stream (8.2).
+- Earned income is taxed like other income: no payroll tax, no earnings test.
+
+### 5.3 Single-premium immediate annuity (SPIA)
+
+- Inputs: price, funding account (taxable, person 1's IRA or Roth), purchase
+  age, start age, end age (blank = horizon), annual income, COLA, exclusion
+  ratio (taxable-funded only).
+- Purchase in the year of the purchase age, if the price is no more than the
+  funding account's start-of-year balance; otherwise no purchase, no income,
+  and a warning. A purchase age before the plan means the SPIA is already
+  owned: income only.
+- Payments: the entered income in the start year, then × (1 + COLA). Stop
+  after the end age.
+- Tax: IRA-funded payments are fully taxable; Roth-funded are untaxed;
+  taxable-funded payments exclude a fixed dollar amount (ratio × first
+  payment) until the price is recovered. An IRA purchase is not a
+  distribution.
+- All payments go to the taxable account.
+
+### 5.4 Events
+
+- Any number of events. Each has a person, an age, and one or more of: cash in
+  (inheritance, sale proceeds), cash out (large purchase), an LTCG amount
+  (taxed, not cash), an inherited IRA (7.4).
+- An event fires in the year the person reaches its age, while they are alive.
+- Cash is nominal: no inflation, no tax, no basis. It enters the taxable
+  account and earns for half a year (4.1).
 
 ## 6. Spending
 
-- Base living expenses (excluding income taxes) with an inflation rate and
-  optional step changes at chosen ages.
-- Temporary expenses with start/end years and no inflation (for example a
-  mortgage).
-- One-time events: cash in or out (home sale, inheritance, large purchase) and
-  inherited IRAs, each at a chosen age.
-- Medicare Part B/D premiums and IRMAA surcharges, using MAGI from two years
-  earlier. After a death, the IRMAA tier is held for two years.
-- ACA premium tax credit for pre-Medicare years (optional).
-- Qualified charitable distributions (QCDs) from a chosen IRA.
+- Base living expenses (excluding income taxes) for year 1, not inflated in
+  year 1. Each later year: last year's living expense without last year's
+  IRMAA, temporary expenses and one-off adjustment, × (1 + inflation), ×
+  (1 + step) in a step year, plus this year's IRMAA, rounded; then temporary
+  expenses are added.
+- Step changes: at chosen person-1 ages, each a one-time permanent percentage.
+- Temporary expenses with start/end years and no inflation or step (for
+  example a mortgage).
+- One-off expense adjustment for a year: that year only, both scenarios.
+- One-time events: section 5.4.
+- Medicare Part B/D base premiums: assumed inside living expenses (RPM);
+  optional separate line with the same inflation.
+- Option: exclude income taxes (all federal and state tax set to 0).
+
+### 6.1 IRMAA
+
+- Enrollment: a person counts for the whole year in which they reach 65 and
+  each later year through their death year.
+- Medicare MAGI = AGI + tax-exempt interest + excluded foreign income (an
+  input row). Non-taxable Social Security is not added.
+- The year's surcharge uses Medicare MAGI from two years earlier. Plan years 1
+  and 2 use two entered prior-year MAGIs (blank = 0, no surcharge).
+- Thresholds are single or joint by the year's filing status. A tier applies
+  when MAGI is above its threshold (equal stays below). Tier increments add
+  up, then × enrolled people × 12. The Part D increment is included when the
+  scenario has Part D.
+- Every enrolled person pays (parity: P2). After a death the survivor keeps
+  the pre-death tier for two years, then follows their own lookback MAGI and
+  single thresholds.
+- Tiers come from reference data; after the last data year thresholds and
+  surcharges grow at the living-expense inflation rate.
+- Option (default on): add the surcharge to living expenses. Off, it is
+  reported only.
+
+### 6.2 ACA
+
+- A person is flagged in a year if they are 64 or under and the year's ACA
+  MAGI (Medicare MAGI + non-taxable Social Security) is above 100% and below
+  400% of the poverty guideline for the household size. Living people only;
+  household size follows the year's filing status.
+- Guideline from reference data, indexed after the last data year by the
+  federal indexing rate.
+- v1 reports eligible years only (as RPM). A dollar premium-tax-credit
+  estimate is post-parity (section 12, milestone 7).
 
 ## 7. Withdrawals, contributions and conversions
 
-- Scheduled IRA and Roth contributions and withdrawals by age range, with an
-  annual growth rate.
-- RMDs from the SECURE 2.0 start age, using the IRS Uniform Lifetime Table, or
-  the Joint Life table when the spouse is more than ten years younger.
-- Roth conversions entered year by year, or generated from a starting amount,
-  annual change and age range.
+### 7.1 Contributions
+
+- Per traditional IRA and per Roth: amount, yearly change, start age, end age
+  (blank = horizon). Starts in the first plan year at or after the start age,
+  with the entered amount; then grows from last year's rounded amount.
+- Paid from the taxable account. Traditional contributions are deducted from
+  AGI. No IRS limits or eligibility tests.
+
+### 7.2 Scheduled withdrawals
+
+- Up to two schedules per traditional IRA and per Roth, one per inherited IRA.
+  Each: amount, yearly change, start and end age (blank = horizon).
+- The amount grows each year from the prior scheduled amount, whether or not a
+  cap applied.
+- They are in addition to RMDs and capped at what is available (3.1 order):
+  schedule 1 after the RMD, the conversion after schedule 1, schedule 2 after
+  the conversion. No schedule can draw that year's earnings.
+- IRA withdrawals are ordinary income; Roth and conversion-account withdrawals
+  are untaxed. All go to the taxable account.
+
+### 7.3 RMDs
+
+- From the SECURE 2.0 start age for the owner's birth year (overridable).
+- RMD = start-of-year balance ÷ Uniform Lifetime factor at the owner's age, or
+  the Joint Life factor when the spouse is the sole beneficiary and more than
+  ten years younger. Ages past a table's end use its last factor.
+- Paid in the same year (no April 1 deferral) to the taxable account. Same-year
+  contributions, conversions and withdrawals do not change it. Scheduled
+  withdrawals do not count toward it; a QCD does (7.5).
+- After the owner's death: section 3.
+
+### 7.4 Inherited IRAs
+
+- Up to two. Each: owner, balance, year inherited, rule (stretch or 10-year),
+  first RMD age (stretch), 10-year schedule.
+- Inherited before the plan: it is a start balance. Inherited during the plan
+  (an event): it is added at the end of that year, with no RMD or earnings
+  that year; scheduled withdrawals may draw it that year.
+- Stretch: RMD = start balance ÷ factor. The factor is the Single Life
+  expectancy at the first RMD age (the owner's age in the year after the
+  inheritance), less 1 for each later year. Below 1, the whole balance is paid.
+- 10-year: a schedule of ten percentages of the start balance (default 1/10,
+  1/9, ..., 1/1). Entry k applies in the k-th year after the year inherited, so
+  entry 10 empties the account by the deadline (parity: P4).
+- Ordinary income. No rollover, no conversion. May fund a QCD.
+- Not modeled: annual beneficiary RMDs inside the 10-year window (enter them in
+  the schedule); other eligible-designated-beneficiary rules.
+
+### 7.5 QCDs
+
+- Streams: source IRA (any traditional or inherited IRA), first age of the IRA
+  owner, flat yearly amount, number of years.
+- A QCD is paid from the source IRA to charity, counts toward that IRA's RMD,
+  and is excluded from AGI and from state AGI. If it exceeds the IRA's RMD, the
+  excess is an extra distribution. Annual limit and the age 70½ test from
+  reference data.
+- Same in both scenarios.
+
+### 7.6 Roth conversions
+
+- From a chosen person's traditional IRA (default person 1) to the conversion
+  account. Entered year by year, or calculated from a starting amount, annual
+  change and age range (blank end age = to the horizon).
+- Capped at what is available: start balance + contributions − RMD − SPIA
+  purchase − scheduled withdrawal 1. A capped entry gets a warning.
+- Counted in AGI, provisional income, Medicare MAGI and state IRA income.
+- Plan only: the baseline has none.
+- Conversion-account withdrawals: entered by year, or calculated (amount,
+  change, start and end age; if the balance is short, the balance is taken).
 - Optional **fill-to-target** conversions: convert up to the top of a chosen
   federal bracket. This is new in RPMng and runs after the RPM-parity milestone.
-- Automatic withdrawal order when the taxable account would go below a
-  minimum: taxable, then traditional IRA, then Roth (configurable).
+
+### 7.7 Automatic withdrawals
+
+- Off by default. When on, if the taxable account would end the year below a
+  minimum (input; blank = 0), withdraw the shortfall.
+- Default order: person 1 IRA, person 2 IRA, inherited IRA 1, inherited IRA 2,
+  person 1 Roth, person 2 Roth, conversion account (configurable). Each account
+  is drawn to zero, including that year's earnings, before the next.
+- The shortfall counts every taxable-account flow of the year. Sizing: 8.3.
+- Taxed like scheduled withdrawals.
 
 ## 8. Taxes
 
 Federal, per year:
 
-1. Ordinary income = wages + pensions + taxable interest + IRA distributions
-   (including RMDs and conversions, minus QCDs) + other income.
-2. Taxable Social Security under the provisional-income rules (IRS Pub. 915).
-3. AGI, then standard or itemized deduction, including age 65+ additions and
-   any temporary deductions in law. These come from reference data, not user
-   input. Example: the 65+ deduction under the One Big Beautiful Bill Act (OBBBA)
-   is $6,000 per person aged 65+ for 2025-2028, then $0, with no income
-   phase-out.
-4. Ordinary brackets; qualified dividends and LTCG stacked on top at 0/15/20%.
-5. Net investment income tax (3.8%) above the statutory thresholds.
-6. Brackets and deductions indexed by a user-set rate after the last published
-   year. A user can schedule a law change (for example a sunset) in a given year.
+1. Ordinary income = wages + pensions + other income + taxable SPIA income +
+   taxable interest and dividends (4.4) + IRA distributions (withdrawals,
+   automatic withdrawals, RMDs, inherited-IRA distributions and conversions,
+   minus QCDs) − deductible contributions + an AGI adjustment input.
+2. Taxable Social Security (IRS Pub. 915): provisional income = half of
+   benefits + all other income in step 1 + qualified dividends/LTCG +
+   tax-exempt interest. Base amount $25,000 single / $32,000 joint; additional
+   amount $9,000 / $12,000; not indexed. The 50% tier is half the lesser of
+   (provisional − base) and the additional amount; 85% applies above; the
+   result is capped at 85% of benefits. Joint figures apply until the
+   single-filing year. From the "tax on benefits ends" year, taxable benefits
+   are 0, federal and state.
+3. AGI, then the larger of standard and itemized deduction. Standard includes
+   age 65+ additions (each person's own age) and any temporary deductions in
+   law. These come from reference data, not user input. Example: the 65+
+   deduction under the One Big Beautiful Bill Act (OBBBA) is $6,000 per person
+   aged 65+ for 2025-2028, then $0. Each person's amount is reduced, not below
+   0, by 6% of MAGI (AGI plus excluded foreign income) over $75,000 single /
+   $150,000 joint (parity: P11). It applies with either deduction. Itemized:
+   first-year amount, own growth rate, end age.
+4. Ordinary taxable income = taxable income − qualified dividends/LTCG, floored
+   at 0. Ordinary brackets on that; qualified dividends and LTCG stacked on top
+   at 0/15/20%, using total taxable income (so unused deductions shelter
+   LTCG).
+5. Net investment income tax: 3.8% of the lesser of net investment income and
+   AGI over the threshold ($200,000 single / $250,000 joint, not indexed). NII
+   = taxable interest and dividends + qualified/LTCG + taxable SPIA income +
+   entered LTCG, each counted once, less the state tax allocated to NII when
+   itemizing (SALT cap from data).
+6. Indexing after the last published year: 8.1. A user can schedule a law
+   change (for example a sunset) from a given year: it replaces any reference
+   figures (rates, brackets, deductions) for that and later years, in both
+   scenarios.
 
-State: either a flat percentage of AGI or taxable income, or up to N brackets
-with their own deduction and exemption. Per-state switches for taxing Social
-Security, pensions, LTCG, IRA withdrawals and federally tax-exempt interest.
-The user can enter a move to another state in a given year.
+### 8.1 Indexing after the last data year
 
-**Circularity.** Taxes are paid from the taxable account, which changes earnings
-and withdrawals, which change taxes. Resolve each year with a fixed-point loop
-(tolerance $1, max 50 iterations) and report non-convergence. Never depend on
-spreadsheet-style iterative calculation.
+- One user-set federal rate. Indexed: standard deduction, 65+ additions,
+  ordinary bracket tops, LTCG thresholds, the ACA poverty guideline.
+- Not indexed: Social Security thresholds, NIIT thresholds and rate, the OBBBA
+  amount, RMD and life-expectancy tables.
+- IRMAA tiers use the living-expense inflation rate (6.1). State figures use
+  their own rate (8.2).
+- A rate of 0 freezes every indexed federal figure. Rounding: 3.2.
 
-Not modeled in v1: AMT, deduction phase-outs, credits, early-withdrawal
-penalties, Roth 5-year rules, non-deductible IRA basis.
+### 8.2 State
+
+- Up to two states; the user can enter a move to the second state in a given
+  year. Each state uses either a flat percentage (of state AGI or of state
+  taxable income) or up to N brackets per filing status.
+- State AGI = federal AGI with a per-state inclusion fraction for: taxable
+  Social Security (0 or 100% of the federal taxable amount), each pension and
+  other-income stream, IRA distributions and conversions net of QCDs, LTCG,
+  and the taxable account's tax-exempt interest. Plus a state AGI adjustment
+  input.
+- Deduction: state standard deduction per person, or the federal itemized
+  amount. Exemption per person. Count: 2 while married, 1 after. State
+  taxable income = state AGI − deduction − exemptions, floored at 0.
+- A state escalation rate indexes deduction, exemption and bracket tops from
+  plan year 2.
+- State tax uses the same year's federal figures; no separate loop.
+
+### 8.3 Circularity
+
+Earnings exclude same-year taxes (4.1), so tax never feeds back into earnings.
+The only loop is automatic withdrawals (7.7): they are sized to cover the
+year's shortfall, which includes the year's tax, which depends on the
+withdrawals.
+
+- Default: solve each year exactly by fixed-point iteration on the withdrawal
+  amount (tolerance $1, max 50 iterations). With `Round_To` above $1, stop when
+  two successive withdrawals round to the same amount. Report non-convergence.
+  Never depend on spreadsheet-style iterative calculation.
+- `parity`: size the shortfall with the prior year's total tax, 0 in year 1
+  (P1). The taxable account may then end below its minimum.
+
+Not modeled in v1: AMT, deduction phase-outs other than the OBBBA 65+
+deduction's, credits, early-withdrawal
+penalties, Roth 5-year rules, non-deductible IRA basis, contribution limits,
+payroll tax, the Social Security earnings test, realization of undistributed
+gains, cost basis of sold assets.
 
 ## 9. Scenarios and outputs
 
@@ -146,38 +529,91 @@ A **scenario** is a complete input set. The core comparison is
 *baseline* (no conversions, default claiming ages) vs *plan*. Users can save,
 name, clone and diff scenarios.
 
+### 9.1 Baseline
+
+The baseline is the plan with:
+
+- no Roth conversions (its conversion account keeps only its opening balance);
+- any plan-only Social Security override removed (default claiming ages);
+- optional base-only IRA withdrawal adjustments: an amount added to each
+  scheduled traditional-IRA withdrawal, with the plan schedule's ages and
+  growth (default 0). Meant to drop withdrawals the plan needs only to pay
+  conversion tax.
+
+Everything else is shared, including one-off and AGI adjustments and scheduled
+law changes. Each case computes its own balances, RMDs, taxes, IRMAA history
+and automatic withdrawals.
+
+### 9.2 Per-year and summary outputs
+
 Per year, per scenario:
 
 - Start/end balance and earnings per account; contributions, withdrawals, RMDs,
   conversions, QCDs.
-- Income by source; AGI, MAGI, taxable income, marginal and average rates;
-  federal (ordinary, LTCG, NIIT) and state tax; IRMAA tier.
-- Expenses, net cash flow, and warnings (negative balance, non-convergence,
-  missed RMD).
+- Portfolio change by kind: earnings; pensions, annuities and wages; Social
+  Security; inheritances and sales; expenditures, SPIA purchases and QCDs;
+  living expenses; taxes. Transfers between accounts are not changes.
+- Income by source; AGI, Medicare MAGI, taxable income; federal (ordinary,
+  LTCG, NIIT) and state tax; IRMAA surcharge and tier; ACA flags.
+- Average federal rate = federal tax ÷ taxable income (0 if none). Marginal
+  rate = rate of the highest ordinary bracket with income.
+- After-tax income = earnings of all accounts + Social Security + SPIA
+  payments + pensions, other and earned income − federal and state tax. It is
+  not spendable income: it counts IRA and Roth growth and leaves out
+  withdrawals.
+- Withdrawal rate = (living expenses + taxes − guaranteed income − distributed
+  taxable earnings) ÷ start balance.
+- Expenses, net cash flow, and warnings (9.4).
 
-Summary: ending portfolio (nominal and present value), lifetime taxes,
-lifetime after-tax income, lifetime RMDs, and the heirs' tax benefit, each
-shown as plan minus baseline.
+Summary: ending portfolio (nominal and present value), lifetime taxes (federal,
+state, total), lifetime after-tax income (nominal and present value), lifetime
+RMDs from the owners' IRAs (inherited IRAs separate), the heirs' tax benefit,
+and the number of years the plan's portfolio ends above and below the
+baseline's. Each is shown for both cases and as plan minus baseline. Lifetime
+figures are plain sums of the yearly figures.
 
-**Heirs' tax benefit.** One year of heirs' tax, for the year after the plan
-ends, computed for baseline and plan; the benefit is baseline tax minus plan
-tax. Inputs: a flat heirs' tax rate (default 20%) and an RMD divisor (default
-14.8). For each account's final balance:
+**Present value.** A year-t amount (t = 1 for the first plan year, end-of-year
+timing) is divided by ((1 + inflation) × (1 + real discount rate))^t, using the
+living-expense inflation rate. The ending portfolio uses t = N. Results are
+rounded to `Round_To` (parity: P3).
+
+### 9.3 Heirs' tax benefit
+
+One year of heirs' tax, for the year after the plan ends, computed for baseline
+and plan; the benefit is baseline tax minus plan tax. Inputs: a flat heirs' tax
+rate (default 20%) and an RMD divisor (default 14.8). For each account's
+end-of-final-year balance:
 
 - Taxable: balance x taxable return x (1 - LTCG share) x rate.
-- Traditional IRAs (both people): balance / divisor x rate.
-- Roth: no tax.
-- Roth conversion account: no tax in the plan; balance x its return x rate in
-  the baseline (quirk Q3).
+- Traditional IRAs (both people, plus inherited IRAs): balance / divisor x rate.
+- Roth and the Roth conversion account: no tax.
 
-Returns here are separate "heirs' return" inputs, one per account.
+Returns here are separate "heirs' return" inputs, one per account, defaulting
+to each account's rate in the final plan year. Each step is rounded (3.2).
+
+### 9.4 Warnings
+
+- Negative end balance in any account, any year (count of years per case).
+- Non-convergence of the automatic-withdrawal solve.
+- Taxable account below its minimum after automatic withdrawals.
+- An entered conversion or scheduled withdrawal capped by the available balance.
+- SPIA purchase skipped (price above the funding account's start balance).
+- QCD before the eligible age or above the annual limit.
+- Missed RMD: a 10-year inherited IRA with a balance after its deadline (other
+  RMDs are taken automatically).
+
+Not reproduced from RPM: results storage slots, the Summary and AA Summary
+pages, the conversion verdict text, the plan/baseline waterfall and the Social
+Security breakeven. Scenario save, clone and diff replace them.
 
 ## 10. Reference data
 
-Tax brackets, deductions, IRMAA tiers, RMD tables, SS bend points, and NIIT
-thresholds live in versioned data files (`data/<year>.toml`), one per tax year.
-Each value cites its source URL. Updating to a new year is a data change, not a
-code change.
+Tax brackets, deductions, IRMAA tiers, RMD and life-expectancy tables (Uniform
+Lifetime, Joint Life, Single Life), Social Security bend points and claiming
+factors, NIIT and Social Security thresholds, OBBBA amounts, the SALT cap, QCD
+limits and the ACA poverty guideline live in versioned data files
+(`data/<year>.toml`), one per tax year. Each value cites its source URL.
+Updating to a new year is a data change, not a code change.
 
 ## 11. Architecture
 
@@ -200,47 +636,210 @@ code change.
 4. Scenario compare and summary metrics.
 5. Web UI.
 6. Parity check with existing models on synthetic households (private oracle).
-7. Beyond parity: fill-to-bracket conversions, conversion sweeps.
+7. Beyond parity: fill-to-bracket conversions, conversion sweeps, an ACA
+   premium-tax-credit estimate.
 
 ## 13. Open questions
 
 - Scope of state tax: generic brackets only, or bundled rules for selected
   states?
-- Withdrawal-order defaults and whether the cash buffer is a separate account.
 - Front-end technology for the web UI.
 - Whether to replace the one-year heirs' estimate with a full 10-year-rule
   projection after parity.
 
-## 14. Reproduced RPM v27 quirks
+## 14. RPM v27 quirks and differences
 
-RPMng reproduces these for parity (milestone 6). Each must sit behind a
-`parity` switch in the engine and get a test, so it can be fixed later.
+References such as [loop R5] cite a report in
+[docs/research/](research/README.md) (`loop`, `ss`, `tax`, `conv`,
+`medicare`, `outputs`, `rebal`). R is a rule number; other IDs are that
+report's candidate quirks. Former IDs: Q1 is now V1. Q2 stays withdrawn: the
+married 65+ addition is indexed like the single one. Q3 is now V35. The
+rounding rule (3.2) replaces Q4 and Q5.
 
-- **Q1. Married 65+ deductions continue after a death.** A couple stays on the
-  married deduction schedule for the whole plan; only the exemption count drops
-  to 1 when filing status switches to single. So after a death:
-  - the deceased spouse's 65+ additional standard deduction and OBBBA 65+
-    deduction are still counted every year;
-  - the survivor's 65+ addition uses the married per-person amount, not the
-    single amount.
-- **Q2.** Withdrawn: checked and not a quirk; the married 65+ addition is indexed
-  like the single one.
-- **Q3. Heirs' tax on the baseline's Roth conversion account.** The baseline
-  taxes earnings on the Roth conversion account, though Roth balances are
-  untaxed elsewhere. Has no effect when the baseline has no conversions.
-- **Q4. Tax rounded to $100 per bracket.** Tax in each ordinary and LTCG bracket
-  is rounded to the nearest $100 before summing (RPM's tax brackets rounding
-  factor).
-- **Q5. Investment income rounded to $100.** Qualified dividends/LTCG are
-  rounded to the nearest $100 (for example 32,640 becomes 32,600), which moves
-  the ordinary/LTCG split.
+### 14a. Reproduced behind `parity`
 
-### Known RPM v27 data differences
+Each changes results within the parity scope (section 2), except P1, which the
+circularity decision (8.3) requires. Each has a test.
 
-Not reproduced: RPMng uses the IRS figures in `data/`. The parity check
-allows for these.
+- **P1. Automatic-withdrawal tax lag.** The shortfall uses the prior year's
+  total tax, 0 in year 1; the taxable account can end below its minimum. No
+  effect without automatic withdrawals. [loop R5, Q1; conv Q19]
+- **P2. IRMAA only when exactly two people are enrolled.** No surcharge for a
+  single filer, for a couple with one person under 65, or for a survivor.
+  [medicare R10, C1]
+- **P3. Present value.** Flows are discounted at the discount rate alone, as if
+  it were nominal, with the first year one period away. The ending portfolio is
+  deflated by living-expense inflation over N years, and only for the plan.
+  [outputs R14, R15, C2; loop R36, Q12]
+- **P4. Inherited-IRA year counting.** The inheritance year counts as year 1 of
+  the 10-year schedule. Arriving in the plan, the account skips entry 1 and
+  empties one year early; inherited in plan year 1, it opens with its balance
+  and pays entry 1 that year. In `t-r` and `r-t`, an account arriving in the
+  plan earns a full year in its arrival year (none in `o`).
+  [conv R24, R26, Q11; rebal Q4]
+- **P5. IRA 1 is the uncapped residual in rebalancing.** IRA 1 takes the rest
+  of the stock target even above its balance, so its non-stock dollars can go
+  negative. Not seen in practice. [rebal R13, Q11; medicare F4]
+- **P6. Rebalancing total counts only the taxable account's flows.** The
+  stock target applies to start balances plus the taxable account's flows; the
+  other accounts' flows are left out, and in `r-t` the taxable account's flow
+  stock is capped by the target left. [rebal R11, R16, Q1]
+- **P7. Inherited IRA 2 flows use IRA 1's stock share** in rebalancing. No
+  effect when the two shares are equal. [rebal R17, Q2]
+- **P8. Tax-exempt bonds under rebalancing.** All non-stock dollars earn the
+  bond return. Tax-exempt earnings are computed apart from the rebalancing,
+  from the taxable account's input mix at the tax-exempt return (4.4, mode
+  `o`), and removed from taxable income. [rebal R6, R7, R25, Q5]
+- **P9. Tax-exempt flow split after the change age.** From the allocation
+  change age, the taxable account's start balance uses the second mix for
+  tax-exempt earnings, but its flows still use the first.
+  [medicare R38, F2]
+- **P10. Benefit cut misses later starters.** The cut applies only to benefits
+  paid in the cut year (and not in plan year 1), carrying forward; a benefit
+  that starts later, and any additional benefit, is never cut. [ss R8, S1]
+- **P11. No senior-deduction phase-out.** The OBBBA 65+ deduction is the full
+  amount at any MAGI. [tax R8, Q-T3]
+
+### 14b. Documented divergences
+
+RPMng follows law or first principles; RPM does otherwise.
+
+Couples and deaths:
+
+- **V1.** From the single-filing year RPM uses the single deduction rows, which
+  test only person 1's age for the 65+ addition and OBBBA deduction. If person 1
+  dies first, the survivor's deductions follow the deceased's notional age.
+  [tax Q-T1, Q-T2]
+- **V2.** After an IRA owner's death RPM keeps the RMD on the deceased's
+  notional age; one method cell drives both IRAs; the IRA 2 beneficiary row
+  lacks the start-age test. [conv R19, Q8, Q9]
+- **V3.** Joint Life is a manual one-age-gap table in RPM, and turning it on
+  breaks the inherited stretch lookup. RPMng applies it automatically.
+  [conv R18, Q10]
+- **V4.** RPM's spousal benefit replaces the own benefit instead of adding the
+  excess. [ss S5]
+- **V5.** RPM's spousal and survivor choices use inconsistent flags, an
+  asymmetric start-year test, mixed FRAs and amounts in different years'
+  dollars. [ss S6-S9]
+- **V6.** RPM lets a deceased's unclaimed benefit start later with delayed
+  credits, and pays the smaller benefit for its start year after a death.
+  [ss S10, S11]
+- **V7.** RPM picks joint or single IRMAA thresholds from the exemption count.
+  [medicare C2]
+- **V8.** RPM's ACA flag counts a dead person, ignores single status after a
+  death, and leaves out benefits made untaxed by the "tax ends" year.
+  [medicare C7, C8; ss S15]
+
+Taxes:
+
+- **V9.** RPM uses an entered itemized deduction even when smaller than the
+  standard one. [tax Q-T4]
+- **V10.** RPM: a blank itemized end age with state deduction "itemized" gives
+  itemized plus standard. [tax Q-T5]
+- **V11.** RPM reads the first state's deduction choice for the second state.
+  [tax Q-T6]
+- **V12.** RPM's "no escalation" switch freezes only some federal figures.
+  [tax Q-T7]
+- **V13.** RPM's state LTCG inclusion setting has no effect; LTCG is always in
+  state AGI. [tax Q-T8]
+- **V14.** RPM's "exclude income taxes" leaves LTCG tax and NIIT in.
+  [tax Q-T10; loop Q10]
+- **V15.** RPM counts money-market interest twice in NII. [tax Q-T11]
+- **V16.** RPM's NIIT state-tax allocation uses a fixed $10,000 SALT cap.
+  [tax Q-T19]
+- **V17.** RPM's extra-exemptions input multiplies the married standard
+  deduction. Not modeled in RPMng. [tax Q-T15]
+- **V18.** RPM's average rate is 0 whenever ordinary taxable income is 0; its
+  marginal rate skips a bracket whose rounded tax is 0. [tax R12, Q-T14;
+  outputs C10]
+- **V19.** RPM has one state bracket table for both filing statuses. RPMng
+  allows one per status; entering the same table matches RPM. [tax Q-T16]
+
+Social Security and income:
+
+- **V20.** RPM accepts claiming ages under 62 (no reduction) and floors
+  fractional ages; its first-year months factor also scales the additional
+  benefit. [ss S4, S12]
+- **V21.** RPM never deducts traditional IRA contributions. [conv Q6; ss S19]
+- **V22.** RPM starts a contribution only if its start age equals a plan age,
+  so a past start age never starts. [loop Q6; conv Q6]
+- **V23.** RPM's first plan year pays a pension or other income stream even if
+  its end age has passed. [ss S17]
+
+Withdrawals, RMDs, conversions and QCDs:
+
+- **V24.** RPM's QCD leaves the source IRA untouched: the IRA pays its full
+  distribution, the taxable account pays the gift, and AGI drops by the full
+  QCD with no cap, age test or owner's age. Same result while the QCD is no
+  more than the IRA's distributions. [conv R21, R22, Q14]
+- **V25.** RPM's automatic-withdrawal shortfall leaves out taxable SPIA
+  income, entered LTCG and Roth contributions, and adds back QCDs with the
+  wrong sign in its zero test. [loop R22, Q3, Q4]
+- **V26.** RPM never draws Roth 2 automatically. [loop R21]
+- **V27.** RPM does not cap a year-1 scheduled withdrawal or conversion at the
+  available balance. [loop Q5; conv Q3]
+- **V28.** RPM grows a scheduled withdrawal from the prior capped amount, so
+  one cap lowers all later years. [conv Q18]
+- **V29.** RPM's calculated conversions with a blank end age convert one year
+  only. [loop Q11; conv Q4]
+- **V30.** RPM ignores the conversion account's opening balance, and its cap
+  on entered conversion-account withdrawals adds the wrong cell.
+  [conv Q1, Q5]
+- **V31.** RPM's RMD table stops at age 109 (age 90 in year 1), a start age
+  under 72 gives an error, and its skip test ignores conversions.
+  [conv Q7, Q17; loop Q16]
+
+Earnings and outputs:
+
+- **V32.** RPM's earnings averages leave out automatic withdrawals and IRA
+  SPIA payments (traditional IRAs, Roths), and scheduled withdrawals (inherited
+  IRAs), in every mode. From year 2, its taxable zero-earnings test looks at
+  last year's start balance. [loop R8, Q2, Q13; conv Q16; rebal R19, R21, Q10]
+- **V33.** RPM shows taxes, RMDs and the heirs' benefit as baseline minus plan
+  and the rest as plan minus baseline. RPMng uses plan minus baseline
+  throughout (heirs' benefit keeps its section 9.3 sign). [outputs C4]
+- **V34.** RPM credits IRA- and Roth-funded SPIA payments back to the funding
+  account (the IRA ones also taxed), pays income when the purchase was
+  skipped, and applies the exclusion ratio to every payment forever.
+  [medicare E1, E2, E4; loop Q9]
+- **V35.** (Was Q3.) RPM's heirs' calculation taxes the baseline's Roth
+  conversion account, but that account is always 0 in RPM's baseline, so it
+  never fires. RPMng taxes no Roth balance. [outputs R20, C5]
+- **V36.** RPM's entered LTCG for a sale is also added as cash; events fire
+  after the person's death. [medicare E6, E7]
+- **V37.** RPM ignores a tax-exempt share in IRAs and Roths (that slice earns
+  nothing), and under method `a` takes tax-exempt earnings from the class mix.
+  [medicare F3, F5]
+- **V38.** RPM rounds end balances to whole dollars. RPMng does not (matters
+  only for `Round_To` below $1). [loop R2]
+- **V39.** RPM's base-only withdrawal adjustment can carry its own growth rate,
+  and the baseline's IRA 1 availability drops year-1 contributions.
+  [loop Q7, Q8]
+- **V40.** RPM's rebalancing gives Roth 2 its full desired stock even when the
+  target is used up. [rebal Q3]
+- **V41.** In mode `o` RPM rounds each account's blended rate to 0.1%; RPMng
+  uses exact rates in every mode. [rebal Q7; medicare R29]
+- **V42.** RPM silently uses class returns when method `a` is combined with
+  rebalancing. RPMng rejects that combination. [rebal R8, Q8]
+- **V43.** RPM does not limit the conversion account's stock outflow to the
+  stock it holds. [rebal R16, Q12]
+
+### 14c. Known RPM v27 data differences
+
+Not reproduced: RPMng uses the figures in `data/`. The parity check loads RPM's
+figures instead.
 
 - **D1.** RPM v27's single-filer brackets for its first year (2027) are the 2026
   IRS brackets (10% to $12,400, 12% to $50,400, ...). Its standard deduction,
   65+ addition and LTCG thresholds are 2027 figures. Its tax factors year cell
   still reads 2026.
+- **D2.** RPM grants the OBBBA 65+ deduction in its first three plan years by
+  position (2027-2029 for a 2027 start), not for tax years 2025-2028.
+  [tax R8, Q-T3]
+- **D3.** RPM's claiming factors are rounded to three decimals (86.7%, 93.3%;
+  spousal similar), not exact fractions. Only FRA 66 and 67 exist. [ss R2, S3]
+- **D4.** RPM uses its IRMAA table (labelled 2026) unindexed for its first plan
+  year. [medicare R9]
+- **D5.** RPM projects every federal figure from one first-year set; RPMng uses
+  each published year's file and indexes only after the last one. For parity,
+  load RPM's first-year set as the only data year. [tax R1]

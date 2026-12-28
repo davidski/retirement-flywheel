@@ -16,6 +16,7 @@ against it.
 | RMD | deposited into the taxable account |
 | Living expenses | $0 |
 | Other income, SS, conversions, QCDs, itemized deductions | none |
+| `Round_To` (SPEC sec. 3.2) | $0.01 (exact cents) |
 
 ## Expected results
 
@@ -23,38 +24,58 @@ against it.
 |---|---|---:|
 | RMD | 984,000 / 24.6 (age 75) | 40,000.00 |
 | Taxable end before earnings and taxes | 1,000,000 + 40,000 | 1,040,000.00 |
-| Taxable earnings | 4% × (1,000,000 + 1,040,000) / 2 (SPEC sec. 4) | 40,800.00 |
+| Taxable earnings | 4% × (1,000,000 + 1,040,000) / 2 (SPEC sec. 4.1) | 40,800.00 |
 | Interest (ordinary) | 20% × 40,800 | 8,160.00 |
 | Qualified dividends | 80% × 40,800 | 32,640.00 |
 | Ordinary income | 40,000 + 8,160 | 48,160.00 |
 | AGI | 48,160 + 32,640 | 80,800.00 |
-| Deduction | 16,600 + 2,100 (65+) + 6,000 (senior) | 24,700.00 |
-| Taxable income | 80,800 − 24,700 | 56,100.00 |
-| Ordinary taxable | 56,100 − 32,640 | 23,460.00 |
-| Tax on ordinary | 10% × 12,800 + 12% × 10,660 | 2,559.20 |
-| QD at 0% | 51,050 − 23,460 | 27,590 → 0.00 |
-| QD at 15% | (32,640 − 27,590) × 15% | 757.50 |
+| MAGI for the senior deduction | AGI, no excluded foreign income | 80,800.00 |
+| Standard deduction | single | 16,600.00 |
+| 65+ addition | single | 2,100.00 |
+| Senior deduction | 6,000 − 6% × (80,800 − 75,000) = 6,000 − 348 | 5,652.00 |
+| Deduction | 16,600 + 2,100 + 5,652 | 24,352.00 |
+| Taxable income | 80,800 − 24,352 | 56,448.00 |
+| Ordinary taxable | 56,448 − 32,640 | 23,808.00 |
+| Tax at 10% | 10% × 12,800 | 1,280.00 |
+| Tax at 12% | 12% × (23,808 − 12,800) = 12% × 11,008 | 1,320.96 |
+| Tax on ordinary | 1,280.00 + 1,320.96 | 2,600.96 |
+| QD at 0% | 51,050 − 23,808 = 27,242 | 0.00 |
+| QD at 15% | (32,640 − 27,242) × 15% = 5,398 × 15% | 809.70 |
+| QD at 20% | taxable income below 563,200 | 0.00 |
 | NIIT | MAGI 80,800 < 200,000 | 0.00 |
-| **Federal tax** | 2,559.20 + 757.50 | **3,316.70** |
-
-## Note: senior-deduction phase-out
-
-MAGI is $80,800. Under real law the $6,000 senior deduction phases out by 6% of
-MAGI over $75,000 (here: −$348). RPM v27 does not apply the phase-out, and
-neither does RPMng (SPEC section 8), so this example also checks that
-parity rule.
+| **Federal tax** | 2,600.96 + 809.70 | **3,410.66** |
 
 ## RPM v27 parity check
 
 RPM v27 with these inputs (private oracle copy) gives $3,300 federal tax.
-RPMng matches it with the `parity` switch on (Q4, Q5) and RPM's 2026 single
-brackets loaded in place of `data/2027.toml` (D1):
+RPMng reproduces it with:
 
-| Line | RPM v27 | Cause of difference from above |
-|---|---:|---|
-| Ordinary taxable | 23,500 | Qualified dividends rounded to 32,600 |
-| Tax on ordinary | 2,500 | 2026 single brackets (D1), $100 rounding (Q4) |
-| LTCG tax | 800 | 5,050 × 15% = 757.50, $100 rounding (Q4) |
-| Federal tax | 3,300 | |
+- `Round_To` = 100 (SPEC sec. 3.2);
+- the `parity` switch on, which here means quirk P11: no senior-deduction
+  phase-out;
+- RPM's 2026 single brackets (D1) loaded in place of those in
+  `data/2027.toml` (10% to $12,400, 12% to $50,400). LTCG thresholds stay at
+  2027 figures, as in RPM.
 
-Earnings ($40,800), RMD, AGI ($80,800) and deductions ($24,700) match exactly.
+| Line | Working | RPM v27 |
+|---|---|---:|
+| RMD | 984,000 / 24.6 | 40,000 |
+| Taxable earnings | 40,800, already a multiple of 100 | 40,800 |
+| Qualified dividends | 80% × 40,800 = 32,640, rounded | 32,600 |
+| Interest (ordinary) | 40,800 − 32,600 | 8,200 |
+| AGI | 40,000 + 8,200 + 32,600 | 80,800 |
+| Deduction | 16,600 + 2,100 + 6,000 (P11), rounded | 24,700 |
+| Taxable income | 80,800 − 24,700 | 56,100 |
+| Ordinary taxable | 56,100 − 32,600 | 23,500 |
+| Tax at 10% | 10% × 12,400 = 1,240, rounded | 1,200 |
+| Tax at 12% | 12% × (23,500 − 12,400) = 1,332, rounded | 1,300 |
+| Tax on ordinary | 1,200 + 1,300 | 2,500 |
+| QD at 0% | 51,050 − 23,500 = 27,550 | 0 |
+| QD at 15% | (32,600 − 27,550) × 15% = 757.50, rounded | 800 |
+| NIIT | MAGI below 200,000 | 0 |
+| **Federal tax** | 2,500 + 800 | **3,300** |
+
+For reference, RPMng's defaults (`Round_To` = 100, `parity` off,
+`data/2027.toml`) give $3,400: deduction 24,352 rounds to 24,400, ordinary
+taxable 23,800, ordinary tax 1,300 + 1,300, LTCG tax 5,350 × 15% = 802.50,
+rounded to 800.
