@@ -38,3 +38,10 @@ def test_demo_under_65_int_fields():
         assert status == 200 and "16600.00" in body
     finally:
         srv.shutdown()
+
+
+def test_demo_models_medicare_by_default():
+    from app.demo import compute
+
+    rows = dict(compute(DEFAULTS, False))
+    assert "medicare.irmaa" in rows and "medicare.magi" in rows

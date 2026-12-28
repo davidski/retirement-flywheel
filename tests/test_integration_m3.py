@@ -274,3 +274,15 @@ def test_default_automatic_withdrawal_order_ignores_list_order():
     r = project(s).rows[0]
     assert r.automatic == 3500 and r.tax.total == 0
     assert r.end == {"taxable": 0, "conv": k, "roth2": k, "inh": 0, "roth1": D(500), "ira2": 0, "ira1": 0}
+
+
+def test_senior_deduction_phase_out_uses_magi_with_excluded_foreign_income():
+    """Decision e (SPEC 8 step 3): MAGI = AGI 70,000 + excluded foreign income 10,000 = 80,000, so the 6,000
+    senior deduction loses 6% x 5,000 = 300. Without the foreign income it is the full 6,000."""
+    s = Scenario(
+        start_year=2026, years=1, round_to=D("0.01"), people=(Person(1960),), accounts=(),
+        taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0), incomes=(IncomeStream("other", D(70000)),),
+        medicare=MedicareConfig(excluded_foreign_income=((2026, D(10000)),)),
+    )
+    assert project(s).rows[0].tax.deduction == 16100 + 2050 + 5700
+    assert project(dataclasses.replace(s, medicare=MedicareConfig())).rows[0].tax.deduction == 16100 + 2050 + 6000

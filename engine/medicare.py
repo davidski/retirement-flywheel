@@ -49,7 +49,9 @@ def _diffs(totals):
 def medicare_table(year: int, inflation: Decimal) -> Table:
     """IRMAA tiers for `year`: its data file, else the last file indexed at the living-expense inflation
     rate (SPEC 6.1), each year from the prior rounded figure: thresholds to $0.10, monthly increments
-    to $1 (SPEC 3.2); the standard Part B premium to $0.10."""
+    to $1 (SPEC 3.2); the standard Part B premium to $0.10. The top tier is indexed too: its $500,000
+    ($750,000 joint) is fixed through 2027 and indexed from 2028 (42 U.S.C. 1395r(i)(5)(C)), and the data
+    files cover the fixed years."""
     last = _last_year()
     m = load_year(min(year, last))["medicare"]
     t = Table(tuple(m["single"]), tuple(m["mfj"]), _diffs(m["part_b"]), _diffs(m["part_d"]), m["part_b_base"])

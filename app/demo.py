@@ -6,7 +6,7 @@ from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs
 
-from engine import Account, Person, Scenario, project
+from engine import Account, MedicareConfig, Person, Scenario, project
 
 # Defaults = docs/examples/golden-m1.md
 DEFAULTS = {
@@ -68,6 +68,7 @@ def compute(values, parity):
             accounts=(Account("ira", "ira", decimal(values["ira_balance"]), Decimal(0)),),
             taxable_balance=decimal(values["taxable_balance"]), taxable_return=decimal(values["taxable_return"]),
             qualified_share=decimal(values["qualified_share"]), round_to=decimal(values["round_to"]), parity=parity,
+            medicare=MedicareConfig(),  # the app models Medicare by default; the engine leaves it opt-in (SPEC 6)
         )
         row = project(s).rows[0]
     except FileNotFoundError:
