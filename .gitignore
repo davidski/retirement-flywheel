@@ -1,0 +1,7 @@
+# Never commit spreadsheets or real household data (clean-room rule, see docs/SPEC.md)
+*.xls*
+*.xlsm
+oracle/
+private/
+.venv/
+__pycache__/
