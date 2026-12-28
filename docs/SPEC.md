@@ -230,6 +230,9 @@ RPMng reproduces these for parity (milestone 6). Each must sit behind a
 - **Q4. Tax rounded to $100 per bracket.** Tax in each ordinary and LTCG bracket
   is rounded to the nearest $100 before summing (RPM's tax brackets rounding
   factor).
+- **Q5. Investment income rounded to $100.** Qualified dividends/LTCG are
+  rounded to the nearest $100 (for example 32,640 becomes 32,600), which moves
+  the ordinary/LTCG split.
 
 ### Known RPM v27 data differences
 

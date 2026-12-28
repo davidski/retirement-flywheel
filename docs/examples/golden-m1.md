@@ -46,8 +46,9 @@ parity rule.
 
 ## RPM v27 parity check
 
-RPM v27 with these inputs (private oracle copy) gives $3,300 federal tax. With
-the `parity` switch on, RPMng must match it:
+RPM v27 with these inputs (private oracle copy) gives $3,300 federal tax.
+RPMng matches it with the `parity` switch on (Q4, Q5) and RPM's 2026 single
+brackets loaded in place of `data/2027.toml` (D1):
 
 | Line | RPM v27 | Cause of difference from above |
 |---|---:|---|
