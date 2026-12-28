@@ -1,4 +1,5 @@
 from .allocation import Allocation, ClassReturns, Mix
+from .compare import Comparison, Settings, Summary, compare, derive_baseline, summarize
 from .core import Account, Expense, Person, Projection, Scenario, Withdrawal, YearRow, project
 from .events import Event, Spia
 from .household import Household, HouseholdYear
@@ -9,8 +10,8 @@ from .state import StateRules, StateTax, state_tax
 from .tax import Tax, federal_tax, load_year, rnd, year_data
 
 __all__ = [
-    "Account", "Allocation", "ClassReturns", "Event", "Expense", "Household", "HouseholdYear", "IncomeStream", "Inherited",
-    "MedicareConfig", "Mix", "Person", "Projection", "SSBenefit", "Scenario", "Spia", "StateRules", "StateTax", "Tax",
-    "Withdrawal", "YearRow", "aca_years", "federal_tax", "load_year", "project", "rnd", "state_tax", "taxable_ss",
-    "year_data",
+    "Account", "Allocation", "ClassReturns", "Comparison", "Event", "Expense", "Household", "HouseholdYear", "IncomeStream", "Inherited",
+    "MedicareConfig", "Mix", "Person", "Projection", "SSBenefit", "Scenario", "Settings", "Spia", "StateRules", "StateTax", "Summary",
+    "Tax", "Withdrawal", "YearRow", "aca_years", "compare", "derive_baseline", "federal_tax", "load_year", "project", "rnd",
+    "state_tax", "summarize", "taxable_ss", "year_data",
 ]

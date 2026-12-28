@@ -1,0 +1,231 @@
+"""Scenario comparison (SPEC 9): baseline derivation, PV timing, heirs' tax, sign convention."""
+import dataclasses
+from decimal import ROUND_HALF_UP, Decimal as D
+from types import SimpleNamespace
+
+import pytest
+
+from engine import (Account, Allocation, ClassReturns, Inherited, Mix, Person, SSBenefit, Scenario, Withdrawal, project)
+from engine.compare import Settings, compare, derive_baseline, figures, heirs_tax, present_value, summarize
+from engine.conversions import Conversions, Schedule
+
+from test_golden_m4 import S as GOLDEN
+
+r1 = lambda x: x.quantize(D(1), ROUND_HALF_UP)  # Round_To $1, halves away from zero
+
+# Single, 73 in 2026, scheduled IRA withdrawal 1 and a conversion account with an opening balance.
+PLAN = Scenario(
+    start_year=2026, years=3, round_to=D(1), people=(Person(1953),),
+    accounts=(Account("ira", "ira", D(500000), D("0.04"), withdrawals=(Withdrawal(D(20000), D("0.03"), 73),)),
+              Account("conv", "roth", D(10000), D("0.05"), withdrawals=(Withdrawal(D(1000), D(0), 74),))),
+    taxable_balance=D(100000), taxable_return=D("0.02"), qualified_share=D(0), living_expenses=D(30000),
+    conversions=Conversions("ira", "conv", schedule=Schedule(D(40000), D("0.1"), 73), withdrawals=((2026, D(500)),)),
+)
+
+
+# --- baseline derivation (SPEC 9.1) ---------------------------------------------------------------------
+
+def test_baseline_drops_conversions_keeps_the_conversion_account():
+    b = derive_baseline(PLAN)
+    assert b.conversions == Conversions("ira", "conv", withdrawals=((2026, D(500)),))  # none made; draws and target stay
+    assert (b.accounts, b.ss, b.ss_baseline, b.base_withdrawal_adjust) == (PLAN.accounts, (), None, ())
+    rows = project(b).rows
+    assert [r.conversion for r in rows] == [0, 0, 0]
+    # opening 10,000 at 5%: entered draw 500 in 2026, the calculated draw 1,000 from age 74 (2027)
+    # 2026: 5% x (10,000 + 9,500) / 2 = 487.5 -> 488; 2027: 5% x (9,988 + 8,988) / 2 = 474.4; 2028: 5% x (9,462 + 8,462) / 2 = 448.1
+    assert [r.end["conv"] for r in rows] == [9988, 9462, 8910]
+    assert [r.conversion for r in project(PLAN).rows] == [40000, 44000, 48400]  # the plan converts
+    assert derive_baseline(dataclasses.replace(PLAN, conversions=None)).conversions is None
+
+
+def test_baseline_is_the_plan_when_there_is_nothing_to_remove():
+    s = dataclasses.replace(PLAN, conversions=None)
+    c = compare(s)
+    assert derive_baseline(s) == s
+    assert all(getattr(c.diff, f) == 0 for f in c.diff.__dataclass_fields__)
+    assert (c.years_above, c.years_below, c.heirs_benefit) == (0, 0, 0)
+    assert all(d.figures.end == 0 and set(d.end.values()) == {0} for d in c.years)
+
+
+def test_baseline_default_social_security():
+    plan_ss, default = (SSBenefit(0, D(30000), 70),), (SSBenefit(0, D(30000), 65),)
+    young = dataclasses.replace(PLAN, people=(Person(1962),), conversions=None, accounts=(PLAN.accounts[0],),
+                                ss=plan_ss, ss_baseline=default)
+    b = derive_baseline(young)
+    assert (b.ss, b.ss_baseline) == (default, None)
+    assert derive_baseline(dataclasses.replace(young, ss_baseline=None)).ss == plan_ss  # no override: shared
+    assert derive_baseline(dataclasses.replace(young, ss_baseline=())).ss == ()  # an explicit "none"
+    # born 1962 (age 64 in 2026, FRA 67): claiming at 70 pays nothing in the plan's years; claiming at 65 starts in
+    # 2027 at 30,000 x (1 - 24 months x 5/9 of 1%) = 26,000
+    c = compare(young)
+    assert [d.figures.income for d in c.years] == [0, -26000, -26000]
+
+
+def test_base_withdrawal_adjustment():
+    simple = dataclasses.replace(PLAN, accounts=(PLAN.accounts[0],), conversions=None)
+    s = dataclasses.replace(simple, base_withdrawal_adjust=(("ira", 0, D(-5000)),))
+    b = derive_baseline(s)
+    assert b.accounts[0].withdrawals == (Withdrawal(D(15000), D("0.03"), 73),)  # same ages and growth
+    assert [r.scheduled for r in project(b).rows] == [15000, 15450, 15914]  # 15,450 x 1.03 = 15,913.5
+    assert [r.scheduled for r in project(s).rows] == [20000, 20600, 21218]  # the plan keeps its own
+    # 2026 IRA end: plan 500,000 - 18,868 (RMD) - 20,000 = 461,132, + 19,225 = 480,357; baseline withdraws 5,000 less:
+    # 466,132 + 19,325 = 485,457, so plan minus baseline is -5,100
+    assert compare(s).years[0].end["ira"] == -5100
+    # never below nothing; an increase adds
+    assert derive_baseline(dataclasses.replace(simple, base_withdrawal_adjust=(("ira", 0, D(-99999)),))
+                           ).accounts[0].withdrawals[0].amount == 0
+    assert derive_baseline(dataclasses.replace(simple, base_withdrawal_adjust=(("ira", 0, D(5000)),))
+                           ).accounts[0].withdrawals[0].amount == 25000
+    assert simple.accounts[0].withdrawals[0].amount == 20000
+
+
+@pytest.mark.parametrize("adj", [
+    (("nope", 0, D(1)),), (("conv", 0, D(1)),), (("ira", 1, D(1)),), (("ira", -1, D(1)),),
+    (("ira", 0, D(1)), ("ira", 0, D(2))), (("ira", 0, 1),),
+])
+def test_base_withdrawal_adjust_is_validated(adj):
+    with pytest.raises(ValueError):
+        dataclasses.replace(PLAN, base_withdrawal_adjust=adj)
+
+
+def test_base_withdrawal_adjust_rejects_inherited_iras():
+    inh = Account("inh", "ira", D(10000), D(0), inherited=Inherited(2020, "stretch"), withdrawals=(Withdrawal(D(100)),))
+    with pytest.raises(ValueError):
+        dataclasses.replace(PLAN, accounts=PLAN.accounts + (inh,), base_withdrawal_adjust=(("inh", 0, D(1)),))
+
+
+def test_baseline_social_security_is_validated_with_the_plan():
+    for bad in ((SSBenefit(0, D(1), 61),), (SSBenefit(0, D(1), 67), SSBenefit(0, D(1), 67)), (SSBenefit(3, D(1), 67),)):
+        with pytest.raises(ValueError):
+            dataclasses.replace(PLAN, ss_baseline=bad)
+
+
+# --- present value (SPEC 9.2, parity P3) ------------------------------------------------------------------
+
+def test_present_value_timing_is_end_of_year():
+    assert present_value([D(110)], D("1.1"), D(1)) == 100  # the first plan year is one period away, not none
+    assert present_value([D(0), D(121)], D("1.1"), D(1)) == 100  # the second is two
+    assert present_value([D(100), D(100)], D("1.1"), D(1)) == 174  # 90.909 + 82.645 = 173.554
+    assert present_value([D("0.4")] * 3, D(1), D(1)) == 1  # one rounding of the sum (1.2), not 3 of 0.4
+
+
+def test_present_value_factor_is_inflation_times_real():
+    s = dataclasses.replace(GOLDEN, inflation=D(0))
+    flat = compare(s, settings=Settings(discount_rate=D(0))).plan_summary
+    assert (flat.ending_pv, flat.taxes_pv, flat.after_tax_income_pv) == (flat.ending, flat.taxes, flat.after_tax_income)
+    p = compare(s, settings=Settings(discount_rate=D("0.03"))).plan_summary  # no inflation: 1.03^t, ending at t = N = 3
+    assert p.ending_pv == r1(p.ending / D("1.03") ** 3)
+    both = compare(GOLDEN, settings=Settings(discount_rate=D("0.03"))).plan_summary  # 1.02 x 1.03 = 1.0506 (golden-m4)
+    assert both.ending_pv == r1(both.ending / D("1.0506") ** 3) == 1027704
+
+
+def test_parity_p3_discounting():
+    s = dataclasses.replace(GOLDEN, parity=True, medicare=None)
+    c = compare(s, settings=Settings(discount_rate=D("0.03")))
+    p = c.plan_summary
+    assert p.ending_pv == r1(p.ending / D("1.02") ** 3)  # the ending portfolio: inflation alone
+    assert p.taxes_pv == r1(sum(f.taxes / D("1.03") ** t for t, f in enumerate(map(figures, c.plan.rows), 1)))
+    assert c.baseline_summary.ending_pv is None and c.diff.ending_pv is None  # plan only
+    assert c.diff.taxes_pv == p.taxes_pv - c.baseline_summary.taxes_pv
+
+
+# --- heirs' tax (SPEC 9.3) -------------------------------------------------------------------------------
+
+HEIRS = dataclasses.replace(
+    PLAN, conversions=None, qualified_share=D("0.25"), taxable_return=D("0.03"), round_to=D(1),
+    accounts=PLAN.accounts + (Account("roth", "roth", D(1), D(0)),
+                              Account("inh", "ira", D(1), D(0), inherited=Inherited(2020, "stretch"))))
+
+
+def last(**end):
+    return SimpleNamespace(age=80, end={"taxable": D(0), "ira": D(0), "conv": D(0), "roth": D(0), "inh": D(0)} | end)
+
+
+def test_heirs_tax_steps_round_each_time():
+    h = heirs_tax(HEIRS, last(taxable=D(123457), ira=D(200000), inh=D(50001), roth=D(900000), conv=D(77777)), Settings())
+    # taxable: 123,457 x 3% = 3,703.71 -> 3,704; x (1 - 0.25) x 20% = 555.6 -> 556
+    assert (h.taxable_earnings, h.taxable_tax) == (3704, 556)
+    # the IRA and the inherited IRA are one pool: 250,001 / 14.8 = 16,891.96 -> 16,892; x 20% = 3,378.4 -> 3,378
+    assert (h.ira_balance, h.ira_rmd, h.ira_tax) == (250001, 16892, 3378)
+    assert h.total == 556 + 3378  # Roth and the conversion account: no tax
+
+
+def test_heirs_tax_inputs():
+    st = Settings(heirs_rate=D("0.30"), heirs_divisor=D(20), heirs_returns=(("taxable", D("0.10")), ("ira", D("0.5"))))
+    h = heirs_tax(HEIRS, last(taxable=D(100000), ira=D(100000)), st)
+    assert (h.taxable_return, h.taxable_earnings, h.taxable_tax) == (D("0.10"), 10000, 2250)  # 10,000 x 0.75 x 30%
+    assert (h.ira_rmd, h.ira_tax) == (5000, 1500)  # the IRA's own heirs' return feeds no tax
+    # default: the account's final-year rate; the allocation's class mix when there is one (here after the change age)
+    assert heirs_tax(HEIRS, last(taxable=D(100000)), Settings()).taxable_return == D("0.03")
+    mixes = {n: Mix(D("1")) for n in ("taxable", "ira", "conv", "roth", "inh")}
+    al = Allocation("c", "o", ClassReturns(D("0.10"), D("0.04"), D("0.03"), D("0.01")), mixes, change_age=75,
+                    mixes_after={**mixes, "taxable": Mix(D("0.5"), D("0.5"))})
+    s = dataclasses.replace(HEIRS, allocation=al)
+    assert heirs_tax(s, last(taxable=D(100000)), Settings()).taxable_return == D("0.07")  # 0.5 x 10% + 0.5 x 4%
+    assert heirs_tax(s, SimpleNamespace(age=70, end=last(taxable=D(100000)).end), Settings()).taxable_return == D("0.10")
+
+
+def test_heirs_tax_ignores_negative_balances():
+    h = heirs_tax(HEIRS, last(taxable=D(-5000), ira=D(-1), inh=D(14800)), Settings())
+    assert (h.taxable_balance, h.taxable_tax, h.ira_balance, h.ira_rmd) == (0, 0, 14800, 1000)
+
+
+def test_heirs_benefit_sign_and_settings_checks():
+    c = compare(GOLDEN)
+    assert c.heirs_benefit == c.baseline_heirs.total - c.plan_heirs.total == -c.diff.heirs_tax > 0
+    with pytest.raises(ValueError, match="unknown accounts"):
+        compare(GOLDEN, settings=Settings(heirs_returns=(("nope", D("0.1")),)))
+    for bad in (dict(heirs_rate=D("1.5")), dict(heirs_divisor=D(0)), dict(discount_rate=D(-1)),
+                dict(heirs_returns=(("a", D(0)), ("a", D(0)))), dict(heirs_rate=0.2), dict(heirs_returns=(("a", 0.1),))):
+        with pytest.raises(ValueError):
+            Settings(**bad)
+
+
+# --- summary and comparison ---------------------------------------------------------------------------
+
+def test_summary_lifetimes_are_sums_of_the_years():
+    inh = Account("inh", "ira", D(100000), D(0), inherited=Inherited(2020, "stretch"))
+    s = dataclasses.replace(PLAN, accounts=PLAN.accounts + (inh,), people=(Person(1950),), conversions=None)
+    p = project(s)
+    sm, _ = summarize(s, p)
+    f = [figures(r) for r in p.rows]
+    assert sm.inherited_rmds == sum(r.inherited_rmd for r in p.rows) > 0
+    assert sm.rmds == sum(r.rmd for r in p.rows) - sm.inherited_rmds > 0  # owners and inherited kept apart
+    assert sm.ending == sum(p.rows[-1].end.values()) == f[-1].end
+    assert sm.federal_tax + sm.state_tax == sum(r.tax.total for r in p.rows)
+
+
+def test_diff_is_plan_minus_baseline_everywhere():
+    c = compare(GOLDEN)
+    for name in c.diff.__dataclass_fields__:
+        assert getattr(c.diff, name) == getattr(c.plan_summary, name) - getattr(c.baseline_summary, name), name
+    for d, pr, br in zip(c.years, c.plan.rows, c.baseline.rows):
+        assert d.figures.after_tax == figures(pr).after_tax - figures(br).after_tax
+        assert d.figures.taxes == figures(pr).taxes - figures(br).taxes
+        assert d.end == {k: pr.end[k] - br.end[k] for k in pr.end}
+
+
+def test_two_arbitrary_scenarios():
+    a = GOLDEN
+    b = dataclasses.replace(GOLDEN, conversions=Conversions("ira", "conv", entered=((2026, D(100000)),)),
+                            living_expenses=D(70000))
+    ab, ba = compare(a, b), compare(b, a)
+    assert ab.baseline.rows == project(b).rows  # b is used as given, not re-derived
+    for name in ab.diff.__dataclass_fields__:
+        assert getattr(ab.diff, name) == -getattr(ba.diff, name), name
+    assert (ab.years_above, ab.years_below) == (ba.years_below, ba.years_above)
+    assert ab.heirs_benefit == -ba.heirs_benefit
+    # different horizons: a case that has ended counts as 0
+    short = dataclasses.replace(GOLDEN, years=2, conversions=None)
+    c = compare(GOLDEN, short)
+    assert [d.year for d in c.years] == [2026, 2027, 2028]
+    assert c.years[2].figures.end == figures(c.plan.rows[2]).end and c.years[2].figures.federal == figures(c.plan.rows[2]).federal
+    with pytest.raises(ValueError, match="different years"):
+        compare(GOLDEN, dataclasses.replace(GOLDEN, start_year=2027))
+
+
+def test_accounts_missing_from_one_case_count_as_zero():
+    a = dataclasses.replace(GOLDEN, conversions=None, accounts=(GOLDEN.accounts[0],))
+    c = compare(GOLDEN, a)
+    assert list(c.years[0].end) == ["taxable", "ira", "conv"]
+    assert c.years[0].end["conv"] == c.plan.rows[0].end["conv"]
