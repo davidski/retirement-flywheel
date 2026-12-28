@@ -59,8 +59,10 @@ def run_year(s: Scenario, data: dict | None = None) -> Result:
         rmd = s.ira_balance / rmd_t["uniform"][str(min(age, 120))]
     end_before = s.taxable_balance + rmd
     earnings = s.taxable_return * (s.taxable_balance + end_before) / 2
-    qd = s.qualified_share * earnings
-    interest = earnings - qd
+    # A negative return is an unrealized loss: it reduces the balance but creates no income.
+    income = max(D(0), earnings)
+    qd = s.qualified_share * income
+    interest = income - qd
     ordinary_income = rmd + interest
     agi = ordinary_income + qd
 
@@ -71,7 +73,7 @@ def run_year(s: Scenario, data: dict | None = None) -> Result:
 
     # Q5: qualified dividends rounded to $100 for the ordinary/QD split.
     qd_split = _round(qd, HUNDRED) if s.parity else qd
-    qd_split = min(qd_split, taxable_income)
+    qd_split = max(D(0), min(qd_split, taxable_income))
     ordinary_taxable = taxable_income - qd_split
 
     # Q4: each bracket's tax rounded to $100.
@@ -95,7 +97,7 @@ def run_year(s: Scenario, data: dict | None = None) -> Result:
 
     niit_t = fed["niit"]
     nii = interest + qd
-    niit = niit_t["rate"] * min(nii, max(D(0), agi - niit_t["single"]))
+    niit = niit_t["rate"] * max(D(0), min(nii, agi - niit_t["single"]))
 
     return Result(
         age, rmd, end_before, earnings, interest, qd, ordinary_income, agi, deduction,

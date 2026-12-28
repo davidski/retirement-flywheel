@@ -42,3 +42,10 @@ def test_parity_rpm_2026_brackets():
     assert r.ordinary_tax == D(2500)
     assert r.qd_tax == D(800)
     assert r.federal_tax == D(3300)
+
+
+def test_negative_return_is_not_income():
+    r = run_year(Scenario(**{**S.__dict__, "taxable_return": D("-0.10")}))
+    assert r.interest == 0 and r.qualified_dividends == 0
+    assert r.ordinary_taxable <= r.taxable_income
+    assert r.federal_tax >= 0
