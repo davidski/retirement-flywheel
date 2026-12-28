@@ -504,19 +504,25 @@ Federal, per year:
 ### 8.2 State
 
 - Up to two states; the user can enter a move to the second state in a given
-  year. Each state uses either a flat percentage (of state AGI or of state
-  taxable income) or up to N brackets per filing status.
+  year (the second state applies from that year on). Each state uses either a
+  flat percentage (of state AGI or of state taxable income) or up to N brackets
+  per filing status. RPMng bundles no state rules: every figure is an input.
 - State AGI = federal AGI with a per-state inclusion fraction for: taxable
   Social Security (0 or 100% of the federal taxable amount), each pension and
   other-income stream, IRA distributions and conversions net of QCDs, LTCG,
   and the taxable account's tax-exempt interest. Plus a state AGI adjustment
-  input.
+  input. A fraction of 1 leaves the federal amount in (the default); the
+  tax-exempt interest fraction adds that interest, which is outside federal
+  AGI (default 0). The adjustment is entered per year.
 - Deduction: state standard deduction per person, or the federal itemized
   amount. Exemption per person. Count: 2 while married, 1 after. State
   taxable income = state AGI − deduction − exemptions, floored at 0.
 - A state escalation rate indexes deduction, exemption and bracket tops from
-  plan year 2.
-- State tax uses the same year's federal figures; no separate loop.
+  plan year 2. Each state escalates from plan year 1 whether or not it is the
+  current state, each year from the prior year's rounded figure (3.2).
+- State tax uses the same year's federal figures; no separate loop. It is
+  paid from the taxable account like federal tax and is part of the tax that
+  sizes automatic withdrawals (7.7, 8.3).
 
 ### 8.3 Circularity
 
@@ -664,7 +670,7 @@ Updating to a new year is a data change, not a code change.
 ## 13. Open questions
 
 - Scope of state tax: generic brackets only, or bundled rules for selected
-  states?
+  states? (Built so far: generic only.)
 - Front-end technology for the web UI.
 - Whether to replace the one-year heirs' estimate with a full 10-year-rule
   projection after parity.
