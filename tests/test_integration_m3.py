@@ -255,3 +255,22 @@ def test_spia_on_person_2_stops_or_drops_to_the_survivor_share_at_death():
         rows = project(dataclasses.replace(s, spia=dataclasses.replace(spia, survivor=share))).rows
         assert [r.spia.purchase for r in rows] == [D(50000), 0, 0]
         assert [r.spia.payment for r in rows] == [D(6000), D(6120), last], share
+
+
+def test_default_automatic_withdrawal_order_ignores_list_order():
+    """Decision d (SPEC 7.7): person 1 IRA, person 2 IRA, inherited IRA, person 1 Roth, person 2 Roth,
+    conversion account, whatever the list order. A 3,500 shortfall drains the first three 1,000 balances
+    and takes 500 from person 1's Roth (no tax: the 3,000 of IRA income is under the joint deduction)."""
+    k = D(1000)
+    s = Scenario(
+        start_year=2026, years=1, round_to=D("0.01"), people=(Person(1960), Person(1962)),
+        accounts=(Account("conv", "roth", k, D(0), owner=0), Account("roth2", "roth", k, D(0), owner=1),
+                  Account("inh", "ira", k, D(0), inherited=Inherited(2020, "stretch", first_rmd_age=99)),
+                  Account("roth1", "roth", k, D(0), owner=0), Account("ira2", "ira", k, D(0), owner=1),
+                  Account("ira1", "ira", k, D(0), owner=0)),
+        taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0), living_expenses=D(3500),
+        auto_withdrawals=True, conversions=Conversions("ira1", "conv"),
+    )
+    r = project(s).rows[0]
+    assert r.automatic == 3500 and r.tax.total == 0
+    assert r.end == {"taxable": 0, "conv": k, "roth2": k, "inh": 0, "roth1": D(500), "ira2": 0, "ira1": 0}

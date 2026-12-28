@@ -239,12 +239,14 @@ def project(s: Scenario, data_for=None) -> Projection:
     r = lambda x: rnd(x, s.round_to)
     data_for = data_for or (lambda y: year_data(y, s.federal_index, s.round_to))
     accts = {a.name: a for a in s.accounts}
-    order = s.withdrawal_order if s.withdrawal_order is not None else tuple(sorted(accts, key=lambda n: accts[n].kind == "roth"))
+    conv_acct = s.conversions.target if s.conversions else None
+    # SPEC 7.7 default: person 1 IRA, person 2 IRA, inherited IRAs, person 1 Roth, person 2 Roth, conversion account
+    rank = lambda n: (1, 0) if accts[n].inherited else (3, 0) if n == conv_acct else (2 * (accts[n].kind == "roth"), accts[n].owner)
+    order = s.withdrawal_order if s.withdrawal_order is not None else tuple(sorted(accts, key=rank))
     bal = {n: D(0) if inh.arrives(a, s.start_year, s.parity) else r(a.balance) for n, a in accts.items()}
     taxable = r(s.taxable_balance)
     unlisted_warned = False
     al = s.allocation
-    conv_acct = s.conversions.target if s.conversions else None
     kinds = {"taxable": "taxable", **{n: "inherited" if a.inherited else "conversion" if n == conv_acct else a.kind
                                       for n, a in accts.items()}}  # the 4.3 rebalancing orders
     last_amount: dict[tuple[str, int], Decimal] = {}  # uncapped scheduled amount, by (account, index)
