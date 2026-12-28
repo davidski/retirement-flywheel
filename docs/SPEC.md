@@ -183,6 +183,9 @@ In the rebalancing modes (4.3) earnings come from the rebalancing calculation.
 - Glide path: one allocation change at a chosen person-1 age, method `c` only.
   From that year each account uses its second mix and the portfolio its second
   stock target. Class returns do not change.
+- "IRA 1", "Roth 1" and so on are the first, second, ... account of that kind
+  in the scenario's account list. A mix is needed for the taxable account and
+  every other account; in method `a` there are none.
 
 ### 4.3 Rebalancing
 
@@ -215,10 +218,16 @@ Each year in `t-r` and `r-t`, before earnings:
    - `t-r`: taxable, Roth 1, Roth 2, conversion account, IRA 1, IRA 2,
      inherited IRA 1, inherited IRA 2.
 5. Each account's flows split into stock and non-stock by its own stock share.
-   A stock outflow cannot exceed the stock held.
+   A stock outflow cannot exceed the stock held. Step 3 runs account by
+   account: at its turn an account's own flow stock is taken off the target
+   left, so accounts late in the order absorb the flows of earlier ones. A
+   stock inflow is not capped, so a large one can leave stock above the target.
 6. Non-stock dollars keep the account's non-stock mix (bonds, tax-exempt
-   bonds, money market). Each part earns its class return on the 4.1 average.
-   The account's earnings are the sum, rounded (3.2).
+   bonds, money market); an account with a 100% stock mix has none to keep, so
+   its non-stock dollars are bonds. Each part earns its class return on the 4.1
+   average. The account's earnings are the sum, rounded (3.2). An account's
+   automatic withdrawal (7.7) is a flow here, and its drain cap uses the
+   account's mix-weighted rate; a drained account still ends at 0.
 
 Parity quirks here: P5-P8. The AA Summary page (start-of-year mix, ignoring
 flows) is not reproduced.
@@ -234,7 +243,7 @@ flows) is not reproduced.
 2. An undistributed share (input) of the non-tax-exempt earnings is never
    taxed in the plan.
 3. A qualified-dividend/LTCG share (input) of the non-tax-exempt earnings is
-   taxed at LTCG rates.
+   taxed at LTCG rates; it cannot exceed what the undistributed part leaves.
 4. What remains is ordinary interest and dividends.
 
 Both shares are fixed for the whole plan, whatever the allocation.
@@ -714,8 +723,8 @@ circularity decision (8.3) requires. Each has a test.
   `o`), and removed from taxable income. [rebal R6, R7, R25, Q5]
 - **P9. Tax-exempt flow split after the change age.** From the allocation
   change age, the taxable account's start balance uses the second mix for
-  tax-exempt earnings, but its flows still use the first.
-  [medicare R38, F2]
+  tax-exempt earnings, but its flows still use the first. Applies to the
+  separate tax-exempt calculation of P8 too. [medicare R38, F2]
 - **P10. Benefit cut misses later starters.** The cut applies only to benefits
   paid in the cut year (and not in plan year 1), carrying forward; a benefit
   that starts later, and any additional benefit, is never cut. [ss R8, S1]
