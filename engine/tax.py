@@ -59,45 +59,48 @@ class Tax:
 
 
 def federal_tax(
-    d: dict, age: int, ordinary: Decimal, qd: Decimal, nii: Decimal, round_to: Decimal, parity: bool = False
+    d: dict, age: int, ordinary: Decimal, qd: Decimal, nii: Decimal, round_to: Decimal, parity: bool = False,
+    *, mfj: bool = False, ages: tuple[int, ...] | None = None,
 ) -> Tax:
-    """Single filer. `ordinary` is ordinary income before the deduction (interest, IRA
+    """Single or joint filer (`mfj`; `ages` = ages of the living filers, default `(age,)`). `ordinary` is ordinary income before the deduction (interest, IRA
     distributions, ...); `qd` is qualified dividends/LTCG; `nii` is net investment income
     for NIIT (interest + qd). Parity = quirk P11 (no senior phase-out)."""
     r = lambda x: rnd(x, round_to)
     fed = d["federal"]
     agi = ordinary + qd
 
-    deduction = fed["standard_deduction"]["single"]
-    if age >= 65:
-        deduction += fed["additional_65"]["unmarried"]
+    st = "mfj" if mfj else "single"
+    n65 = sum(1 for a in (ages if ages is not None else (age,)) if a >= 65)  # each person's own age
+    deduction = fed["standard_deduction"][st]
+    if n65:
+        deduction += fed["additional_65"]["married_each" if mfj else "unmarried"] * n65
         sd = fed["senior_deduction"]
         if sd["first_year"] <= d["year"] <= sd["last_year"]:
             senior = sd["per_person"]
-            if not parity:  # MAGI = AGI (no excluded foreign income modeled)
-                over = max(D(0), agi - sd["phase_out_threshold"]["single"])
+            if not parity:  # MAGI = AGI (no excluded foreign income modeled); each person's amount is reduced
+                over = max(D(0), agi - sd["phase_out_threshold"][st])
                 senior = max(D(0), senior - sd["phase_out_rate"] * over)
-            deduction += senior
+            deduction += senior * n65
     deduction = r(deduction)
     taxable_income = max(D(0), agi - deduction)
 
     qd_split = max(D(0), min(qd, taxable_income))
     ordinary_taxable = taxable_income - qd_split
 
-    brackets = fed["brackets"]["single"]
+    brackets = fed["brackets"][st]
     ordinary_tax = D(0)
     for i, (lo, rate) in enumerate(brackets):
         hi = brackets[i + 1][0] if i + 1 < len(brackets) else None
         top = ordinary_taxable if hi is None else min(ordinary_taxable, hi)
         ordinary_tax += r(max(D(0), top - lo) * rate)
 
-    zero_top, fifteen_top = fed["qdcg"]["single"]["zero_top"], fed["qdcg"]["single"]["fifteen_top"]
+    zero_top, fifteen_top = fed["qdcg"][st]["zero_top"], fed["qdcg"][st]["fifteen_top"]
     base, top = ordinary_taxable, ordinary_taxable + qd_split
     in0 = max(D(0), min(top, zero_top) - base)
     in15 = max(D(0), min(top, fifteen_top) - max(base, zero_top))
     in20 = qd_split - in0 - in15
     qd_tax = r(in15 * D("0.15")) + in20 * D("0.20")  # the 20% tier is not rounded (SPEC 3.2)
 
-    niit = r(fed["niit"]["rate"] * max(D(0), min(nii, agi - fed["niit"]["single"])))
+    niit = r(fed["niit"]["rate"] * max(D(0), min(nii, agi - fed["niit"][st])))
     total = ordinary_tax + qd_tax + niit
     return Tax(agi, deduction, taxable_income, ordinary_taxable, ordinary_tax, in0, qd_tax, niit, total)
