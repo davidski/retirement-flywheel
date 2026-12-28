@@ -9,7 +9,7 @@ from .allocation import Allocation
 from .conversions import (Contribution, Conversions, Qcd, contribution, convert, entered_withdrawal,
                           qcd_amounts, qcd_taxable, rmd_divisor, scenario_ok)
 from .household import Household, HouseholdYear, valid_household
-from .income import IncomeStream, SSBenefit
+from .income import IncomeStream, SSBenefit, valid_income
 from .state import StateRules, state_schedule, state_tax, valid_states
 from .events import Event, EventYear, Spia, SpiaState, SpiaYear, events_for
 from .medicare import Medicare, MedicareConfig, MedicareYear
@@ -132,6 +132,8 @@ class Scenario:
     itemized_change: Decimal = D(0)  # yearly change; later years round to $50 (3.2)
     itemized_end_year: int | None = None  # last year it applies; None = horizon
     allocation: Allocation | None = None  # SPEC 4.2-4.4; None = account rates, no 4.4 split beyond qualified_share
+    ss_baseline: tuple[SSBenefit, ...] | None = None  # default claiming for the baseline (SPEC 9.1); None = same as `ss`
+    base_withdrawal_adjust: tuple[tuple[str, int, Decimal], ...] = ()  # baseline only: (IRA, withdrawal index 0/1, amount added)
 
     def __post_init__(self):
         if bad := _bad_type(self, Scenario, "scenario"):  # SPEC 11: validated at the boundary
@@ -172,6 +174,10 @@ class Scenario:
                 set(self.withdrawal_order) <= set(names)
                 and len(set(self.withdrawal_order)) == len(self.withdrawal_order)))
             and inh.valid(self.accounts, self.people)
+            and (self.ss_baseline is None or valid_income(self, self.ss_baseline))
+            and len({(n, i) for n, i, _ in self.base_withdrawal_adjust}) == len(self.base_withdrawal_adjust)
+            and all(any(a.name == n and a.kind == "ira" and not a.inherited and 0 <= i < len(a.withdrawals)
+                        for a in self.accounts) for n, i, _ in self.base_withdrawal_adjust)  # SPEC 9.1: traditional IRAs
         )
         if not ok:
             raise ValueError(f"invalid scenario: {self}")

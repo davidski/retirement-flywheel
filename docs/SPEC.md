@@ -652,12 +652,21 @@ name, clone and diff scenarios.
 
 The baseline is the plan with:
 
-- no Roth conversions (its conversion account keeps only its opening balance);
-- any plan-only Social Security override removed (default claiming ages);
+- no Roth conversions (its conversion account keeps its opening balance and
+  its withdrawals);
+- any plan-only Social Security override removed (default claiming ages): the
+  plan scenario's optional default benefits replace its benefits in the
+  baseline;
 - optional base-only IRA withdrawal adjustments: an amount added to each
   scheduled traditional-IRA withdrawal, with the plan schedule's ages and
-  growth (default 0). Meant to drop withdrawals the plan needs only to pay
-  conversion tax.
+  growth (default 0), per withdrawal of a named IRA and never below 0. Meant to
+  drop withdrawals the plan needs only to pay conversion tax. Inherited IRAs
+  are not adjusted.
+
+Both inputs belong to the plan scenario. Two arbitrary scenarios can also be
+compared (the first minus the second). They must start in the same year and
+project the same number of years, so the summary and the year-by-year table
+cover the same years; otherwise the comparison is refused.
 
 Everything else is shared, including one-off and AGI adjustments and scheduled
 law changes. Each case computes its own balances, RMDs, taxes, IRMAA history
@@ -684,17 +693,20 @@ Per year, per scenario:
   taxable earnings) ÷ start balance.
 - Expenses, net cash flow, and warnings (9.4).
 
-Summary: ending portfolio (nominal and present value), lifetime taxes (federal,
-state, total), lifetime after-tax income (nominal and present value), lifetime
-RMDs from the owners' IRAs (inherited IRAs separate), the heirs' tax benefit,
-and the number of years the plan's portfolio ends above and below the
-baseline's. Each is shown for both cases and as plan minus baseline. Lifetime
-figures are plain sums of the yearly figures.
+Summary: ending portfolio (nominal and present value), lifetime taxes (federal
+including NIIT, state, total; present value of the total), lifetime IRMAA
+surcharges (reported next to taxes, not in them), lifetime after-tax income
+(nominal and present value), lifetime RMDs from the owners' IRAs (inherited
+IRAs separate), the heirs' tax benefit, and the number of years the plan's
+portfolio ends above and below the baseline's. Each is shown for both cases and
+as plan minus baseline. Lifetime figures are plain sums of the yearly figures.
 
 **Present value.** A year-t amount (t = 1 for the first plan year, end-of-year
 timing) is divided by ((1 + inflation) × (1 + real discount rate))^t, using the
 living-expense inflation rate. The ending portfolio uses t = N. Results are
-rounded to `Round_To` (parity: P3).
+rounded to `Round_To` (parity: P3). A present value of a series is the sum of
+the unrounded discounted years, rounded once. The real discount rate is an
+output setting (default 3%), shared by both cases, and saved with the scenario.
 
 ### 9.3 Heirs' tax benefit
 
@@ -708,7 +720,11 @@ end-of-final-year balance:
 - Roth and the Roth conversion account: no tax.
 
 Returns here are separate "heirs' return" inputs, one per account, defaulting
-to each account's rate in the final plan year. Each step is rounded (3.2).
+to each account's rate in the final plan year; only the taxable account's feeds a
+tax. The LTCG share is the scenario's qualified share. All traditional and
+inherited IRAs are one pool (one rounded RMD, as in RPM). A negative balance
+counts as 0. The rate, divisor and returns are output settings shared by both
+cases. Each step is rounded (3.2).
 
 ### 9.4 Warnings
 
