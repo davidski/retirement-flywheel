@@ -65,7 +65,7 @@ def scenario_ok(s) -> bool:
         all(a.spouse_birth_year is None or (a.kind == "ira" and a.spouse_birth_year >= 1850) for a in s.accounts)
         and all(q.source in accts and accts[q.source].kind == "ira" for q in s.qcds)
         and (c is None or (
-            c.source in accts and accts[c.source].kind == "ira"
+            c.source in accts and accts[c.source].kind == "ira" and not accts[c.source].inherited  # 7.4: no conversion
             and c.target in accts and accts[c.target].kind == "roth"
             and accts[c.source].owner == accts[c.target].owner
             and accts[c.target].contribution is None

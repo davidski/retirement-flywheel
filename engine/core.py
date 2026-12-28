@@ -2,6 +2,7 @@
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
+from . import inherited as inh
 from .conversions import (Contribution, Conversions, Qcd, contribution, convert, entered_withdrawal,
                           qcd_amounts, rmd_divisor, scenario_ok)
 from .household import Household, HouseholdYear, valid_household
@@ -45,6 +46,7 @@ class Account:
     withdrawals: tuple[Withdrawal, ...] = ()
     contribution: Contribution | None = None  # SPEC 7.1
     spouse_birth_year: int | None = None  # IRA whose sole beneficiary is this spouse: Joint Life RMD (SPEC 7.3)
+    inherited: inh.Inherited | None = None  # inherited IRA (SPEC 7.4); kind must be "ira"
 
 
 @dataclass(frozen=True)
@@ -119,6 +121,7 @@ class Scenario:
             and (self.withdrawal_order is None or (
                 set(self.withdrawal_order) <= set(names)
                 and len(set(self.withdrawal_order)) == len(self.withdrawal_order)))
+            and inh.valid(self.accounts, self.people)
         )
         if not ok:
             raise ValueError(f"invalid scenario: {self}")
@@ -144,6 +147,7 @@ class YearRow:
     conversion: Decimal = D(0)  # Roth conversion (SPEC 7.6)
     contributions: Decimal = D(0)  # all accounts (SPEC 7.1)
     qcd: Decimal = D(0)  # paid to charity from the IRAs (SPEC 7.5)
+    inherited_rmd: Decimal = D(0)  # the part of `rmd` paid by inherited IRAs (SPEC 9.2 reports it apart)
 
 
 @dataclass
@@ -180,7 +184,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     data_for = data_for or (lambda y: year_data(y, s.federal_index, s.round_to))
     accts = {a.name: a for a in s.accounts}
     order = s.withdrawal_order if s.withdrawal_order is not None else tuple(sorted(accts, key=lambda n: accts[n].kind == "roth"))
-    bal = {n: r(a.balance) for n, a in accts.items()}
+    bal = {n: D(0) if inh.arrives(a, s.start_year, s.parity) else r(a.balance) for n, a in accts.items()}
     taxable = r(s.taxable_balance)
     unlisted_warned = False
     last_amount: dict[tuple[str, int], Decimal] = {}  # uncapped scheduled amount, by (account, index)
@@ -199,11 +203,17 @@ def project(s: Scenario, data_for=None) -> Projection:
         rmd, sched, avail, contrib, taxed_rmd, conv_in = {}, {}, {}, {}, {}, {}
         qcd = qcd_amounts(s.qcds, accts, ages, d, year, s.federal_index, bal, r, warns)
         conv_total = D(0)
+        # Inherited IRAs arriving this year join at year end: no RMD or earnings (rate 0), but withdrawable (7.4).
+        arrive = {n: r(a.balance) if inh.arrives(a, s.start_year, s.parity) and a.inherited.year == year else D(0)
+                  for n, a in accts.items()}
+        rate = {n: D(0) if arrive[n] else a.rate for n, a in accts.items()}
         for name, a in sorted(accts.items(), key=lambda kv: kv[1].kind == "roth"):  # IRAs first: they feed the conversion account
             owner, age = s.people[a.owner], ages[a.owner]
             rmd[name] = D(0)
             contrib[name] = contribution(a, age, last_amount, r)
-            if a.kind == "ira":
+            if a.inherited:  # the beneficiary's own timeline, also after their death (not SPEC 3's survivor rule)
+                rmd[name] = inh.rmd(a, year, owner.birth_year, bal[name], d, r, s.parity)
+            elif a.kind == "ira":
                 table = d["rmd"]["start_age_by_birth_year"]
                 rp = h.rmd_person(a.owner, year)  # the survivor after the owner's death (SPEC 3)
                 owner, rage = s.people[rp], ages[rp]
@@ -214,8 +224,8 @@ def project(s: Scenario, data_for=None) -> Projection:
                     rmd[name] = max(D(0), r(bal[name] / rmd_divisor(d, rage, spouse)))
             # a QCD counts toward the RMD: the IRA pays the larger, only the rest is taxable income (SPEC 7.5)
             taxed_rmd[name] = rmd[name] - min(rmd[name], qcd.get(name, D(0)))
-            left, paid = bal[name] + contrib[name] + conv_in.get(name, D(0)) - max(rmd[name], qcd.get(name, D(0))), D(0)
-            cv = None
+            left = bal[name] + arrive[name] + contrib[name] + conv_in.get(name, D(0)) - max(rmd[name], qcd.get(name, D(0)))
+            paid, cv = D(0), None
             for i, w in enumerate(a.withdrawals):
                 if i == 1:  # the conversion comes after scheduled withdrawal 1 and before 2 (SPEC 3.1)
                     cv = convert(s.conversions, name, year, age, left, last_amount, r, warns)
@@ -253,7 +263,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         # earnings average (4.1) and add taxable income, so everything is evaluated for a given W.
         cash = (taxable + sum(taxed_rmd.values()) + sum(sched.values()) + hy.income - sum(contrib.values())
                 - living - temp)  # taxable, before W/earnings/tax
-        caps = {nm: _drain_cap(accts[nm].rate, bal[nm], avail[nm], r) for nm in order}
+        caps = {nm: _drain_cap(rate[nm], bal[nm], avail[nm], r) for nm in order}
         capacity = sum(caps.values())
 
         def settle(W):
@@ -262,7 +272,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 take[name] = min(left, caps[name])
                 left -= take[name]
             earn_t = _earnings(s.taxable_return, taxable, cash + W - left, r)
-            earn = {name: _account_earnings(a.rate, bal[name], avail[name], take.get(name, D(0)),
+            earn = {name: _account_earnings(rate[name], bal[name], avail[name], take.get(name, D(0)),
                                             caps.get(name, D(0)), r) for name, a in accts.items()}
             income = max(D(0), earn_t)  # a loss lowers the balance but is not income
             qd = r(s.qualified_share * income)
@@ -306,11 +316,13 @@ def project(s: Scenario, data_for=None) -> Projection:
                 unlisted_warned = True
                 warns.append(f"{year}: {', '.join(idle)} not in the withdrawal order, never drawn automatically")
         warns += [f"{year}: {k} ended negative ({v})" for k, v in end.items() if v < 0]
+        warns += inh.deadline_warnings(accts, end, year, s.start_year)
 
         rows.append(YearRow(
             year, ages[0], {"taxable": taxable, **bal}, {"taxable": earn_t, **earn}, end,
             sum(rmd.values(), D(0)), sum(sched.values(), D(0)), paid_auto, interest, qd,
             living, temp, tax, iters, hy, conv_total, sum(contrib.values(), D(0)), sum(qcd.values(), D(0)),
+            sum((v for k, v in rmd.items() if accts[k].inherited), D(0)),
         ))
         taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
 

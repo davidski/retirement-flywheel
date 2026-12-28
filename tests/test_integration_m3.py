@@ -2,7 +2,7 @@
 import dataclasses
 from decimal import Decimal as D
 
-from engine import Account, Person, Scenario, StateRules, project
+from engine import Account, Inherited, Person, Scenario, StateRules, project
 from engine.conversions import Contribution, Conversions, Qcd, Schedule
 
 from test_golden_household import EXPECTED as HH, S as COUPLE
@@ -64,3 +64,24 @@ def test_state_ira_stream_is_distributions_and_conversions_net_of_qcds():
     assert (r.rmd, r.qcd, r.conversion, r.contributions) == (D(10000), D(4000), D(20000), D(2000))  # 265,000 / 26.5
     assert r.tax.agi == 10000 - 4000 + 20000 - 2000
     assert r.tax.state.agi == -2000 and r.tax.state.tax == 0
+
+
+def test_inherited_ira_keeps_its_schedule_after_the_beneficiarys_death():
+    """Survivor x inherited (SPEC 3, 7.4, 7.5): person 2's 10-year inherited IRA keeps its schedule after
+    person 2 dies, while person 2's own IRA moves to the survivor's RMD. A QCD from the inherited IRA
+    counts toward its RMD."""
+    s = Scenario(
+        start_year=2026, years=3, round_to=D("0.01"),
+        people=(Person(1950), Person(1955, death_age=72)),
+        accounts=(Account("ira2", "ira", D(60000), D(0), owner=1),
+                  Account("inh2", "ira", D(100000), D(0), owner=1, inherited=Inherited(2024))),
+        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0),
+        qcds=(Qcd("inh2", 71, D(5000), 1),),
+    )
+    rows = {r.year: r for r in project(s).rows}
+    # entry k = year - 2024 of 1/10..1/1 on each year's start balance: 1/9, 1/8, 1/7 -> 11,111.11 a year
+    assert [rows[y].inherited_rmd for y in rows] == [D("11111.11")] * 3
+    assert [rows[y].end["inh2"] for y in rows] == [D("88888.89"), D("77777.78"), D("66666.67")]
+    # ira2: person 2 (start age 73) is 71 and 72; in 2028 the survivor, 78: 60,000 / 22.0
+    assert [rows[y].rmd - rows[y].inherited_rmd for y in rows] == [D(0), D(0), D("2727.27")]
+    assert rows[2026].qcd == 5000 and rows[2026].tax.agi == D("6111.11")
