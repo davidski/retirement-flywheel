@@ -347,3 +347,41 @@ def test_niit_subtracts_state_tax_allocated_to_nii_when_itemizing():
     sc = lambda y: year_data(y)["federal"]["salt_cap"]
     assert (sc(2028)["cap"], sc(2028)["threshold"]) == (D("41212.04"), D("515150.50"))
     assert sc(2030)["cap"] == 10000
+
+
+def test_stress_couple_death_everything_on_conserves_balances():
+    """Review 1 #5: a couple, person 1 dies in 2028, with conversions, an inherited IRA arriving in 2027, IRMAA,
+    a survivor SPIA on person 1, QCDs, contributions, a state, rebalancing and automatic withdrawals. Every year:
+    each account's end = start + flows + earnings (taxable: - tax), and all flows net to the external ones."""
+    mixes = {n: Mix(D("0.6"), D("0.4")) for n in ("taxable", "ira1", "ira2", "roth1", "conv", "inh")}
+    s = Scenario(
+        start_year=2026, years=6, round_to=D("0.01"),
+        people=(Person(1955, death_age=73), Person(1958)),
+        accounts=(Account("ira1", "ira", D(400000), D(0), owner=0),
+                  Account("ira2", "ira", D(150000), D(0), owner=1, contribution=Contribution(D(3000))),
+                  Account("roth1", "roth", D(50000), D(0), owner=0, contribution=Contribution(D(1000))),
+                  Account("conv", "roth", D(10000), D(0), owner=0),
+                  Account("inh", "ira", D(80000), D(0), owner=1, inherited=Inherited(2027))),
+        taxable_balance=D(60000), taxable_return=D(0), qualified_share=D("0.3"),
+        living_expenses=D(90000), inflation=D("0.03"), auto_withdrawals=True, taxable_minimum=D(20000),
+        ss=(SSBenefit(owner=0, current=D(36000), cola=D("0.02")), SSBenefit(owner=1, pia=D(20000), claim_age=68)),
+        conversions=Conversions("ira1", "conv", entered=((2026, D(40000)), (2027, D(40000)), (2029, D(30000)))),
+        qcds=(Qcd("ira1", 71, D(5000), 6),),
+        spia=Spia(D(30000), "taxable", 71, 71, D(3000), cola=D("0.01"), annuitant=0, survivor=D("0.5")),
+        medicare=MedicareConfig(prior_magi=(D(250000), D(240000)), part_d=True),
+        states=(StateRules("Statia", flat_rate=D("0.04")),),
+        allocation=Allocation(method="c", mode="r-t", returns=ClassReturns(D("0.07"), D("0.04"), D(0), D("0.02")),
+                              mixes=mixes, target=D("0.6")),
+    )
+    p = project(s)
+    assert [r.household.mfj for r in p.rows] == [True, True, True, False, False, False]
+    assert any(r.automatic > 0 for r in p.rows) and any(r.spia.payment and not r.household.alive[0] for r in p.rows)
+    for r in p.rows:
+        for n in r.end:
+            assert r.end[n] == r.start[n] + r.flows[n] + r.earnings[n] - (r.tax.total if n == "taxable" else 0), (r.year, n)
+        h, sp, m = r.household, r.spia, r.medicare
+        arrive = D(80000) if r.year == 2027 else D(0)
+        external = (sum(h.ss) + h.pension + h.other + h.earned + sp.payment - sp.purchase + arrive
+                    - r.living_expenses - r.temporary_expenses - m.premiums - r.qcd)
+        assert sum(r.flows.values()) == external, r.year
+        assert sum(r.end.values()) == sum(r.start.values()) + external + sum(r.earnings.values()) - r.tax.total, r.year

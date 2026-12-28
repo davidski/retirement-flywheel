@@ -204,6 +204,7 @@ class YearRow:
     tax_exempt: Decimal = D(0)  # taxable account's tax-exempt earnings (4.4)
     undistributed: Decimal = D(0)  # taxable earnings never taxed (4.4)
     qcd_taxable: Decimal = D(0)  # QCD not excluded because of contributions after 70 1/2 (7.5)
+    flows: dict[str, Decimal] | None = None  # net flow per account before earnings and tax: end = start + flows + earnings (- tax)
 
 
 @dataclass
@@ -436,6 +437,7 @@ def project(s: Scenario, data_for=None) -> Projection:
             living + irmaa, temp, tax, iters, hy, conv_total, sum(contrib.values(), D(0)), sum(qcd.values(), D(0)),
             sum((v for k, v in rmd.items() if accts[k].inherited), D(0)), my, ev if s.events else None, sp if spia else None,
             te, undist, sum(qcd_tax.values(), D(0)),
+            {"taxable": cash + paid_auto - taxable, **{nm: avail[nm] - take.get(nm, D(0)) - bal[nm] for nm in accts}},
         ))
         taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
 
