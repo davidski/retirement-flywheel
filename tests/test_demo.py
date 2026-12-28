@@ -21,7 +21,7 @@ def test_demo_smoke():
     try:
         port = srv.server_port
         status, body = post(port)
-        assert status == 200 and "3316.70" in body
+        assert status == 200 and "3410.66" in body
         status, body = post(port, qualified_share="1.5")
         assert status == 400 and "Traceback" not in body
         status, body = post(port, ira_balance="<b>x")

@@ -1,0 +1,214 @@
+"""Multi-year projection (SPEC 3, 3.1, 4.1, 6, 7): one person, taxable + traditional IRA + Roth."""
+from dataclasses import dataclass
+from decimal import Decimal
+
+from .tax import Tax, federal_tax, rnd, year_data
+
+D = Decimal
+MAX_ITER, TOL = 50, D(1)  # automatic-withdrawal solve (SPEC 8.3)
+
+
+@dataclass(frozen=True)
+class Person:
+    birth_year: int
+    rmd_start_age: int | None = None  # None = SECURE 2.0 age for the birth year (data file)
+
+
+@dataclass(frozen=True)
+class Withdrawal:
+    """Scheduled withdrawal (SPEC 7.2). Starts the first plan year at or after start_age."""
+    amount: Decimal
+    change: Decimal = D(0)  # yearly growth of the scheduled amount
+    start_age: int = 0
+    end_age: int | None = None  # last age paid; None = horizon
+
+
+@dataclass(frozen=True)
+class Account:
+    """A tax-deferred ("ira") or tax-free ("roth") account. The taxable account is joint, on Scenario."""
+    name: str
+    kind: str  # "ira" or "roth"
+    balance: Decimal
+    rate: Decimal  # nominal return (method a)
+    owner: int = 0  # index into Scenario.people
+    withdrawals: tuple[Withdrawal, ...] = ()
+
+
+@dataclass(frozen=True)
+class Expense:
+    """Temporary expense (SPEC 6): no inflation, no step change."""
+    amount: Decimal
+    start_year: int
+    end_year: int
+
+
+@dataclass(frozen=True)
+class Scenario:
+    start_year: int
+    years: int
+    people: tuple[Person, ...]
+    accounts: tuple[Account, ...]
+    taxable_balance: Decimal
+    taxable_return: Decimal
+    qualified_share: Decimal  # share of taxable earnings that is qualified dividends/LTCG
+    living_expenses: Decimal = D(0)  # year 1, not inflated
+    inflation: Decimal = D(0)
+    steps: tuple[tuple[int, Decimal], ...] = ()  # (person-1 age, one-time permanent change)
+    temporary_expenses: tuple[Expense, ...] = ()
+    auto_withdrawals: bool = False
+    taxable_minimum: Decimal = D(0)
+    withdrawal_order: tuple[str, ...] | None = None  # account names; None = IRAs then Roths
+    round_to: Decimal = D(100)  # SPEC 3.2; 0.01 = exact cents
+    federal_index: Decimal = D(0)  # indexing rate after the last data year (SPEC 8.1)
+    parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P11
+
+    def __post_init__(self):
+        names = [a.name for a in self.accounts]
+        ok = (
+            len(self.people) == 1  # ponytail: couples arrive with the next slice
+            and self.years >= 1
+            and self.round_to > 0
+            and 0 <= self.qualified_share <= 1
+            and self.taxable_balance >= 0
+            and self.taxable_return > -1
+            and len(set(names)) == len(names)
+            and all(a.kind in ("ira", "roth") and a.balance >= 0 and a.rate > -1
+                    and 0 <= a.owner < len(self.people) for a in self.accounts)
+            and all(p.birth_year <= self.start_year for p in self.people)
+            and all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people)
+            and set(self.withdrawal_order or names) <= set(names)
+        )
+        if not ok:
+            raise ValueError(f"invalid scenario: {self}")
+
+
+@dataclass
+class YearRow:
+    year: int
+    age: int  # person 1
+    start: dict[str, Decimal]  # "taxable" plus each account name
+    earnings: dict[str, Decimal]
+    end: dict[str, Decimal]
+    rmd: Decimal
+    scheduled: Decimal  # scheduled withdrawals, all accounts
+    automatic: Decimal  # automatic withdrawals, all accounts
+    interest: Decimal  # ordinary taxable interest and dividends
+    qualified_dividends: Decimal
+    living_expenses: Decimal
+    temporary_expenses: Decimal
+    tax: Tax
+    iterations: int  # automatic-withdrawal solver passes (0 = not run)
+
+
+@dataclass
+class Projection:
+    rows: list[YearRow]
+    warnings: list[str]
+
+
+def _earnings(rate, start, end_before, r):
+    """SPEC 4.1: rate x average of start and end-before-earnings; nothing if that end is <= 0."""
+    return D(0) if end_before <= 0 else r(rate * (start + end_before) / 2)
+
+
+def project(s: Scenario, data_for=None) -> Projection:
+    r = lambda x: rnd(x, s.round_to)
+    data_for = data_for or (lambda y: year_data(y, s.federal_index, s.round_to))
+    accts = {a.name: a for a in s.accounts}
+    order = s.withdrawal_order or tuple(sorted(accts, key=lambda n: accts[n].kind == "roth"))
+    bal = {n: r(a.balance) for n, a in accts.items()}
+    taxable = r(s.taxable_balance)
+    last_amount: dict[tuple[str, int], Decimal] = {}  # uncapped scheduled amount, by (account, index)
+    living, prior_tax = None, D(0)
+    rows, warns = [], []
+
+    for n in range(s.years):
+        year = s.start_year + n
+        ages = [year - p.birth_year for p in s.people]
+        d = data_for(year)
+
+        # 3.1 step 3: RMD on the start balance, then scheduled withdrawals, each capped at what is left.
+        rmd, sched, avail = {}, {}, {}
+        for name, a in accts.items():
+            owner, age = s.people[a.owner], ages[a.owner]
+            rmd[name] = D(0)
+            if a.kind == "ira":
+                table = d["rmd"]["start_age_by_birth_year"]
+                start_age = owner.rmd_start_age or max(sa for by, sa in table if by <= owner.birth_year)
+                if age >= start_age:
+                    rmd[name] = max(D(0), r(bal[name] / d["rmd"]["uniform"][str(min(age, 120))]))
+            left, paid = bal[name] - rmd[name], D(0)
+            for i, w in enumerate(a.withdrawals):
+                if age < w.start_age or (w.end_age is not None and age > w.end_age):
+                    continue
+                prev = last_amount.get((name, i))
+                want = r(w.amount) if prev is None else max(D(0), r(prev * (1 + w.change)))
+                last_amount[name, i] = want  # grows from the uncapped amount (V28)
+                take = min(want, max(D(0), left))
+                if take < want:
+                    warns.append(f"{year}: scheduled withdrawal from {name} capped at {take} (wanted {want})")
+                left, paid = left - take, paid + take
+            sched[name], avail[name] = paid, left  # avail: before automatic withdrawals and earnings
+
+        # Step 5: living expenses (year 1 as entered, then inflation and step changes), temporary expenses.
+        if living is None:
+            living = r(s.living_expenses)
+        else:
+            living *= 1 + s.inflation
+            for step_age, pct in s.steps:
+                if step_age == ages[0]:
+                    living *= 1 + pct
+            living = r(living)
+        temp = sum((e.amount for e in s.temporary_expenses if e.start_year <= year <= e.end_year), D(0))
+
+        # Steps 6-8: earnings, automatic withdrawals and tax. Automatic withdrawals W are flows in the
+        # earnings average (4.1) and add taxable income, so everything is evaluated for a given W.
+        cash = taxable + sum(rmd.values()) + sum(sched.values()) - living - temp  # taxable, before W/earnings/tax
+        capacity = sum(max(D(0), avail[nm]) for nm in order)
+
+        def settle(W):
+            take, left = {}, W
+            for name in order:
+                take[name] = min(left, max(D(0), avail[name]))
+                left -= take[name]
+            earn_t = _earnings(s.taxable_return, taxable, cash + W - left, r)
+            earn = {name: _earnings(a.rate, bal[name], avail[name] - take.get(name, D(0)), r)
+                    for name, a in accts.items()}
+            income = max(D(0), earn_t)  # a loss lowers the balance but is not income
+            qd = r(s.qualified_share * income)
+            interest = income - qd
+            ira = sum((rmd[nm] + sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
+            tax = federal_tax(d, ages[0], ira + interest, qd, interest + qd, s.round_to, s.parity)
+            return W - left, take, earn_t, earn, interest, qd, tax
+
+        W, iters, out = D(0), 0, None
+        out = settle(W)
+        if s.auto_withdrawals:
+            for iters in range(1, MAX_ITER + 1):
+                sizing_tax = prior_tax if s.parity else out[6].total  # parity: P1, prior year's tax, 0 in year 1
+                need = s.taxable_minimum - (cash + out[2] - sizing_tax)  # shortfall before W's own cash
+                new = r(min(max(D(0), need), capacity))
+                done = abs(new - W) <= TOL  # rounded steps: equal when Round_To > 1 (SPEC 8.3)
+                W = new
+                out = settle(W)
+                if done:
+                    break
+            else:
+                warns.append(f"{year}: automatic withdrawal did not converge in {MAX_ITER} iterations")
+        paid_auto, take, earn_t, earn, interest, qd, tax = out
+
+        # Step 9: tax is paid from the taxable account; end balances.
+        end = {"taxable": r(cash + paid_auto + earn_t - tax.total)}
+        end.update({name: r(avail[name] - take.get(name, D(0)) + earn[name]) for name in accts})
+        if s.auto_withdrawals and end["taxable"] < s.taxable_minimum - max(TOL, s.round_to):
+            warns.append(f"{year}: taxable ends at {end['taxable']}, below its minimum {s.taxable_minimum}")
+        warns += [f"{year}: {k} ended negative ({v})" for k, v in end.items() if v < 0]
+
+        rows.append(YearRow(
+            year, ages[0], {"taxable": taxable, **bal}, {"taxable": earn_t, **earn}, end,
+            sum(rmd.values(), D(0)), sum(sched.values(), D(0)), paid_auto, interest, qd,
+            living, temp, tax, iters,
+        ))
+        taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
+
+    return Projection(rows, warns)

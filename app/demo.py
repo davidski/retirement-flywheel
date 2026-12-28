@@ -1,17 +1,18 @@
-"""Throwaway demo: a form around engine.run_year. Stdlib only, localhost only."""
+"""Throwaway demo: a form around engine.project (one year, IRA at 0% return). Stdlib only, localhost only."""
 import sys
-from dataclasses import fields
+from dataclasses import fields, is_dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs
 
-from engine import Scenario, run_year
+from engine import Account, Person, Scenario, project
 
 # Defaults = docs/examples/golden-m1.md
 DEFAULTS = {
     "year": "2027", "birth_year": "1952", "ira_balance": "984000",
     "taxable_balance": "1000000", "taxable_return": "0.04", "qualified_share": "0.8",
+    "round_to": "0.01",
 }
 MAX_BODY = 10_000
 
@@ -26,7 +27,7 @@ def page(values, parity, error=None, result=None):
     inputs = "".join(
         f'<label>{k} <input type="text" name="{k}" value="{e(values[k])}"></label>' for k in DEFAULTS
     )
-    inputs += f'<label><input type="checkbox" name="parity"{" checked" if parity else ""}> parity (RPM quirks Q4, Q5)</label>'
+    inputs += f'<label><input type="checkbox" name="parity"{" checked" if parity else ""}> parity (RPM quirk P11: no senior-deduction phase-out)</label>'
     out = f'<p class="err">{e(error)}</p>' if error else ""
     if result is not None:
         rows = "".join(f"<tr><td>{e(k)}</td><td>{e(v)}</td></tr>" for k, v in result)
@@ -47,20 +48,31 @@ def decimal(s):
     return d
 
 
+def flat(obj, prefix=""):
+    """Scalar fields of a row, nested dataclasses and dicts flattened to dotted labels."""
+    items = obj.items() if isinstance(obj, dict) else ((f.name, getattr(obj, f.name)) for f in fields(obj))
+    for k, v in items:
+        if isinstance(v, dict) or is_dataclass(v):
+            yield from flat(v, f"{prefix}{k}.")
+        else:
+            yield f"{prefix}{k}", v
+
+
 def compute(values, parity):
     try:
+        year = int(values["year"])
         s = Scenario(
-            year=int(values["year"]), birth_year=int(values["birth_year"]),
-            ira_balance=decimal(values["ira_balance"]), taxable_balance=decimal(values["taxable_balance"]),
-            taxable_return=decimal(values["taxable_return"]), qualified_share=decimal(values["qualified_share"]),
-            parity=parity,
+            start_year=year, years=1, people=(Person(int(values["birth_year"])),),
+            accounts=(Account("ira", "ira", decimal(values["ira_balance"]), Decimal(0)),),
+            taxable_balance=decimal(values["taxable_balance"]), taxable_return=decimal(values["taxable_return"]),
+            qualified_share=decimal(values["qualified_share"]), round_to=decimal(values["round_to"]), parity=parity,
         )
-        r = run_year(s)
+        row = project(s).rows[0]
     except FileNotFoundError:
         raise ValueError(f"no reference data for year {values['year']}") from None
     except (InvalidOperation, ArithmeticError):
         raise ValueError("bad number") from None
-    return [(f.name, str(v) if f.name == "age" else money(v)) for f in fields(r) for v in [getattr(r, f.name)]]
+    return [(k, str(v) if isinstance(v, int) else money(v)) for k, v in flat(row)]
 
 
 class Handler(BaseHTTPRequestHandler):
