@@ -398,15 +398,22 @@ Per person:
 
 - Up to two. Each: owner, balance, year inherited, rule (stretch or 10-year),
   first RMD age (stretch), 10-year schedule.
-- Inherited before the plan: it is a start balance. Inherited during the plan
-  (an event): it is added at the end of that year, with no RMD or earnings
-  that year; scheduled withdrawals may draw it that year.
+- Inherited before the plan (year inherited before the first plan year): it is
+  a start balance. Inherited in the first plan year or later (an event): it is
+  added at the end of that year, with no RMD or earnings that year; scheduled
+  withdrawals and automatic withdrawals may draw it that year. The balance
+  entered is the balance at that point.
 - Stretch: RMD = start balance ÷ factor. The factor is the Single Life
   expectancy at the first RMD age (the owner's age in the year after the
   inheritance), less 1 for each later year. Below 1, the whole balance is paid.
 - 10-year: a schedule of ten percentages of the start balance (default 1/10,
-  1/9, ..., 1/1). Entry k applies in the k-th year after the year inherited, so
-  entry 10 empties the account by the deadline (parity: P4).
+  1/9, ..., 1/1), each applied to that year's start balance. Entry k applies in
+  the k-th year after the year inherited, so entry 10 empties the account by the
+  deadline, the end of the tenth year after the year inherited (parity: P4).
+  After entry 10 there is no RMD. A balance left at the deadline gets a
+  missed-RMD warning (9.4), once.
+- Each inherited IRA has at most one scheduled withdrawal (7.2). Reports show
+  inherited RMDs apart from the owners' RMDs (9.2).
 - Ordinary income. No rollover, no conversion. May fund a QCD.
 - Not modeled: annual beneficiary RMDs inside the 10-year window (enter them in
   the schedule); other eligible-designated-beneficiary rules.

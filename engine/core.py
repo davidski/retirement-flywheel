@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
+from . import inherited as inh
 from .tax import Tax, federal_tax, rnd, year_data
 
 D = Decimal
@@ -37,6 +38,7 @@ class Account:
     rate: Decimal  # nominal return (method a)
     owner: int = 0  # index into Scenario.people
     withdrawals: tuple[Withdrawal, ...] = ()
+    inherited: inh.Inherited | None = None  # inherited IRA (SPEC 7.4); kind must be "ira"
 
 
 @dataclass(frozen=True)
@@ -97,6 +99,7 @@ class Scenario:
             and (self.withdrawal_order is None or (
                 set(self.withdrawal_order) <= set(names)
                 and len(set(self.withdrawal_order)) == len(self.withdrawal_order)))
+            and inh.valid(self.accounts, self.people)
         )
         if not ok:
             raise ValueError(f"invalid scenario: {self}")
@@ -118,6 +121,7 @@ class YearRow:
     temporary_expenses: Decimal
     tax: Tax
     iterations: int  # automatic-withdrawal solver passes (0 = not run)
+    inherited_rmd: Decimal = D(0)  # the part of `rmd` paid by inherited IRAs (SPEC 9.2 reports it apart)
 
 
 @dataclass
@@ -154,7 +158,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     data_for = data_for or (lambda y: year_data(y, s.federal_index, s.round_to))
     accts = {a.name: a for a in s.accounts}
     order = s.withdrawal_order if s.withdrawal_order is not None else tuple(sorted(accts, key=lambda n: accts[n].kind == "roth"))
-    bal = {n: r(a.balance) for n, a in accts.items()}
+    bal = {n: D(0) if inh.arrives(a, s.start_year, s.parity) else r(a.balance) for n, a in accts.items()}
     taxable = r(s.taxable_balance)
     unlisted_warned = False
     last_amount: dict[tuple[str, int], Decimal] = {}  # uncapped scheduled amount, by (account, index)
@@ -168,15 +172,21 @@ def project(s: Scenario, data_for=None) -> Projection:
 
         # 3.1 step 3: RMD on the start balance, then scheduled withdrawals, each capped at what is left.
         rmd, sched, avail = {}, {}, {}
+        # Inherited IRAs arriving this year join at year end: no RMD or earnings (rate 0), but withdrawable (7.4).
+        arrive = {n: r(a.balance) if inh.arrives(a, s.start_year, s.parity) and a.inherited.year == year else D(0)
+                  for n, a in accts.items()}
+        rate = {n: D(0) if arrive[n] else a.rate for n, a in accts.items()}
         for name, a in accts.items():
             owner, age = s.people[a.owner], ages[a.owner]
             rmd[name] = D(0)
-            if a.kind == "ira":
+            if a.inherited:
+                rmd[name] = inh.rmd(a, year, owner.birth_year, bal[name], d, r, s.parity)
+            elif a.kind == "ira":
                 table = d["rmd"]["start_age_by_birth_year"]
                 start_age = owner.rmd_start_age or max(sa for by, sa in table if by <= owner.birth_year)
                 if age >= start_age:
                     rmd[name] = max(D(0), r(bal[name] / d["rmd"]["uniform"][str(min(age, 120))]))
-            left, paid = bal[name] - rmd[name], D(0)
+            left, paid = bal[name] + arrive[name] - rmd[name], D(0)
             for i, w in enumerate(a.withdrawals):
                 if age < w.start_age or (w.end_age is not None and age > w.end_age):
                     continue
@@ -203,7 +213,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         # Steps 6-8: earnings, automatic withdrawals and tax. Automatic withdrawals W are flows in the
         # earnings average (4.1) and add taxable income, so everything is evaluated for a given W.
         cash = taxable + sum(rmd.values()) + sum(sched.values()) - living - temp  # taxable, before W/earnings/tax
-        caps = {nm: _drain_cap(accts[nm].rate, bal[nm], avail[nm], r) for nm in order}
+        caps = {nm: _drain_cap(rate[nm], bal[nm], avail[nm], r) for nm in order}
         capacity = sum(caps.values())
 
         def settle(W):
@@ -212,7 +222,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 take[name] = min(left, caps[name])
                 left -= take[name]
             earn_t = _earnings(s.taxable_return, taxable, cash + W - left, r)
-            earn = {name: _account_earnings(a.rate, bal[name], avail[name], take.get(name, D(0)),
+            earn = {name: _account_earnings(rate[name], bal[name], avail[name], take.get(name, D(0)),
                                             caps.get(name, D(0)), r) for name, a in accts.items()}
             income = max(D(0), earn_t)  # a loss lowers the balance but is not income
             qd = r(s.qualified_share * income)
@@ -247,11 +257,12 @@ def project(s: Scenario, data_for=None) -> Projection:
                 unlisted_warned = True
                 warns.append(f"{year}: {', '.join(idle)} not in the withdrawal order, never drawn automatically")
         warns += [f"{year}: {k} ended negative ({v})" for k, v in end.items() if v < 0]
+        warns += inh.deadline_warnings(accts, end, year, s.start_year)
 
         rows.append(YearRow(
             year, ages[0], {"taxable": taxable, **bal}, {"taxable": earn_t, **earn}, end,
             sum(rmd.values(), D(0)), sum(sched.values(), D(0)), paid_auto, interest, qd,
-            living, temp, tax, iters,
+            living, temp, tax, iters, sum((v for k, v in rmd.items() if accts[k].inherited), D(0)),
         ))
         taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
 
