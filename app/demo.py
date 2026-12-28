@@ -52,6 +52,8 @@ def flat(obj, prefix=""):
     """Scalar fields of a row, nested dataclasses and dicts flattened to dotted labels."""
     items = obj.items() if isinstance(obj, dict) else ((f.name, getattr(obj, f.name)) for f in fields(obj))
     for k, v in items:
+        if v is None:  # optional sections (Medicare, events, SPIA) are absent when unused
+            continue
         if isinstance(v, dict) or is_dataclass(v):
             yield from flat(v, f"{prefix}{k}.")
         else:
