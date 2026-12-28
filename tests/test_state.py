@@ -1,0 +1,150 @@
+"""Unit tests for engine/state.py (SPEC 8.2). Synthetic states only."""
+import dataclasses
+from decimal import Decimal as D
+
+import pytest
+
+from engine import Account, Person, Scenario, StateRules, project, state_tax
+from engine.state import state_schedule
+
+R = D("0.01")
+BR = ((D(0), D("0.01")), (D(10000), D("0.05")))
+
+
+def tax(rules, agi, streams=None, year=2026, k=0, round_to=R, **kw):
+    ys = state_schedule((rules,), None, year - k, k + 1, round_to)[k]
+    return state_tax(ys, D(agi), {n: D(v) for n, v in (streams or {}).items()}, round_to, **kw)
+
+
+def test_flat_taxable_vs_agi_base():
+    base = dict(flat_rate=D("0.05"), standard_deduction=D(1000), exemption=D(500))
+    t = tax(StateRules("T", **base), 21500)
+    assert (t.agi, t.deduction, t.exemption, t.taxable_income, t.tax) == (21500, 1000, 500, 20000, 1000)
+    assert tax(StateRules("T", flat_base="agi", **base), 21500).tax == D("1075")  # deduction not applied
+    assert tax(StateRules("T", flat_base="agi", **base), -50).tax == 0  # a loss is not taxed
+
+
+def test_brackets_floor_and_per_bracket_rounding():
+    s = StateRules("T", brackets=BR)
+    assert tax(s, 15000).tax == 100 + 250
+    assert tax(s, -1).tax == 0
+    # each bracket's tax rounds to Round_To: 1% x 10,000 = 100, 5% x 5,000 = 250 -> 100 and 300 at 100
+    assert tax(s, 15000, round_to=D(100)).tax == 400  # 100 + 250 -> 300 (half away from zero)
+
+
+def test_inclusion_fractions_per_stream():
+    s = StateRules("T", flat_rate=D("0.1"), include=(
+        ("ss", D(0)), ("ira", D("0.25")), ("pension1", D("0.5")), ("ltcg", D(0)), ("exempt_interest", D(1)),
+    ))
+    streams = {"ss": 8000, "ira": 40000, "pension1": 10000, "pension2": 6000, "other1": 2000,
+               "ltcg": 5000, "exempt_interest": 700}
+    fed_agi = 8000 + 40000 + 10000 + 6000 + 2000 + 5000  # exempt interest is outside federal AGI
+    # 71,000 - 8,000 (ss) - 30,000 (3/4 of ira) - 5,000 (half pension1) - 5,000 (ltcg) + 700 = 23,700
+    assert tax(s, fed_agi, streams).agi == 23700
+    assert tax(s, fed_agi, streams).tax == D("2370")
+
+
+def test_defaults_follow_federal_agi_and_leave_exempt_interest_out():
+    s = StateRules("T", flat_rate=D("0.1"))
+    assert tax(s, 1000, {"ss": 400, "ira": 600, "exempt_interest": 900}).agi == 1000
+
+
+def test_agi_adjustment_is_for_its_year_only():
+    s = StateRules("T", flat_rate=D("0.1"), flat_base="agi", agi_adjustments=((2027, D(-300)),))
+    assert tax(s, 1000, year=2026).agi == 1000
+    assert tax(s, 1000, year=2027, k=1).agi == 700
+
+
+def test_count_two_doubles_deduction_and_uses_joint_table():
+    s = StateRules("T", brackets=BR, brackets_mfj=((D(0), D("0.01")), (D(20000), D("0.05"))),
+                   standard_deduction=D(1000), exemption=D(500))
+    one, two = tax(s, 30000), tax(s, 30000, count=2)
+    assert (one.deduction, one.exemption, two.deduction, two.exemption) == (1000, 500, 2000, 1000)
+    assert one.tax == 100 + D("0.05") * 18500  # taxable 28,500
+    assert two.tax == 200 + D("0.05") * 7000  # taxable 27,000
+    same = StateRules("T", brackets=BR)  # no joint table: V19, the single table applies to both
+    assert tax(same, 15000, count=2).tax == tax(same, 15000).tax
+
+
+def test_itemized_deduction_uses_federal_amount():
+    s = StateRules("T", flat_rate=D("0.1"), deduction="itemized", standard_deduction=D(9999), exemption=D(100))
+    t = tax(s, 5000, itemized=D(1900))
+    assert (t.deduction, t.taxable_income, t.tax) == (1900, 3000, 300)
+
+
+def test_escalation_chains_from_rounded_figures():
+    s = StateRules("T", brackets=((D(0), D("0.01")), (D(10000), D("0.05"))), standard_deduction=D(1000),
+                   exemption=D(1000), escalation=D("0.0333"))
+    # deduction/exemption: nearest 50 each year: 1,000 -> 1,033.3 -> 1,050 -> 1,084.97 -> 1,100
+    # bracket top, Round_To 10: 10,000 -> 10,333 -> 10,330 -> 10,674.0 -> 10,670; Round_To 1000 caps at 100
+    for k, ded, top in [(0, 1000, 10000), (1, 1050, 10330), (2, 1100, 10670)]:
+        ys = state_schedule((s,), None, 2026, 3, D(10))[k]
+        assert (ys.standard_deduction, ys.exemption, ys.brackets[1][0]) == (ded, ded, top)
+    assert state_schedule((s,), None, 2026, 2, D(1000))[1].brackets[1][0] == D("10300")
+    assert state_schedule((s,), None, 2026, 2, D(1000))[1].brackets[0][0] == 0
+
+
+def test_move_and_escalation_runs_from_year_one_for_both_states():
+    a = StateRules("A", flat_rate=D("0.01"))
+    b = StateRules("B", flat_rate=D("0.02"), standard_deduction=D(1000), escalation=D("0.1"))
+    sch = state_schedule((a, b), 2028, 2026, 4, R)
+    assert [y.rules.name for y in sch] == ["A", "A", "B", "B"]
+    assert [y.standard_deduction for y in sch] == [0, 0, 1200, 1300]  # 1,000 -> 1,100 -> 1,210 -> 1,200 -> 1,320 -> 1,300
+    assert state_schedule((), None, 2026, 4, R) == []
+
+
+def scenario(**kw):
+    base = dict(start_year=2026, years=2, people=(Person(1960),), accounts=(), taxable_balance=D(0),
+                taxable_return=D(0), qualified_share=D(0), round_to=R)
+    return Scenario(**{**base, **kw})
+
+
+@pytest.mark.parametrize("kw", [
+    dict(name=""),
+    dict(),  # neither flat nor brackets
+    dict(flat_rate=D("0.1"), brackets=BR),
+    dict(flat_rate=D(1)),
+    dict(flat_rate=D("0.1"), flat_base="gross"),
+    dict(brackets=((D(100), D("0.1")),)),  # first bound not 0
+    dict(brackets=((D(0), D("0.1")), (D(0), D("0.2")))),  # not ascending
+    dict(brackets=((D(0), D("-0.1")),)),
+    dict(flat_rate=D("0.1"), brackets_mfj=BR),  # joint table without a single one
+    dict(flat_rate=D("0.1"), deduction="max"),
+    dict(flat_rate=D("0.1"), standard_deduction=D(-1)),
+    dict(flat_rate=D("0.1"), escalation=D(-1)),
+    dict(flat_rate=D("0.1"), include=(("bonds", D(1)),)),
+    dict(flat_rate=D("0.1"), include=(("ira", D("1.5")),)),
+    dict(flat_rate=D("0.1"), include=(("ss", D("0.5")),)),  # SS is 0 or 100%
+    dict(flat_rate=D("0.1"), include=(("ira", D(1)), ("ira", D(0)))),
+    dict(flat_rate=D("0.1"), agi_adjustments=((2026, D(1)), (2026, D(2)))),
+])
+def test_invalid_rules_rejected(kw):
+    with pytest.raises(ValueError):
+        StateRules(**{"name": "T", **kw})
+
+
+def test_invalid_scenario_state_combinations_rejected():
+    a, b = StateRules("A", flat_rate=D("0.01")), StateRules("B", flat_rate=D("0.02"))
+    scenario(states=(a, b), state_move_year=2027)  # valid
+    for kw in [dict(states=(a, b)), dict(states=(a,), state_move_year=2027), dict(states=(), state_move_year=2027),
+               dict(states=(a, b), state_move_year=2025), dict(states=(a, a, b), state_move_year=2027),
+               dict(states=(dataclasses.replace(a, deduction="itemized"),))]:
+        with pytest.raises(ValueError):
+            scenario(**kw)
+
+
+def test_no_state_leaves_tax_untouched():
+    p = project(scenario(accounts=(Account("ira", "ira", D(100000), D(0)),)))
+    assert all(r.tax.state.tax == 0 and r.tax.state.agi == 0 for r in p.rows)
+
+
+def test_state_tax_is_paid_and_sized_like_federal():
+    # no federal tax at this income; a flat 10% of AGI state tax reduces taxable and raises the automatic draw
+    kw = dict(accounts=(Account("ira", "ira", D(50000), D(0)),), taxable_balance=D(20000), living_expenses=D(25000),
+              auto_withdrawals=True, taxable_minimum=D(10000), years=1)
+    plain = project(scenario(**kw)).rows[0]
+    st = project(scenario(states=(StateRules("T", flat_rate=D("0.1"), flat_base="agi"),), **kw)).rows[0]
+    assert plain.tax.total == 0 and plain.automatic == 15000
+    # W covers 15,000 plus the state tax on W (10% of AGI = W/10): W = 16,666.67 (solver tolerance $1)
+    assert abs(st.automatic - D("16666.67")) <= 1 and st.tax.total == st.tax.state.tax
+    assert abs(st.tax.state.tax - st.automatic * D("0.1")) < D("0.01") and abs(st.end["taxable"] - 10000) <= 1
