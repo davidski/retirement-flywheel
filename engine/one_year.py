@@ -19,6 +19,16 @@ class Scenario:
     qualified_share: Decimal  # share of earnings that is qualified dividends
     parity: bool = False  # reproduce RPM quirks Q4, Q5
 
+    def __post_init__(self):
+        if not (
+            0 <= self.qualified_share <= 1
+            and self.ira_balance >= 0
+            and self.taxable_balance >= 0
+            and self.taxable_return > -1
+            and self.birth_year <= self.year
+        ):
+            raise ValueError(f"invalid scenario: {self}")
+
 
 @dataclass(frozen=True)
 class Result:

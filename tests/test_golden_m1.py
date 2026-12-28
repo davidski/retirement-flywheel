@@ -1,6 +1,8 @@
 import copy
 from decimal import Decimal as D
 
+import pytest
+
 from engine import Scenario, load_year, run_year
 
 S = Scenario(
@@ -49,3 +51,16 @@ def test_negative_return_is_not_income():
     assert r.interest == 0 and r.qualified_dividends == 0
     assert r.ordinary_taxable <= r.taxable_income
     assert r.federal_tax >= 0
+
+
+@pytest.mark.parametrize("bad", [
+    {"qualified_share": D("1.5")},
+    {"qualified_share": D("-0.1")},
+    {"ira_balance": D(-1)},
+    {"taxable_balance": D(-1)},
+    {"taxable_return": D(-1)},
+    {"birth_year": 2028},
+])
+def test_invalid_scenario_rejected(bad):
+    with pytest.raises(ValueError):
+        Scenario(**{**S.__dict__, **bad})
