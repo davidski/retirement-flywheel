@@ -1,4 +1,4 @@
-from .project import Account, Expense, Person, Projection, Scenario, Withdrawal, YearRow, project
+from .core import Account, Expense, Person, Projection, Scenario, Withdrawal, YearRow, project
 from .tax import Tax, federal_tax, load_year, rnd, year_data
 
 __all__ = [
