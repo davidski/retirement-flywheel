@@ -2,6 +2,8 @@
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
+from .conversions import (Contribution, Conversions, Qcd, contribution, convert, entered_withdrawal,
+                          qcd_amounts, rmd_divisor, scenario_ok)
 from .household import Household, HouseholdYear, valid_household
 from .income import IncomeStream, SSBenefit
 from .state import StateRules, state_schedule, state_tax, valid_states
@@ -41,6 +43,8 @@ class Account:
     rate: Decimal  # nominal return (method a)
     owner: int = 0  # index into Scenario.people
     withdrawals: tuple[Withdrawal, ...] = ()
+    contribution: Contribution | None = None  # SPEC 7.1
+    spouse_birth_year: int | None = None  # IRA whose sole beneficiary is this spouse: Joint Life RMD (SPEC 7.3)
 
 
 @dataclass(frozen=True)
@@ -82,6 +86,8 @@ class Scenario:
     incomes: tuple[IncomeStream, ...] = ()  # pensions, other and earned income (SPEC 5.2)
     states: tuple[StateRules, ...] = ()  # SPEC 8.2: none, one, or two (moving in state_move_year)
     state_move_year: int | None = None
+    conversions: Conversions | None = None  # SPEC 7.6
+    qcds: tuple[Qcd, ...] = ()  # SPEC 7.5
 
     def __post_init__(self):
         names = [a.name for a in self.accounts]
@@ -105,6 +111,9 @@ class Scenario:
             and len(set(names)) == len(names)
             and all(a.kind in ("ira", "roth") and a.balance >= 0 and a.rate > -1
                     and 0 <= a.owner < len(self.people) for a in self.accounts)
+            and scenario_ok(self)
+            and all(a.spouse_birth_year in (None, self.people[1 - a.owner].birth_year)  # a couple: the partner
+                    for a in self.accounts if len(self.people) == 2 and 0 <= a.owner < 2)
             and all(p.birth_year <= self.start_year for p in self.people)
             and all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people)
             and (self.withdrawal_order is None or (
@@ -132,6 +141,9 @@ class YearRow:
     tax: Tax
     iterations: int  # automatic-withdrawal solver passes (0 = not run)
     household: HouseholdYear | None = None  # filing status, Social Security, other income, taxable benefits
+    conversion: Decimal = D(0)  # Roth conversion (SPEC 7.6)
+    contributions: Decimal = D(0)  # all accounts (SPEC 7.1)
+    qcd: Decimal = D(0)  # paid to charity from the IRAs (SPEC 7.5)
 
 
 @dataclass
@@ -184,19 +196,30 @@ def project(s: Scenario, data_for=None) -> Projection:
         hy = h.year(year)
 
         # 3.1 step 3: RMD on the start balance, then scheduled withdrawals, each capped at what is left.
-        rmd, sched, avail = {}, {}, {}
-        for name, a in accts.items():
+        rmd, sched, avail, contrib, taxed_rmd, conv_in = {}, {}, {}, {}, {}, {}
+        qcd = qcd_amounts(s.qcds, accts, ages, d, year, s.federal_index, bal, r, warns)
+        conv_total = D(0)
+        for name, a in sorted(accts.items(), key=lambda kv: kv[1].kind == "roth"):  # IRAs first: they feed the conversion account
             owner, age = s.people[a.owner], ages[a.owner]
             rmd[name] = D(0)
+            contrib[name] = contribution(a, age, last_amount, r)
             if a.kind == "ira":
                 table = d["rmd"]["start_age_by_birth_year"]
                 rp = h.rmd_person(a.owner, year)  # the survivor after the owner's death (SPEC 3)
                 owner, rage = s.people[rp], ages[rp]
                 start_age = owner.rmd_start_age or max(sa for by, sa in table if by <= owner.birth_year)
-                if rage >= start_age:
-                    rmd[name] = max(D(0), r(bal[name] / d["rmd"]["uniform"][str(min(rage, 120))]))
-            left, paid = bal[name] - rmd[name], D(0)
+                if rage >= start_age:  # Joint Life only while owner and spouse beneficiary both live (SPEC 3, 7.3)
+                    joint = a.spouse_birth_year is not None and rp == a.owner and (len(s.people) < 2 or h.alive(1 - a.owner, year))
+                    spouse = year - a.spouse_birth_year if joint else None
+                    rmd[name] = max(D(0), r(bal[name] / rmd_divisor(d, rage, spouse)))
+            # a QCD counts toward the RMD: the IRA pays the larger, only the rest is taxable income (SPEC 7.5)
+            taxed_rmd[name] = rmd[name] - min(rmd[name], qcd.get(name, D(0)))
+            left, paid = bal[name] + contrib[name] + conv_in.get(name, D(0)) - max(rmd[name], qcd.get(name, D(0))), D(0)
+            cv = None
             for i, w in enumerate(a.withdrawals):
+                if i == 1:  # the conversion comes after scheduled withdrawal 1 and before 2 (SPEC 3.1)
+                    cv = convert(s.conversions, name, year, age, left, last_amount, r, warns)
+                    left = left - cv
                 if age < w.start_age or (w.end_age is not None and age > w.end_age):
                     continue
                 prev = last_amount.get((name, i))
@@ -206,6 +229,13 @@ def project(s: Scenario, data_for=None) -> Projection:
                 if take < want:
                     warns.append(f"{year}: scheduled withdrawal from {name} capped at {take} (wanted {want})")
                 left, paid = left - take, paid + take
+            if cv is None:  # fewer than two schedules: the conversion follows them all
+                cv = convert(s.conversions, name, year, age, left, last_amount, r, warns)
+                left = left - cv
+            if cv:
+                conv_total, conv_in[s.conversions.target] = conv_total + cv, cv
+            take = entered_withdrawal(s.conversions, name, year, left, r, warns)  # conversion account, entered by year
+            left, paid = left - take, paid + take
             sched[name], avail[name] = paid, left  # avail: before automatic withdrawals and earnings
 
         # Step 5: living expenses (year 1 as entered, then inflation and step changes), temporary expenses.
@@ -221,7 +251,8 @@ def project(s: Scenario, data_for=None) -> Projection:
 
         # Steps 6-8: earnings, automatic withdrawals and tax. Automatic withdrawals W are flows in the
         # earnings average (4.1) and add taxable income, so everything is evaluated for a given W.
-        cash = taxable + sum(rmd.values()) + sum(sched.values()) + hy.income - living - temp  # taxable, before W/earnings/tax
+        cash = (taxable + sum(taxed_rmd.values()) + sum(sched.values()) + hy.income - sum(contrib.values())
+                - living - temp)  # taxable, before W/earnings/tax
         caps = {nm: _drain_cap(accts[nm].rate, bal[nm], avail[nm], r) for nm in order}
         capacity = sum(caps.values())
 
@@ -236,13 +267,15 @@ def project(s: Scenario, data_for=None) -> Projection:
             income = max(D(0), earn_t)  # a loss lowers the balance but is not income
             qd = r(s.qualified_share * income)
             interest = income - qd
-            ira = sum((rmd[nm] + sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
+            dist = sum((taxed_rmd[nm] + sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
+            dist += conv_total  # IRA distributions and conversions, net of QCDs (state "ira" stream, 8.2)
+            ira = dist - sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))  # IRA contributions deducted
             ordinary = ira + interest + hy.ordinary
             hy.ss_taxable = h.taxable_ss(hy, ordinary + qd)  # SPEC 8 step 2 (tax-exempt interest: later slice)
             tax = federal_tax(d, hy.filer_ages[0], ordinary + hy.ss_taxable, qd, interest + qd, s.round_to, s.parity,
                               mfj=hy.mfj, ages=hy.filer_ages)
             if state_years:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
-                streams = {"ira": ira, "ltcg": qd, "ss": hy.ss_taxable, **hy.by_stream}
+                streams = {"ira": dist, "ltcg": qd, "ss": hy.ss_taxable, **hy.by_stream}
                 st = state_tax(state_years[n], tax.agi, streams, s.round_to, count=2 if hy.mfj else 1)
                 tax = replace(tax, state=st, total=tax.total + st.tax)
             return W - left, take, earn_t, earn, interest, qd, tax
@@ -277,7 +310,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         rows.append(YearRow(
             year, ages[0], {"taxable": taxable, **bal}, {"taxable": earn_t, **earn}, end,
             sum(rmd.values(), D(0)), sum(sched.values(), D(0)), paid_auto, interest, qd,
-            living, temp, tax, iters, hy,
+            living, temp, tax, iters, hy, conv_total, sum(contrib.values(), D(0)), sum(qcd.values(), D(0)),
         ))
         taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
 

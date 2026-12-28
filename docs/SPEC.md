@@ -68,7 +68,8 @@ switch:
   year. With a death age for everyone, the plan ends with the last death.
 - On death, the survivor takes ownership of the deceased's traditional IRAs,
   and RMDs are recalculated on the survivor's age and RMD start age. The
-  deceased's scheduled withdrawals keep their own age timeline.
+  deceased's scheduled withdrawals and calculated conversions keep their own
+  age timeline.
 - All amounts are nominal dollars. A present-value view uses a user-set real
   discount rate (section 9.2).
 
@@ -374,8 +375,9 @@ Per person:
 ### 7.1 Contributions
 
 - Per traditional IRA and per Roth: amount, yearly change, start age, end age
-  (blank = horizon). Starts in the first plan year at or after the start age,
-  with the entered amount; then grows from last year's rounded amount.
+  (blank = horizon). Starts in the first plan year at or after the start age
+  (a start age already passed starts in year 1), with the entered amount; then
+  grows from last year's rounded amount. Not allowed into the conversion account.
 - Paid from the taxable account. Traditional contributions are deducted from
   AGI. No IRS limits or eligibility tests.
 
@@ -399,7 +401,12 @@ Per person:
 - From the SECURE 2.0 start age for the owner's birth year (overridable).
 - RMD = start-of-year balance ÷ Uniform Lifetime factor at the owner's age, or
   the Joint Life factor when the spouse is the sole beneficiary and more than
-  ten years younger. Ages past a table's end use its last factor.
+  ten years younger. Ages past a table's end use its last factor. The spouse
+  case is an input on the IRA (the spouse's birth year, meaning the spouse is
+  its sole beneficiary), tested every year. In a couple it must be the
+  partner's birth year, and Joint Life applies only while both are alive (the
+  death year included); afterwards the Uniform factor applies. The balance is
+  the start-of-year balance, which is the prior year-end balance.
 - Paid in the same year (no April 1 deferral) to the taxable account. Same-year
   contributions, conversions and withdrawals do not change it. Scheduled
   withdrawals do not count toward it; a QCD does (7.5).
@@ -430,6 +437,14 @@ Per person:
   and is excluded from AGI and from state AGI. If it exceeds the IRA's RMD, the
   excess is an extra distribution. Annual limit and the age 70½ test from
   reference data.
+- Mechanics: the IRA pays the larger of its RMD and the QCD; the RMD's cash and
+  taxable income are RMD minus QCD (not below 0). The QCD is taken with the RMD,
+  before scheduled withdrawals and conversions, and "extra distribution" means
+  the IRA falls by the QCD (not taxed, no cash to the taxable account). Streams
+  apply in order. An amount before age 70½ (age reached in the year, so 71),
+  over the owner's annual limit, or over the IRA's start balance is cut: the
+  cut part is not paid, with a warning (9.4). The limit applies to each owner's
+  streams together.
 - Same in both scenarios.
 
 ### 7.6 Roth conversions
@@ -438,11 +453,16 @@ Per person:
   account. Entered year by year, or calculated from a starting amount, annual
   change and age range (blank end age = to the horizon).
 - Capped at what is available: start balance + contributions − RMD − SPIA
-  purchase − scheduled withdrawal 1. A capped entry gets a warning.
+  purchase − scheduled withdrawal 1. A capped entry gets a warning. A
+  calculated series starts like a schedule (7.2) and grows from the uncapped
+  prior amount. The conversion account belongs to the converting person; its
+  opening balance counts.
 - Counted in AGI, provisional income, Medicare MAGI and state IRA income.
 - Plan only: the baseline has none.
 - Conversion-account withdrawals: entered by year, or calculated (amount,
   change, start and end age; if the balance is short, the balance is taken).
+  They can draw the year's conversion, never its earnings. Tax on conversions
+  is paid from the taxable account (3.1).
 - Optional **fill-to-target** conversions: convert up to the top of a chosen
   federal bracket. This is new in RPMng and runs after the RPM-parity milestone.
 
@@ -506,7 +526,8 @@ Federal, per year:
 ### 8.1 Indexing after the last data year
 
 - One user-set federal rate. Indexed: standard deduction, 65+ additions,
-  ordinary bracket tops, LTCG thresholds, the ACA poverty guideline.
+  ordinary bracket tops, LTCG thresholds, the ACA poverty guideline, the QCD
+  limit (the last data year's limit compounded, to the nearest $1,000).
 - Not indexed: Social Security thresholds, NIIT thresholds and rate, the OBBBA
   amount, RMD and life-expectancy tables.
 - IRMAA tiers use the living-expense inflation rate (6.1). State figures use

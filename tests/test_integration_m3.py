@@ -2,7 +2,8 @@
 import dataclasses
 from decimal import Decimal as D
 
-from engine import StateRules, project
+from engine import Account, Person, Scenario, StateRules, project
+from engine.conversions import Contribution, Conversions, Qcd, Schedule
 
 from test_golden_household import EXPECTED as HH, S as COUPLE
 
@@ -21,3 +22,45 @@ def test_state_taxes_couple_ss_and_pensions():
         assert (t.state.deduction, t.state.exemption) == (1000 * count, 500 * count), r.year
         assert t.state.tax == (D("0.05") * (t.state.agi - 1500 * count)).quantize(D("0.01")), r.year
         assert t.total - t.state.tax == D(HH[r.year][12]), r.year  # federal unchanged
+
+
+def test_conversions_from_person_2_across_a_death_and_joint_life():
+    """Couples x conversions: a calculated conversion from person 2's IRA runs on person 2's age and keeps
+    that timeline after the death (like scheduled withdrawals, SPEC 3); the survivor's RMD applies to it.
+    Joint Life on person 1's IRA stops once the spouse beneficiary has died (7.3)."""
+    s = Scenario(
+        start_year=2026, years=3, round_to=D("0.01"),
+        people=(Person(1950), Person(1962, death_age=65)),
+        accounts=(Account("ira1", "ira", D(100000), D(0), owner=0, spouse_birth_year=1962),
+                  Account("ira2", "ira", D(50000), D(0), owner=1),
+                  Account("roth2", "roth", D(0), D(0), owner=1)),
+        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0),
+        conversions=Conversions("ira2", "roth2", schedule=Schedule(D(10000), start_age=64)),
+    )
+    p = project(s)
+    rows = {r.year: r for r in p.rows}
+    # ira1: Joint Life (76, 64) 25.2 and (77, 65) 24.3 while person 2 lives; 2028 Uniform 78 = 22.0
+    assert [rows[y].end["ira1"] for y in rows] == [D("96031.75"), D("92079.83"), D("87894.38")]
+    # ira2: no RMD for person 2 (start age 75); 2028 survivor age 78: 30,000 / 22.0 = 1,363.64
+    assert [rows[y].conversion for y in rows] == [D(10000)] * 3
+    assert [rows[y].rmd for y in rows] == [D("3968.25"), D("3951.92"), D("4185.45") + D("1363.64")]
+    assert [rows[y].end["roth2"] for y in rows] == [D(10000), D(20000), D(30000)]
+    assert rows[2026].tax.agi == D("13968.25")  # RMD + conversion, joint return
+    assert (rows[2027].household.mfj, rows[2028].household.mfj) == (True, False)
+
+
+def test_state_ira_stream_is_distributions_and_conversions_net_of_qcds():
+    """State x conversions (SPEC 8.2): the "ira" inclusion fraction applies to IRA distributions and
+    conversions net of QCDs; the deduction for an IRA contribution stays in state AGI."""
+    s = Scenario(
+        start_year=2026, years=1, round_to=D("0.01"), people=(Person(1953),),
+        accounts=(Account("ira", "ira", D(265000), D(0), contribution=Contribution(D(2000))),
+                  Account("conv", "roth", D(0), D(0))),
+        taxable_balance=D(50000), taxable_return=D(0), qualified_share=D(0),
+        conversions=Conversions("ira", "conv", entered=((2026, D(20000)),)), qcds=(Qcd("ira", 70, D(4000), 5),),
+        states=(StateRules("Statia", flat_rate=D("0.05"), include=(("ira", D(0)),)),),
+    )
+    r = project(s).rows[0]
+    assert (r.rmd, r.qcd, r.conversion, r.contributions) == (D(10000), D(4000), D(20000), D(2000))  # 265,000 / 26.5
+    assert r.tax.agi == 10000 - 4000 + 20000 - 2000
+    assert r.tax.state.agi == -2000 and r.tax.state.tax == 0
