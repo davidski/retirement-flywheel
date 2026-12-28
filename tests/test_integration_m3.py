@@ -171,3 +171,26 @@ def test_inherited_ira_arriving_under_rebalancing_p4():
     for parity, inh_earn in ((False, D(0)), (True, D(3500))):
         r = project(dataclasses.replace(s, parity=parity)).rows[1]
         assert (r.earnings["ira1"], r.earnings["inh"], r.end["inh"]) == (D(7490), inh_earn, 50000 + inh_earn), parity
+
+
+def test_scenario_rejects_floats_ints_and_bools_where_decimals_or_ints_belong():
+    """Refuter finding 3: types are checked at the Scenario boundary, nested inputs included."""
+    import pytest
+
+    base = dict(start_year=2026, years=1, people=(Person(1960),), accounts=(), taxable_balance=D(0),
+                taxable_return=D(0), qualified_share=D(0))
+    Scenario(**base)
+    bad = [
+        {"accounts": (Account("inh", "ira", D(1000), D(0), inherited=Inherited(2020, schedule=(0.1,) * 10)),)},
+        {"taxable_return": 0.05},
+        {"taxable_balance": 100},  # int is not Decimal
+        {"living_expenses": True},
+        {"people": (Person(1960.0),)},
+        {"people": (Person(1960, death_age=True),)},
+        {"steps": ((70, 0.1),)},
+        {"medicare": MedicareConfig(prior_magi=(0, D(0)))},
+        {"allocation": Allocation(method="c", returns=ClassReturns(0.07, D(0), D(0), D(0)), mixes={"taxable": Mix(D(1))})},
+    ]
+    for kw in bad:
+        with pytest.raises(ValueError, match="invalid type"):
+            Scenario(**{**base, **kw})
