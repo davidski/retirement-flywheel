@@ -1,4 +1,4 @@
-# Never commit spreadsheets or real household data (clean-room rule, see docs/SPEC.md)
+# Never commit spreadsheets or real household data (see docs/SPEC.md section 2)
 *.xls*
 *.xlsm
 oracle/

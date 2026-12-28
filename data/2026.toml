@@ -1,0 +1,42 @@
+# Federal reference data for tax year 2026. Every value cites its source.
+year = 2026
+
+[federal.standard_deduction]
+# IRS Pub. 505 (2026); https://www.irs.gov/publications/p505
+single = 16100
+mfj = 32200
+
+[federal.additional_65]
+# IRS Topic 551 / Pub. 505 (2026); https://www.irs.gov/taxtopics/tc551
+unmarried = 2050      # single, not a qualifying surviving spouse
+married_each = 1650   # per eligible spouse, MFJ
+
+[federal.senior_deduction]
+# OBBBA sec. 70103, tax years 2025-2028; phase-out not modeled (SPEC sec. 8)
+# https://www.irs.gov/newsroom/working-families-tax-cuts-individuals-and-workers
+per_person = 6000
+
+[federal.brackets]
+# IRS Pub. 505 (2026), Worksheet 1-4; https://www.irs.gov/publications/p505
+# [lower bound of taxable income, rate]
+single = [[0, 0.10], [12400, 0.12], [50400, 0.22], [105700, 0.24], [201775, 0.32], [256225, 0.35], [640600, 0.37]]
+mfj    = [[0, 0.10], [24800, 0.12], [100800, 0.22], [211400, 0.24], [403550, 0.32], [512450, 0.35], [768700, 0.37]]
+
+[federal.qdcg]
+# Upper end of the 0% and 15% bands; IRS Pub. 505 (2026), Worksheet 2-7
+# https://www.irs.gov/publications/p505
+single = { zero_top = 49450, fifteen_top = 545500 }
+mfj    = { zero_top = 98900, fifteen_top = 613700 }
+
+[federal.niit]
+# 3.8% over MAGI threshold, not indexed; IRS Pub. 505 (2026)
+rate = 0.038
+single = 200000
+mfj = 250000
+
+[rmd]
+# SECURE 2.0 start age for people born 1951-1959
+start_age = 73
+# Uniform Lifetime Table, IRS Pub. 590-B App. B Table III
+# https://www.irs.gov/publications/p590b ; age 120 applies to 120 and over
+uniform = { 72 = 27.4, 73 = 26.5, 74 = 25.5, 75 = 24.6, 76 = 23.7, 77 = 22.9, 78 = 22.0, 79 = 21.1, 80 = 20.2, 81 = 19.4, 82 = 18.5, 83 = 17.7, 84 = 16.8, 85 = 16.0, 86 = 15.2, 87 = 14.4, 88 = 13.7, 89 = 12.9, 90 = 12.2, 91 = 11.5, 92 = 10.8, 93 = 10.1, 94 = 9.5, 95 = 8.9, 96 = 8.4, 97 = 7.8, 98 = 7.3, 99 = 6.8, 100 = 6.4, 101 = 6.0, 102 = 5.6, 103 = 5.2, 104 = 4.9, 105 = 4.6, 106 = 4.3, 107 = 4.1, 108 = 3.9, 109 = 3.7, 110 = 3.5, 111 = 3.4, 112 = 3.3, 113 = 3.1, 114 = 3.0, 115 = 2.9, 116 = 2.8, 117 = 2.7, 118 = 2.5, 119 = 2.3, 120 = 2.0 }

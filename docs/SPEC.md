@@ -63,6 +63,13 @@ per-class returns. An allocation may change at a chosen age (glide path).
 Rebalancing either keeps each account's allocation or keeps the
 whole-portfolio allocation.
 
+**Earnings convention.** An account earns its rate on the average of its
+start-of-year balance and its end-of-year balance before earnings and taxes:
+`earnings = rate × (start + end_before_earnings_and_taxes) / 2`. So cash
+flowing in or out during the year (an RMD deposited into the taxable account,
+expenses paid from it) earns for half a year. Taxes are excluded from the
+average, so earnings do not depend on the year's tax.
+
 ## 5. Income
 
 - Social Security per person: benefit at claiming age, COLA, months of benefit
@@ -220,3 +227,16 @@ RPMng reproduces these for parity (milestone 6). Each must sit behind a
 - **Q3. Heirs' tax on the baseline's Roth conversion account.** The baseline
   taxes earnings on the Roth conversion account, though Roth balances are
   untaxed elsewhere. Has no effect when the baseline has no conversions.
+- **Q4. Tax rounded to $100 per bracket.** Tax in each ordinary and LTCG bracket
+  is rounded to the nearest $100 before summing (RPM's tax brackets rounding
+  factor).
+
+### Known RPM v27 data differences
+
+Not reproduced: RPMng uses the IRS figures in `data/`. The parity check
+allows for these.
+
+- **D1.** RPM v27's single-filer brackets for its first year (2027) are the 2026
+  IRS brackets (10% to $12,400, 12% to $50,400, ...). Its standard deduction,
+  65+ addition and LTCG thresholds are 2027 figures. Its tax factors year cell
+  still reads 2026.
