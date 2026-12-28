@@ -215,13 +215,22 @@ def test_two_arbitrary_scenarios():
         assert getattr(ab.diff, name) == -getattr(ba.diff, name), name
     assert (ab.years_above, ab.years_below) == (ba.years_below, ba.years_above)
     assert ab.heirs_benefit == -ba.heirs_benefit
-    # different horizons: a case that has ended counts as 0
-    short = dataclasses.replace(GOLDEN, years=2, conversions=None)
-    c = compare(GOLDEN, short)
-    assert [d.year for d in c.years] == [2026, 2027, 2028]
-    assert c.years[2].figures.end == figures(c.plan.rows[2]).end and c.years[2].figures.federal == figures(c.plan.rows[2]).federal
-    with pytest.raises(ValueError, match="different years"):
+    # the summary and the year table must cover the same years: unequal horizons are refused
+    shorter = dataclasses.replace(GOLDEN, years=2, conversions=None)
+    with pytest.raises(ValueError, match="same number of years"):
+        compare(GOLDEN, shorter)
+    with pytest.raises(ValueError, match="same year"):
         compare(GOLDEN, dataclasses.replace(GOLDEN, start_year=2027))
+
+
+def test_death_that_shortens_one_horizon_is_refused():
+    died = dataclasses.replace(GOLDEN, people=(Person(1953, death_age=74),), conversions=None)  # ends after 2027
+    assert len(project(died).rows) == 2 != len(project(GOLDEN).rows)
+    assert died.years == GOLDEN.years
+    with pytest.raises(ValueError, match="different numbers of years"):
+        compare(GOLDEN, died)
+    c = compare(died)  # a derived baseline shares the death age, so it is fine
+    assert [d.year for d in c.years] == [2026, 2027] and c.plan_summary.ending == c.baseline_summary.ending + c.diff.ending
 
 
 def test_accounts_missing_from_one_case_count_as_zero():

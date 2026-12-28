@@ -187,29 +187,26 @@ def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings
             data_for=None) -> Comparison:
     """Project both cases and compare them, plan minus baseline. `baseline=None` derives it from the plan
     (SPEC 9.1). Passing any second scenario diffs two arbitrary scenarios: the first minus the second. They
-    must start in the same year; a case that ends earlier counts as 0 after its last year (SPEC 3.1).
-    The PV convention (parity P3) follows `plan.parity`."""
+    must start in the same year and run the same number of years (also after deaths shorten a horizon), so
+    the summary and the year table cover the same years. The PV convention (parity P3) follows `plan.parity`."""
     base = derive_baseline(plan) if baseline is None else baseline
-    if base.start_year != plan.start_year:
-        raise ValueError(f"scenarios start in different years: {plan.start_year} and {base.start_year}")
+    if (base.start_year, base.years) != (plan.start_year, plan.years):
+        raise ValueError(f"scenarios must start in the same year and run the same number of years: "
+                         f"{plan.start_year} for {plan.years} and {base.start_year} for {base.years}")
     settings = settings or Settings()
     known = {"taxable", *(a.name for s in (plan, base) for a in s.accounts)}
     if unknown := {n for n, _ in settings.heirs_returns} - known:
         raise ValueError(f"heirs' return for unknown accounts: {sorted(unknown)}")
     pp, bp = project(plan, data_for), project(base, data_for)
+    if len(pp.rows) != len(bp.rows):  # a death age ends a plan early (SPEC 3)
+        raise ValueError(f"scenarios project different numbers of years: {len(pp.rows)} and {len(bp.rows)}")
     ps, ph = summarize(plan, pp, settings, plan.parity)
     bs, bh = summarize(base, bp, settings, plan.parity)
     if plan.parity:  # P3: the ending portfolio's PV exists for the plan only
         bs = replace(bs, ending_pv=None)
 
-    prow, brow = {r.year: r for r in pp.rows}, {r.year: r for r in bp.rows}
-    names = ["taxable", *dict.fromkeys(n for s in (plan, base) for n in (a.name for a in s.accounts))]
-    zero = Figures(*[D(0)] * len(fields(Figures)))
-    zero_end = {n: D(0) for n in names}
-    years = []
-    for y in sorted(prow.keys() | brow.keys()):
-        pe, be = (prow[y].end if y in prow else zero_end), (brow[y].end if y in brow else zero_end)
-        years.append(YearDiff(y, _sub(figures(prow[y]) if y in prow else zero, figures(brow[y]) if y in brow else zero),
-                              {n: pe.get(n, D(0)) - be.get(n, D(0)) for n in names}))
+    names = ["taxable", *dict.fromkeys(a.name for sc in (plan, base) for a in sc.accounts)]
+    years = [YearDiff(p.year, _sub(figures(p), figures(b)), {n: p.end.get(n, D(0)) - b.end.get(n, D(0)) for n in names})
+             for p, b in zip(pp.rows, bp.rows)]
     return Comparison(pp, bp, ps, bs, _sub(ps, bs), ph, bh, bh.total - ph.total, years,
                       sum(d.figures.end > 0 for d in years), sum(d.figures.end < 0 for d in years))

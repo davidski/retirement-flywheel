@@ -664,8 +664,9 @@ The baseline is the plan with:
   are not adjusted.
 
 Both inputs belong to the plan scenario. Two arbitrary scenarios can also be
-compared (the first minus the second; same start year, a shorter one counts as
-0 after its last year).
+compared (the first minus the second). They must start in the same year and
+project the same number of years, so the summary and the year-by-year table
+cover the same years; otherwise the comparison is refused.
 
 Everything else is shared, including one-off and AGI adjustments and scheduled
 law changes. Each case computes its own balances, RMDs, taxes, IRMAA history
