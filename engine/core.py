@@ -164,7 +164,7 @@ class Scenario:
                     for a in self.accounts if len(self.people) == 2 and 0 <= a.owner < 2)
             and all(p.birth_year <= self.start_year for p in self.people)
             and all(e.person < len(self.people) for e in self.events)
-            and (self.spia is None or self.spia.kind(self.accounts) is not None)
+            and (self.spia is None or (self.spia.annuitant < len(self.people) and self.spia.kind(self.accounts) is not None))
             and (self.allocation is None or self.allocation.valid_for(names))
             and all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people)
             and all(p.qcd_offset >= 0 for p in self.people)
@@ -269,7 +269,8 @@ def project(s: Scenario, data_for=None) -> Projection:
             rate = al.rates(ages[0], rate)  # SPEC 4.2: class-mix rates, glide path
 
         # 3.1 step 3: SPIA purchase (5.3) and events (5.4), judged on start balances.
-        sp = spia.year(year, ages[0], taxable if s.spia.funding == "taxable" else bal[s.spia.funding]) if spia else SpiaYear()
+        sp = spia.year(year, ages[s.spia.annuitant], taxable if s.spia.funding == "taxable" else bal[s.spia.funding],
+                       hy.alive[s.spia.annuitant]) if spia else SpiaYear()
         if sp.warning:
             warns.append(sp.warning)
         ev = events_for(s.events, ages, hy.alive, r)  # while the person is alive (5.4)

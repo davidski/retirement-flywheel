@@ -2,7 +2,7 @@
 import dataclasses
 from decimal import Decimal as D
 
-from engine import Account, Allocation, ClassReturns, Mix, IncomeStream, Inherited, MedicareConfig, Person, SSBenefit, Scenario, StateRules, project
+from engine import Account, Allocation, ClassReturns, Mix, IncomeStream, Spia, Inherited, MedicareConfig, Person, SSBenefit, Scenario, StateRules, project
 from engine.conversions import Contribution, Conversions, Qcd, Schedule
 
 from test_golden_household import EXPECTED as HH, S as COUPLE
@@ -241,3 +241,17 @@ def test_survivor_age_for_qcds_and_contributions_stop_at_death():
     assert [r.contributions for r in p.rows] == [D(1000), 0, 0, 0]
     assert [r.qcd for r in p.rows] == [0, 0, 0, D(5000)]
     assert sum("before the eligible age" in w for w in p.warnings) == 2
+
+
+def test_spia_on_person_2_stops_or_drops_to_the_survivor_share_at_death():
+    """Decision b (SPEC 5.3): a SPIA on person 2 (ages are person 2's) pays 6,000 then +2%; person 2 dies in
+    2027. Single life: nothing from 2028. Joint with 50%: half of the full 2028 payment 6,242.40."""
+    spia = Spia(D(50000), "taxable", 64, 64, D(6000), cola=D("0.02"), annuitant=1)
+    s = Scenario(
+        start_year=2026, years=3, round_to=D("0.01"), people=(Person(1960), Person(1962, death_age=65)),
+        accounts=(), taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0), spia=spia,
+    )
+    for share, last in ((D(0), D(0)), (D("0.5"), D("3121.20"))):
+        rows = project(dataclasses.replace(s, spia=dataclasses.replace(spia, survivor=share))).rows
+        assert [r.spia.purchase for r in rows] == [D(50000), 0, 0]
+        assert [r.spia.payment for r in rows] == [D(6000), D(6120), last], share
