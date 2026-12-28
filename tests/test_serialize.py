@@ -259,3 +259,12 @@ def test_store_folder_may_itself_be_a_symlink(tmp_path):
     (tmp_path / "alias").symlink_to(real)
     store.save("s", SINK, folder=tmp_path / "alias")
     assert store.load("s", tmp_path / "alias")[0] == SINK and (real / "s.json").exists()
+
+
+def test_store_refuses_a_scenario_too_large_to_load(tmp_path):
+    path = store.save("big", SINK, folder=tmp_path)
+    before = path.read_text()
+    huge = dataclasses.replace(SINK, steps=((70, D("0.0123456789")),) * 30000)
+    with pytest.raises(ValueError, match="cannot save"):
+        store.save("big", huge, folder=tmp_path)
+    assert path.read_text() == before and [p.name for p in tmp_path.iterdir()] == ["big.json"]
