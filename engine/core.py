@@ -1,7 +1,8 @@
 """Multi-year projection (SPEC 3, 3.1, 4.1, 6, 7): one person, taxable + traditional IRA + Roth."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
+from .state import StateRules, state_schedule, state_tax, valid_states
 from .tax import Tax, federal_tax, rnd, year_data
 
 D = Decimal
@@ -70,6 +71,8 @@ class Scenario:
     round_to: Decimal = D(100)  # SPEC 3.2; 0.01 = exact cents
     federal_index: Decimal = D(0)  # indexing rate after the last data year (SPEC 8.1)
     parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P11
+    states: tuple[StateRules, ...] = ()  # SPEC 8.2: none, one, or two (moving in state_move_year)
+    state_move_year: int | None = None
 
     def __post_init__(self):
         names = [a.name for a in self.accounts]
@@ -81,6 +84,7 @@ class Scenario:
             and all(len(a.withdrawals) <= 2 for a in self.accounts)  # SPEC 7.2
             and 1 <= self.years <= 40  # SPEC 1
             and self.round_to > 0
+            and valid_states(self.states, self.state_move_year, self.start_year)
             and self.living_expenses >= 0
             and self.taxable_minimum >= 0
             and self.inflation > -1
@@ -160,6 +164,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     last_amount: dict[tuple[str, int], Decimal] = {}  # uncapped scheduled amount, by (account, index)
     living, prior_tax = None, D(0)
     rows, warns = [], []
+    state_years = state_schedule(s.states, s.state_move_year, s.start_year, s.years, s.round_to)
 
     for n in range(s.years):
         year = s.start_year + n
@@ -219,6 +224,9 @@ def project(s: Scenario, data_for=None) -> Projection:
             interest = income - qd
             ira = sum((rmd[nm] + sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
             tax = federal_tax(d, ages[0], ira + interest, qd, interest + qd, s.round_to, s.parity)
+            if state_years:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
+                st = state_tax(state_years[n], tax.agi, {"ira": ira, "ltcg": qd}, s.round_to)
+                tax = replace(tax, state=st, total=tax.total + st.tax)
             return W - left, take, earn_t, earn, interest, qd, tax
 
         W, iters, out = D(0), 0, None

@@ -46,6 +46,16 @@ def year_data(year: int, index_rate: Decimal = D(0), round_to: Decimal = HUNDRED
 
 
 @dataclass(frozen=True)
+class StateTax:
+    """State tax detail (SPEC 8.2); all zero when the scenario has no state."""
+    agi: Decimal = D(0)
+    deduction: Decimal = D(0)
+    exemption: Decimal = D(0)
+    taxable_income: Decimal = D(0)
+    tax: Decimal = D(0)
+
+
+@dataclass(frozen=True)
 class Tax:
     agi: Decimal
     deduction: Decimal
@@ -55,7 +65,8 @@ class Tax:
     qd_taxed_0: Decimal  # qualified dividends/LTCG in the 0% band
     qd_tax: Decimal
     niit: Decimal
-    total: Decimal
+    total: Decimal  # federal, plus state tax when the scenario has a state (SPEC 8.2)
+    state: StateTax = StateTax()  # state detail; its tax is inside `total`
 
 
 def federal_tax(
