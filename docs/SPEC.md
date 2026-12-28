@@ -294,12 +294,15 @@ Per person:
   funding account's start-of-year balance; otherwise no purchase, no income,
   and a warning. A purchase age before the plan means the SPIA is already
   owned: income only.
-- Payments: the entered income in the start year, then × (1 + COLA). Stop
+- Payments: the entered income in the first plan year at or after the start
+  age (the start age may not precede the purchase age), then × (1 + COLA). Stop
   after the end age.
 - Tax: IRA-funded payments are fully taxable; Roth-funded are untaxed;
   taxable-funded payments exclude a fixed dollar amount (ratio × first
-  payment) until the price is recovered. An IRA purchase is not a
-  distribution.
+  payment) until the price is recovered (an annuity owned before the plan
+  counts nothing as recovered, so enter the unrecovered price). The taxable part
+  of a taxable-funded payment is net investment income; IRA payments are not.
+  An IRA purchase is not a distribution.
 - All payments go to the taxable account.
 
 ### 5.4 Events
@@ -307,7 +310,8 @@ Per person:
 - Any number of events. Each has a person, an age, and one or more of: cash in
   (inheritance, sale proceeds), cash out (large purchase), an LTCG amount
   (taxed, not cash), an inherited IRA (7.4).
-- An event fires in the year the person reaches its age, while they are alive.
+- An event fires in the year the person reaches its age, while they are alive;
+  its amounts are rounded to `Round_To`.
 - Cash is nominal: no inflation, no tax, no basis. It enters the taxable
   account and earns for half a year (4.1).
 
@@ -324,7 +328,9 @@ Per person:
 - One-off expense adjustment for a year: that year only, both scenarios.
 - One-time events: section 5.4.
 - Medicare Part B/D base premiums: assumed inside living expenses (RPM);
-  optional separate line with the same inflation.
+  optional separate line with the same inflation: enrolled people × 12 × (the
+  standard Part B premium from reference data, indexed after the last data year
+  to $0.10, plus an input monthly Part D premium in plan-year-1 dollars).
 - Option: exclude income taxes (all federal and state tax set to 0).
 
 ### 6.1 IRMAA
@@ -334,16 +340,19 @@ Per person:
 - Medicare MAGI = AGI + tax-exempt interest + excluded foreign income (an
   input row). Non-taxable Social Security is not added.
 - The year's surcharge uses Medicare MAGI from two years earlier. Plan years 1
-  and 2 use two entered prior-year MAGIs (blank = 0, no surcharge).
+  and 2 use two entered prior-year MAGIs (blank = 0, no surcharge), in calendar
+  order: the older year's applies to plan year 1.
 - Thresholds are single or joint by the year's filing status. A tier applies
-  when MAGI is above its threshold (equal stays below). Tier increments add
+  when MAGI is above its threshold (equal stays below; the top tier applies at
+  or above its threshold, as CMS prints it). Tier increments add
   up, then × enrolled people × 12. The Part D increment is included when the
   scenario has Part D.
 - Every enrolled person pays (parity: P2). After a death the survivor keeps
-  the pre-death tier for two years, then follows their own lookback MAGI and
-  single thresholds.
-- Tiers come from reference data; after the last data year thresholds and
-  surcharges grow at the living-expense inflation rate.
+  the tier of the death year for the next two years (their lookback returns
+  were joint), then follows their own lookback MAGI and single thresholds.
+- Tiers come from reference data as CMS prints them (each tier's total monthly
+  surcharge); the code takes the increments. After the last data year
+  thresholds and increments grow at the living-expense inflation rate.
 - Option (default on): add the surcharge to living expenses. Off, it is
   reported only.
 
@@ -353,8 +362,9 @@ Per person:
   MAGI (Medicare MAGI + non-taxable Social Security) is above 100% and below
   400% of the poverty guideline for the household size. Living people only;
   household size follows the year's filing status.
-- Guideline from reference data, indexed after the last data year by the
-  federal indexing rate.
+- Guideline from reference data: the one in force for that year's marketplace
+  coverage (the prior year's HHS figure); indexed after the last data year by
+  the federal indexing rate, to the nearest $10.
 - v1 reports eligible years only (as RPM). A dollar premium-tax-credit
   estimate is post-parity (section 12, milestone 7).
 
