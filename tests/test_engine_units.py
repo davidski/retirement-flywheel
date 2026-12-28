@@ -1,0 +1,125 @@
+import dataclasses
+from decimal import Decimal as D
+
+import pytest
+
+from engine import Account, Expense, Person, Scenario, Withdrawal, federal_tax, project, rnd, year_data
+from tests.test_golden_m2_core import S as GOLDEN
+
+BASE = Scenario(
+    start_year=2026, years=3, people=(Person(1966),), accounts=(),
+    taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0), round_to=D("0.01"),
+)
+
+
+def test_rounding_halves_away_from_zero():
+    assert rnd(D(150), D(100)) == 200 and rnd(D(-150), D(100)) == -200
+    assert rnd(D("149.99"), D(100)) == 100
+    assert rnd(D("2.5"), D(1)) == 3 and rnd(D("-2.5"), D(1)) == -3
+    assert rnd(D("1.005"), D("0.01")) == D("1.01")
+    assert rnd(D("3410.66"), D("0.01")) == D("3410.66")
+
+
+def test_round_to_is_cumulative():
+    # each year's earnings round to 10 and the next year grows from the rounded balance;
+    # unrounded 5% growth would give 105, 110.25, 115.76
+    s = dataclasses.replace(BASE, taxable_balance=D(100), taxable_return=D("0.05"), round_to=D(10))
+    assert [r.end["taxable"] for r in project(s).rows] == [D(110), D(120), D(130)]
+
+
+@pytest.mark.parametrize("round_to", [D("0.01"), D(1), D(100)])
+def test_solver_converges_to_minimum(round_to):
+    p = project(dataclasses.replace(GOLDEN, round_to=round_to))
+    assert p.warnings == []
+    solved = [r for r in p.rows if r.automatic > 0]
+    assert len(solved) == 2
+    for r in solved:
+        assert 1 < r.iterations < 50
+        assert abs(r.end["taxable"] - 5000) <= max(D(1), round_to)  # within a rounding unit of the minimum
+
+
+def test_solver_non_convergence_warns(monkeypatch):
+    monkeypatch.setattr("engine.core.MAX_ITER", 2)
+    p = project(GOLDEN)
+    assert any("did not converge" in w and w.startswith("2028") for w in p.warnings)
+    assert not any(w.startswith("2026") for w in p.warnings)
+
+
+def test_parity_sizes_with_prior_year_tax():
+    p = project(dataclasses.replace(GOLDEN, parity=True))
+    r27, r28 = p.rows[1:]
+    # 2027 sizes with 2026's tax (0): W = 5,000 + 9,200 - 300 earnings = 13,900, then pays 900 of tax
+    assert r27.automatic == D(13900) and r27.tax.total == D(900)
+    assert r27.end["taxable"] == D(4100)
+    assert any(w.startswith("2027") and "below its minimum" in w for w in p.warnings)
+    assert r28.automatic < D(66600)  # sized with 2027's tax of 900, not 2028's own
+
+
+def test_indexing_after_last_data_year():
+    d = year_data(2028, D("0.03"), D(100))["federal"]
+    assert d["standard_deduction"]["single"] == 17100 and d["additional_65"]["unmarried"] == 2150
+    assert d["brackets"]["single"][1][0] == 13200 and d["brackets"]["single"][2][0] == 53600
+    assert d["qdcg"]["single"]["zero_top"] == 52600
+    assert year_data(2027)["federal"] == year_data(2027, D("0.5"))["federal"]  # file years are never indexed
+    # a rate of 0 freezes the figures (bracket tops still round to Round_To, capped at 100)
+    z = year_data(2029, D(0), D(100))["federal"]
+    assert z["standard_deduction"]["single"] == 16600 and z["brackets"]["single"][2][0] == 52000
+    assert year_data(2029, D(0), D("0.01"))["federal"]["brackets"]["single"][2][0] == 52025
+
+
+def test_senior_deduction_phase_out_and_expiry():
+    d27 = year_data(2027)
+    on = federal_tax(d27, 75, D(80000), D(0), D(0), D("0.01"))
+    off = federal_tax(d27, 75, D(80000), D(0), D(0), D("0.01"), parity=True)
+    assert on.deduction == D(16600 + 2100) + D(6000) - D("0.06") * D(5000)
+    assert off.deduction == D(16600 + 2100 + 6000)
+    assert federal_tax(d27, 75, D(200000), D(0), D(0), D("0.01")).deduction == D(16600 + 2100)  # fully phased out
+    assert federal_tax(year_data(2029), 75, D(10000), D(0), D(0), D("0.01"), parity=True).deduction == D(16600 + 2100)
+    assert federal_tax(d27, 64, D(10000), D(0), D(0), D("0.01")).deduction == D(16600)
+
+
+def test_rmd_start_age_by_birth_year():
+    a = (Account("ira", "ira", D(1000000), D(0)),)
+    for person, start, first in [
+        (Person(1953), 2026, 73), (Person(1960), 2033, 75), (Person(1953, rmd_start_age=75), 2026, 75),
+    ]:
+        p = project(dataclasses.replace(BASE, start_year=start, years=4, people=(person,), accounts=a))
+        assert [r.age for r in p.rows if r.rmd > 0][0] == first, person
+
+
+def test_scheduled_withdrawals_cap_and_grow_from_uncapped():
+    s = dataclasses.replace(
+        BASE, accounts=(Account("ira", "ira", D(20000), D(0),
+                                withdrawals=(Withdrawal(D(8000), D("0.5"), 60, 61),)),),
+        years=3,
+    )
+    p = project(s)
+    assert [r.scheduled for r in p.rows] == [D(8000), D(12000), D(0)]  # age 62 is past end_age
+    s = dataclasses.replace(s, accounts=(Account("ira", "ira", D(15000), D(0),
+                                                 withdrawals=(Withdrawal(D(8000), D("0.5"), 60),)),))
+    p = project(s)
+    assert [r.scheduled for r in p.rows] == [D(8000), D(7000), D(0)]  # y2 wants 12,000, y3 wants 18,000
+    assert [r.end["ira"] for r in p.rows] == [D(7000), D(0), D(0)]
+    assert sum("capped" in w for w in p.warnings) == 2
+
+
+def test_expenses_inflation_step_temporary_and_negative_warning():
+    s = dataclasses.replace(
+        BASE, living_expenses=D(10000), inflation=D("0.1"), steps=((61, D("0.05")),),
+        temporary_expenses=(Expense(D(1000), 2027, 2027),), taxable_balance=D(30000),
+    )
+    p = project(s)
+    assert [r.living_expenses for r in p.rows] == [D(10000), D(11550), D(12705)]
+    assert [r.temporary_expenses for r in p.rows] == [D(0), D(1000), D(0)]
+    assert [r.end["taxable"] for r in p.rows] == [D(20000), D(7450), D(-5255)]
+    assert p.warnings == ["2028: taxable ended negative (-5255.00)"]
+
+
+def test_roth_and_ira_order_in_automatic_withdrawals():
+    s = dataclasses.replace(
+        BASE, accounts=(Account("ira", "ira", D(2000), D(0)), Account("roth", "roth", D(50000), D(0))),
+        living_expenses=D(10000), years=1, auto_withdrawals=True,
+    )
+    r = project(s).rows[0]
+    assert r.automatic == D(10000) + r.tax.total  # IRA drained first, then Roth makes up the rest
+    assert r.end["ira"] == 0 and r.end["roth"] == D(50000) - (r.automatic - D(2000))
