@@ -52,6 +52,7 @@ uniform = { 72 = 27.4, 73 = 26.5, 74 = 25.5, 75 = 24.6, 76 = 23.7, 77 = 22.9, 78
 [household.social_security]
 # Same rules as data/2026.toml (statute, not indexed): 42 U.S.C. 402(q), 402(w), 416(l).
 # https://www.law.cornell.edu/uscode/text/42/402  https://www.law.cornell.edu/uscode/text/42/416
+# Checked against 20 CFR 404.409, 404.410, 404.313 (2024 CFR): see data/2026.toml.
 fra_months_by_birth_year = [[1943, 792], [1955, 794], [1956, 796], [1957, 798], [1958, 800], [1959, 802], [1960, 804]]
 early_first_36 = [5, 900]
 early_after_36 = [5, 1200]
@@ -76,6 +77,8 @@ limit = 114000
 # Joint and Last Survivor Table (IRS Pub. 590-B Table II), used when the sole beneficiary is a spouse more than 10 years
 # younger. Source: 26 CFR 1.401(a)(9)-9(d) https://www.ecfr.gov/current/title-26/section-1.401(a)(9)-9
 # (Pub. 590-B https://www.irs.gov/publications/p590b prints 14.8 for owner 90 / spouse 76; the regulation says 14.7, used here.)
+# All stored cells checked against the 2024 CFR edition, 2026-12-28 (0 mismatches):
+# https://www.govinfo.gov/content/pkg/CFR-2024-title26-vol6/xml/CFR-2024-title26-vol6-sec1-401a9-9.xml
 # Key = owner age (120 applies to 120 and over); array = factor by spouse age, first entry is spouse age 20.
 # Only spouse ages up to owner age - 11 are listed; younger spouses than age 20 use the age-20 factor.
 72 = [65.1, 64.2, 63.2, 62.2, 61.3, 60.3, 59.3, 58.4, 57.4, 56.5, 55.5, 54.5, 53.6, 52.6, 51.7, 50.8, 49.8, 48.9, 47.9, 47.0, 46.0, 45.1, 44.2, 43.2, 42.3, 41.4, 40.5, 39.6, 38.7, 37.8, 36.9, 36.0, 35.2, 34.3, 33.5, 32.7, 31.9, 31.1, 30.3, 29.5, 28.8, 28.1]

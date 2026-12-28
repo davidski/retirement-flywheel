@@ -52,6 +52,14 @@ uniform = { 72 = 27.4, 73 = 26.5, 74 = 25.5, 75 = 24.6, 76 = 23.7, 77 = 22.9, 78
 [household.social_security]
 # Claiming rules, 42 U.S.C. 402(q), 402(w), 416(l) (SSA's retirement planner pages repeat them):
 # https://www.law.cornell.edu/uscode/text/42/402  https://www.law.cornell.edu/uscode/text/42/416
+# Checked 2026-12-28 against SSA's regulations (2024 CFR; ssa.gov pages refuse scripted clients):
+# FRA by birth date, 20 CFR 404.409(a)
+#   https://www.govinfo.gov/content/pkg/CFR-2024-title20-vol2/xml/CFR-2024-title20-vol2-sec404-409.xml
+# early reduction, worker and spouse, 20 CFR 404.410(a), (b)
+#   https://www.govinfo.gov/content/pkg/CFR-2024-title20-vol2/xml/CFR-2024-title20-vol2-sec404-410.xml
+# delayed credits (born after 1/1/1943: 2/3 of 1% a month), 20 CFR 404.313(b)(2)
+#   https://www.govinfo.gov/content/pkg/CFR-2024-title20-vol2/xml/CFR-2024-title20-vol2-sec404-313.xml
+# The CFR keys on birth dates from Jan 2 (a Jan 1 birthday counts in the prior year); the engine keys on birth year.
 # Full retirement age in months, [first birth year, months]. Birth before 1943 is not supported (other delayed credits).
 fra_months_by_birth_year = [[1943, 792], [1955, 794], [1956, 796], [1957, 798], [1958, 800], [1959, 802], [1960, 804]]
 # [numerator, denominator] of the benefit fraction lost or gained per month.
@@ -79,6 +87,8 @@ limit = 111000
 # Joint and Last Survivor Table (IRS Pub. 590-B Table II), used when the sole beneficiary is a spouse more than 10 years
 # younger. Source: 26 CFR 1.401(a)(9)-9(d) https://www.ecfr.gov/current/title-26/section-1.401(a)(9)-9
 # (Pub. 590-B https://www.irs.gov/publications/p590b prints 14.8 for owner 90 / spouse 76; the regulation says 14.7, used here.)
+# All stored cells checked against the 2024 CFR edition, 2026-12-28 (0 mismatches):
+# https://www.govinfo.gov/content/pkg/CFR-2024-title26-vol6/xml/CFR-2024-title26-vol6-sec1-401a9-9.xml
 # Key = owner age (120 applies to 120 and over); array = factor by spouse age, first entry is spouse age 20.
 # Only spouse ages up to owner age - 11 are listed; younger spouses than age 20 use the age-20 factor.
 72 = [65.1, 64.2, 63.2, 62.2, 61.3, 60.3, 59.3, 58.4, 57.4, 56.5, 55.5, 54.5, 53.6, 52.6, 51.7, 50.8, 49.8, 48.9, 47.9, 47.0, 46.0, 45.1, 44.2, 43.2, 42.3, 41.4, 40.5, 39.6, 38.7, 37.8, 36.9, 36.0, 35.2, 34.3, 33.5, 32.7, 31.9, 31.1, 30.3, 29.5, 28.8, 28.1]
