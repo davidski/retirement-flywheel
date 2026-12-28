@@ -1,9 +1,10 @@
-"""Multi-year projection (SPEC 3, 3.1, 4.1, 6, 7): one person, taxable + traditional IRA + Roth."""
-from dataclasses import dataclass
+"""Multi-year projection (SPEC 3, 3.1, 4.1, 6, 7): one or two people, taxable + IRAs + Roths."""
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from .household import Household, HouseholdYear, valid_household
 from .income import IncomeStream, SSBenefit
+from .state import StateRules, state_schedule, state_tax, valid_states
 from .tax import Tax, federal_tax, rnd, year_data
 
 D = Decimal
@@ -79,6 +80,8 @@ class Scenario:
     ss_cut: tuple[Decimal, int] | None = None  # (across-the-board cut, from year)
     ss_tax_ends: int | None = None  # first year federal tax on benefits is 0
     incomes: tuple[IncomeStream, ...] = ()  # pensions, other and earned income (SPEC 5.2)
+    states: tuple[StateRules, ...] = ()  # SPEC 8.2: none, one, or two (moving in state_move_year)
+    state_move_year: int | None = None
 
     def __post_init__(self):
         names = [a.name for a in self.accounts]
@@ -90,6 +93,7 @@ class Scenario:
             and all(len(a.withdrawals) <= 2 for a in self.accounts)  # SPEC 7.2
             and 1 <= self.years <= 40  # SPEC 1
             and self.round_to > 0
+            and valid_states(self.states, self.state_move_year, self.start_year)
             and self.living_expenses >= 0
             and self.taxable_minimum >= 0
             and self.inflation > -1
@@ -171,6 +175,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     living, prior_tax = None, D(0)
     h = Household(s, data_for)
     rows, warns = [], []
+    state_years = state_schedule(s.states, s.state_move_year, s.start_year, s.years, s.round_to)
 
     for n in range(h.n):
         year = s.start_year + n
@@ -236,6 +241,10 @@ def project(s: Scenario, data_for=None) -> Projection:
             hy.ss_taxable = h.taxable_ss(hy, ordinary + qd)  # SPEC 8 step 2 (tax-exempt interest: later slice)
             tax = federal_tax(d, hy.filer_ages[0], ordinary + hy.ss_taxable, qd, interest + qd, s.round_to, s.parity,
                               mfj=hy.mfj, ages=hy.filer_ages)
+            if state_years:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
+                streams = {"ira": ira, "ltcg": qd, "ss": hy.ss_taxable, **hy.by_stream}
+                st = state_tax(state_years[n], tax.agi, streams, s.round_to, count=2 if hy.mfj else 1)
+                tax = replace(tax, state=st, total=tax.total + st.tax)
             return W - left, take, earn_t, earn, interest, qd, tax
 
         W, iters, out = D(0), 0, None

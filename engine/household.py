@@ -1,5 +1,5 @@
 """Household timeline (SPEC 3): deaths, filing status, survivor IRAs, and each year's non-portfolio income."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from .income import ss_schedule, stream_schedule, taxable_ss, valid_income
@@ -19,6 +19,7 @@ class HouseholdYear:
     other: Decimal
     earned: Decimal
     ss_taxable: Decimal = D(0)  # set by the tax step (SPEC 8 step 2); the last tax pass of the year wins
+    by_stream: dict[str, Decimal] = field(default_factory=dict)  # "pension1".."other2": per-stream amounts (state, 8.2)
 
     @property
     def ordinary(self) -> Decimal:  # pensions, other and earned income: ordinary federal income
@@ -59,8 +60,12 @@ class Household:
         self.r = r
         self.ss = ss_schedule(s, self.years, data_for, r)
         self.streams = {k: {y: D(0) for y in self.years} for k in ("pension", "other", "earned")}
+        self.named = {}  # "pension1", "pension2", "other1", "other2": by order of entry (SPEC 8.2 inclusion fractions)
         for st in s.incomes:
-            for y, amt in stream_schedule(st, s.people[st.owner], self.death[st.owner], self.years, r).items():
+            sched = stream_schedule(st, s.people[st.owner], self.death[st.owner], self.years, r)
+            if st.kind != "earned":
+                self.named[f"{st.kind}{1 + sum(k.startswith(st.kind) for k in self.named)}"] = sched
+            for y, amt in sched.items():
                 self.streams[st.kind][y] += amt
 
     def alive(self, i: int, year: int) -> bool:
@@ -81,7 +86,8 @@ class Household:
         filers = tuple(year - p.birth_year for p, a in zip(s.people, alive) if a)
         ss = self.ss[year]
         return HouseholdYear(year, self.mfj(year), filers, alive, ss + (D(0),) * (len(s.people) - len(ss)),
-                             self.streams["pension"][year], self.streams["other"][year], self.streams["earned"][year])
+                             self.streams["pension"][year], self.streams["other"][year], self.streams["earned"][year],
+                             by_stream={k: v.get(year, D(0)) for k, v in self.named.items()})
 
     def taxable_ss(self, hy: HouseholdYear, other: Decimal) -> Decimal:
         """Taxable Social Security for the year (SPEC 8 step 2); 0 from the "tax on benefits ends" year."""
