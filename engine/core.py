@@ -388,11 +388,15 @@ def project(s: Scenario, data_for=None) -> Projection:
             ordinary = ira + interest + hy.ordinary + sp.taxable
             ltcg = qd + ev.ltcg
             hy.ss_taxable = h.taxable_ss(hy, ordinary + ltcg + te)  # SPEC 8 step 2: provisional income
-            tax = federal_tax(d, hy.filer_ages[0], ordinary + hy.ss_taxable, ltcg, interest + ltcg + sp.nii, s.round_to,
-                              s.parity, mfj=hy.mfj, ages=hy.filer_ages, itemized=itemized, foreign=foreign)
-            if state_years:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
+            st = None
+            if state_years:  # on federal AGI, before federal tax: NIIT allocates state tax when itemizing (8 step 5)
                 streams = {"ira": dist, "ltcg": ltcg, "ss": hy.ss_taxable, "exempt_interest": te, **hy.by_stream}
-                st = state_tax(state_years[n], tax.agi, streams, s.round_to, count=2 if hy.mfj else 1, itemized=itemized)
+                st = state_tax(state_years[n], ordinary + hy.ss_taxable + ltcg, streams, s.round_to,
+                               count=2 if hy.mfj else 1, itemized=itemized)
+            tax = federal_tax(d, hy.filer_ages[0], ordinary + hy.ss_taxable, ltcg, interest + ltcg + sp.nii, s.round_to,
+                              s.parity, mfj=hy.mfj, ages=hy.filer_ages, itemized=itemized, foreign=foreign,
+                              state_tax=st.tax if st else D(0))
+            if st:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
                 tax = replace(tax, state=st, total=tax.total + st.tax)
             return W - left, take, earn_t, earn, interest, qd, tax, te, undist
 

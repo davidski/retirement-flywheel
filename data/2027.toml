@@ -40,6 +40,18 @@ rate = 0.038
 single = 200000
 mfj = 250000
 
+[federal.salt_cap]
+# SALT deduction cap, IRC sec. 164(b)(6)-(7) as amended by P.L. 119-21 (OBBBA):
+# https://www.law.cornell.edu/uscode/text/26/164
+# 2027: 101% of the 2026 $40,400 and $505,000 (sec. 164(b)(7)(A)(iii), (B)(ii)(III); the statute does not round).
+# Reduced by 30% of MAGI over the threshold, not below $10,000; from 2030 the cap is $10,000.
+cap = 40804
+threshold = 510050
+phase_down = 0.30
+floor = 10000
+growth = 0.01
+growth_through = 2029
+
 [rmd]
 # SECURE 2.0 sec. 107 (IRC sec. 401(a)(9)(C)(v)); [first birth year, start age] pairs.
 # https://www.irs.gov/retirement-plans/retirement-plan-and-ira-required-minimum-distributions-faqs

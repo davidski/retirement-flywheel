@@ -325,3 +325,25 @@ def test_entered_conversion_rounds_to_round_to():
     )
     r = project(s).rows[0]
     assert (r.conversion, r.end["ira"], r.end["conv"]) == (D(12300), D(87700), D(12300))
+
+
+def test_niit_subtracts_state_tax_allocated_to_nii_when_itemizing():
+    """Review 1 #4 (SPEC 8 step 5; IRC 164(b)(7)). Interest 300,000 (10% on 3,000,000; other income pays the
+    living costs) + other income 300,000 = AGI 600,000. State 5% of AGI = 30,000. SALT cap 2026: 40,400 -
+    30% x (600,000 - 505,000) = 11,900. Allocated: 11,900 x 300,000 / 600,000 = 5,950. NIIT 3.8% x 294,050 =
+    11,173.90; without itemizing it is 3.8% x 300,000 = 11,400."""
+    s = Scenario(
+        start_year=2026, years=1, round_to=D("0.01"), people=(Person(1960),), accounts=(),
+        taxable_balance=D(3000000), taxable_return=D("0.10"), qualified_share=D(0), living_expenses=D(300000),
+        incomes=(IncomeStream("other", D(300000)),), itemized=D(50000),
+        states=(StateRules("Statia", flat_rate=D("0.05"), flat_base="agi"),),
+    )
+    r = project(s).rows[0]
+    assert (r.interest, r.tax.agi, r.tax.state.tax) == (D(300000), D(600000), D(30000))
+    assert r.tax.niit == D("11173.90")
+    assert project(dataclasses.replace(s, itemized=D(0))).rows[0].tax.niit == D(11400)
+    # SALT cap and threshold after the data years: 101% a year through 2029, then the 10,000 floor
+    from engine import year_data
+    sc = lambda y: year_data(y)["federal"]["salt_cap"]
+    assert (sc(2028)["cap"], sc(2028)["threshold"]) == (D("41212.04"), D("515150.50"))
+    assert sc(2030)["cap"] == 10000

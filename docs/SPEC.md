@@ -573,7 +573,10 @@ Federal, per year:
    AGI over the threshold ($200,000 single / $250,000 joint, not indexed). NII
    = taxable interest and dividends + qualified/LTCG + taxable SPIA income +
    entered LTCG, each counted once, less the state tax allocated to NII when
-   itemizing (SALT cap from data).
+   itemizing: min(state tax, SALT cap) × NII ÷ AGI (the ratio at most 1), not
+   below 0. The SALT cap (IRC 164(b)(7), data) is the year's cap less 30% of
+   MAGI over its threshold, not below $10,000; cap and threshold grow 1% a year
+   through 2029 by law, then the cap is $10,000.
 6. Indexing after the last published year: 8.1. A user can schedule a law
    change (for example a sunset) from a given year: it replaces any reference
    figures (rates, brackets, deductions) for that and later years, in both

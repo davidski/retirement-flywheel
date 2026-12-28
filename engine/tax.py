@@ -41,6 +41,11 @@ def year_data(year: int, index_rate: Decimal = D(0), round_to: Decimal = HUNDRED
         for status in ("single", "mfj"):
             f["brackets"][status] = [[rnd(lo * up, unit), rate] for lo, rate in f["brackets"][status]]
             f["qdcg"][status] = {k: rnd(v * up, unit) for k, v in f["qdcg"][status].items()}
+        sc = f["salt_cap"]  # by law, not by the indexing rate: 101% a year through 2029, then the floor
+        if last + n <= sc["growth_through"]:
+            sc["cap"], sc["threshold"] = sc["cap"] * (1 + sc["growth"]), sc["threshold"] * (1 + sc["growth"])
+        else:
+            sc["cap"] = sc["floor"]
     d["year"] = year
     return d
 
@@ -72,11 +77,13 @@ class Tax:
 def federal_tax(
     d: dict, age: int, ordinary: Decimal, qd: Decimal, nii: Decimal, round_to: Decimal, parity: bool = False,
     *, mfj: bool = False, ages: tuple[int, ...] | None = None, itemized: Decimal = D(0), foreign: Decimal = D(0),
+    state_tax: Decimal = D(0),
 ) -> Tax:
     """Single or joint filer (`mfj`; `ages` = ages of the living filers, default `(age,)`). `ordinary` is ordinary income before the deduction (interest, IRA
     distributions, ...); `qd` is qualified dividends/LTCG; `nii` is net investment income
     for NIIT (interest + qd). `itemized` replaces the standard deduction when larger (SPEC 8 step 3);
-    `foreign` is excluded foreign income, in the senior-deduction MAGI. Parity = quirk P11 (no senior phase-out)."""
+    `foreign` is excluded foreign income, in the senior-deduction and SALT-cap MAGI. `state_tax` is the year's
+    state income tax, allocated to NII when itemizing (step 5). Parity = quirk P11 (no senior phase-out)."""
     r = lambda x: rnd(x, round_to)
     fed = d["federal"]
     agi = ordinary + qd
@@ -86,6 +93,7 @@ def federal_tax(
     deduction = fed["standard_deduction"][st]
     if n65:
         deduction += fed["additional_65"]["married_each" if mfj else "unmarried"] * n65
+    itemizing = itemized > deduction
     deduction = max(deduction, itemized)  # the 65+ additions are part of the standard deduction
     if n65:
         sd = fed["senior_deduction"]
@@ -115,6 +123,10 @@ def federal_tax(
     in20 = qd_split - in0 - in15
     qd_tax = r(in15 * D("0.15")) + in20 * D("0.20")  # the 20% tier is not rounded (SPEC 3.2)
 
+    if itemizing and state_tax > 0 and agi > 0:  # step 5: state tax allocated to NII, within the SALT cap
+        sc = fed["salt_cap"]
+        cap = max(sc["floor"], sc["cap"] - sc["phase_down"] * max(D(0), agi + foreign - sc["threshold"]))
+        nii = max(D(0), nii - min(state_tax, cap) * min(D(1), nii / agi))
     niit = r(fed["niit"]["rate"] * max(D(0), min(nii, agi - fed["niit"][st])))
     total = ordinary_tax + qd_tax + niit
     return Tax(agi, deduction, taxable_income, ordinary_taxable, ordinary_tax, in0, qd_tax, niit, total)
