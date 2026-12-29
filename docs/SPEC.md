@@ -581,6 +581,15 @@ Federal, per year:
    change (for example a sunset) from a given year: it replaces any reference
    figures (rates, brackets, deductions) for that and later years, in both
    scenarios.
+7. Exclude income taxes (off by default): every income tax is 0 in every year
+   and in both scenarios: federal ordinary tax, the tax on qualified dividends
+   and LTCG, NIIT and state tax. Taxable income, AGI and the other tax-return
+   lines are still computed and shown, so IRMAA, taxable Social Security and
+   the bracket view still work; IRMAA is a premium, not an income tax, and
+   stays. The heirs' tax estimate (9.3) is not affected. With taxes excluded
+   the comparison shows only differences in growth, RMDs and withdrawals.
+   The summary strip shows when this is on. RPM's version leaves LTCG tax and
+   NIIT in (V44).
 
 ### 8.1 Indexing after the last data year
 
@@ -1027,6 +1036,9 @@ Earnings and outputs:
   rebalancing. Retirement Flywheel rejects that combination. [rebal R8, Q8]
 - **V43.** RPM does not limit the conversion account's stock outflow to the
   stock it holds. [rebal R16, Q12]
+- **V44.** RPM's "Exclude income taxes" zeroes ordinary and state tax only;
+  LTCG tax and NIIT stay. Retirement Flywheel excludes every income tax (8,
+  item 7). [tax R14, R24, Q-T10]
 
 ### 14c. Known RPM v27 data differences
 
