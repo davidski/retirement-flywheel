@@ -626,3 +626,44 @@ def test_a_scenario_with_a_custom_withdrawal_order_opens_editable_with_the_order
     page = c.get("/s/ordered/setup").text
     assert "can't be edited here yet" not in page
     assert re.search(r'id="f-wo_custom"[^>]*checked', page) and re.search(r'<option value="Roth 1" selected>', page)
+
+
+WD = form.DEFAULTS | {"wd_p1_ira_1_amount": "20000", "wd_p1_ira_2_amount": "5000", "wd_p1_ira_2_start": "75", "wd_p2_ira_1_amount": "9000"}
+
+
+def test_base_withdrawal_adjustments_round_trip_and_blank_stays_empty():
+    assert form.build(WD).scenario.base_withdrawal_adjust == ()
+    v = WD | {"wd_p1_ira_1_badj": "-4,000", "wd_p1_ira_2_badj": "0", "wd_p2_ira_1_badj": "1500"}
+    b = form.build(v)
+    assert not b.errors and b.scenario.base_withdrawal_adjust == (("IRA 1", 0, D(-4000)), ("IRA 1", 1, D(0)), ("IRA 2", 0, D(1500)))
+    again = form.build(form.values_of(b.scenario, b.settings))  # not read-only
+    assert again.scenario == b.scenario
+    assert loads(dumps(b.scenario, b.settings)) == (b.scenario, b.settings)
+    swapped = replace(b.scenario, base_withdrawal_adjust=b.scenario.base_withdrawal_adjust[::-1])  # the engine ignores order
+    saved = form.build(form.values_of(swapped, b.settings)).scenario  # opens editable, saved in the form's order
+    assert saved == b.scenario and set(saved.base_withdrawal_adjust) == set(swapped.base_withdrawal_adjust)
+
+
+def test_base_withdrawal_adjustments_are_refused_on_the_field_like_the_engine_does():
+    assert form.build(WD | {"wd_p1_ira_1_badj": "abc"}).errors == {"wd_p1_ira_1_badj": "Enter a number, such as 25000"}
+    no_second = WD | {"wd_p2_ira_2_badj": "100"}  # IRA 2 has only its first withdrawal
+    assert form.build(no_second).errors == {"wd_p2_ira_2_badj": "This IRA has no such withdrawal"}
+    assert form.build(form.DEFAULTS | {"wd_p1_ira_1_badj": "100"}).errors == {"wd_p1_ira_1_badj": "This IRA has no such withdrawal"}
+    assert form.build(WD | {"wd_p1_ira_1_change": "abc", "wd_p1_ira_2_badj": "100"}).errors == {
+        "wd_p1_ira_1_change": "Enter a number, such as 25000"
+    }
+    assert form.build(WD | {"wd_p1_ira_1_amount": "x", "wd_p1_ira_1_badj": "100"}).errors == {
+        "wd_p1_ira_1_amount": "Enter a number, such as 25000"
+    }
+    one = form.build(WD | {"people": "1", "wd_p2_ira_1_badj": "100"})  # person 2's rows are hidden and not read
+    assert not one.errors and one.scenario.base_withdrawal_adjust == ()
+    assert "wd_p1_roth_1_badj" not in form.DEFAULTS and "wd_inh1_1_badj" not in form.DEFAULTS  # no field for Roths or inherited IRAs
+
+
+def test_a_scenario_with_base_withdrawal_adjustments_opens_editable_with_them_shown(tmp_path):
+    b = form.build(WD | {"wd_p1_ira_1_badj": "-4000"})
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    store.save("Adjusted", b.scenario, b.settings, folder=c.app.folder)
+    page = c.get("/s/adjusted/setup").text
+    assert "can't be edited here yet" not in page
+    assert re.search(r'name="wd_p1_ira_1_badj" value="-4,?000"', page) and 'name="wd_p1_roth_1_badj"' not in page

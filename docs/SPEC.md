@@ -1258,9 +1258,13 @@ proof of concept used by its author.
      in drawing order; a blank select leaves the account out, a repeat or an account not in the
      plan is refused. A custom or partial order no longer opens read-only; unticked keeps the
      default order.
-   - Still read-only: the Social Security baseline, base withdrawal
-     adjustments, a state's AGI adjustments (no import sets them), and lists
-     past 40 rows. The import does not
+   - Done: base withdrawal adjustments (9.1): a "Baseline adjustment" column in
+     Scheduled withdrawals, one optional amount (may be negative) per withdrawal of
+     IRA 1 and IRA 2, blank for none. A withdrawal the IRA does not have is refused
+     on the field; the other accounts have no such column. They no longer open
+     read-only.
+   - Still read-only: the Social Security baseline, a state's AGI adjustments
+     (no import sets them), and lists past 40 rows. The import does not
      reproduce V11 (RPM reads the first state's deduction choice for the
      second): the second state keeps its own.
 
