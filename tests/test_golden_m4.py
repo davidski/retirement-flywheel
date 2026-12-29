@@ -66,7 +66,7 @@ def test_golden_m4():
     assert rows(c.baseline) == {y: tuple(map(D, v)) for y, v in BASE.items()}
 
     p, b, d = c.plan_summary, c.baseline_summary, c.diff
-    # (ending, ending PV, federal, state, NIIT, IRMAA, taxes PV, after-tax income, its PV, RMDs, inherited RMDs, heirs' tax)
+    # (ending, ending PV, federal, state, NIIT, IRMAA, taxes PV, after-tax income, its PV, RMDs, inherited RMDs)
     got = lambda s: (
         s.ending,
         s.ending_pv,
@@ -79,22 +79,25 @@ def test_golden_m4():
         s.after_tax_income_pv,
         s.rmds,
         s.inherited_rmds,
-        s.heirs_tax,
     )
-    assert got(p) == tuple(map(D, (1191736, 1027704, 62606, 19864, 441, 5628, 77217, 80988, 71089, 88480, 0, 10062)))
-    assert got(b) == tuple(map(D, (1269058, 1094383, 7233, 7008, 0, 0, 12899, 152682, 138467, 107018, 0, 14578)))
-    assert got(d) == tuple(map(D, (-77322, -66679, 55373, 12856, 441, 5628, 64318, -71694, -67378, -18538, 0, -4516)))
+    assert got(p) == tuple(map(D, (1191736, 1027704, 62606, 19864, 441, 5628, 77217, 80988, 71089, 88480, 0)))
+    assert got(b) == tuple(map(D, (1269058, 1094383, 7233, 7008, 0, 0, 12899, 152682, 138467, 107018, 0)))
+    assert got(d) == tuple(map(D, (-77322, -66679, 55373, 12856, 441, 5628, 64318, -71694, -67378, -18538, 0)))
     assert (p.taxes, b.taxes, d.taxes) == (82470, 14241, 68229)
-
-    # SPEC 9.3: the benefit is baseline tax minus plan tax, the opposite sign to the plan-minus-baseline diff
-    assert c.heirs_benefit == 4516 == -d.heirs_tax
-    h, hb = c.plan_heirs, c.baseline_heirs
-    assert (h.taxable_earnings, h.taxable_tax, h.ira_balance, h.ira_rmd, h.ira_tax) == (7367, 1473, 635610, 42947, 8589)
-    assert (hb.taxable_earnings, hb.taxable_tax, hb.ira_balance, hb.ira_rmd, hb.ira_tax) == (10269, 2054, 926772, 62620, 12524)
 
     assert [(y.year, y.figures.end) for y in c.years] == [(2026, -57349), (2027, -66979), (2028, -77322)]
     assert (c.years_above, c.years_below) == (0, 3)
     assert [y.end["conv"] for y in c.years] == [205000, 266500, 310575]
+
+
+def test_golden_m4_heirs_one_year_estimate_under_parity():
+    """SPEC 9.3 under parity keeps RPM's one-year estimate (the worked section of docs/examples/golden-m4.md)."""
+    c = compare(S, settings=SETTINGS)
+    (ps, h), (bs, hb) = summarize(S, c.plan, SETTINGS, parity=True), summarize(derive_baseline(S), c.baseline, SETTINGS, parity=True)
+    assert (ps.heirs_tax, bs.heirs_tax, ps.heirs_tax - bs.heirs_tax) == (10062, 14578, -4516)
+    assert bs.heirs_tax - ps.heirs_tax == 4516
+    assert (h.taxable_earnings, h.taxable_tax, h.ira_balance, h.ira_rmd, h.ira_tax) == (7367, 1473, 635610, 42947, 8589)
+    assert (hb.taxable_earnings, hb.taxable_tax, hb.ira_balance, hb.ira_rmd, hb.ira_tax) == (10269, 2054, 926772, 62620, 12524)
 
 
 def test_golden_m4_parity_p3_present_value():

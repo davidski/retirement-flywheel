@@ -100,7 +100,10 @@
 </fieldset></details>
 
 <details open class="sect"><summary><span>Comparison with the baseline</span></summary><fieldset><legend class="sr-only">Comparison with the baseline</legend>
-  {{ fld("discount_rate", "Real discount rate", "%") }}{{ fld("heirs_rate", "Heirs' tax rate", "%") }}{{ fld("heirs_divisor", "Heirs' RMD divisor") }}
+  {{ fld("discount_rate", "Real discount rate", "%") }}{{ fld("heirs_rate", "Heirs' tax rate", "%") }}{{ fld("heirs_divisor", "Heirs' RMD divisor (one-year estimate, parity only)") }}
+  {{ sel("heirs_pattern", "Heirs draw the IRAs over 10 years", (("even", "Evenly (balance / years left)"), ("rmd", "By the annual minimum, the rest in year 10"))) }}
+  {{ fld("heirs_age", "Heirs' age in the first year after the plan", cls="when-rmd") }}
+  {{ fld("heirs_discount", "Discount rate for the heirs' tax (blank for inflation)", "%") }}
 </fieldset></details>
 </div>
 <details open class="sect wide"><summary><span>Accounts, returns and allocation</span></summary><fieldset><legend class="sr-only">Accounts, returns and allocation</legend>

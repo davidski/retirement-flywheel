@@ -768,7 +768,7 @@ including NIIT, state, total; present value of the total), lifetime IRMAA
 surcharges (reported next to taxes, not in them), lifetime ACA premium tax
 credit and net premium (only with the ACA inputs, 6.2), lifetime after-tax income
 (nominal and present value), lifetime RMDs from the owners' IRAs (inherited
-IRAs separate), the heirs' tax benefit, and the number of years the plan's
+IRAs separate), the heirs' tax benefit (9.3), and the number of years the plan's
 portfolio ends above and below the baseline's. Each is shown for both cases and
 as plan minus baseline. Lifetime figures are plain sums of the yearly figures.
 
@@ -781,21 +781,36 @@ output setting (default 3%), shared by both cases, and saved with the scenario.
 
 ### 9.3 Heirs' tax benefit
 
-One year of heirs' tax, for the year after the plan ends, computed for baseline
-and plan; the benefit is baseline tax minus plan tax. Inputs: a flat heirs' tax
-rate (default 20%) and an RMD divisor (default 14.8). For each account's
-end-of-final-year balance:
+The heirs' tax is projected under the 10-year rule for baseline and plan; the
+benefit is baseline tax minus plan tax.
 
-- Taxable: balance x taxable return x (1 - LTCG share) x rate.
-- Traditional IRAs (both people, plus inherited IRAs): balance / divisor x rate.
-- Roth and the Roth conversion account: no tax.
+1. Every traditional IRA (both people's) and inherited IRA is drawn by the
+   heirs over the 10 years after the plan ends, starting from its
+   end-of-final-year balance (a negative balance counts as 0).
+2. Each account grows at its own heirs' return: the "heirs' return" inputs, one
+   per account, defaulting to the account's rate in the final plan year. The 4.1
+   average applies: with start balance B and draw W, earnings = return ×
+   (B + B − W) / 2, none if B − W is 0 or less.
+3. Draw-down pattern (output setting):
+   - `even` (default): in year k of 10, balance / (11 − k), so year 10 empties
+     the account.
+   - `rmd`: the annual minimum as in 7.4's stretch: the balance divided by the
+     Single Life factor (reference data) at the heirs' age in the first year
+     after the plan (output setting, default 50), less 1 for each later year (a
+     factor below 1 draws the whole balance); then the whole balance in year 10.
+4. Each year's tax is the flat heirs' rate (default 20%) on that year's draws.
+5. The 10 years of tax are discounted to the end of the plan, year k by
+   (1 + d)^k, where d is an output setting (default: the scenario's inflation
+   rate), and summed: one rounding of the sum, as for present value (9.2).
+6. The taxable account gets a basis step-up at death: no heirs' tax. Roth and
+   the conversion account: none.
 
-Returns here are separate "heirs' return" inputs, one per account, defaulting
-to each account's rate in the final plan year; only the taxable account's feeds a
-tax. The LTCG share is the scenario's qualified share. All traditional and
-inherited IRAs are one pool (one rounded RMD, as in RPM). A negative balance
-counts as 0. The rate, divisor and returns are output settings shared by both
-cases. Each step is rounded (3.2).
+The rate, pattern, heirs' age, discount rate and returns are output settings
+shared by both cases. The "RMD divisor" setting (default 14.8) belongs only to
+the one-year estimate of P17 and is unused otherwise; it stays so that saved
+scenarios keep loading. Settings added in milestone 7 default when a saved
+scenario lacks them. Each draw, each account's earnings and each year's tax is
+rounded (3.2).
 
 ### 9.4 Warnings
 
@@ -920,8 +935,9 @@ Decided (2026-12-29):
 
 - State tax stays generic: flat percentage or up to N brackets (8.2), no
   bundled rules for particular states.
-- The one-year heirs' estimate (9.3) is replaced after parity by a full
-  projection under the 10-year rule (milestone 7).
+- The one-year heirs' estimate is replaced after parity by a full projection
+  under the 10-year rule (milestone 7, done: 9.3). The one-year estimate stays
+  behind `parity` (P17).
 
 ## 14. RPM v27 quirks and differences
 
@@ -935,7 +951,8 @@ rounding rule (3.2) replaces Q4 and Q5.
 ### 14a. Reproduced behind `parity`
 
 Each changes results within the parity scope (section 2), except P1, which the
-circularity decision (8.3) requires. Each has a test.
+circularity decision (8.3) requires, and P17, which keeps the RPM figure.
+Each has a test.
 
 - **P1. Automatic-withdrawal tax lag.** The shortfall uses the prior year's
   total tax, 0 in year 1; the taxable account can end below its minimum. No
@@ -1007,6 +1024,12 @@ circularity decision (8.3) requires. Each has a test.
   Rebalancing modes: the accounts' flows in 4.3 drop the same items; the taxable
   zero test is not changed there. Not reproduced: the SPIA payment credited back
   to an IRA or Roth (V34). [loop R8, Q2, Q13; conv Q16; rebal R19, R21, Q10]
+- **P17. Heirs' tax is one year.** The heirs' tax (9.3) is RPM's one-year
+  estimate for the year after the plan: the taxable account's earnings at the
+  taxable heirs' return, less the qualified share, times the heirs' rate; and
+  the traditional and inherited IRAs as one pool, balance / the RMD divisor
+  (default 14.8), times the heirs' rate; Roth and the conversion account
+  untaxed. Each step is rounded (3.2). Without parity: the 10-year projection.
 
 ### 14b. Documented divergences
 
