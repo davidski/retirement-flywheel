@@ -61,14 +61,6 @@
   {{ fld("p2_birth", "Person 2 birth year") }}{{ fld("p2_death", "Person 2 death age (blank for none)") }}
 </fieldset>
 
-<fieldset><legend>Accounts</legend>
-  {{ fld("taxable_balance", "Taxable balance", "$") }}{{ fld("taxable_return", "Taxable return", "%", "when-acct") }}
-  {{ fld("qualified_share", "Share of taxable earnings that is qualified", "%") }}{{ fld("taxable_minimum", "Taxable minimum for automatic withdrawals", "$") }}
-  {{ fld("p1_ira", "Person 1 IRA", "$") }}{{ fld("p1_ira_return", "Person 1 IRA return", "%", "when-acct") }}
-  {{ fld("p1_roth", "Person 1 Roth", "$") }}{{ fld("p1_roth_return", "Person 1 Roth return", "%", "when-acct") }}
-  {{ fld("p2_ira", "Person 2 IRA", "$") }}{{ fld("p2_ira_return", "Person 2 IRA return", "%", "when-acct") }}
-  {{ fld("p2_roth", "Person 2 Roth", "$") }}{{ fld("p2_roth_return", "Person 2 Roth return", "%", "when-acct") }}
-</fieldset>
 
 <fieldset><legend>Spending and state tax</legend>
   {{ fld("living_expenses", "Living expenses, first year", "$") }}{{ fld("inflation", "Inflation", "%") }}
@@ -98,11 +90,20 @@
   {{ fld("discount_rate", "Real discount rate", "%") }}{{ fld("heirs_rate", "Heirs' tax rate", "%") }}{{ fld("heirs_divisor", "Heirs' RMD divisor") }}
 </fieldset>
 </div>
-<fieldset class="wide"><legend>Returns and allocation</legend>
-  <div class="cols">
+<fieldset class="wide"><legend>Accounts, returns and allocation</legend>
+  <div class="acct3">
+  <div>
+    <h4>Starting balances</h4>
+  {{ fld("taxable_balance", "Taxable balance", "$") }}{{ fld("taxable_return", "Taxable return", "%", "when-acct") }}
+  {{ fld("qualified_share", "Share of taxable earnings that is qualified", "%") }}{{ fld("taxable_minimum", "Taxable minimum for automatic withdrawals", "$") }}
+  {{ fld("p1_ira", "Person 1 IRA", "$") }}{{ fld("p1_ira_return", "Person 1 IRA return", "%", "when-acct") }}
+  {{ fld("p1_roth", "Person 1 Roth", "$") }}{{ fld("p1_roth_return", "Person 1 Roth return", "%", "when-acct") }}
+  {{ fld("p2_ira", "Person 2 IRA", "$") }}{{ fld("p2_ira_return", "Person 2 IRA return", "%", "when-acct") }}
+  {{ fld("p2_roth", "Person 2 Roth", "$") }}{{ fld("p2_roth_return", "Person 2 Roth return", "%", "when-acct") }}
+  </div>
   <div>
     {{ sel("ret_method", "Return method", (("a", "One return per account"), ("c", "By asset class"))) }}
-    <p class="note">One return per account uses the return typed for each account under Accounts. By asset class gives each account a mix of four classes and its return is the mix-weighted class return, used exactly.</p>
+    <p class="note">One return per account uses the return typed next to each balance. By asset class gives each account a mix of four classes and its return is the mix-weighted class return, used exactly.</p>
     <div class="when-class">
       <h4>Class returns</h4>
       {{ fld("cr_stocks", "Stocks", "%") }}{{ fld("cr_bonds", "Bonds", "%") }}{{ fld("cr_te", "Tax-exempt bonds", "%") }}{{ fld("cr_mm", "Money market", "%") }}
@@ -117,7 +118,7 @@
     <h4>Taxable account earnings</h4>
     {{ fld("te_share", "Tax-exempt share (one return per account only)", "%", "when-acct") }}
     {{ fld("undist_share", "Never taxed (undistributed) share", "%") }}
-    <p class="note">The undistributed share of the non-tax-exempt earnings is never taxed. The qualified share is under Accounts. Both stay fixed for the whole plan.</p>
+    <p class="note">The undistributed share of the non-tax-exempt earnings is never taxed. The qualified share is with the balances. Both stay fixed for the whole plan.</p>
   </div>
   <div class="when-class">
     {{ mixtable("mx", "Mix of each account") }}

@@ -232,7 +232,7 @@ def test_password_managers_are_told_to_ignore_every_input(opened, tab):
 
 def test_setup_has_the_returns_and_allocation_group(opened):
     html = opened.get(f"/s/{NAME}/setup").text
-    assert "<legend>Returns and allocation</legend>" in html
+    assert "<legend>Accounts, returns and allocation</legend>" in html
     for key in (
         "ret_method",
         "rebal",
