@@ -533,7 +533,8 @@ Per person:
   automatically (RPM never draws Roth 2). No account may be listed twice. The
   model warns once if an unlisted account has a balance while taxable ends
   below its minimum.
-- The shortfall counts every taxable-account flow of the year. Sizing: 8.3.
+- The shortfall counts every taxable-account flow of the year. Sizing: 8.3. Cap
+  under `parity`: P16.
 - Taxed like scheduled withdrawals.
 
 ## 8. Taxes
@@ -942,6 +943,18 @@ circularity decision (8.3) requires. Each has a test.
 - **P15. Traditional IRA contributions are not deducted.** The contribution is
   paid from taxable cash but stays in AGI, state AGI and the tax (8 item 1).
   Without parity it is deducted. [conv Q6; ss S19]
+- **P16. Earnings averages leave out some flows.** The 4.1 average ignores
+  automatic withdrawals (every IRA and Roth), the scheduled withdrawals of
+  inherited IRAs and a Roth's SPIA purchase. A traditional IRA's SPIA purchase
+  stays in. So an account earns the same whatever is drawn, and an automatic
+  withdrawal can take at most its balance after the year's earnings (7.7:
+  `avail + earnings`, not the T formula); the drained account ends at 0. From
+  plan year 2 the taxable account's zero-earnings test needs last year's start
+  balance to be 0 as well as the end before earnings to be <= 0, so it can earn
+  a negative amount; year 1 and the P13 sizing pass keep the plain test.
+  Rebalancing modes: the accounts' flows in 4.3 drop the same items; the taxable
+  zero test is not changed there. Not reproduced: the SPIA payment credited back
+  to an IRA or Roth (V34). [loop R8, Q2, Q13; conv Q16; rebal R19, R21, Q10]
 
 ### 14b. Documented divergences
 
@@ -1035,10 +1048,11 @@ Withdrawals, RMDs, conversions and QCDs:
 
 Earnings and outputs:
 
-- **V32.** RPM's earnings averages leave out automatic withdrawals and IRA
-  SPIA payments (traditional IRAs, Roths), and scheduled withdrawals (inherited
-  IRAs), in every mode. From year 2, its taxable zero-earnings test looks at
-  last year's start balance. [loop R8, Q2, Q13; conv Q16; rebal R19, R21, Q10]
+- **V32.** RPM's earnings averages leave out automatic withdrawals, Roth SPIA
+  purchases (and SPIA income credited back to an IRA or Roth), and scheduled
+  withdrawals (inherited IRAs), in every mode. From year 2, its taxable zero-earnings test looks at
+  last year's start balance. Parity reproduces it (P16).
+  [loop R8, Q2, Q13; conv Q16; rebal R19, R21, Q10]
 - **V33.** RPM shows taxes, RMDs and the heirs' benefit as baseline minus plan
   and the rest as plan minus baseline. Retirement Flywheel uses plan minus baseline
   throughout (heirs' benefit keeps its section 9.3 sign). [outputs C4]

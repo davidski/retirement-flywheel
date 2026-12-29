@@ -19,6 +19,7 @@ from engine import (
     Spia,
     SSBenefit,
     StateRules,
+    Withdrawal,
     project,
 )
 from engine.conversions import Contribution, Conversions, Qcd, Schedule
@@ -625,3 +626,65 @@ def test_p15_traditional_ira_contributions_are_not_deducted_under_parity():
     )
     assert project(s).rows[0].tax.agi == 45000
     assert project(dataclasses.replace(s, parity=True)).rows[0].tax.agi == 50000
+
+
+def _p16(**kw):
+    base = dict(
+        start_year=2026,
+        years=3,
+        round_to=D("0.01"),
+        people=(Person(1960),),
+        accounts=(),
+        taxable_balance=D(0),
+        taxable_return=D("0.1"),
+        qualified_share=D(0),
+        exclude_taxes=True,
+    )
+    return Scenario(**{**base, **kw})
+
+
+def test_p16_automatic_withdrawals_stay_out_of_the_ira_earnings_average_and_the_drain_cap():
+    """P16 (V32): IRA 1 (10,000 at 10%) and IRA 2 (50,000) fund a 20,000 shortfall. Parity: earnings ignore the draw,
+    so IRA 1 earns 1,000 on its 10,000 and drains at 11,000 (balance plus its earnings), IRA 2 gives 9,000 and earns
+    5,000. Without parity the draw is a flow: IRA 1 drains at 11,000 / 1.05 = 10,476.19 and IRA 2 earns 4,523.81."""
+    s = _p16(
+        years=1,
+        living_expenses=D(20000),
+        auto_withdrawals=True,
+        accounts=(Account("ira1", "ira", D(10000), D("0.1")), Account("ira2", "ira", D(50000), D("0.1"), owner=0)),
+    )
+    on = project(dataclasses.replace(s, parity=True)).rows[0]
+    off = project(s).rows[0]
+    assert (on.earnings["ira1"], on.earnings["ira2"], on.end["ira1"], on.end["ira2"]) == (1000, 5000, 0, 46000)
+    assert on.automatic == off.automatic == 20000
+    assert off.end["ira1"] == 0 and off.end["ira2"] == 45000 and off.earnings["ira2"] == D("4523.81")
+
+
+def test_p16_inherited_scheduled_withdrawals_and_roth_spia_purchases_stay_out_of_the_average():
+    """P16: an inherited IRA (10,000 at 10%, no RMD) earns on its start balance although 4,000 is withdrawn; a Roth
+    (100,000) earns on 100,000 although a 20,000 SPIA is bought from it. Without parity both averages shrink."""
+    s = _p16(
+        years=1,
+        accounts=(
+            Account("inh", "ira", D(10000), D("0.1"), inherited=Inherited(2020, schedule=(D(0),) * 10), withdrawals=(Withdrawal(D(4000)),)),
+            Account("roth1", "roth", D(100000), D("0.1")),
+        ),
+        spia=Spia(D(20000), "roth1", 66, 66, D(0)),
+    )
+    on = project(dataclasses.replace(s, parity=True)).rows[0].earnings
+    off = project(s).rows[0].earnings
+    assert (on["inh"], on["roth1"]) == (1000, 10000)
+    assert (off["inh"], off["roth1"]) == (800, 9000)
+
+
+def test_p16_taxable_zero_earnings_test_looks_at_last_years_start_balance():
+    """P16: from year 2 the taxable account earns zero only if last year's start balance was 0 and its end before
+    earnings is <= 0. Living expenses 20,000 a year, 10% return. Start 1,000: year 1 earns 0 (end -19,000), year 2
+    earns 10% x (-19,000 - 39,000) / 2 = -2,900 (parity) or 0. Start 0: year 2 still earns 0 (last start was 0),
+    year 3 earns on the average."""
+    for start, earned in ((1000, [0, -2900]), (0, [0, 0])):
+        s = _p16(taxable_balance=D(start), living_expenses=D(20000))
+        on = [r.earnings["taxable"] for r in project(dataclasses.replace(s, parity=True)).rows]
+        assert [r.earnings["taxable"] for r in project(s).rows] == [0, 0, 0]
+        assert on[:2] == earned
+        assert on[2] != 0
