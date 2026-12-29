@@ -630,9 +630,9 @@ def test_base_withdrawal_adjustments_round_trip_and_blank_stays_empty():
     again = form.build(form.values_of(b.scenario, b.settings))  # not read-only
     assert again.scenario == b.scenario
     assert loads(dumps(b.scenario, b.settings)) == (b.scenario, b.settings)
-    swapped = replace(b.scenario, base_withdrawal_adjust=b.scenario.base_withdrawal_adjust[::-1])
-    with pytest.raises(ValueError):  # the form could not keep this order
-        form.values_of(swapped, b.settings)
+    swapped = replace(b.scenario, base_withdrawal_adjust=b.scenario.base_withdrawal_adjust[::-1])  # the engine ignores order
+    saved = form.build(form.values_of(swapped, b.settings)).scenario  # opens editable, saved in the form's order
+    assert saved == b.scenario and set(saved.base_withdrawal_adjust) == set(swapped.base_withdrawal_adjust)
 
 
 def test_base_withdrawal_adjustments_are_refused_on_the_field_like_the_engine_does():
@@ -640,6 +640,12 @@ def test_base_withdrawal_adjustments_are_refused_on_the_field_like_the_engine_do
     no_second = WD | {"wd_p2_ira_2_badj": "100"}  # IRA 2 has only its first withdrawal
     assert form.build(no_second).errors == {"wd_p2_ira_2_badj": "This IRA has no such withdrawal"}
     assert form.build(form.DEFAULTS | {"wd_p1_ira_1_badj": "100"}).errors == {"wd_p1_ira_1_badj": "This IRA has no such withdrawal"}
+    assert form.build(WD | {"wd_p1_ira_1_change": "abc", "wd_p1_ira_2_badj": "100"}).errors == {
+        "wd_p1_ira_1_change": "Enter a number, such as 25000"
+    }
+    assert form.build(WD | {"wd_p1_ira_1_amount": "x", "wd_p1_ira_1_badj": "100"}).errors == {
+        "wd_p1_ira_1_amount": "Enter a number, such as 25000"
+    }
     one = form.build(WD | {"people": "1", "wd_p2_ira_1_badj": "100"})  # person 2's rows are hidden and not read
     assert not one.errors and one.scenario.base_withdrawal_adjust == ()
     assert "wd_p1_roth_1_badj" not in form.DEFAULTS and "wd_inh1_1_badj" not in form.DEFAULTS  # no field for Roths or inherited IRAs

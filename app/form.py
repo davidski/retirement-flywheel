@@ -562,22 +562,25 @@ def _withdrawals(p: _Parse, v: dict[str, str], n: int, names: set[str]) -> dict[
     return out
 
 
-def _base_adjust(
-    p: _Parse, v: dict[str, str], wd: dict[str, tuple[Withdrawal, ...]], names: set[str]
-) -> tuple[tuple[str, int, Decimal], ...]:
+def _base_adjust(p: _Parse, v: dict[str, str], names: set[str]) -> tuple[tuple[str, int, Decimal], ...]:
     """SPEC 9.1 baseline-only amounts, one per scheduled withdrawal of a traditional IRA: blank = none, may be negative. An IRA whose
-    owner is not in the plan is not read."""
+    owner is not in the plan is not read. A slot's withdrawal index counts the filled slots before it, as in `_withdrawals`; a slot with
+    an error of its own is skipped (the form is refused anyway)."""
     out = []
     for slug, name, _, count in WD_ROWS:
+        if slug not in BASE_ADJ_SLUGS or name not in names:
+            continue
+        index = 0
         for i in range(1, count + 1):
-            k = f"wd_{slug}_{i}_badj"
-            if slug not in BASE_ADJ_SLUGS or name not in names or v[k].strip() == "":
-                continue
-            amount = p.dec(k, -BIG)
-            if amount is not None and i > len(wd.get(name, ())):
-                p._fail(k, "This IRA has no such withdrawal")
-            elif amount is not None:
-                out.append((name, i - 1, amount))
+            k = f"wd_{slug}_{i}_"
+            filled = any(v[k + f].strip() for f in ("amount", "start", "end"))
+            if v[k + "badj"].strip() and not any(e.startswith(k) for e in p.err):
+                amount = p.dec(k + "badj", -BIG)
+                if not filled:
+                    p._fail(k + "badj", "This IRA has no such withdrawal")
+                elif amount is not None:
+                    out.append((name, index, amount))
+            index += filled
     return tuple(out)
 
 
@@ -842,7 +845,7 @@ def build(v: dict[str, str]) -> Built:
     names = {a.name for a in accounts}
     wd = _withdrawals(p, v, n, names)
     accounts = [replace(a, withdrawals=wd[a.name]) if a.name in wd else a for a in accounts]
-    base_adj = _base_adjust(p, v, wd, names)
+    base_adj = _base_adjust(p, v, names)
     qcds, events, spia = _qcds(p, v, names), _events(p, v, n), _spia(p, v, n, accounts)
     alloc = _allocation(p, v, names)
 
@@ -1127,10 +1130,6 @@ def _feature_values(s: Scenario) -> dict[str, str]:
                 raise ValueError("more withdrawals than slots")
             v.update({k + "amount": txt(w.amount), k + "change": pct(w.change), k + "start": str(w.start_age) if w.start_age else ""})
             v[k + "end"] = "" if w.end_age is None else str(w.end_age)
-    if list(s.base_withdrawal_adjust) != sorted(
-        s.base_withdrawal_adjust, key=lambda t: t[:2]
-    ):  # the form lists them by IRA, then withdrawal
-        raise ValueError("base withdrawal adjustments out of order")
     for name, i, x in s.base_withdrawal_adjust:
         if (k := f"wd_{slug_of[name]}_{i + 1}_badj") not in DEFAULTS:
             raise ValueError("no slot for a base withdrawal adjustment")
@@ -1371,7 +1370,8 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
                 )
             v.update({f"cwd_{y}": txt(a) for y, a in c.withdrawals})
         b = build(v)
-        if b.scenario != s or b.settings != st:
+        canon = replace(s, base_withdrawal_adjust=tuple(sorted(s.base_withdrawal_adjust, key=lambda t: t[:2])))  # the engine ignores order
+        if b.scenario != canon or b.settings != st:
             raise ValueError(why)
         return v
     except (ValueError, KeyError, IndexError, AttributeError, TypeError, ArithmeticError):
