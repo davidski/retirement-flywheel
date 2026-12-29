@@ -918,6 +918,16 @@ circularity decision (8.3) requires. Each has a test.
   that starts later, and any additional benefit, is never cut. [ss R8, S1]
 - **P11. No senior-deduction phase-out.** The OBBBA 65+ deduction is the full
   amount at any MAGI. [tax R8, Q-T3]
+- **P12. Inherited IRA held from year 1 counted twice in rebalancing.** In
+  `t-r` and `r-t`, plan year 1, an inherited IRA that opens with its balance
+  enters the rebalancing as that balance and again as an equal inflow: its
+  earnings double, and the portfolio total behind the stock target is too large
+  by the balance, which shifts the residual account's earnings. [rebal R6]
+- **P13. Automatic withdrawal sized in one pass.** The withdrawal is sized once,
+  from taxable earnings computed without it and without the year's IRA
+  contributions in the average; the taxable account then earns on the funded
+  balance as usual. Without parity the engine iterates to a fixed point (8.3).
+  [loop R7]
 
 ### 14b. Documented divergences
 
