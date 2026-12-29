@@ -65,6 +65,12 @@ def money(x) -> str:
     return "0" if x is None or round(x) == 0 else f"{round(x):,}".replace("-", "−")
 
 
+def shown(folder: Path) -> str:
+    """The folder as pages show it: under the home directory it starts with ~, so pages never carry the user's home path."""
+    home = Path.home()
+    return "~/" + folder.relative_to(home).as_posix() if folder.is_relative_to(home) else str(folder)
+
+
 def create_app(folder=None) -> App:
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.filters.update(money=money, pct=lambda x: f"{x * 100:.0f}%", q=lambda s: quote(s, safe=""))
@@ -82,7 +88,7 @@ def create_app(folder=None) -> App:
             store.save(EXAMPLE, b.scenario, b.settings, folder=d)
 
     def page(request, template, status=200, **ctx):
-        ctx.setdefault("folder", pick(request))
+        ctx.setdefault("folder", shown(pick(request)))
         ctx.setdefault("show_notice", request.cookies.get("rpmng_notice") != "1")
         return templates.TemplateResponse(request, template, ctx, status_code=status)
 

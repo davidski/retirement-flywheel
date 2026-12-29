@@ -366,3 +366,13 @@ def test_default_dir_prefers_new_name_and_falls_back_to_old(tmp_path, monkeypatc
     assert default_dir() == tmp_path / ".flywheel" / "scenarios"
     monkeypatch.setenv("FLYWHEEL_SCENARIOS", str(tmp_path / "x"))
     assert default_dir() == tmp_path / "x"
+
+
+def test_pages_show_the_folder_with_a_tilde(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from app.web import shown
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert shown(tmp_path / ".flywheel" / "scenarios") == "~/.flywheel/scenarios"
+    assert shown(Path("/srv/plans")) == "/srv/plans"
