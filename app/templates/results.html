@@ -7,14 +7,11 @@
 {% else %}
 <h2 class="lede">{{ lede }}</h2>
 <p class="sub">{{ s.start_year }} to {{ s.start_year + cmp.plan.rows|length - 1 }}, {{ dol.label|lower }}. {% if nominal %}Amounts are what the engine computes, with no adjustment for inflation.{% else %}Each year's amount is divided by inflation since the first plan year ({{ (s.inflation * 100)|round(1) }}% a year). The headline and the strip above are present value, discounted a further {{ pv_rate }} a year, so they differ from the chart's final difference.{% endif %}</p>
-<form method="get" class="picker" role="group" aria-label="Chart">
-  <input type="hidden" name="cols" value="{{ cols }}">
-  <label for="chart-pick">Chart</label>
-  <select id="chart-pick" name="chart">
-    {% for group, items in chart_groups.items() %}<optgroup label="{{ group }}">{% for k, label in items.items() %}<option value="{{ k }}"{% if k == chart_key %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endfor %}
-  </select>
-  <button>Show chart</button>
-</form>
+<nav aria-label="Charts" class="picker">
+  {% for group, items in chart_groups.items() %}<div class="prow" role="group" aria-labelledby="cg-{{ loop.index }}"><span class="plabel" id="cg-{{ loop.index }}">{{ group }}</span>
+    {% for k, label in items.items() %}{% if k == chart_key %}<span aria-current="page">{{ label }}</span>{% else %}<a href="?chart={{ k }}&amp;cols={{ cols }}">{{ label }}</a>{% endif %}{% endfor %}</div>
+  {% endfor %}
+</nav>
 <figure class="fig">
   {{ chart.svg|safe }}
   <ul class="key" aria-label="Key to the chart">{% for cls, text in chart.key %}<li><i class="sw {{ cls }}"></i>{{ text }}</li>{% endfor %}</ul>

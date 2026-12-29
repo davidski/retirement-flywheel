@@ -63,13 +63,16 @@ def test_every_chart_has_a_table_alternative(opened, chart):
     assert r.text.count('<th scope="row">') >= 30  # a row per year in the data table
 
 
-def test_picker_is_a_select_grouped_into_labelled_categories(opened):
+def test_picker_is_a_nav_of_labelled_rows_of_links(opened):
     html = opened.get(f"/s/{NAME}/results?chart=rmds&cols=taxes").text
-    assert html.count("<optgroup") == len(views.CHART_GROUPS) >= 4 and 'for="chart-pick"' in html and 'name="cols" value="taxes"' in html
+    nav = re.search(r'<nav aria-label="Charts".*?</nav>', html, re.S).group(0)
+    assert "<select" not in nav and nav.count('role="group"') == len(views.CHART_GROUPS) >= 4
     for group, items in views.CHART_GROUPS.items():
-        assert f'<optgroup label="{group}">' in html
-        assert all(f'<option value="{k}"' in html for k in items)
-    assert '<option value="rmds" selected>' in html and html.count(" selected>") == 1
+        assert f">{group}</span>" in nav
+        for k, label in items.items():
+            link = f'<a href="?chart={k}&amp;cols=taxes">{label}</a>'
+            assert (link in nav) == (k != "rmds")  # every chart but the current one is a link
+    assert nav.count("aria-current") == 1 and '<span aria-current="page">Required minimum distributions</span>' in nav
     assert "<svg" in opened.get(f"/s/{NAME}/results?chart=bogus").text  # unknown chart falls back to the balance chart
 
 

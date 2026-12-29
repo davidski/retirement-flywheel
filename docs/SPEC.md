@@ -1015,9 +1015,9 @@ proof of concept used by its author.
   the source IRA and Roth year-end balances); **Year detail** (one year at a
   time: money in, money out and the net to the taxable account; each account's
   start, flows, earnings, tax and end; the tax-return lines); **Results** (year
-  table with switchable column sets; a chart picker, a native select grouped
-  into labelled categories, over one shared chart. Balances: portfolio balance
-  with the baseline, balances by account stacked, taxable account balance.
+  table with switchable column sets; a chart picker, one row of plain links per
+  labelled category with the current chart marked rather than linked, over one
+  shared chart. Balances: portfolio balance with the baseline, balances by account stacked, taxable account balance.
   Income and spending: income and expenses, expenses as a share of investments.
   Taxes: federal and state tax with average and marginal rates, taxable Social
   Security. Withdrawals and RMDs: withdrawal rate, RMDs with the owners' IRAs
