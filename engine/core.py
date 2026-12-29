@@ -345,7 +345,7 @@ def project(s: Scenario, data_for=None) -> Projection:
             if cfg and cfg.fill and fill_active(cfg.fill, ages[accts[cfg.source].owner])
             else None
         )
-        snap = (dict(last_amount), len(warns), list(qcd_offset))
+        snap = (dict(last_amount), len(warns), list(qcd_offset), living)
         floor = next(search) if search else D(0)
         while True:
             # 3.1 step 3: RMD on the start balance, then scheduled withdrawals, each capped at what is left.
@@ -561,6 +561,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                     last_amount.update(snap[0])
                     del warns[snap[1] :]
                     qcd_offset[:] = snap[2]
+                    living = snap[3]  # else each trial compounds this year's inflation and step changes again
                     continue
             break
 
