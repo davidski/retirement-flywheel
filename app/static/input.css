@@ -51,6 +51,7 @@
   .tabs a { display: flex; align-items: center; padding: 0 14px; color: var(--color-mute); text-decoration: none; border-bottom: 3px solid transparent; min-height: 56px; }
   .tabs a:hover { color: var(--color-ink); }
   .tabs a[aria-current=page] { color: var(--color-ink); font-weight: 700; border-color: var(--color-plan); }
+  .state { white-space: nowrap; min-width: 9.5rem; text-align: right; }  /* same width saved or not, so the header never reflows */
   .ctl { margin-left: auto; display: flex; gap: 10px; align-items: center; }
   .state { color: var(--color-mute); font-size: .93rem; }
   .state.dirty { color: var(--color-ink); font-weight: 700; }
@@ -76,8 +77,8 @@
   .setup .narrow { columns: 3 22rem; column-gap: 44px; }
   .setup fieldset { break-inside: avoid; margin-bottom: 22px; }
   .setup .wide { margin-bottom: 22px; }
-  /* Under 1440 px: brand, scenario and controls on one row, the tabs on a second row; the strip flows left. */
-  @media (max-width: 1439px) {
+  /* Under 1560 px: brand, scenario and controls on one row, the tabs on a second row; the strip flows left. */
+  @media (max-width: 1559px) {
     .top { gap: 8px 20px; padding-top: 8px; }
     .top .tabs { order: 10; flex-basis: 100%; margin: 0 -14px; }
     .top .tabs a { min-height: 40px; }
