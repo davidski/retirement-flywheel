@@ -67,10 +67,16 @@ def test_summary_table_and_dashed_baseline(monkeypatch, tmp_path):
         assert status == 200
         s, p, cmp = compute(DEFAULTS, {k: d for k, (_, d) in CHECKS.items()})
         assert cmp.plan is p and cmp.baseline.rows[0].conversion == 0 and p.rows[0].conversion > 0
-        table = body[body.index('<table class="cmp">'):body.index("</table>", body.index('<table class="cmp">'))]
+        table = body[body.index('<table class="cmp">') : body.index("</table>", body.index('<table class="cmp">'))]
         assert "Plan</th><th>Baseline</th><th>Plan &minus; baseline</th>" in table
-        for label in ("Ending portfolio<", "Ending portfolio, present value", "Federal + state taxes", "After-tax income",
-                      "RMDs from owners", "Heirs' tax, year after"):
+        for label in (
+            "Ending portfolio<",
+            "Ending portfolio, present value",
+            "Federal + state taxes",
+            "After-tax income",
+            "RMDs from owners",
+            "Heirs' tax, year after",
+        ):
             assert label in table, label
         sm = cmp.plan_summary, cmp.baseline_summary, cmp.diff
         for x, key in ((0, "ending"), (1, "ending_pv"), (2, "taxes"), (3, "after_tax_income"), (4, "rmds")):
@@ -96,15 +102,23 @@ def test_comparison_settings_inputs(monkeypatch, tmp_path):
         port = srv.server_port
         with urlopen(f"http://127.0.0.1:{port}/") as r:
             v = form_values(r.read().decode())
-        assert (v["discount_rate"], v["heirs_rate"]) == ("3", "20") == (
-            str(Settings().discount_rate * 100).rstrip("0").rstrip("."), str(Settings().heirs_rate * 100).rstrip("0").rstrip("."))
+        assert (
+            (v["discount_rate"], v["heirs_rate"])
+            == ("3", "20")
+            == (str(Settings().discount_rate * 100).rstrip("0").rstrip("."), str(Settings().heirs_rate * 100).rstrip("0").rstrip("."))
+        )
         base = post(port)[1]
         other = post(port, discount_rate="5", heirs_rate="30")[1]
         s, p, cmp = compute({**DEFAULTS, "discount_rate": "5", "heirs_rate": "30"}, {k: d for k, (_, d) in CHECKS.items()})
         assert cmp.plan_summary.ending_pv != compare(s, settings=Settings()).plan_summary.ending_pv
         assert f"<b>{fmt(cmp.heirs_benefit)}</b>" in other and other != base
-        for bad in (dict(heirs_rate="101"), dict(heirs_rate="-1"), dict(discount_rate="abc"), dict(discount_rate="nan"),
-                    dict(heirs_rate="<b>")):
+        for bad in (
+            dict(heirs_rate="101"),
+            dict(heirs_rate="-1"),
+            dict(discount_rate="abc"),
+            dict(discount_rate="nan"),
+            dict(heirs_rate="<b>"),
+        ):
             status, body = post(port, **bad)
             assert status == 400 and 'class="err"' in body and "<b>" not in body, bad  # no result, no raw input
     finally:
@@ -124,8 +138,9 @@ def test_save_then_load_round_trips_the_form(monkeypatch, tmp_path):
     srv = running(monkeypatch, tmp_path)
     try:
         port = srv.server_port
-        over = dict(living_expenses="95000", taxable_return="3.5", heirs_rate="25", discount_rate="2.5", conv_to="",
-                    p2_death="", years="12")
+        over = dict(
+            living_expenses="95000", taxable_return="3.5", heirs_rate="25", discount_rate="2.5", conv_to="", p2_death="", years="12"
+        )
         status, body = post(port, action="save", scenario_name="My plan 1", **over)
         assert status == 200 and "Saved My plan 1" in body
         assert store.names() == ["My plan 1"] and (tmp_path / "scenarios" / "My plan 1.json").exists()

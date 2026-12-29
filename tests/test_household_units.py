@@ -3,13 +3,18 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import (Account, Household, IncomeStream, Person, SSBenefit, Scenario, federal_tax, project,
-                    taxable_ss, year_data)
+from engine import Account, Household, IncomeStream, Person, Scenario, SSBenefit, federal_tax, project, taxable_ss, year_data
 
 CENTS = D("0.01")
 BASE = Scenario(  # person born 1960: 66 in 2026, FRA 67
-    start_year=2026, years=8, people=(Person(1960),), accounts=(),
-    taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0), round_to=CENTS,
+    start_year=2026,
+    years=8,
+    people=(Person(1960),),
+    accounts=(),
+    taxable_balance=D(0),
+    taxable_return=D(0),
+    qualified_share=D(0),
+    round_to=CENTS,
 )
 COUPLE = dataclasses.replace(BASE, people=(Person(1960), Person(1960)))
 
@@ -27,6 +32,7 @@ def with_ss(s, *benefits, **kw):
 
 
 # --- Social Security ---------------------------------------------------------------------------
+
 
 def test_claiming_factors():
     s = dataclasses.replace(BASE, people=(Person(1964),), years=9)  # 62 in 2026, FRA 67
@@ -59,9 +65,14 @@ def test_additional_benefit_has_cola_no_factor_and_an_end_age():
 @pytest.mark.parametrize("parity,later,extra", [(False, D(18000), D(900)), (True, D(20000), D(1000))])
 def test_across_the_board_cut_and_parity_p10(parity, later, extra):
     # 10% cut from 2028. Person 1 already runs then; person 2 starts in 2029 and has an additional benefit from 2027.
-    s = with_ss(dataclasses.replace(COUPLE, people=(Person(1960), Person(1962))), SSBenefit(0, pia=D(20000), claim_age=67),
-                SSBenefit(1, pia=D(20000), claim_age=67, extra=D(1000), extra_start=65, extra_end=68),
-                years=5, parity=parity, ss_cut=(D("0.1"), 2028))
+    s = with_ss(
+        dataclasses.replace(COUPLE, people=(Person(1960), Person(1962))),
+        SSBenefit(0, pia=D(20000), claim_age=67),
+        SSBenefit(1, pia=D(20000), claim_age=67, extra=D(1000), extra_start=65, extra_end=68),
+        years=5,
+        parity=parity,
+        ss_cut=(D("0.1"), 2028),
+    )
     assert ss_paid(s, 0) == [0, D(20000), D(18000), D(18000), D(18000)]  # cut once, then grows from the reduced base
     b = ss_paid(s, 1)
     assert b[:3] == [0, D(1000), extra]  # law cuts the additional benefit; P10 never does
@@ -75,8 +86,12 @@ def test_parity_cut_skips_plan_year_one():
 
 
 def test_survivor_keeps_larger_and_smaller_stops():
-    s = with_ss(dataclasses.replace(COUPLE, people=(Person(1960, death_age=70), Person(1960))),
-                SSBenefit(0, pia=D(30000), claim_age=67), SSBenefit(1, pia=D(10000), claim_age=67), years=7)
+    s = with_ss(
+        dataclasses.replace(COUPLE, people=(Person(1960, death_age=70), Person(1960))),
+        SSBenefit(0, pia=D(30000), claim_age=67),
+        SSBenefit(1, pia=D(10000), claim_age=67),
+        years=7,
+    )
     assert ss_paid(s, 0) == [0, 30000, 30000, 30000, 30000, 0, 0]  # paid through the death year (2030)
     assert ss_paid(s, 1) == [0, 10000, 10000, 10000, 10000, 30000, 30000]  # survivor takes the larger, no reduction
     s = dataclasses.replace(s, people=(Person(1960), Person(1960, death_age=70)))
@@ -84,51 +99,68 @@ def test_survivor_keeps_larger_and_smaller_stops():
 
 
 def test_deceased_before_claiming_earns_no_credits_after_death():
-    s = with_ss(dataclasses.replace(COUPLE, people=(Person(1960, death_age=68), Person(1960))),
-                SSBenefit(0, pia=D(30000), claim_age=70), SSBenefit(1, pia=D(10000), claim_age=67), years=6)
+    s = with_ss(
+        dataclasses.replace(COUPLE, people=(Person(1960, death_age=68), Person(1960))),
+        SSBenefit(0, pia=D(30000), claim_age=70),
+        SSBenefit(1, pia=D(10000), claim_age=67),
+        years=6,
+    )
     # person 1 dies in 2028 at 68, before claiming at 70: credits to 68 only (12 months x 2/3% = 8%)
     assert ss_paid(s, 0) == [0] * 6
     assert ss_paid(s, 1) == [0, 10000, 10000, 32400, 32400, 32400]
 
 
 def test_spousal_top_up_is_own_plus_excess_from_later_claim():
-    s = with_ss(dataclasses.replace(COUPLE, people=(Person(1960), Person(1964))),
-                SSBenefit(0, pia=D(30000), claim_age=67), SSBenefit(1, pia=D(10000), claim_age=62),
-                years=3, ss_spousal=True)
+    s = with_ss(
+        dataclasses.replace(COUPLE, people=(Person(1960), Person(1964))),
+        SSBenefit(0, pia=D(30000), claim_age=67),
+        SSBenefit(1, pia=D(10000), claim_age=62),
+        years=3,
+        ss_spousal=True,
+    )
     # person 2 claims at 62 (FRA 67): own 10,000 x 0.70 = 7,000 from 2026; the excess 5,000 starts with the later
     # claim (2027), reduced for person 2's age then, 63 (20 CFR 404.410(b)): 1 - 36 x 25/36% - 12 x 5/12% = 0.70 -> 3,500
     assert ss_paid(s, 1) == [7000, 10500, 10500]
     assert ss_paid(dataclasses.replace(s, ss_spousal=False), 1) == [7000] * 3
     # claiming late earns credits on the own benefit only: 10,000 x (1 + 44 x 2/3%) + 5,000
-    late = dataclasses.replace(s, people=(Person(1960), Person(1956)),
-                               ss=(s.ss[0], SSBenefit(1, pia=D(10000), claim_age=70)))
+    late = dataclasses.replace(s, people=(Person(1960), Person(1956)), ss=(s.ss[0], SSBenefit(1, pia=D(10000), claim_age=70)))
     assert ss_paid(late, 1)[1] == D("17933.33")
 
 
 def test_tax_ends_year_zeroes_taxable_benefits():
-    s = with_ss(BASE, SSBenefit(current=D(30000)), years=2, ss_tax_ends=2027, taxable_balance=D(100000),
-                incomes=(IncomeStream("pension", D(30000)),))
+    s = with_ss(
+        BASE,
+        SSBenefit(current=D(30000)),
+        years=2,
+        ss_tax_ends=2027,
+        taxable_balance=D(100000),
+        incomes=(IncomeStream("pension", D(30000)),),
+    )
     # 2026: half 15,000 + 30,000 = 45,000 over the 25,000 base: 4,500 + 85% x (20,000 - 9,000) = 13,850
     assert [r.household.ss_taxable for r in project(s).rows] == [D(13850), 0]
 
 
-@pytest.mark.parametrize("benefits,other,mfj,want", [
-    (20000, 14999, False, 0),  # provisional 24,999
-    (20000, 20000, False, 2500),  # (30,000 - 25,000) / 2
-    (20000, 24000, False, 4500),  # top of the 50% tier
-    (20000, 30000, False, 9600),  # 4,500 + 85% x 6,000
-    (20000, 100000, False, 17000),  # capped at 85% of benefits
-    (4000, 30000, False, 2000),  # 50% tier capped at half of benefits
-    (4000, 40000, False, 3400),
-    (20000, 30000, True, 4000),  # 8,000 over the joint base
-    (20000, 40000, True, 11100),  # 6,000 + 85% x 6,000
-    (20000, 50000, True, 17000),
-])
+@pytest.mark.parametrize(
+    "benefits,other,mfj,want",
+    [
+        (20000, 14999, False, 0),  # provisional 24,999
+        (20000, 20000, False, 2500),  # (30,000 - 25,000) / 2
+        (20000, 24000, False, 4500),  # top of the 50% tier
+        (20000, 30000, False, 9600),  # 4,500 + 85% x 6,000
+        (20000, 100000, False, 17000),  # capped at 85% of benefits
+        (4000, 30000, False, 2000),  # 50% tier capped at half of benefits
+        (4000, 40000, False, 3400),
+        (20000, 30000, True, 4000),  # 8,000 over the joint base
+        (20000, 40000, True, 11100),  # 6,000 + 85% x 6,000
+        (20000, 50000, True, 17000),
+    ],
+)
 def test_pub_915_worksheet(benefits, other, mfj, want):
     assert taxable_ss(D(benefits), D(other), mfj, year_data(2026), lambda x: x) == want
 
 
 # --- pensions, other and earned income ---------------------------------------------------------
+
 
 def streams(s, kind="pension"):
     return list(household(s).streams[kind].values())
@@ -147,23 +179,31 @@ def test_stream_start_end_and_change():
 
 def test_survivor_share_after_owner_death():
     s = dataclasses.replace(
-        COUPLE, years=4, people=(Person(1960, death_age=67), Person(1960)),
-        incomes=(IncomeStream("pension", D(1000), survivor=D("0.5")), IncomeStream("other", D(200)),
-                 IncomeStream("earned", D(900), owner=0)))
+        COUPLE,
+        years=4,
+        people=(Person(1960, death_age=67), Person(1960)),
+        incomes=(
+            IncomeStream("pension", D(1000), survivor=D("0.5")),
+            IncomeStream("other", D(200)),
+            IncomeStream("earned", D(900), owner=0),
+        ),
+    )
     assert streams(s) == [1000, 1000, 500, 500]
     assert streams(s, "other") == [200] * 4  # default survivor share 100%
     assert streams(s, "earned") == [900, 900, 0, 0]  # earned income stops at death unless a share is given
 
 
 def test_income_is_cash_and_ordinary_income():
-    s = dataclasses.replace(BASE, years=1, taxable_balance=D(0), incomes=(
-        IncomeStream("pension", D(10000)), IncomeStream("earned", D(20000))))
+    s = dataclasses.replace(
+        BASE, years=1, taxable_balance=D(0), incomes=(IncomeStream("pension", D(10000)), IncomeStream("earned", D(20000)))
+    )
     r = project(s).rows[0]
     # age 66: standard 16,100 + 2,050 + senior 6,000 = 24,150 -> 5,850 taxable, 10% = 585.00
     assert (r.tax.agi, r.tax.total, r.end["taxable"]) == (30000, D(585), D(29415))
 
 
 # --- timeline and filing status ----------------------------------------------------------------
+
 
 def test_horizon_and_filing_status():
     h = household(dataclasses.replace(BASE, people=(Person(1960, death_age=70),)))
@@ -180,8 +220,8 @@ def test_horizon_and_filing_status():
 def test_survivor_rmd_uses_survivor_age_and_start_age():
     # person 1 (born 1949, RMD age 72) dies at 77 in 2026; person 2 (born 1965) has no RMD until 75
     s = dataclasses.replace(
-        COUPLE, years=2, people=(Person(1949, death_age=77), Person(1965)),
-        accounts=(Account("ira", "ira", D(100000), D(0)),))
+        COUPLE, years=2, people=(Person(1949, death_age=77), Person(1965)), accounts=(Account("ira", "ira", D(100000), D(0)),)
+    )
     rows = project(s).rows
     assert rows[0].rmd == D("4366.81")  # 100,000 / 22.9 at age 77
     assert rows[1].rmd == 0  # the survivor is 62: no RMD until 75

@@ -1,17 +1,26 @@
 """docs/examples/golden-m2-core.md: three years, single, IRA + taxable + Roth, solver in 2027-2028."""
+
 from decimal import Decimal as D
 
 from engine import Account, Expense, Person, Scenario, Withdrawal, project
 
 S = Scenario(
-    start_year=2026, years=3, people=(Person(1953),),
+    start_year=2026,
+    years=3,
+    people=(Person(1953),),
     accounts=(
         Account("ira", "ira", D(500000), D("0.05")),
         Account("roth", "roth", D(100000), D("0.04"), withdrawals=(Withdrawal(D(5000), D("0.10"), 74),)),
     ),
-    taxable_balance=D(60000), taxable_return=D("0.02"), qualified_share=D("0.5"),
-    living_expenses=D(56000), inflation=D("0.03"), temporary_expenses=(Expense(D(25000), 2028, 2028),),
-    auto_withdrawals=True, taxable_minimum=D(5000), federal_index=D("0.03"),
+    taxable_balance=D(60000),
+    taxable_return=D("0.02"),
+    qualified_share=D("0.5"),
+    living_expenses=D(56000),
+    inflation=D("0.03"),
+    temporary_expenses=(Expense(D(25000), 2028, 2028),),
+    auto_withdrawals=True,
+    taxable_minimum=D(5000),
+    federal_index=D("0.03"),
 )
 
 # year: (age, rmd, scheduled, automatic, living, temporary, passes, interest, qualified,
@@ -29,10 +38,25 @@ def test_golden_m2_core():
     assert [r.year for r in p.rows] == [2026, 2027, 2028]
     for r in p.rows:
         want = tuple(D(x) for x in EXPECTED[r.year])
-        got = (r.age, r.rmd, r.scheduled, r.automatic, r.living_expenses, r.temporary_expenses,
-               r.iterations, r.interest, r.qualified_dividends, r.tax.agi, r.tax.deduction,
-               r.tax.taxable_income, r.tax.ordinary_tax, r.tax.total, r.end["taxable"], r.end["ira"],
-               r.end["roth"])
+        got = (
+            r.age,
+            r.rmd,
+            r.scheduled,
+            r.automatic,
+            r.living_expenses,
+            r.temporary_expenses,
+            r.iterations,
+            r.interest,
+            r.qualified_dividends,
+            r.tax.agi,
+            r.tax.deduction,
+            r.tax.taxable_income,
+            r.tax.ordinary_tax,
+            r.tax.total,
+            r.end["taxable"],
+            r.end["ira"],
+            r.end["roth"],
+        )
         assert got == want, r.year
     r = p.rows[2]
     assert r.start == {"taxable": D(5000), "ira": D(495300), "roth": D(103100)}

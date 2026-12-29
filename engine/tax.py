@@ -1,4 +1,5 @@
 """Reference data, rounding (SPEC 3.2), indexing (8.1) and federal tax (8) for a single filer."""
+
 import tomllib
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
@@ -53,6 +54,7 @@ def year_data(year: int, index_rate: Decimal = D(0), round_to: Decimal = HUNDRED
 @dataclass(frozen=True)
 class StateTax:
     """State tax detail (SPEC 8.2); all zero when the scenario has no state."""
+
     agi: Decimal = D(0)
     deduction: Decimal = D(0)
     exemption: Decimal = D(0)
@@ -75,8 +77,18 @@ class Tax:
 
 
 def federal_tax(
-    d: dict, age: int, ordinary: Decimal, qd: Decimal, nii: Decimal, round_to: Decimal, parity: bool = False,
-    *, mfj: bool = False, ages: tuple[int, ...] | None = None, itemized: Decimal = D(0), foreign: Decimal = D(0),
+    d: dict,
+    age: int,
+    ordinary: Decimal,
+    qd: Decimal,
+    nii: Decimal,
+    round_to: Decimal,
+    parity: bool = False,
+    *,
+    mfj: bool = False,
+    ages: tuple[int, ...] | None = None,
+    itemized: Decimal = D(0),
+    foreign: Decimal = D(0),
     state_tax: Decimal = D(0),
 ) -> Tax:
     """Single or joint filer (`mfj`; `ages` = ages of the living filers, default `(age,)`). `ordinary` is ordinary income before the deduction (interest, IRA

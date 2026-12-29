@@ -7,8 +7,14 @@ from engine import Account, Expense, Person, Scenario, Withdrawal, federal_tax, 
 from tests.test_golden_m2_core import S as GOLDEN
 
 BASE = Scenario(
-    start_year=2026, years=3, people=(Person(1966),), accounts=(),
-    taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0), round_to=D("0.01"),
+    start_year=2026,
+    years=3,
+    people=(Person(1966),),
+    accounts=(),
+    taxable_balance=D(0),
+    taxable_return=D(0),
+    qualified_share=D(0),
+    round_to=D("0.01"),
 )
 
 
@@ -81,7 +87,9 @@ def test_senior_deduction_phase_out_and_expiry():
 def test_rmd_start_age_by_birth_year():
     a = (Account("ira", "ira", D(1000000), D(0)),)
     for person, start, first in [
-        (Person(1953), 2026, 73), (Person(1960), 2033, 75), (Person(1953, rmd_start_age=75), 2026, 75),
+        (Person(1953), 2026, 73),
+        (Person(1960), 2033, 75),
+        (Person(1953, rmd_start_age=75), 2026, 75),
     ]:
         p = project(dataclasses.replace(BASE, start_year=start, years=4, people=(person,), accounts=a))
         assert [r.age for r in p.rows if r.rmd > 0][0] == first, person
@@ -89,14 +97,13 @@ def test_rmd_start_age_by_birth_year():
 
 def test_scheduled_withdrawals_cap_and_grow_from_uncapped():
     s = dataclasses.replace(
-        BASE, accounts=(Account("ira", "ira", D(20000), D(0),
-                                withdrawals=(Withdrawal(D(8000), D("0.5"), 60, 61),)),),
+        BASE,
+        accounts=(Account("ira", "ira", D(20000), D(0), withdrawals=(Withdrawal(D(8000), D("0.5"), 60, 61),)),),
         years=3,
     )
     p = project(s)
     assert [r.scheduled for r in p.rows] == [D(8000), D(12000), D(0)]  # age 62 is past end_age
-    s = dataclasses.replace(s, accounts=(Account("ira", "ira", D(15000), D(0),
-                                                 withdrawals=(Withdrawal(D(8000), D("0.5"), 60),)),))
+    s = dataclasses.replace(s, accounts=(Account("ira", "ira", D(15000), D(0), withdrawals=(Withdrawal(D(8000), D("0.5"), 60),)),))
     p = project(s)
     assert [r.scheduled for r in p.rows] == [D(8000), D(7000), D(0)]  # y2 wants 12,000, y3 wants 18,000
     assert [r.end["ira"] for r in p.rows] == [D(7000), D(0), D(0)]
@@ -105,8 +112,12 @@ def test_scheduled_withdrawals_cap_and_grow_from_uncapped():
 
 def test_expenses_inflation_step_temporary_and_negative_warning():
     s = dataclasses.replace(
-        BASE, living_expenses=D(10000), inflation=D("0.1"), steps=((61, D("0.05")),),
-        temporary_expenses=(Expense(D(1000), 2027, 2027),), taxable_balance=D(30000),
+        BASE,
+        living_expenses=D(10000),
+        inflation=D("0.1"),
+        steps=((61, D("0.05")),),
+        temporary_expenses=(Expense(D(1000), 2027, 2027),),
+        taxable_balance=D(30000),
     )
     p = project(s)
     assert [r.living_expenses for r in p.rows] == [D(10000), D(11550), D(12705)]
@@ -117,8 +128,11 @@ def test_expenses_inflation_step_temporary_and_negative_warning():
 
 def test_roth_and_ira_order_in_automatic_withdrawals():
     s = dataclasses.replace(
-        BASE, accounts=(Account("ira", "ira", D(2000), D(0)), Account("roth", "roth", D(50000), D(0))),
-        living_expenses=D(10000), years=1, auto_withdrawals=True,
+        BASE,
+        accounts=(Account("ira", "ira", D(2000), D(0)), Account("roth", "roth", D(50000), D(0))),
+        living_expenses=D(10000),
+        years=1,
+        auto_withdrawals=True,
     )
     r = project(s).rows[0]
     assert r.automatic == D(10000) + r.tax.total  # IRA drained first, then Roth makes up the rest
@@ -128,7 +142,10 @@ def test_roth_and_ira_order_in_automatic_withdrawals():
 def test_drain_includes_same_year_earnings():
     # IRA 2,000 at 5%: T solves 2,000 - T + 5% x (2,000 + 2,000 - T) / 2 = 0, T = 2,100 / 1.025 = 2,048.78
     s = dataclasses.replace(
-        BASE, years=1, living_expenses=D(10000), auto_withdrawals=True,
+        BASE,
+        years=1,
+        living_expenses=D(10000),
+        auto_withdrawals=True,
         accounts=(Account("ira", "ira", D(2000), D("0.05")), Account("roth", "roth", D(50000), D(0))),
     )
     r = project(s).rows[0]
@@ -140,7 +157,11 @@ def test_drain_includes_same_year_earnings():
 
 def test_drain_cap_with_round_to_and_negative_rate():
     s = dataclasses.replace(
-        BASE, years=1, living_expenses=D(10000), auto_withdrawals=True, round_to=D(100),
+        BASE,
+        years=1,
+        living_expenses=D(10000),
+        auto_withdrawals=True,
+        round_to=D(100),
         accounts=(Account("ira", "ira", D(2000), D("-0.10")), Account("roth", "roth", D(50000), D(0))),
     )
     r = project(s).rows[0]  # T = (2,000 - 0.1 x 4,000 / 2) / 0.95 = 1,894.74 -> 1,900
@@ -153,7 +174,10 @@ def test_withdrawal_order_duplicates_rejected_subsets_warn_once():
     with pytest.raises(ValueError):
         dataclasses.replace(BASE, accounts=(ira, roth), withdrawal_order=("ira", "ira"))
     s = dataclasses.replace(
-        BASE, accounts=(ira, roth), withdrawal_order=("ira",), living_expenses=D(10000),
+        BASE,
+        accounts=(ira, roth),
+        withdrawal_order=("ira",),
+        living_expenses=D(10000),
         auto_withdrawals=True,
     )
     p = project(s)
@@ -162,25 +186,28 @@ def test_withdrawal_order_duplicates_rejected_subsets_warn_once():
     assert [w for w in p.warnings if "not in the withdrawal order" in w][0].startswith("2026: roth")
 
 
-@pytest.mark.parametrize("make", [
-    lambda: Withdrawal(D(-1)),
-    lambda: Withdrawal(D(1), change=D(-1)),
-    lambda: Withdrawal(D(1), start_age=-1),
-    lambda: Withdrawal(D(1), start_age=70, end_age=69),
-    lambda: Expense(D(-1), 2026, 2026),
-    lambda: Expense(D(1), 2027, 2026),
-    lambda: dataclasses.replace(BASE, years=0),
-    lambda: dataclasses.replace(BASE, years=41),
-    lambda: dataclasses.replace(BASE, living_expenses=D(-1)),
-    lambda: dataclasses.replace(BASE, taxable_minimum=D(-1)),
-    lambda: dataclasses.replace(BASE, inflation=D(-1)),
-    lambda: dataclasses.replace(BASE, federal_index=D(-1)),
-    lambda: dataclasses.replace(BASE, steps=((70, D(-1)),)),
-    lambda: dataclasses.replace(BASE, accounts=(Account("a", "ira", D(1), D(0), owner=1),)),
-    lambda: dataclasses.replace(BASE, accounts=(Account("a", "ira", D(1), D(0)), Account("a", "roth", D(1), D(0)))),
-    lambda: dataclasses.replace(BASE, accounts=(Account("a", "401k", D(1), D(0)),)),
-    lambda: dataclasses.replace(BASE, people=(Person(1966, rmd_start_age=70),)),
-])
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: Withdrawal(D(-1)),
+        lambda: Withdrawal(D(1), change=D(-1)),
+        lambda: Withdrawal(D(1), start_age=-1),
+        lambda: Withdrawal(D(1), start_age=70, end_age=69),
+        lambda: Expense(D(-1), 2026, 2026),
+        lambda: Expense(D(1), 2027, 2026),
+        lambda: dataclasses.replace(BASE, years=0),
+        lambda: dataclasses.replace(BASE, years=41),
+        lambda: dataclasses.replace(BASE, living_expenses=D(-1)),
+        lambda: dataclasses.replace(BASE, taxable_minimum=D(-1)),
+        lambda: dataclasses.replace(BASE, inflation=D(-1)),
+        lambda: dataclasses.replace(BASE, federal_index=D(-1)),
+        lambda: dataclasses.replace(BASE, steps=((70, D(-1)),)),
+        lambda: dataclasses.replace(BASE, accounts=(Account("a", "ira", D(1), D(0), owner=1),)),
+        lambda: dataclasses.replace(BASE, accounts=(Account("a", "ira", D(1), D(0)), Account("a", "roth", D(1), D(0)))),
+        lambda: dataclasses.replace(BASE, accounts=(Account("a", "401k", D(1), D(0)),)),
+        lambda: dataclasses.replace(BASE, people=(Person(1966, rmd_start_age=70),)),
+    ],
+)
 def test_invalid_inputs_rejected(make):
     with pytest.raises(ValueError):
         make()
@@ -193,6 +220,5 @@ def test_review_round2_boundaries():
     w = Withdrawal(D(1000), D(0), 0, 120)
     with pytest.raises(ValueError):
         dataclasses.replace(BASE, accounts=(Account("ira", "ira", D(1), D(0), withdrawals=(w, w, w)),))
-    s = dataclasses.replace(BASE, accounts=(ira,), withdrawal_order=(), auto_withdrawals=True,
-                            living_expenses=D(5000))
+    s = dataclasses.replace(BASE, accounts=(ira,), withdrawal_order=(), auto_withdrawals=True, living_expenses=D(5000))
     assert all(row.automatic == 0 for row in project(s).rows)  # empty order draws nothing

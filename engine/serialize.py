@@ -3,6 +3,7 @@
 Decimals are strings, so they round-trip exactly; a JSON number where a Decimal is expected is rejected.
 Loading is the trust boundary: strict types, unknown keys, bounded numbers, then the dataclasses' own validation.
 """
+
 import json
 import types
 import typing
@@ -95,8 +96,7 @@ def dumps(scenario: Scenario, settings: Settings | None = None) -> str:
     """The file text. Refuses (ValueError) anything `loads` would not read back identically, such as a
     Decimal made from a float (68 digits) or 1E+16, so a good file is never replaced by a dead one."""
     settings = settings or Settings()
-    text = json.dumps({"format": FORMAT, "version": VERSION, "scenario": to_data(scenario),
-                       "settings": to_data(settings)}, indent=2) + "\n"
+    text = json.dumps({"format": FORMAT, "version": VERSION, "scenario": to_data(scenario), "settings": to_data(settings)}, indent=2) + "\n"
     try:
         back = loads(text)
     except ValueError as e:

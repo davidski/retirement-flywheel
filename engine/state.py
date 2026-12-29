@@ -4,6 +4,7 @@ A state is a flat percent (of state AGI or state taxable income) or a bracket ta
 per-person deduction and exemption, escalation rate and per-stream inclusion fractions. Up to two
 states; a move to the second one happens in a given plan year.
 """
+
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -24,6 +25,7 @@ def _brackets_ok(b: Brackets) -> bool:
 @dataclass(frozen=True)
 class StateRules:
     """Year-1 figures. Deduction, exemption and bracket bounds escalate from plan year 2."""
+
     name: str
     flat_rate: Decimal | None = None  # exactly one of flat_rate / brackets
     flat_base: str = "taxable"  # "agi" or "taxable" (state taxable income)
@@ -49,7 +51,8 @@ class StateRules:
             and self.standard_deduction >= 0
             and self.exemption >= 0
             and self.escalation > -1
-            and set(inc) <= set(STREAMS) and len(inc) == len(self.include)
+            and set(inc) <= set(STREAMS)
+            and len(inc) == len(self.include)
             and all(0 <= f <= 1 for f in inc.values())
             and inc.get("ss", D(1)) in (0, 1)  # SPEC 8.2: 0 or 100% of the federal taxable amount
             and len({y for y, _ in self.agi_adjustments}) == len(self.agi_adjustments)
@@ -60,16 +63,13 @@ class StateRules:
 
 def valid_states(states: tuple[StateRules, ...], move_year: int | None, start_year: int) -> bool:
     """Scenario-level check: at most two states; a move year if and only if there are two."""
-    return (
-        len(states) <= 2
-        and (move_year is not None) == (len(states) == 2)
-        and (move_year is None or move_year >= start_year)
-    )
+    return len(states) <= 2 and (move_year is not None) == (len(states) == 2) and (move_year is None or move_year >= start_year)
 
 
 @dataclass(frozen=True)
 class YearState:
     """The state in force in one plan year, with that year's escalated figures."""
+
     year: int
     rules: StateRules
     standard_deduction: Decimal
@@ -101,8 +101,9 @@ def state_schedule(states, move_year, start_year, years, round_to) -> list[YearS
     return out
 
 
-def state_tax(ys: YearState, fed_agi: Decimal, streams: dict[str, Decimal], round_to: Decimal,
-              count: int = 1, itemized: Decimal = D(0)) -> StateTax:
+def state_tax(
+    ys: YearState, fed_agi: Decimal, streams: dict[str, Decimal], round_to: Decimal, count: int = 1, itemized: Decimal = D(0)
+) -> StateTax:
     """State tax for one year. `fed_agi` is federal AGI; `streams` maps STREAMS names to the amounts
     inside it (exempt_interest: the amount outside it). `count` is 2 while married, else 1."""
     r = lambda x: rnd(x, round_to)

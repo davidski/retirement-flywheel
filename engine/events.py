@@ -1,4 +1,5 @@
 """One-time events (SPEC 5.4) and the single-premium immediate annuity (SPEC 5.3)."""
+
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -9,6 +10,7 @@ D = Decimal
 class Event:
     """Cash in (inheritance, sale proceeds), cash out (large purchase) and an LTCG amount (taxed, not cash)
     in the year `person` reaches `age`, while alive. Cash is nominal: no inflation, no tax, no basis."""
+
     age: int
     person: int = 0
     cash_in: Decimal = D(0)
@@ -34,14 +36,14 @@ class EventYear:
 
 def events_for(events, ages, alive, r) -> EventYear:
     hit = [e for e in events if alive[e.person] and ages[e.person] == e.age]
-    return EventYear(r(sum((e.cash_in for e in hit), D(0))), r(sum((e.cash_out for e in hit), D(0))),
-                     r(sum((e.ltcg for e in hit), D(0))))
+    return EventYear(r(sum((e.cash_in for e in hit), D(0))), r(sum((e.cash_out for e in hit), D(0))), r(sum((e.ltcg for e in hit), D(0))))
 
 
 @dataclass(frozen=True)
 class Spia:
     """SPEC 5.3. Single life on `annuitant` (a person index), whose ages these are; `funding` is "taxable" or
     the annuitant's IRA or Roth. After the annuitant's death the household gets `survivor` of each payment."""
+
     price: Decimal
     funding: str
     purchase_age: int
@@ -54,18 +56,24 @@ class Spia:
     survivor: Decimal = D(0)  # share paid after the annuitant's death; 0 = single life, e.g. 0.5 for a joint annuity
 
     def __post_init__(self):
-        if not (self.price > 0 and 0 <= self.purchase_age <= self.start_age and self.income >= 0
-                and (self.end_age is None or self.end_age >= self.start_age) and self.cola > -1
-                and 0 <= self.exclusion_ratio <= 1 and (self.funding == "taxable" or self.exclusion_ratio == 0)
-                and self.annuitant >= 0 and 0 <= self.survivor <= 1):
+        if not (
+            self.price > 0
+            and 0 <= self.purchase_age <= self.start_age
+            and self.income >= 0
+            and (self.end_age is None or self.end_age >= self.start_age)
+            and self.cola > -1
+            and 0 <= self.exclusion_ratio <= 1
+            and (self.funding == "taxable" or self.exclusion_ratio == 0)
+            and self.annuitant >= 0
+            and 0 <= self.survivor <= 1
+        ):
             raise ValueError(f"invalid SPIA: {self}")
 
     def kind(self, accounts) -> str | None:
-        """"taxable", "ira" or "roth"; None if the funding account is not the annuitant's IRA or Roth."""
+        """ "taxable", "ira" or "roth"; None if the funding account is not the annuitant's IRA or Roth."""
         if self.funding == "taxable":
             return "taxable"
-        return next((a.kind for a in accounts if a.name == self.funding and a.owner == self.annuitant
-                     and not a.inherited), None)
+        return next((a.kind for a in accounts if a.name == self.funding and a.owner == self.annuitant and not a.inherited), None)
 
 
 @dataclass(frozen=True)

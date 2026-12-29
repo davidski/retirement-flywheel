@@ -1,4 +1,5 @@
 """docs/examples/golden-m4.md: plan (conversions) against the derived baseline, every summary metric."""
+
 from decimal import Decimal as D
 
 from engine import Account, MedicareConfig, Person, Scenario, StateRules
@@ -6,10 +7,17 @@ from engine.compare import Settings, compare, derive_baseline, summarize
 from engine.conversions import Conversions
 
 S = Scenario(
-    start_year=2026, years=3, round_to=D(1), people=(Person(1953),),
+    start_year=2026,
+    years=3,
+    round_to=D(1),
+    people=(Person(1953),),
     accounts=(Account("ira", "ira", D(900000), D("0.05")), Account("conv", "roth", D(0), D("0.05"))),
-    taxable_balance=D(400000), taxable_return=D("0.03"), qualified_share=D(0), living_expenses=D(60000),
-    inflation=D("0.02"), medicare=MedicareConfig(),
+    taxable_balance=D(400000),
+    taxable_return=D("0.03"),
+    qualified_share=D(0),
+    living_expenses=D(60000),
+    inflation=D("0.02"),
+    medicare=MedicareConfig(),
     conversions=Conversions("ira", "conv", entered=((2026, D(200000)), (2027, D(50000)), (2028, D(30000)))),
     states=(StateRules("Statia", flat_rate=D("0.05"), flat_base="agi"),),
 )
@@ -29,9 +37,26 @@ BASE = {
 
 
 def rows(proj):
-    return {r.year: tuple(D(x) for x in (r.rmd, r.conversion, r.tax.agi, r.tax.deduction, r.tax.taxable_income,
-                                         r.tax.ordinary_tax, r.tax.niit, r.tax.state.tax, r.medicare.irmaa,
-                                         r.end["taxable"], r.end["ira"], r.end["conv"])) for r in proj.rows}
+    return {
+        r.year: tuple(
+            D(x)
+            for x in (
+                r.rmd,
+                r.conversion,
+                r.tax.agi,
+                r.tax.deduction,
+                r.tax.taxable_income,
+                r.tax.ordinary_tax,
+                r.tax.niit,
+                r.tax.state.tax,
+                r.medicare.irmaa,
+                r.end["taxable"],
+                r.end["ira"],
+                r.end["conv"],
+            )
+        )
+        for r in proj.rows
+    }
 
 
 def test_golden_m4():
@@ -42,8 +67,20 @@ def test_golden_m4():
 
     p, b, d = c.plan_summary, c.baseline_summary, c.diff
     # (ending, ending PV, federal, state, NIIT, IRMAA, taxes PV, after-tax income, its PV, RMDs, inherited RMDs, heirs' tax)
-    got = lambda s: (s.ending, s.ending_pv, s.federal_tax, s.state_tax, s.niit, s.irmaa, s.taxes_pv,
-                     s.after_tax_income, s.after_tax_income_pv, s.rmds, s.inherited_rmds, s.heirs_tax)
+    got = lambda s: (
+        s.ending,
+        s.ending_pv,
+        s.federal_tax,
+        s.state_tax,
+        s.niit,
+        s.irmaa,
+        s.taxes_pv,
+        s.after_tax_income,
+        s.after_tax_income_pv,
+        s.rmds,
+        s.inherited_rmds,
+        s.heirs_tax,
+    )
     assert got(p) == tuple(map(D, (1191736, 1027704, 62606, 19864, 441, 5628, 77217, 80988, 71089, 88480, 0, 10062)))
     assert got(b) == tuple(map(D, (1269058, 1094383, 7233, 7008, 0, 0, 12899, 152682, 138467, 107018, 0, 14578)))
     assert got(d) == tuple(map(D, (-77322, -66679, 55373, 12856, 441, 5628, 64318, -71694, -67378, -18538, 0, -4516)))

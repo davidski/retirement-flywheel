@@ -1,4 +1,5 @@
 """docs/examples/golden-m1.md: one year, single, IRA + taxable."""
+
 import dataclasses
 from decimal import Decimal as D
 
@@ -7,9 +8,13 @@ import pytest
 from engine import Account, Person, Scenario, load_year, project
 
 S = Scenario(
-    start_year=2027, years=1, people=(Person(1952),),
+    start_year=2027,
+    years=1,
+    people=(Person(1952),),
     accounts=(Account("ira", "ira", D(984000), D(0)),),
-    taxable_balance=D(1000000), taxable_return=D("0.04"), qualified_share=D("0.8"),
+    taxable_balance=D(1000000),
+    taxable_return=D("0.04"),
+    qualified_share=D("0.8"),
     round_to=D("0.01"),
 )
 
@@ -44,9 +49,8 @@ def rpm_2026_brackets(year):
     """D1: RPM v27 uses the 2026 single brackets in its first year (2027)."""
     d = load_year(year)
     d["federal"]["brackets"]["single"] = [
-        [D(lo), D(rate)] for lo, rate in
-        [[0, ".10"], [12400, ".12"], [50400, ".22"], [105700, ".24"],
-         [201775, ".32"], [256225, ".35"], [640600, ".37"]]
+        [D(lo), D(rate)]
+        for lo, rate in [[0, ".10"], [12400, ".12"], [50400, ".22"], [105700, ".24"], [201775, ".32"], [256225, ".35"], [640600, ".37"]]
     ]
     return d
 
@@ -70,18 +74,21 @@ def test_defaults_round_to_100():
     assert t.total == D(3400)
 
 
-@pytest.mark.parametrize("bad", [
-    {"qualified_share": D("1.5")},
-    {"qualified_share": D("-0.1")},
-    {"taxable_balance": D(-1)},
-    {"taxable_return": D(-1)},
-    {"people": (Person(2028),)},
-    {"people": (Person(1952), Person(1950), Person(1949))},  # at most two people
-    {"round_to": D(0)},
-    {"withdrawal_order": ("nope",)},
-    {"start_year": 2025},
-    {"start_year": 2026.5},
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"qualified_share": D("1.5")},
+        {"qualified_share": D("-0.1")},
+        {"taxable_balance": D(-1)},
+        {"taxable_return": D(-1)},
+        {"people": (Person(2028),)},
+        {"people": (Person(1952), Person(1950), Person(1949))},  # at most two people
+        {"round_to": D(0)},
+        {"withdrawal_order": ("nope",)},
+        {"start_year": 2025},
+        {"start_year": 2026.5},
+    ],
+)
 def test_invalid_scenario_rejected(bad):
     with pytest.raises(ValueError):
         dataclasses.replace(S, **bad)

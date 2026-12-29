@@ -3,7 +3,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, Allocation, ClassReturns, Mix, Person, Scenario, Withdrawal, project, rnd
+from engine import Allocation, ClassReturns, Mix, Person, Scenario, project, rnd
 from tests.test_golden_allocation import S as GOLDEN
 
 R = lambda x: rnd(x, D("0.01"))
@@ -21,11 +21,24 @@ def stock_earnings(a, start, end, kinds=KINDS, parity=False, age=60):
 
 def test_mode_o_exact_blended_rate_and_glide_path():
     # first mix rate = .5 x 7.5% + .3 x 4.5% + .2 x 3% = 5.7% exactly (RPM would round blends to 0.1%, V41)
-    a = Allocation(method="c", returns=ClassReturns(D("0.075"), D("0.045"), D("0.03"), D("0.01")),
-                   mixes={"taxable": Mix(D("0.5"), D("0.3"), D("0.2"))}, change_age=61,
-                   mixes_after={"taxable": Mix(D("0.25"), D("0.65"), D("0.1"))})
-    s = Scenario(start_year=2026, years=2, people=(Person(1966),), accounts=(), taxable_balance=D(100000),
-                 taxable_return=D(0), qualified_share=D(0), round_to=D("0.01"), allocation=a)
+    a = Allocation(
+        method="c",
+        returns=ClassReturns(D("0.075"), D("0.045"), D("0.03"), D("0.01")),
+        mixes={"taxable": Mix(D("0.5"), D("0.3"), D("0.2"))},
+        change_age=61,
+        mixes_after={"taxable": Mix(D("0.25"), D("0.65"), D("0.1"))},
+    )
+    s = Scenario(
+        start_year=2026,
+        years=2,
+        people=(Person(1966),),
+        accounts=(),
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        round_to=D("0.01"),
+        allocation=a,
+    )
     r1, r2 = project(s).rows
     assert (r1.earnings["taxable"], r1.tax_exempt) == (D("5700.00"), D("600.00"))  # 3% x 20% x 100,000
     # age 61: second mix, 5.1% on 105,700 = 5,390.70; tax-exempt 3% x 10% x 105,700
@@ -35,8 +48,17 @@ def test_mode_o_exact_blended_rate_and_glide_path():
 
 def test_method_a_tax_exempt_share_and_split():
     a = Allocation(tax_exempt_share=D("0.2"), undistributed_share=D("0.5"))
-    s = Scenario(start_year=2026, years=1, people=(Person(1966),), accounts=(), taxable_balance=D(100000),
-                 taxable_return=D("0.05"), qualified_share=D("0.25"), round_to=D("0.01"), allocation=a)
+    s = Scenario(
+        start_year=2026,
+        years=1,
+        people=(Person(1966),),
+        accounts=(),
+        taxable_balance=D(100000),
+        taxable_return=D("0.05"),
+        qualified_share=D("0.25"),
+        round_to=D("0.01"),
+        allocation=a,
+    )
     r = project(s).rows[0]  # 5,000 earned: 1,000 tax-exempt, 4,000 left, half undistributed, 25% qualified
     assert (r.tax_exempt, r.undistributed, r.qualified_dividends, r.interest) == (1000, 2000, 1000, 1000)
 
@@ -108,8 +130,7 @@ def test_p6_r_t_caps_taxable_flow_stock_at_the_target_left_in_parity():
 
 def test_p7_inherited_ira_2_flows_use_ira_1_share_in_parity():
     kinds = {"taxable": "taxable", "ira": "ira", "i1": "inherited", "i2": "inherited"}
-    mixes = {"taxable": Mix(D(0), D(1)), "ira": Mix(D("0.8"), D("0.2")), "i1": Mix(D("0.2"), D("0.8")),
-             "i2": Mix(D("0.2"), D("0.8"))}
+    mixes = {"taxable": Mix(D(0), D(1)), "ira": Mix(D("0.8"), D("0.2")), "i1": Mix(D("0.2"), D("0.8")), "i2": Mix(D("0.2"), D("0.8"))}
     start = {n: 1000 for n in kinds}
     end = {**start, "i2": 900}  # inherited IRA 2 pays out 100
     a = alloc(mixes, D("0.5"))
@@ -127,9 +148,13 @@ def test_p8_rebalancing_all_non_stock_earns_bond_return_in_parity():
 
 
 def test_p9_tax_exempt_flows_keep_the_first_mix_after_the_change_age():
-    a = Allocation(method="c", returns=ClassReturns(D(0), D(0), D("0.03"), D(0)),
-                   mixes={"taxable": Mix(D(0), D(0), D("0.3"))}, change_age=60,
-                   mixes_after={"taxable": Mix(D(0), D(0), D("0.1"))})
+    a = Allocation(
+        method="c",
+        returns=ClassReturns(D(0), D(0), D("0.03"), D(0)),
+        mixes={"taxable": Mix(D(0), D(0), D("0.3"))},
+        change_age=60,
+        mixes_after={"taxable": Mix(D(0), D(0), D("0.1"))},
+    )
     # start 1,000 (second mix, 10%), +500 flow: law 10% on both; parity 10% on start, 30% on the flow
     assert a.tax_exempt(60, D(1000), D(1500), D(0), False, R) == D("3.75")  # 3% x (200 + 50) / 2
     assert a.tax_exempt(60, D(1000), D(1500), D(0), True, R) == D("5.25")  # 3% x (200 + 150) / 2
@@ -143,18 +168,20 @@ def test_rebalancing_with_automatic_withdrawals_converges():
 
 
 def test_drained_account_ends_at_zero_under_rebalancing():
-    p = project(dataclasses.replace(GOLDEN, auto_withdrawals=True, taxable_minimum=D(1000000),
-                                    withdrawal_order=("ira", "roth")))
+    p = project(dataclasses.replace(GOLDEN, auto_withdrawals=True, taxable_minimum=D(1000000), withdrawal_order=("ira", "roth")))
     assert p.rows[0].end["ira"] == 0 and p.rows[0].end["roth"] == 0
 
 
-@pytest.mark.parametrize("kw", [
-    dict(method="a", mode="r-t", target=D("0.5")),  # V42: method a with rebalancing
-    dict(method="a", change_age=70),  # glide path is method c only
-    dict(method="c"),  # method c needs class returns and mixes
-    dict(mode="t-r"),  # unknown to method a
-    dict(undistributed_share=D("1.1")),
-])
+@pytest.mark.parametrize(
+    "kw",
+    [
+        dict(method="a", mode="r-t", target=D("0.5")),  # V42: method a with rebalancing
+        dict(method="a", change_age=70),  # glide path is method c only
+        dict(method="c"),  # method c needs class returns and mixes
+        dict(mode="t-r"),  # unknown to method a
+        dict(undistributed_share=D("1.1")),
+    ],
+)
 def test_invalid_allocations_rejected(kw):
     with pytest.raises(ValueError):
         Allocation(**kw)

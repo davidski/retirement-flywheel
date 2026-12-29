@@ -10,8 +10,16 @@ CENT = D("0.01")
 
 
 def scen(accounts, **kw):
-    base = dict(start_year=2026, years=3, people=(Person(1953),), accounts=accounts, taxable_balance=D(100000),
-                taxable_return=D(0), qualified_share=D(0), round_to=CENT)
+    base = dict(
+        start_year=2026,
+        years=3,
+        people=(Person(1953),),
+        accounts=accounts,
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        round_to=CENT,
+    )
     return Scenario(**{**base, **kw})
 
 
@@ -136,8 +144,10 @@ def test_conversion_account_opening_balance_and_entered_withdrawals():
 
 
 def test_contributions():
-    accts = (ira(0, contribution=Contribution(D(1000), D("0.10"), 60, 74)),
-             Account("roth", "roth", D(0), D(0), contribution=Contribution(D(500), start_age=74)))
+    accts = (
+        ira(0, contribution=Contribution(D(1000), D("0.10"), 60, 74)),
+        Account("roth", "roth", D(0), D(0), contribution=Contribution(D(500), start_age=74)),
+    )
     p = project(scen(accts, years=3, people=(Person(1953, 80),)))  # no RMD in the window
     assert [r.contributions for r in p.rows] == [1000, D(1100) + 500, 500]  # past start age starts in year 1
     r = p.rows[0]
@@ -159,22 +169,28 @@ def test_baseline_has_no_conversions():
 
 def test_parity_does_not_change_conversions():
     # no 14a quirk applies to conversions, QCDs or contributions
-    s = scen((ira(spouse_birth_year=1966), CONV), conversions=Conversions("ira", "conv", entered=((2026, D(1000)),)),
-             qcds=(Qcd("ira", 73, D(500), 1),))
+    s = scen(
+        (ira(spouse_birth_year=1966), CONV),
+        conversions=Conversions("ira", "conv", entered=((2026, D(1000)),)),
+        qcds=(Qcd("ira", 73, D(500), 1),),
+    )
     a, b = project(s).rows[0], project(dataclasses.replace(s, parity=True)).rows[0]
     assert (a.rmd, a.conversion, a.qcd, a.end) == (b.rmd, b.conversion, b.qcd, b.end)
 
 
-@pytest.mark.parametrize("kw", [
-    dict(conversions=Conversions("ira", "ira", entered=())),  # target must be a Roth
-    dict(conversions=Conversions("roth", "conv")),  # source must be an IRA
-    dict(conversions=Conversions("ira", "nope")),
-    dict(conversions=Conversions("ira", "conv", entered=((2026, D(1)),), schedule=Schedule(D(1)))),
-    dict(conversions=Conversions("ira", "conv", entered=((2026, D(1)), (2026, D(2))))),
-    dict(conversions=Conversions("ira", "conv", withdrawals=((2026, D(-1)),))),
-    dict(qcds=(Qcd("roth", 73, D(1), 1),)),
-    dict(qcds=(Qcd("nope", 73, D(1), 1),)),
-])
+@pytest.mark.parametrize(
+    "kw",
+    [
+        dict(conversions=Conversions("ira", "ira", entered=())),  # target must be a Roth
+        dict(conversions=Conversions("roth", "conv")),  # source must be an IRA
+        dict(conversions=Conversions("ira", "nope")),
+        dict(conversions=Conversions("ira", "conv", entered=((2026, D(1)),), schedule=Schedule(D(1)))),
+        dict(conversions=Conversions("ira", "conv", entered=((2026, D(1)), (2026, D(2))))),
+        dict(conversions=Conversions("ira", "conv", withdrawals=((2026, D(-1)),))),
+        dict(qcds=(Qcd("roth", 73, D(1), 1),)),
+        dict(qcds=(Qcd("nope", 73, D(1), 1),)),
+    ],
+)
 def test_validation(kw):
     with pytest.raises(ValueError):
         scen((ira(), CONV, Account("roth", "roth", D(0), D(0))), **kw)
@@ -182,11 +198,13 @@ def test_validation(kw):
 
 def test_validation_accounts():
     with pytest.raises(ValueError):  # conversion account owner must be the source owner
-        scen((ira(), Account("conv", "roth", D(0), D(0), owner=1)), people=(Person(1953), Person(1955)),
-             conversions=Conversions("ira", "conv"))
+        scen(
+            (ira(), Account("conv", "roth", D(0), D(0), owner=1)),
+            people=(Person(1953), Person(1955)),
+            conversions=Conversions("ira", "conv"),
+        )
     with pytest.raises(ValueError):  # no contribution into the conversion account
-        scen((ira(), Account("conv", "roth", D(0), D(0), contribution=Contribution(D(1)))),
-             conversions=Conversions("ira", "conv"))
+        scen((ira(), Account("conv", "roth", D(0), D(0), contribution=Contribution(D(1)))), conversions=Conversions("ira", "conv"))
     with pytest.raises(ValueError):  # Joint Life only on an IRA
         scen((Account("roth", "roth", D(0), D(0), spouse_birth_year=1966),))
     for bad in (dict(amount=D(-1)), dict(amount=D(1), change=D(-1)), dict(amount=D(1), start_age=5, end_age=4)):

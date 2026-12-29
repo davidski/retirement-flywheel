@@ -2,6 +2,7 @@
 
 Everything here depends on inputs only (no balances, no taxes), so whole schedules are built up front.
 """
+
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -13,6 +14,7 @@ class SSBenefit:
     """One person's Social Security (SPEC 5.1). `pia` is the annual benefit at FRA in first-plan-year
     dollars. `current` set = benefits already started: the entered current annual benefit, unadjusted
     (`pia` is then needed only for spousal top-ups)."""
+
     owner: int = 0
     pia: Decimal = D(0)
     claim_age: int = 67  # whole years, 62-70 (ignored once started)
@@ -28,6 +30,7 @@ class SSBenefit:
 @dataclass(frozen=True)
 class IncomeStream:
     """Pension, other income or earned income (SPEC 5.2). Ages are the owner's."""
+
     kind: str  # "pension", "other" or "earned"
     amount: Decimal
     change: Decimal = D(0)  # yearly change, may be negative
@@ -48,21 +51,35 @@ def valid_income(s, ss=None) -> bool:
     kinds = [i.kind for i in inc]
     return (
         len({b.owner for b in ss}) == len(ss)
-        and all(0 <= b.owner < n and b.pia >= 0 and b.cola > -1 and 1 <= b.first_months <= 12
-                and (b.current is None or b.current >= 0)
-                and (b.current is not None or (62 <= b.claim_age <= 70 and b.claim_age >= s.start_year - s.people[b.owner].birth_year))
-                and s.people[b.owner].birth_year >= 1943  # delayed credits and FRA table start there
-                and (b.fra_months is None or 744 <= b.fra_months <= 804)
-                and b.extra >= 0 and b.extra_start >= 0 and (b.extra_end is None or b.extra_end >= b.extra_start)
-                for b in ss)
+        and all(
+            0 <= b.owner < n
+            and b.pia >= 0
+            and b.cola > -1
+            and 1 <= b.first_months <= 12
+            and (b.current is None or b.current >= 0)
+            and (b.current is not None or (62 <= b.claim_age <= 70 and b.claim_age >= s.start_year - s.people[b.owner].birth_year))
+            and s.people[b.owner].birth_year >= 1943  # delayed credits and FRA table start there
+            and (b.fra_months is None or 744 <= b.fra_months <= 804)
+            and b.extra >= 0
+            and b.extra_start >= 0
+            and (b.extra_end is None or b.extra_end >= b.extra_start)
+            for b in ss
+        )
         and (not s.ss_spousal or n == 2)
         and (s.ss_cut is None or (0 <= s.ss_cut[0] <= 1))
         and all(k in ("pension", "other", "earned") for k in kinds)
-        and kinds.count("pension") <= 2 and kinds.count("other") <= 2
+        and kinds.count("pension") <= 2
+        and kinds.count("other") <= 2
         and len({i.owner for i in inc if i.kind == "earned"}) == kinds.count("earned")  # one earned stream per person
-        and all(0 <= i.owner < n and i.amount >= 0 and i.change > -1 and i.start_age >= 0
-                and (i.end_age is None or i.end_age >= i.start_age)
-                and (i.survivor is None or 0 <= i.survivor <= 1) for i in inc)
+        and all(
+            0 <= i.owner < n
+            and i.amount >= 0
+            and i.change > -1
+            and i.start_age >= 0
+            and (i.end_age is None or i.end_age >= i.start_age)
+            and (i.survivor is None or 0 <= i.survivor <= 1)
+            for i in inc
+        )
     )
 
 
@@ -126,14 +143,24 @@ def ss_schedule(s, years, d_at, r) -> dict[int, tuple[Decimal, ...]]:
         # The deceased's benefit as it would have run: owner dead before claiming earns no credits after death.
         notional[i] = own[i]
         if death[i] is not None and start > death[i]:
-            raw = b.pia * (1 + b.cola) ** (death[i] - y1) * max(D(1), claim_factor(min(b.claim_age, death[i] - p.birth_year) * 12, fra[i], d))
+            raw = (
+                b.pia * (1 + b.cola) ** (death[i] - y1) * max(D(1), claim_factor(min(b.claim_age, death[i] - p.birth_year) * 12, fra[i], d))
+            )
             notional[i] = _path(years, death[i], raw, b.cola, cut, y1, s.parity, r)
         if b.extra > 0:
             es = y1 + max(0, b.extra_start - age1)
             end = None if b.extra_end is None else p.birth_year + b.extra_end
-            extra[i] = _path([y for y in years if end is None or y <= end], es,
-                             b.extra * (1 + b.cola) ** max(0, b.extra_start - age1), b.cola, cut, y1, s.parity, r,
-                             cuttable=not s.parity)  # P10: additional benefits are never cut
+            extra[i] = _path(
+                [y for y in years if end is None or y <= end],
+                es,
+                b.extra * (1 + b.cola) ** max(0, b.extra_start - age1),
+                b.cola,
+                cut,
+                y1,
+                s.parity,
+                r,
+                cuttable=not s.parity,
+            )  # P10: additional benefits are never cut
     spousal = {}
     if s.ss_spousal and len(by_owner) == 2:
         for i, j in ((0, 1), (1, 0)):

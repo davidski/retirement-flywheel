@@ -1,4 +1,5 @@
 """Household timeline (SPEC 3): deaths, filing status, survivor IRAs, and each year's non-portfolio income."""
+
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -85,9 +86,17 @@ class Household:
         alive = tuple(self.alive(i, year) for i in range(len(s.people)))
         filers = tuple(year - p.birth_year for p, a in zip(s.people, alive) if a)
         ss = self.ss[year]
-        return HouseholdYear(year, self.mfj(year), filers, alive, ss + (D(0),) * (len(s.people) - len(ss)),
-                             self.streams["pension"][year], self.streams["other"][year], self.streams["earned"][year],
-                             by_stream={k: v.get(year, D(0)) for k, v in self.named.items()})
+        return HouseholdYear(
+            year,
+            self.mfj(year),
+            filers,
+            alive,
+            ss + (D(0),) * (len(s.people) - len(ss)),
+            self.streams["pension"][year],
+            self.streams["other"][year],
+            self.streams["earned"][year],
+            by_stream={k: v.get(year, D(0)) for k, v in self.named.items()},
+        )
 
     def taxable_ss(self, hy: HouseholdYear, other: Decimal) -> Decimal:
         """Taxable Social Security for the year (SPEC 8 step 2); 0 from the "tax on benefits ends" year."""

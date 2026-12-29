@@ -3,6 +3,7 @@
 Every difference is plan minus baseline (V33). The one exception is `Comparison.heirs_benefit`, which keeps
 its SPEC 9.3 sign: baseline heirs' tax minus plan heirs' tax. No I/O.
 """
+
 from dataclasses import dataclass, fields, replace
 from decimal import Decimal
 
@@ -15,22 +16,30 @@ D = Decimal
 @dataclass(frozen=True)
 class Settings:
     """Output inputs shared by both cases (SPEC 9.2, 9.3). RPM keeps the heirs' two on its Results sheet."""
+
     discount_rate: Decimal = D("0.03")  # real rate (SPEC 9.2); parity P3 applies it as if nominal
     heirs_rate: Decimal = D("0.20")  # flat heirs' tax rate
     heirs_divisor: Decimal = D("14.8")  # heirs' RMD divisor for the traditional IRAs
-    heirs_returns: tuple[tuple[str, Decimal], ...] = ()  # account or "taxable" -> heirs' return; default: its final-year rate. Only the taxable one feeds a tax (9.3)
+    heirs_returns: tuple[
+        tuple[str, Decimal], ...
+    ] = ()  # account or "taxable" -> heirs' return; default: its final-year rate. Only the taxable one feeds a tax (9.3)
 
     def __post_init__(self):
         names = [n for n, _ in self.heirs_returns]
         if (bad := _bad_type(self, Settings, "settings")) or not (
-                self.discount_rate > -1 and 0 <= self.heirs_rate <= 1 and self.heirs_divisor > 0
-                and len(set(names)) == len(names) and all(x > -1 for _, x in self.heirs_returns)):
+            self.discount_rate > -1
+            and 0 <= self.heirs_rate <= 1
+            and self.heirs_divisor > 0
+            and len(set(names)) == len(names)
+            and all(x > -1 for _, x in self.heirs_returns)
+        ):
             raise ValueError(f"invalid settings{f' at {bad}' if bad else ''}: {self}")
 
 
 @dataclass(frozen=True)
 class Figures:
     """One year of one case; subtracted, plan minus baseline. `taxes` = federal (incl. NIIT) + state."""
+
     end: Decimal  # end-of-year portfolio, every account
     earnings: Decimal  # all accounts
     income: Decimal  # Social Security + SPIA payments + pensions, other and earned income
@@ -52,6 +61,7 @@ class Figures:
 @dataclass(frozen=True)
 class Summary:
     """Lifetime figures of one case; subtracted, plan minus baseline. Lifetime = plain sums of the rounded years."""
+
     ending: Decimal
     ending_pv: Decimal | None  # None: parity P3 has no baseline PV
     federal_tax: Decimal  # includes NIIT
@@ -73,6 +83,7 @@ class Summary:
 @dataclass(frozen=True)
 class Heirs:
     """SPEC 9.3 working for one case."""
+
     taxable_balance: Decimal
     taxable_return: Decimal
     taxable_earnings: Decimal
@@ -114,13 +125,23 @@ def derive_baseline(plan: Scenario) -> Scenario:
     (added to the plan amount, same ages and growth, never below 0). Everything else is shared."""
     adj = {(n, i): x for n, i, x in plan.base_withdrawal_adjust}
     accounts = tuple(
-        replace(a, withdrawals=tuple(replace(w, amount=max(D(0), w.amount + adj[a.name, i])) if (a.name, i) in adj else w
-                                     for i, w in enumerate(a.withdrawals)))
-        for a in plan.accounts)
+        replace(
+            a,
+            withdrawals=tuple(
+                replace(w, amount=max(D(0), w.amount + adj[a.name, i])) if (a.name, i) in adj else w for i, w in enumerate(a.withdrawals)
+            ),
+        )
+        for a in plan.accounts
+    )
     c = plan.conversions
-    return replace(plan, accounts=accounts, conversions=c and replace(c, entered=(), schedule=None),
-                   ss=plan.ss if plan.ss_baseline is None else plan.ss_baseline, ss_baseline=None,
-                   base_withdrawal_adjust=())
+    return replace(
+        plan,
+        accounts=accounts,
+        conversions=c and replace(c, entered=(), schedule=None),
+        ss=plan.ss if plan.ss_baseline is None else plan.ss_baseline,
+        ss_baseline=None,
+        base_withdrawal_adjust=(),
+    )
 
 
 def figures(row: YearRow) -> Figures:
@@ -128,22 +149,35 @@ def figures(row: YearRow) -> Figures:
     earnings = sum(row.earnings.values(), D(0))
     income = sum(h.ss, D(0)) + h.ordinary + (row.spia.payment if row.spia else D(0))
     return Figures(
-        end=sum(row.end.values(), D(0)), earnings=earnings, income=income, after_tax=earnings + income - t.total,
-        agi=t.agi, federal=t.total - t.state.tax, niit=t.niit, state=t.state.tax,
-        irmaa=row.medicare.irmaa if row.medicare else D(0), rmd=row.rmd - row.inherited_rmd,
-        inherited_rmd=row.inherited_rmd, conversion=row.conversion)
+        end=sum(row.end.values(), D(0)),
+        earnings=earnings,
+        income=income,
+        after_tax=earnings + income - t.total,
+        agi=t.agi,
+        federal=t.total - t.state.tax,
+        niit=t.niit,
+        state=t.state.tax,
+        irmaa=row.medicare.irmaa if row.medicare else D(0),
+        rmd=row.rmd - row.inherited_rmd,
+        inherited_rmd=row.inherited_rmd,
+        conversion=row.conversion,
+    )
 
 
 def _sub(a, b):
     """Field-wise a - b of two Figures or two Summaries (None - x is None)."""
-    return type(a)(**{f.name: None if getattr(a, f.name) is None or getattr(b, f.name) is None
-                      else getattr(a, f.name) - getattr(b, f.name) for f in fields(a)})
+    return type(a)(
+        **{
+            f.name: None if getattr(a, f.name) is None or getattr(b, f.name) is None else getattr(a, f.name) - getattr(b, f.name)
+            for f in fields(a)
+        }
+    )
 
 
 def present_value(series, factor: Decimal, round_to: Decimal) -> Decimal:
     """SPEC 9.2: year t (t = 1 for the first plan year, end-of-year timing) is divided by factor^t; the sum is
     rounded once, to `round_to`."""
-    return rnd(sum((x / factor ** t for t, x in enumerate(series, 1)), D(0)), round_to)
+    return rnd(sum((x / factor**t for t, x in enumerate(series, 1)), D(0)), round_to)
 
 
 def heirs_tax(s: Scenario, last: YearRow, settings: Settings) -> Heirs:
@@ -158,8 +192,9 @@ def heirs_tax(s: Scenario, last: YearRow, settings: Settings) -> Heirs:
     earnings = r(taxable * rate)
     ira = sum((max(D(0), last.end[a.name]) for a in s.accounts if a.kind == "ira"), D(0))
     rmd = r(ira / settings.heirs_divisor)
-    return Heirs(taxable, rate, earnings, r(earnings * (1 - s.qualified_share) * settings.heirs_rate),
-                 ira, rmd, r(rmd * settings.heirs_rate))
+    return Heirs(
+        taxable, rate, earnings, r(earnings * (1 - s.qualified_share) * settings.heirs_rate), ira, rmd, r(rmd * settings.heirs_rate)
+    )
 
 
 def summarize(s: Scenario, proj: Projection, settings: Settings | None = None, parity: bool | None = None) -> tuple[Summary, Heirs]:
@@ -176,23 +211,32 @@ def summarize(s: Scenario, proj: Projection, settings: Settings | None = None, p
     heirs = heirs_tax(s, proj.rows[-1], settings)
     ending = figs[-1].end
     return Summary(
-        ending=ending, ending_pv=rnd(ending / (up if parity else flow) ** n, s.round_to),
-        federal_tax=total("federal"), state_tax=total("state"), niit=total("niit"), irmaa=total("irmaa"),
-        taxes_pv=pv([f.taxes for f in figs]), after_tax_income=total("after_tax"),
-        after_tax_income_pv=pv([f.after_tax for f in figs]), rmds=total("rmd"), inherited_rmds=total("inherited_rmd"),
-        heirs_tax=heirs.total), heirs
+        ending=ending,
+        ending_pv=rnd(ending / (up if parity else flow) ** n, s.round_to),
+        federal_tax=total("federal"),
+        state_tax=total("state"),
+        niit=total("niit"),
+        irmaa=total("irmaa"),
+        taxes_pv=pv([f.taxes for f in figs]),
+        after_tax_income=total("after_tax"),
+        after_tax_income_pv=pv([f.after_tax for f in figs]),
+        rmds=total("rmd"),
+        inherited_rmds=total("inherited_rmd"),
+        heirs_tax=heirs.total,
+    ), heirs
 
 
-def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings | None = None,
-            data_for=None) -> Comparison:
+def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings | None = None, data_for=None) -> Comparison:
     """Project both cases and compare them, plan minus baseline. `baseline=None` derives it from the plan
     (SPEC 9.1). Passing any second scenario diffs two arbitrary scenarios: the first minus the second. They
     must start in the same year and run the same number of years (also after deaths shorten a horizon), so
     the summary and the year table cover the same years. The PV convention (parity P3) follows `plan.parity`."""
     base = derive_baseline(plan) if baseline is None else baseline
     if (base.start_year, base.years) != (plan.start_year, plan.years):
-        raise ValueError(f"scenarios must start in the same year and run the same number of years: "
-                         f"{plan.start_year} for {plan.years} and {base.start_year} for {base.years}")
+        raise ValueError(
+            f"scenarios must start in the same year and run the same number of years: "
+            f"{plan.start_year} for {plan.years} and {base.start_year} for {base.years}"
+        )
     settings = settings or Settings()
     known = {"taxable", *(a.name for s in (plan, base) for a in s.accounts)}
     if unknown := {n for n, _ in settings.heirs_returns} - known:
@@ -206,7 +250,20 @@ def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings
         bs = replace(bs, ending_pv=None)
 
     names = ["taxable", *dict.fromkeys(a.name for sc in (plan, base) for a in sc.accounts)]
-    years = [YearDiff(p.year, _sub(figures(p), figures(b)), {n: p.end.get(n, D(0)) - b.end.get(n, D(0)) for n in names})
-             for p, b in zip(pp.rows, bp.rows)]
-    return Comparison(pp, bp, ps, bs, _sub(ps, bs), ph, bh, bh.total - ph.total, years,
-                      sum(d.figures.end > 0 for d in years), sum(d.figures.end < 0 for d in years))
+    years = [
+        YearDiff(p.year, _sub(figures(p), figures(b)), {n: p.end.get(n, D(0)) - b.end.get(n, D(0)) for n in names})
+        for p, b in zip(pp.rows, bp.rows)
+    ]
+    return Comparison(
+        pp,
+        bp,
+        ps,
+        bs,
+        _sub(ps, bs),
+        ph,
+        bh,
+        bh.total - ph.total,
+        years,
+        sum(d.figures.end > 0 for d in years),
+        sum(d.figures.end < 0 for d in years),
+    )

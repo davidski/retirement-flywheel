@@ -4,6 +4,7 @@ An inherited IRA is an `Account` of kind "ira" carrying an `Inherited`; balance,
 one scheduled withdrawal live on the account. Parity quirk P4 is in `rmd` (year counting) and
 `arrives` (plan year 1).
 """
+
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -21,9 +22,13 @@ class Inherited:
     schedule: tuple[Decimal, ...] = DEFAULT_SCHEDULE  # ten_year: entry k applies in year `year` + k
 
     def __post_init__(self):
-        if not (isinstance(self.year, int) and self.rule in ("ten_year", "stretch")
-                and (self.first_rmd_age is None or self.first_rmd_age >= 0)
-                and len(self.schedule) == 10 and all(0 <= p <= 1 for p in self.schedule)):
+        if not (
+            isinstance(self.year, int)
+            and self.rule in ("ten_year", "stretch")
+            and (self.first_rmd_age is None or self.first_rmd_age >= 0)
+            and len(self.schedule) == 10
+            and all(0 <= p <= 1 for p in self.schedule)
+        ):
             raise ValueError(f"invalid inherited IRA: {self}")
 
 
@@ -31,10 +36,13 @@ def valid(accounts, people) -> bool:
     """Scenario-boundary checks, called once from Scenario.__post_init__."""
     inh = [a for a in accounts if a.inherited]
     return len(inh) <= MAX_INHERITED and all(
-        a.kind == "ira" and len(a.withdrawals) <= 1  # SPEC 7.2: one schedule per inherited IRA
-        and a.contribution is None and a.spouse_birth_year is None  # no contributions, no Joint Life (7.4)
+        a.kind == "ira"
+        and len(a.withdrawals) <= 1  # SPEC 7.2: one schedule per inherited IRA
+        and a.contribution is None
+        and a.spouse_birth_year is None  # no contributions, no Joint Life (7.4)
         and a.inherited.year >= people[a.owner].birth_year
-        for a in inh)
+        for a in inh
+    )
 
 
 def arrives(a, start_year: int, parity: bool) -> bool:
@@ -62,7 +70,8 @@ def rmd(a, year: int, birth_year: int, bal: Decimal, d: dict, r, parity: bool) -
 def deadline_warnings(accounts, end: dict, year: int, start_year: int) -> list[str]:
     """SPEC 9.4 missed RMD: a 10-year IRA still holding a balance after its deadline (end of
     `year inherited` + 10). Reported once, in the deadline year or the first plan year if later."""
-    return [f"{year}: inherited IRA {n} still holds {end[n]} after its 10-year deadline"
-            for n, a in accounts.items()
-            if a.inherited and a.inherited.rule == "ten_year" and end[n] > 0
-            and year == max(a.inherited.year + 10, start_year)]
+    return [
+        f"{year}: inherited IRA {n} still holds {end[n]} after its 10-year deadline"
+        for n, a in accounts.items()
+        if a.inherited and a.inherited.rule == "ten_year" and end[n] > 0 and year == max(a.inherited.year + 10, start_year)
+    ]

@@ -1,4 +1,5 @@
 """Medicare Part B/D premiums, IRMAA (SPEC 6.1) and ACA eligibility flags (SPEC 6.2)."""
+
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import lru_cache
@@ -14,6 +15,7 @@ ACA_LOW, ACA_HIGH = D(1), D(4)  # 100% and 400% of the poverty guideline (SPEC 6
 @dataclass(frozen=True)
 class MedicareConfig:
     """Medicare inputs (SPEC 6, 6.1). A Scenario with `medicare=None` models none of it."""
+
     prior_magi: tuple[Decimal, Decimal] = (D(0), D(0))  # Medicare MAGI 2 and 1 years before plan year 1; 0 = no surcharge
     part_d: bool = False  # includes the Part D surcharge increment
     part_d_premium: Decimal = D(0)  # monthly plan premium per person in plan year 1 dollars (base line only)
@@ -23,8 +25,12 @@ class MedicareConfig:
 
     def __post_init__(self):
         years = [y for y, _ in self.excluded_foreign_income]
-        if not (len(self.prior_magi) == 2 and self.part_d_premium >= 0 and len(set(years)) == len(years)
-                and all(a >= 0 for _, a in self.excluded_foreign_income)):
+        if not (
+            len(self.prior_magi) == 2
+            and self.part_d_premium >= 0
+            and len(set(years)) == len(years)
+            and all(a >= 0 for _, a in self.excluded_foreign_income)
+        ):
             raise ValueError(f"invalid medicare config: {self}")
 
 
@@ -57,9 +63,13 @@ def medicare_table(year: int, inflation: Decimal) -> Table:
     t = Table(tuple(m["single"]), tuple(m["mfj"]), _diffs(m["part_b"]), _diffs(m["part_d"]), m["part_b_base"])
     up = 1 + inflation
     for _ in range(year - last):
-        t = Table(tuple(rnd(x * up, TENTH) for x in t.single), tuple(rnd(x * up, TENTH) for x in t.mfj),
-                  tuple(rnd(x * up, ONE) for x in t.inc_b), tuple(rnd(x * up, ONE) for x in t.inc_d),
-                  rnd(t.base_b * up, TENTH))
+        t = Table(
+            tuple(rnd(x * up, TENTH) for x in t.single),
+            tuple(rnd(x * up, TENTH) for x in t.mfj),
+            tuple(rnd(x * up, ONE) for x in t.inc_b),
+            tuple(rnd(x * up, ONE) for x in t.inc_d),
+            rnd(t.base_b * up, TENTH),
+        )
     return t
 
 
@@ -114,8 +124,9 @@ class MedicareYear:
 class Medicare:
     """Year-by-year IRMAA state: Medicare MAGI history and the tier held after a death."""
 
-    def __init__(self, cfg: MedicareConfig, inflation: Decimal, index_rate: Decimal, round_to: Decimal,
-                 first_year: int, parity: bool = False):
+    def __init__(
+        self, cfg: MedicareConfig, inflation: Decimal, index_rate: Decimal, round_to: Decimal, first_year: int, parity: bool = False
+    ):
         self.cfg, self.inflation, self.index_rate, self.round_to = cfg, inflation, index_rate, round_to
         self.first_year, self.parity = first_year, parity
         self.magi: dict[int, Decimal] = {}

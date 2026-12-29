@@ -1,5 +1,6 @@
 """Throwaway demo: a form around engine.project, a multi-year projection with table and SVG chart.
 Stdlib only, localhost only. Synthetic default household."""
+
 import sys
 from decimal import Decimal, InvalidOperation
 from html import escape
@@ -20,31 +21,83 @@ def txt(d):
 
 # (group, [(field, label, default)]). Rates are entered in percent. Person-2 fields are ignored when people = 1.
 GROUPS = [
-    ("Plan", [("start_year", "Start year", "2027"), ("years", "Years (1-40)", "30"),
-              ("round_to", "Round to ($)", "100"), ("people", "People (1 or 2)", "2")]),
-    ("Household", [("p1_birth", "Person 1 birth year", "1962"), ("p1_death", "Person 1 death age (blank = none)", "95"),
-                   ("p2_birth", "Person 2 birth year", "1964"), ("p2_death", "Person 2 death age (blank = none)", "95")]),
-    ("Accounts", [("taxable_balance", "Taxable balance", "400000"), ("taxable_return", "Taxable return %", "4"),
-                  ("qualified_share", "Qualified share of taxable earnings %", "80"), ("taxable_minimum", "Taxable minimum (auto withdrawals)", "50000"),
-                  ("p1_ira", "P1 IRA balance", "900000"), ("p1_ira_return", "P1 IRA return %", "5"),
-                  ("p1_roth", "P1 Roth balance", "150000"), ("p1_roth_return", "P1 Roth return %", "5"),
-                  ("p2_ira", "P2 IRA balance", "450000"), ("p2_ira_return", "P2 IRA return %", "5"),
-                  ("p2_roth", "P2 Roth balance", "100000"), ("p2_roth_return", "P2 Roth return %", "5")]),
-    ("Spending", [("living_expenses", "Living expenses, year 1", "90000"), ("inflation", "Inflation %", "2.5"),
-                  ("state_rate", "State flat tax % of AGI (0 = none)", "4")]),
-    ("Income", [("p1_ss", "P1 Social Security at FRA, per year", "36000"), ("p1_ss_age", "P1 claiming age", "67"),
-                ("p2_ss", "P2 Social Security at FRA, per year", "24000"), ("p2_ss_age", "P2 claiming age", "67"),
-                ("pension", "P1 pension, per year", "18000"), ("pension_age", "Pension start age", "65"),
-                ("pension_change", "Pension yearly change %", "0")]),
-    ("Roth conversions (P1 IRA to P1 Roth; 0 = none)", [
-        ("conv_amount", "Start amount", "40000"), ("conv_change", "Yearly change %", "0"),
-        ("conv_from", "From age", "65"), ("conv_to", "To age (blank = horizon)", "74")]),
-    ("Comparison with the baseline (no conversions)", [
-        ("discount_rate", "Real discount rate %", txt(SETTINGS.discount_rate * 100)),
-        ("heirs_rate", "Heirs' tax rate %", txt(SETTINGS.heirs_rate * 100))]),
+    (
+        "Plan",
+        [
+            ("start_year", "Start year", "2027"),
+            ("years", "Years (1-40)", "30"),
+            ("round_to", "Round to ($)", "100"),
+            ("people", "People (1 or 2)", "2"),
+        ],
+    ),
+    (
+        "Household",
+        [
+            ("p1_birth", "Person 1 birth year", "1962"),
+            ("p1_death", "Person 1 death age (blank = none)", "95"),
+            ("p2_birth", "Person 2 birth year", "1964"),
+            ("p2_death", "Person 2 death age (blank = none)", "95"),
+        ],
+    ),
+    (
+        "Accounts",
+        [
+            ("taxable_balance", "Taxable balance", "400000"),
+            ("taxable_return", "Taxable return %", "4"),
+            ("qualified_share", "Qualified share of taxable earnings %", "80"),
+            ("taxable_minimum", "Taxable minimum (auto withdrawals)", "50000"),
+            ("p1_ira", "P1 IRA balance", "900000"),
+            ("p1_ira_return", "P1 IRA return %", "5"),
+            ("p1_roth", "P1 Roth balance", "150000"),
+            ("p1_roth_return", "P1 Roth return %", "5"),
+            ("p2_ira", "P2 IRA balance", "450000"),
+            ("p2_ira_return", "P2 IRA return %", "5"),
+            ("p2_roth", "P2 Roth balance", "100000"),
+            ("p2_roth_return", "P2 Roth return %", "5"),
+        ],
+    ),
+    (
+        "Spending",
+        [
+            ("living_expenses", "Living expenses, year 1", "90000"),
+            ("inflation", "Inflation %", "2.5"),
+            ("state_rate", "State flat tax % of AGI (0 = none)", "4"),
+        ],
+    ),
+    (
+        "Income",
+        [
+            ("p1_ss", "P1 Social Security at FRA, per year", "36000"),
+            ("p1_ss_age", "P1 claiming age", "67"),
+            ("p2_ss", "P2 Social Security at FRA, per year", "24000"),
+            ("p2_ss_age", "P2 claiming age", "67"),
+            ("pension", "P1 pension, per year", "18000"),
+            ("pension_age", "Pension start age", "65"),
+            ("pension_change", "Pension yearly change %", "0"),
+        ],
+    ),
+    (
+        "Roth conversions (P1 IRA to P1 Roth; 0 = none)",
+        [
+            ("conv_amount", "Start amount", "40000"),
+            ("conv_change", "Yearly change %", "0"),
+            ("conv_from", "From age", "65"),
+            ("conv_to", "To age (blank = horizon)", "74"),
+        ],
+    ),
+    (
+        "Comparison with the baseline (no conversions)",
+        [
+            ("discount_rate", "Real discount rate %", txt(SETTINGS.discount_rate * 100)),
+            ("heirs_rate", "Heirs' tax rate %", txt(SETTINGS.heirs_rate * 100)),
+        ],
+    ),
 ]
-CHECKS = {"auto": ("Automatic withdrawals", True), "medicare": ("Medicare (IRMAA)", True),
-          "parity": ("Parity (RPM quirk P11: no senior-deduction phase-out)", False)}
+CHECKS = {
+    "auto": ("Automatic withdrawals", True),
+    "medicare": ("Medicare (IRMAA)", True),
+    "parity": ("Parity (RPM quirk P11: no senior-deduction phase-out)", False),
+}
 DEFAULTS = {k: d for _, fs in GROUPS for k, _, d in fs}
 LABEL = {k: lab for _, fs in GROUPS for k, lab, _ in fs}
 MAX_BODY = 10_000
@@ -91,23 +144,38 @@ def build(v, c):
         for kind, label in (("ira", "IRA"), ("roth", "Roth")):
             accounts.append(Account(f"P{i} {label}", kind, num(v, f"p{i}_{kind}"), pct(v, f"p{i}_{kind}_return"), i - 1))
     inflation = pct(v, "inflation", -10, 50)
-    ss = tuple(SSBenefit(i - 1, num(v, f"p{i}_ss"), whole(v, f"p{i}_ss_age", 62, 70), cola=inflation)
-               for i in (1, 2)[:n] if num(v, f"p{i}_ss") > 0)
+    ss = tuple(
+        SSBenefit(i - 1, num(v, f"p{i}_ss"), whole(v, f"p{i}_ss_age", 62, 70), cola=inflation) for i in (1, 2)[:n] if num(v, f"p{i}_ss") > 0
+    )
     incomes = ()
     if num(v, "pension") > 0:
         incomes = (IncomeStream("pension", num(v, "pension"), pct(v, "pension_change"), whole(v, "pension_age", 0, 120)),)
     conv = None
     if num(v, "conv_amount") > 0:
-        conv = Conversions("P1 IRA", "P1 Roth", schedule=Schedule(
-            num(v, "conv_amount"), pct(v, "conv_change"), whole(v, "conv_from", 0, 120), opt_whole(v, "conv_to", 0, 120)))
+        conv = Conversions(
+            "P1 IRA",
+            "P1 Roth",
+            schedule=Schedule(num(v, "conv_amount"), pct(v, "conv_change"), whole(v, "conv_from", 0, 120), opt_whole(v, "conv_to", 0, 120)),
+        )
     state = pct(v, "state_rate", 0, 20)
     return Scenario(
-        start_year=whole(v, "start_year", 2026, 2100), years=whole(v, "years", 1, 40), people=people, accounts=tuple(accounts),
-        taxable_balance=num(v, "taxable_balance"), taxable_return=pct(v, "taxable_return"),
-        qualified_share=pct(v, "qualified_share", 0, 100), living_expenses=num(v, "living_expenses"), inflation=inflation,
-        auto_withdrawals=c["auto"], taxable_minimum=num(v, "taxable_minimum"), round_to=num(v, "round_to", Decimal("0.01"), 10_000),
+        start_year=whole(v, "start_year", 2026, 2100),
+        years=whole(v, "years", 1, 40),
+        people=people,
+        accounts=tuple(accounts),
+        taxable_balance=num(v, "taxable_balance"),
+        taxable_return=pct(v, "taxable_return"),
+        qualified_share=pct(v, "qualified_share", 0, 100),
+        living_expenses=num(v, "living_expenses"),
+        inflation=inflation,
+        auto_withdrawals=c["auto"],
+        taxable_minimum=num(v, "taxable_minimum"),
+        round_to=num(v, "round_to", Decimal("0.01"), 10_000),
         federal_index=inflation,  # ponytail: brackets index with inflation after the last data year; no separate input
-        parity=c["parity"], ss=ss, incomes=incomes, conversions=conv,
+        parity=c["parity"],
+        ss=ss,
+        incomes=incomes,
+        conversions=conv,
         states=(StateRules("State", flat_rate=state, flat_base="agi"),) if state else (),
         medicare=MedicareConfig() if c["medicare"] else None,  # the app models Medicare by default; the engine leaves it opt-in (SPEC 6)
     )
@@ -131,8 +199,9 @@ def compute(v, c):
     except ValueError as e:
         if str(e).split(":")[0] in LABEL.values():
             raise
-        raise ValueError("the engine rejected these inputs (claiming age before current age, birth after start year, "
-                         "conversion ages, ...)") from None
+        raise ValueError(
+            "the engine rejected these inputs (claiming age before current age, birth after start year, conversion ages, ...)"
+        ) from None
 
 
 def form_of(s, st):
@@ -143,12 +212,21 @@ def form_of(s, st):
     try:
         v, n = dict(DEFAULTS), len(s.people)
         acct = {a.name: a for a in s.accounts}
-        v.update(start_year=str(s.start_year), years=str(s.years), round_to=txt(s.round_to), people=str(n),
-                 taxable_balance=txt(s.taxable_balance), taxable_return=txt(s.taxable_return * 100),
-                 qualified_share=txt(s.qualified_share * 100), taxable_minimum=txt(s.taxable_minimum),
-                 living_expenses=txt(s.living_expenses), inflation=txt(s.inflation * 100),
-                 state_rate=txt(s.states[0].flat_rate * 100) if s.states else "0",
-                 discount_rate=txt(st.discount_rate * 100), heirs_rate=txt(st.heirs_rate * 100))
+        v.update(
+            start_year=str(s.start_year),
+            years=str(s.years),
+            round_to=txt(s.round_to),
+            people=str(n),
+            taxable_balance=txt(s.taxable_balance),
+            taxable_return=txt(s.taxable_return * 100),
+            qualified_share=txt(s.qualified_share * 100),
+            taxable_minimum=txt(s.taxable_minimum),
+            living_expenses=txt(s.living_expenses),
+            inflation=txt(s.inflation * 100),
+            state_rate=txt(s.states[0].flat_rate * 100) if s.states else "0",
+            discount_rate=txt(st.discount_rate * 100),
+            heirs_rate=txt(st.heirs_rate * 100),
+        )
         for i, p in enumerate(s.people, 1):
             v[f"p{i}_birth"], v[f"p{i}_death"] = str(p.birth_year), "" if p.death_age is None else str(p.death_age)
             for kind, label in (("ira", "IRA"), ("roth", "Roth")):
@@ -165,8 +243,12 @@ def form_of(s, st):
         v["conv_amount"] = "0"
         if s.conversions:
             sc = s.conversions.schedule
-            v.update(conv_amount=txt(sc.amount), conv_change=txt(sc.change * 100), conv_from=str(sc.start_age),
-                     conv_to="" if sc.end_age is None else str(sc.end_age))
+            v.update(
+                conv_amount=txt(sc.amount),
+                conv_change=txt(sc.change * 100),
+                conv_from=str(sc.start_age),
+                conv_to="" if sc.end_age is None else str(sc.end_age),
+            )
         c = {"auto": s.auto_withdrawals, "medicare": s.medicare is not None, "parity": s.parity}
         if build(v, c) != s or settings_of(v) != st:
             raise ValueError(why)
@@ -181,7 +263,7 @@ def fmt(x):
 
 def chart(rows, base=None):
     """End balances by account and in total; `base` (the baseline's rows) adds its total as a dashed line."""
-    w, h, l, b, t = 760, 300, 70, 30, 10
+    w, h, l, b, t = 760, 300, 70, 30, 10  # noqa: E741
     series = {"Total": [sum(r.end.values()) for r in rows]}
     if base:
         series["Baseline total"] = [sum(r.end.values()) for r in base]
@@ -192,8 +274,10 @@ def chart(rows, base=None):
     colors = ["#000", "#c60", "#06c", "#0a0", "#a0a", "#0aa", "#888"]
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h + 20}" font-size="11" font-family="sans-serif">']
     for val in (lo, (lo + hi) / 2, hi):
-        out.append(f'<line x1="{l}" x2="{w - 10}" y1="{y(val):.1f}" y2="{y(val):.1f}" stroke="#ddd"/>'
-                   f'<text x="{l - 4}" y="{y(val) + 4:.1f}" text-anchor="end">{val / 1_000_000:.2f}M</text>')
+        out.append(
+            f'<line x1="{l}" x2="{w - 10}" y1="{y(val):.1f}" y2="{y(val):.1f}" stroke="#ddd"/>'
+            f'<text x="{l - 4}" y="{y(val) + 4:.1f}" text-anchor="end">{val / 1_000_000:.2f}M</text>'
+        )
     for i in (0, len(rows) - 1):
         out.append(f'<text x="{x(i):.1f}" y="{h - b + 14}" text-anchor="middle">{rows[i].year}</text>')
     k = 0  # colour index: the baseline reuses the total's black, dashed
@@ -203,67 +287,109 @@ def chart(rows, base=None):
         k += not dashed
         dash = ' stroke-dasharray="6 4"' if dashed else ""
         pts = " ".join(f"{x(i):.1f},{y(val):.1f}" for i, val in enumerate(vals))
-        out.append(f'<polyline fill="none" stroke="{color}" stroke-width="{2.5 if j == 0 else 1.5}"'
-                   f'{dash} points="{pts}"/>'
-                   f'<text x="{l + 110 * j}" y="{h + 12}" fill="{color}">{"- - " if dashed else "&#9632; "}{escape(name)}</text>')
+        out.append(
+            f'<polyline fill="none" stroke="{color}" stroke-width="{2.5 if j == 0 else 1.5}"'
+            f'{dash} points="{pts}"/>'
+            f'<text x="{l + 110 * j}" y="{h + 12}" fill="{color}">{"- - " if dashed else "&#9632; "}{escape(name)}</text>'
+        )
     return "".join(out) + "</svg>"
 
 
 def table(s, p):
     names = list(p.rows[0].end)
     lab = lambda k: "Taxable" if k == "taxable" else escape(k)
-    head = ["Year", "Ages"] + [f"{lab(k)} start" for k in names] + [f"{lab(k)} end" for k in names] + [
-        "RMD", "Conversion", "Social Security", "AGI", "Federal tax", "State tax", "IRMAA", "Expenses (with IRMAA)", "Auto withdrawal"]
+    head = (
+        ["Year", "Ages"]
+        + [f"{lab(k)} start" for k in names]
+        + [f"{lab(k)} end" for k in names]
+        + ["RMD", "Conversion", "Social Security", "AGI", "Federal tax", "State tax", "IRMAA", "Expenses (with IRMAA)", "Auto withdrawal"]
+    )
     body = []
     for r in p.rows:
         hy = r.household
         ages = " / ".join(str(r.year - q.birth_year) if a else "&dagger;" for q, a in zip(s.people, hy.alive))
-        cells = [str(r.year), ages] + [fmt(r.start[k]) for k in names] + [fmt(r.end[k]) for k in names] + [
-            fmt(x) for x in (r.rmd, r.conversion, sum(hy.ss, Decimal(0)), r.tax.agi, r.tax.total - r.tax.state.tax, r.tax.state.tax,
-                             r.medicare.irmaa if r.medicare else 0, r.living_expenses + r.temporary_expenses, r.automatic)]
+        cells = (
+            [str(r.year), ages]
+            + [fmt(r.start[k]) for k in names]
+            + [fmt(r.end[k]) for k in names]
+            + [
+                fmt(x)
+                for x in (
+                    r.rmd,
+                    r.conversion,
+                    sum(hy.ss, Decimal(0)),
+                    r.tax.agi,
+                    r.tax.total - r.tax.state.tax,
+                    r.tax.state.tax,
+                    r.medicare.irmaa if r.medicare else 0,
+                    r.living_expenses + r.temporary_expenses,
+                    r.automatic,
+                )
+            ]
+        )
         body.append("<tr>" + "".join(f"<td>{x}</td>" for x in cells) + "</tr>")
-    return ('<div class="wide"><table><tr>' + "".join(f"<th>{x}</th>" for x in head) + "</tr>" + "".join(body) + "</table></div>")
+    return '<div class="wide"><table><tr>' + "".join(f"<th>{x}</th>" for x in head) + "</tr>" + "".join(body) + "</table></div>"
 
 
 def compare_slot(cmp):
     """COMPARE-WITH-BASELINE (SPEC 9): plan, baseline and plan minus baseline, lifetime figures."""
     p, b, d = cmp.plan_summary, cmp.baseline_summary, cmp.diff
     n = lambda x: "n/a" if x is None else fmt(x)  # parity P3 has no baseline PV of the ending portfolio
-    rows = [("Ending portfolio", "ending"), ("Ending portfolio, present value", "ending_pv"),
-            ("Federal + state taxes, lifetime", "taxes"), ("After-tax income, lifetime", "after_tax_income"),
-            ("RMDs from owners' IRAs, lifetime", "rmds"), ("Heirs' tax, year after the plan", "heirs_tax")]
-    body = "".join(f"<tr><th>{lab}</th>" + "".join(f"<td>{n(getattr(x, k))}</td>" for x in (p, b, d)) + "</tr>"
-                   for lab, k in rows)
-    return ("<h2>Plan against baseline (no Roth conversions)</h2><div class=\"wide\"><table class=\"cmp\"><tr><th></th><th>Plan</th>"
-            f"<th>Baseline</th><th>Plan &minus; baseline</th></tr>{body}</table></div>"
-            f"<p>Heirs' tax benefit (baseline minus plan, SPEC 9.3): <b>{fmt(cmp.heirs_benefit)}</b>. "
-            f"The plan's portfolio ends above the baseline's in {cmp.years_above} years and below it in {cmp.years_below}. "
-            "After-tax income is RPM's: account growth + income - tax, not spendable income.</p>")
+    rows = [
+        ("Ending portfolio", "ending"),
+        ("Ending portfolio, present value", "ending_pv"),
+        ("Federal + state taxes, lifetime", "taxes"),
+        ("After-tax income, lifetime", "after_tax_income"),
+        ("RMDs from owners' IRAs, lifetime", "rmds"),
+        ("Heirs' tax, year after the plan", "heirs_tax"),
+    ]
+    body = "".join(f"<tr><th>{lab}</th>" + "".join(f"<td>{n(getattr(x, k))}</td>" for x in (p, b, d)) + "</tr>" for lab, k in rows)
+    return (
+        '<h2>Plan against baseline (no Roth conversions)</h2><div class="wide"><table class="cmp"><tr><th></th><th>Plan</th>'
+        f"<th>Baseline</th><th>Plan &minus; baseline</th></tr>{body}</table></div>"
+        f"<p>Heirs' tax benefit (baseline minus plan, SPEC 9.3): <b>{fmt(cmp.heirs_benefit)}</b>. "
+        f"The plan's portfolio ends above the baseline's in {cmp.years_above} years and below it in {cmp.years_below}. "
+        "After-tax income is RPM's: account growth + income - tax, not spendable income.</p>"
+    )
 
 
 def page(v, c, error=None, result=None, name="", notice=None):
     e = escape
     form = "".join(
-        f'<fieldset><legend>{e(g)}</legend><div class="g">' + "".join(
-            f'<label>{e(lab)}<input type="text" name="{k}" value="{e(v[k])}"></label>' for k, lab, _ in fs) + "</div></fieldset>"
-        for g, fs in GROUPS)
-    form += "".join(f'<label><input type="checkbox" name="{k}"{" checked" if c[k] else ""}> {e(lab)}</label>' for k, (lab, _) in CHECKS.items())
+        f'<fieldset><legend>{e(g)}</legend><div class="g">'
+        + "".join(f'<label>{e(lab)}<input type="text" name="{k}" value="{e(v[k])}"></label>' for k, lab, _ in fs)
+        + "</div></fieldset>"
+        for g, fs in GROUPS
+    )
+    form += "".join(
+        f'<label><input type="checkbox" name="{k}"{" checked" if c[k] else ""}> {e(lab)}</label>' for k, (lab, _) in CHECKS.items()
+    )
     saved = store.names()
-    opts = "".join(f'<option>{e(x)}</option>' for x in saved)
-    form += ('<fieldset><legend>Scenarios</legend><div class="g">'
-             f'<label>Scenario name<input type="text" name="scenario_name" value="{e(name)}"></label>'
-             f'<label>Saved scenarios<select name="load"{"" if saved else " disabled"}>{opts}</select></label></div>'
-             '<button name="action" value="save">Save</button> '
-             f'<button name="action" value="load"{"" if saved else " disabled"}>Load</button></fieldset>')
+    opts = "".join(f"<option>{e(x)}</option>" for x in saved)
+    form += (
+        '<fieldset><legend>Scenarios</legend><div class="g">'
+        f'<label>Scenario name<input type="text" name="scenario_name" value="{e(name)}"></label>'
+        f'<label>Saved scenarios<select name="load"{"" if saved else " disabled"}>{opts}</select></label></div>'
+        '<button name="action" value="save">Save</button> '
+        f'<button name="action" value="load"{"" if saved else " disabled"}>Load</button></fieldset>'
+    )
     out = f'<p class="err">{e(error)}</p>' if error else ""
     out += f'<p class="ok">{e(notice)}</p>' if notice else ""
     if result:
         s, p, cmp = result
-        out += (f"<h2>Projection: {len(p.rows)} years</h2>" + chart(p.rows, cmp.baseline.rows) + compare_slot(cmp)
-                + "<h2>Year by year</h2>" + table(s, p)
-                + "<h2>Warnings</h2>" + ("<ul>" + "".join(f'<li class="warn">{e(w)}</li>' for w in p.warnings) + "</ul>" if p.warnings else "<p>none</p>"))
-    return (f"<!doctype html><meta charset=utf-8><title>RPMng demo</title><style>{CSS}</style>"
-            f'<h1>RPMng demo</h1><form method=post>{form}<p><button name="action" value="run">Run</button></p></form>{out}').encode()
+        out += (
+            f"<h2>Projection: {len(p.rows)} years</h2>"
+            + chart(p.rows, cmp.baseline.rows)
+            + compare_slot(cmp)
+            + "<h2>Year by year</h2>"
+            + table(s, p)
+            + "<h2>Warnings</h2>"
+            + ("<ul>" + "".join(f'<li class="warn">{e(w)}</li>' for w in p.warnings) + "</ul>" if p.warnings else "<p>none</p>")
+        )
+    return (
+        f"<!doctype html><meta charset=utf-8><title>RPMng demo</title><style>{CSS}</style>"
+        f'<h1>RPMng demo</h1><form method=post>{form}<p><button name="action" value="run">Run</button></p></form>{out}'
+    ).encode()
 
 
 class Handler(BaseHTTPRequestHandler):

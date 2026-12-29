@@ -7,8 +7,14 @@ from engine import Account, Event, MedicareConfig, Person, Scenario, Spia, Withd
 from engine.medicare import Medicare, aca_flags, medicare_table, poverty_guideline, tier_of
 
 BASE = Scenario(
-    start_year=2026, years=3, people=(Person(1953),), accounts=(),
-    taxable_balance=D(1000000), taxable_return=D(0), qualified_share=D(0), round_to=D("0.01"),
+    start_year=2026,
+    years=3,
+    people=(Person(1953),),
+    accounts=(),
+    taxable_balance=D(1000000),
+    taxable_return=D(0),
+    qualified_share=D(0),
+    round_to=D("0.01"),
 )
 CENTS = D("0.01")
 
@@ -95,8 +101,10 @@ def test_parity_p2_surcharge_only_with_exactly_two_enrolled():
 
 def test_irmaa_in_expenses_option_and_default_off():
     base = dataclasses.replace(BASE, living_expenses=D(50000), medicare=MedicareConfig(prior_magi=(D(300000), D(0))))
-    on, off = project(base).rows[0], project(dataclasses.replace(base, medicare=dataclasses.replace(
-        base.medicare, irmaa_in_expenses=False))).rows[0]
+    on, off = (
+        project(base).rows[0],
+        project(dataclasses.replace(base, medicare=dataclasses.replace(base.medicare, irmaa_in_expenses=False))).rows[0],
+    )
     assert on.medicare.irmaa == off.medicare.irmaa == D("446.30") * 12 and off.living_expenses == 50000
     assert on.living_expenses == 50000 + on.medicare.irmaa and on.end["taxable"] == off.end["taxable"] - on.medicare.irmaa
     none = project(dataclasses.replace(base, medicare=None)).rows[0]
@@ -133,14 +141,21 @@ def test_aca_flags_band_and_guideline_indexing():
     assert f(4 * g - 1) == (True,) and f(4 * g) == (False,)  # strictly below 400%
     assert f(30000, age=65) == (False,) and f(30000, live=False) == (False,) and f(30000, age=64) == (True,)
     assert f(30000, size=2) == (True,) and f(21150) == (True,) and f(21150, size=2) == (False,)
-    assert aca_flags(2026, [60], [True], 1, D(20000), D(5000), D(0)) == (True,) and \
-        aca_flags(2026, [60], [True], 1, D(70000), D(0), D(0)) == (False,)  # 4 x 15,650 = 62,600
+    assert aca_flags(2026, [60], [True], 1, D(20000), D(5000), D(0)) == (True,) and aca_flags(
+        2026, [60], [True], 1, D(70000), D(0), D(0)
+    ) == (False,)  # 4 x 15,650 = 62,600
 
 
 def test_aca_years_counts_in_a_projection():
     w = Withdrawal(D(30000), D(0), 60)  # 30,000 is between 100% and 400% of the guideline in 2026 and 2027
-    s = dataclasses.replace(BASE, people=(Person(1966),), medicare=MedicareConfig(), years=3, taxable_balance=D(0),
-                            accounts=(Account("ira", "ira", D(100000), D(0), withdrawals=(w,)),))
+    s = dataclasses.replace(
+        BASE,
+        people=(Person(1966),),
+        medicare=MedicareConfig(),
+        years=3,
+        taxable_balance=D(0),
+        accounts=(Account("ira", "ira", D(100000), D(0), withdrawals=(w,)),),
+    )
     p = project(s)  # age 60-62; the IRA runs dry in year 4, but only 3 years are planned
     assert [r.medicare.aca for r in p.rows] == [(True,)] * 3 and aca_years(p.rows) == (3,)
     assert aca_years(project(dataclasses.replace(s, people=(Person(1953),))).rows) == (0,)  # 73: Medicare age
@@ -148,11 +163,13 @@ def test_aca_years_counts_in_a_projection():
 
 # --- SPIA -------------------------------------------------------------------------------------------
 
+
 def spia_scn(**kw):
     sp = dict(price=D(100000), funding="taxable", purchase_age=73, start_age=73, income=D(10000))
     sp.update(kw)
-    return dataclasses.replace(BASE, accounts=(Account("ira", "ira", D(200000), D(0)), Account("roth", "roth", D(200000), D(0))),
-                               spia=Spia(**sp))
+    return dataclasses.replace(
+        BASE, accounts=(Account("ira", "ira", D(200000), D(0)), Account("roth", "roth", D(200000), D(0))), spia=Spia(**sp)
+    )
 
 
 def test_spia_taxable_exclusion_stops_when_price_recovered():
@@ -206,10 +223,19 @@ def test_taxable_spia_income_in_nii_and_ira_spia_not():
 
 # --- events -----------------------------------------------------------------------------------------
 
+
 def test_events_fire_at_age_cash_nominal_and_ltcg_not_cash():
-    s = dataclasses.replace(BASE, taxable_return=D("0.1"), years=3, events=(
-        Event(74, cash_in=D(50000), ltcg=D(20000)), Event(74, cash_out=D(10000)), Event(60, cash_in=D(999)),
-        Event(75, cash_out=D(5000))))
+    s = dataclasses.replace(
+        BASE,
+        taxable_return=D("0.1"),
+        years=3,
+        events=(
+            Event(74, cash_in=D(50000), ltcg=D(20000)),
+            Event(74, cash_out=D(10000)),
+            Event(60, cash_in=D(999)),
+            Event(75, cash_out=D(5000)),
+        ),
+    )
     p = project(s)
     assert [r.events.net for r in p.rows if r.events] == [0, 40000, -5000]
     assert p.rows[1].tax.qd_tax >= 0 and p.rows[1].tax.agi == p.rows[1].interest + p.rows[1].qualified_dividends + 20000
@@ -219,13 +245,19 @@ def test_events_fire_at_age_cash_nominal_and_ltcg_not_cash():
 
 
 def test_event_validation():
-    for make in (lambda: Event(-1), lambda: Event(70, cash_in=D(-1)), lambda: Event(70, ltcg=D(-1)),
-                 lambda: dataclasses.replace(BASE, events=(Event(70, person=1),)),
-                 lambda: Spia(D(0), "taxable", 70, 70, D(1)), lambda: Spia(D(1), "taxable", 71, 70, D(1)),
-                 lambda: Spia(D(1), "taxable", 70, 70, D(1), end_age=69), lambda: Spia(D(1), "ira", 70, 70, D(1), exclusion_ratio=D("0.5")),
-                 lambda: Spia(D(1), "taxable", 70, 70, D(1), exclusion_ratio=D(2)),
-                 lambda: dataclasses.replace(BASE, spia=Spia(D(1), "nope", 70, 70, D(1))),
-                 lambda: MedicareConfig(part_d_premium=D(-1)),
-                 lambda: MedicareConfig(excluded_foreign_income=((2026, D(1)), (2026, D(2))))):
+    for make in (
+        lambda: Event(-1),
+        lambda: Event(70, cash_in=D(-1)),
+        lambda: Event(70, ltcg=D(-1)),
+        lambda: dataclasses.replace(BASE, events=(Event(70, person=1),)),
+        lambda: Spia(D(0), "taxable", 70, 70, D(1)),
+        lambda: Spia(D(1), "taxable", 71, 70, D(1)),
+        lambda: Spia(D(1), "taxable", 70, 70, D(1), end_age=69),
+        lambda: Spia(D(1), "ira", 70, 70, D(1), exclusion_ratio=D("0.5")),
+        lambda: Spia(D(1), "taxable", 70, 70, D(1), exclusion_ratio=D(2)),
+        lambda: dataclasses.replace(BASE, spia=Spia(D(1), "nope", 70, 70, D(1))),
+        lambda: MedicareConfig(part_d_premium=D(-1)),
+        lambda: MedicareConfig(excluded_foreign_income=((2026, D(1)), (2026, D(2)))),
+    ):
         with pytest.raises(ValueError):
             make()

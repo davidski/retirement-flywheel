@@ -1,18 +1,35 @@
 """Milestone 3 slice interactions: one test per place two slices meet (synthetic households only)."""
+
 import dataclasses
 from decimal import Decimal as D
 
-from engine import Account, Allocation, ClassReturns, Mix, IncomeStream, Spia, Inherited, MedicareConfig, Person, SSBenefit, Scenario, StateRules, project
-from engine.conversions import Contribution, Conversions, Qcd, Schedule
+from test_golden_household import EXPECTED as HH
+from test_golden_household import S as COUPLE
 
-from test_golden_household import EXPECTED as HH, S as COUPLE
+from engine import (
+    Account,
+    Allocation,
+    ClassReturns,
+    IncomeStream,
+    Inherited,
+    MedicareConfig,
+    Mix,
+    Person,
+    Scenario,
+    Spia,
+    SSBenefit,
+    StateRules,
+    project,
+)
+from engine.conversions import Contribution, Conversions, Qcd, Schedule
 
 
 def test_state_taxes_couple_ss_and_pensions():
     """State x household (SPEC 8.2): taxable SS and each pension stream get their inclusion fraction;
     deduction and exemption count 2 while married, 1 after. Federal tax is the household golden's."""
-    st = StateRules("Statia", flat_rate=D("0.05"), standard_deduction=D(1000), exemption=D(500),
-                    include=(("ss", D(0)), ("pension1", D("0.5"))))
+    st = StateRules(
+        "Statia", flat_rate=D("0.05"), standard_deduction=D(1000), exemption=D(500), include=(("ss", D(0)), ("pension1", D("0.5")))
+    )
     p = project(dataclasses.replace(COUPLE, states=(st,)))
     for r in p.rows:
         h, t = r.household, r.tax
@@ -29,12 +46,18 @@ def test_conversions_from_person_2_across_a_death_and_joint_life():
     that timeline after the death (like scheduled withdrawals, SPEC 3); the survivor's RMD applies to it.
     Joint Life on person 1's IRA stops once the spouse beneficiary has died (7.3)."""
     s = Scenario(
-        start_year=2026, years=3, round_to=D("0.01"),
+        start_year=2026,
+        years=3,
+        round_to=D("0.01"),
         people=(Person(1950), Person(1962, death_age=65)),
-        accounts=(Account("ira1", "ira", D(100000), D(0), owner=0, spouse_birth_year=1962),
-                  Account("ira2", "ira", D(50000), D(0), owner=1),
-                  Account("roth2", "roth", D(0), D(0), owner=1)),
-        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0),
+        accounts=(
+            Account("ira1", "ira", D(100000), D(0), owner=0, spouse_birth_year=1962),
+            Account("ira2", "ira", D(50000), D(0), owner=1),
+            Account("roth2", "roth", D(0), D(0), owner=1),
+        ),
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
         conversions=Conversions("ira2", "roth2", schedule=Schedule(D(10000), start_age=64)),
     )
     p = project(s)
@@ -53,11 +76,16 @@ def test_state_ira_stream_is_distributions_and_conversions_net_of_qcds():
     """State x conversions (SPEC 8.2): the "ira" inclusion fraction applies to IRA distributions and
     conversions net of QCDs; the deduction for an IRA contribution stays in state AGI."""
     s = Scenario(
-        start_year=2026, years=1, round_to=D("0.01"), people=(Person(1953),),
-        accounts=(Account("ira", "ira", D(265000), D(0), contribution=Contribution(D(2000))),
-                  Account("conv", "roth", D(0), D(0))),
-        taxable_balance=D(50000), taxable_return=D(0), qualified_share=D(0),
-        conversions=Conversions("ira", "conv", entered=((2026, D(20000)),)), qcds=(Qcd("ira", 70, D(4000), 5),),
+        start_year=2026,
+        years=1,
+        round_to=D("0.01"),
+        people=(Person(1953),),
+        accounts=(Account("ira", "ira", D(265000), D(0), contribution=Contribution(D(2000))), Account("conv", "roth", D(0), D(0))),
+        taxable_balance=D(50000),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        conversions=Conversions("ira", "conv", entered=((2026, D(20000)),)),
+        qcds=(Qcd("ira", 70, D(4000), 5),),
         states=(StateRules("Statia", flat_rate=D("0.05"), include=(("ira", D(0)),)),),
     )
     r = project(s).rows[0]
@@ -72,11 +100,17 @@ def test_inherited_ira_keeps_its_schedule_after_the_beneficiarys_death():
     person 2 dies, while person 2's own IRA moves to the survivor's RMD. A QCD from the inherited IRA
     counts toward its RMD."""
     s = Scenario(
-        start_year=2026, years=3, round_to=D("0.01"),
+        start_year=2026,
+        years=3,
+        round_to=D("0.01"),
         people=(Person(1950), Person(1955, death_age=72)),
-        accounts=(Account("ira2", "ira", D(60000), D(0), owner=1),
-                  Account("inh2", "ira", D(100000), D(0), owner=1, inherited=Inherited(2024))),
-        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0),
+        accounts=(
+            Account("ira2", "ira", D(60000), D(0), owner=1),
+            Account("inh2", "ira", D(100000), D(0), owner=1, inherited=Inherited(2024)),
+        ),
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
         qcds=(Qcd("inh2", 71, D(5000), 1),),
     )
     rows = {r.year: r for r in project(s).rows}
@@ -92,9 +126,14 @@ def test_couple_irmaa_joint_thresholds_then_survivor_hold():
     """Couples x IRMAA (SPEC 6.1): joint thresholds and two enrolled while married; after person 2 dies in
     2027 the survivor keeps the death-year tier for 2028-2029, then follows their own lookback (0)."""
     s = Scenario(
-        start_year=2026, years=5, round_to=D("0.01"),
-        people=(Person(1960), Person(1960, death_age=67)), accounts=(),
-        taxable_balance=D(500000), taxable_return=D(0), qualified_share=D(0),
+        start_year=2026,
+        years=5,
+        round_to=D("0.01"),
+        people=(Person(1960), Person(1960, death_age=67)),
+        accounts=(),
+        taxable_balance=D(500000),
+        taxable_return=D(0),
+        qualified_share=D(0),
         medicare=MedicareConfig(prior_magi=(D(230000), D(230000))),
     )
     rows = project(s).rows
@@ -109,10 +148,16 @@ def test_aca_household_size_follows_filing_status_and_deaths():
     """Household x ACA (SPEC 6.2): ACA MAGI = AGI + non-taxable SS; size 2 while married, then 1; the dead
     are not flagged. 2027: 70,000 is under 4 x 21,640 but over 4 x 15,960."""
     s = Scenario(
-        start_year=2026, years=2, round_to=D("0.01"),
-        people=(Person(1963), Person(1963, death_age=63)), accounts=(),
-        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0),
-        ss=(SSBenefit(owner=0, current=D(20000)),), incomes=(IncomeStream("pension", D(50000)),),
+        start_year=2026,
+        years=2,
+        round_to=D("0.01"),
+        people=(Person(1963), Person(1963, death_age=63)),
+        accounts=(),
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        ss=(SSBenefit(owner=0, current=D(20000)),),
+        incomes=(IncomeStream("pension", D(50000)),),
         medicare=MedicareConfig(),
     )
     r26, r27 = project(s).rows
@@ -130,11 +175,19 @@ def test_tax_exempt_earnings_reach_provisional_income_magi_and_state():
     half tax-exempt. Provisional income 20,000 + 5,000 + 5,000 = 30,000 -> taxable SS 2,500 (0 without
     the tax-exempt half); Medicare MAGI and state AGI add the 5,000 back."""
     s = Scenario(
-        start_year=2026, years=1, round_to=D("0.01"), people=(Person(1956),), accounts=(),
-        taxable_balance=D(100000), taxable_return=D("0.10"), qualified_share=D(0), living_expenses=D(40000),
-        ss=(SSBenefit(owner=0, current=D(40000)),), allocation=Allocation(tax_exempt_share=D("0.5")),
-        medicare=MedicareConfig(), states=(StateRules("Statia", flat_rate=D("0.05"), flat_base="agi",
-                                                      include=(("exempt_interest", D(1)),)),),
+        start_year=2026,
+        years=1,
+        round_to=D("0.01"),
+        people=(Person(1956),),
+        accounts=(),
+        taxable_balance=D(100000),
+        taxable_return=D("0.10"),
+        qualified_share=D(0),
+        living_expenses=D(40000),
+        ss=(SSBenefit(owner=0, current=D(40000)),),
+        allocation=Allocation(tax_exempt_share=D("0.5")),
+        medicare=MedicareConfig(),
+        states=(StateRules("Statia", flat_rate=D("0.05"), flat_base="agi", include=(("exempt_interest", D(1)),)),),
     )
     r = project(s).rows[0]
     assert (r.earnings["taxable"], r.tax_exempt, r.interest) == (D(10000), D(5000), D(5000))
@@ -151,10 +204,14 @@ def test_rebalancing_puts_the_conversion_account_after_the_roths():
     conversion account still places stock after roth1. Target 50% of 200,000 = 100,000: roth1 takes its
     100,000 desired stock, the conversion account none, so it earns the bond return."""
     s = Scenario(
-        start_year=2026, years=1, round_to=D("0.01"), people=(Person(1960),),
-        accounts=(Account("conv", "roth", D(100000), D(0)), Account("roth1", "roth", D(100000), D(0)),
-                  Account("ira1", "ira", D(0), D(0))),
-        taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0),
+        start_year=2026,
+        years=1,
+        round_to=D("0.01"),
+        people=(Person(1960),),
+        accounts=(Account("conv", "roth", D(100000), D(0)), Account("roth1", "roth", D(100000), D(0)), Account("ira1", "ira", D(0), D(0))),
+        taxable_balance=D(0),
+        taxable_return=D(0),
+        qualified_share=D(0),
         conversions=Conversions("ira1", "conv"),
         allocation=_classes(mode="r-t", target=D("0.5"), mixes={n: Mix(D(1)) for n in ("taxable", "conv", "roth1", "ira1")}),
     )
@@ -168,10 +225,14 @@ def test_inherited_ira_arriving_under_rebalancing_p4():
     account at its desired stock, so each earns 7%: ira1 7% of 107,000, the arriving IRA 7% of 50,000."""
     mixes = {n: Mix(D("0.5"), D("0.5")) for n in ("taxable", "ira1", "inh")}
     s = Scenario(
-        start_year=2026, years=2, round_to=D("0.01"), people=(Person(1960),),
-        accounts=(Account("ira1", "ira", D(100000), D(0)),
-                  Account("inh", "ira", D(50000), D(0), inherited=Inherited(2027))),
-        taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0),
+        start_year=2026,
+        years=2,
+        round_to=D("0.01"),
+        people=(Person(1960),),
+        accounts=(Account("ira1", "ira", D(100000), D(0)), Account("inh", "ira", D(50000), D(0), inherited=Inherited(2027))),
+        taxable_balance=D(0),
+        taxable_return=D(0),
+        qualified_share=D(0),
         allocation=_classes(mode="r-t", target=D("0.5"), mixes=mixes),
     )
     for parity, inh_earn in ((False, D(0)), (True, D(3500))):
@@ -183,8 +244,9 @@ def test_scenario_rejects_floats_ints_and_bools_where_decimals_or_ints_belong():
     """Refuter finding 3: types are checked at the Scenario boundary, nested inputs included."""
     import pytest
 
-    base = dict(start_year=2026, years=1, people=(Person(1960),), accounts=(), taxable_balance=D(0),
-                taxable_return=D(0), qualified_share=D(0))
+    base = dict(
+        start_year=2026, years=1, people=(Person(1960),), accounts=(), taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0)
+    )
     Scenario(**base)
     bad = [
         {"accounts": (Account("inh", "ira", D(1000), D(0), inherited=Inherited(2020, schedule=(0.1,) * 10)),)},
@@ -208,10 +270,18 @@ def test_federal_itemized_larger_of_and_state_itemized_mode():
     addition, then adds the senior deduction, phased out by 6% of (100,000 - 75,000) = 1,500 -> 4,500.
     The state's "itemized" mode takes the federal itemized amount (0 once it has ended)."""
     s = Scenario(
-        start_year=2026, years=3, round_to=D("0.01"), people=(Person(1960),), accounts=(),
-        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0),
+        start_year=2026,
+        years=3,
+        round_to=D("0.01"),
+        people=(Person(1960),),
+        accounts=(),
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
         incomes=(IncomeStream("other", D(100000)),),
-        itemized=D(30010), itemized_change=D("0.10"), itemized_end_year=2027,
+        itemized=D(30010),
+        itemized_change=D("0.10"),
+        itemized_end_year=2027,
         states=(StateRules("Statia", flat_rate=D("0.05"), deduction="itemized"),),
     )
     rows = project(s).rows
@@ -225,9 +295,15 @@ def test_qcd_offset_is_cumulative_and_takes_a_pre_plan_amount():
     """Refuter finding 1: offset 3,000 from before the plan + 2,000 contributed at 73 = 5,000. QCDs of
     4,000 use 4,000 of it in 2026 and the last 1,000 in 2027."""
     s = Scenario(
-        start_year=2026, years=2, round_to=D("0.01"), people=(Person(1953, qcd_offset=D(3000)),),
+        start_year=2026,
+        years=2,
+        round_to=D("0.01"),
+        people=(Person(1953, qcd_offset=D(3000)),),
         accounts=(Account("ira", "ira", D(100000), D(0), contribution=Contribution(D(2000), end_age=73)),),
-        taxable_balance=D(50000), taxable_return=D(0), qualified_share=D(0), qcds=(Qcd("ira", 73, D(4000), 2),),
+        taxable_balance=D(50000),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        qcds=(Qcd("ira", 73, D(4000), 2),),
     )
     assert [r.qcd_taxable for r in project(s).rows] == [D(4000), D(1000)]
 
@@ -237,10 +313,18 @@ def test_survivor_age_for_qcds_and_contributions_stop_at_death():
     stream on the IRA person 2 takes over runs on person 2's age: 69 and 70 are below 70 1/2 (warned, no
     QCD); at 71 (2029) it pays."""
     s = Scenario(
-        start_year=2026, years=4, round_to=D("0.01"), people=(Person(1950, death_age=76), Person(1958)),
-        accounts=(Account("ira1", "ira", D(100000), D(0), owner=0),
-                  Account("roth1", "roth", D(0), D(0), owner=0, contribution=Contribution(D(1000)))),
-        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0), qcds=(Qcd("ira1", 69, D(5000), 3),),
+        start_year=2026,
+        years=4,
+        round_to=D("0.01"),
+        people=(Person(1950, death_age=76), Person(1958)),
+        accounts=(
+            Account("ira1", "ira", D(100000), D(0), owner=0),
+            Account("roth1", "roth", D(0), D(0), owner=0, contribution=Contribution(D(1000))),
+        ),
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        qcds=(Qcd("ira1", 69, D(5000), 3),),
     )
     p = project(s)
     assert [r.contributions for r in p.rows] == [D(1000), 0, 0, 0]
@@ -253,8 +337,15 @@ def test_spia_on_person_2_stops_or_drops_to_the_survivor_share_at_death():
     2027. Single life: nothing from 2028. Joint with 50%: half of the full 2028 payment 6,242.40."""
     spia = Spia(D(50000), "taxable", 64, 64, D(6000), cola=D("0.02"), annuitant=1)
     s = Scenario(
-        start_year=2026, years=3, round_to=D("0.01"), people=(Person(1960), Person(1962, death_age=65)),
-        accounts=(), taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0), spia=spia,
+        start_year=2026,
+        years=3,
+        round_to=D("0.01"),
+        people=(Person(1960), Person(1962, death_age=65)),
+        accounts=(),
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        spia=spia,
     )
     for share, last in ((D(0), D(0)), (D("0.5"), D("3121.20"))):
         rows = project(dataclasses.replace(s, spia=dataclasses.replace(spia, survivor=share))).rows
@@ -268,13 +359,24 @@ def test_default_automatic_withdrawal_order_ignores_list_order():
     and takes 500 from person 1's Roth (no tax: the 3,000 of IRA income is under the joint deduction)."""
     k = D(1000)
     s = Scenario(
-        start_year=2026, years=1, round_to=D("0.01"), people=(Person(1960), Person(1962)),
-        accounts=(Account("conv", "roth", k, D(0), owner=0), Account("roth2", "roth", k, D(0), owner=1),
-                  Account("inh", "ira", k, D(0), inherited=Inherited(2020, "stretch", first_rmd_age=99)),
-                  Account("roth1", "roth", k, D(0), owner=0), Account("ira2", "ira", k, D(0), owner=1),
-                  Account("ira1", "ira", k, D(0), owner=0)),
-        taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0), living_expenses=D(3500),
-        auto_withdrawals=True, conversions=Conversions("ira1", "conv"),
+        start_year=2026,
+        years=1,
+        round_to=D("0.01"),
+        people=(Person(1960), Person(1962)),
+        accounts=(
+            Account("conv", "roth", k, D(0), owner=0),
+            Account("roth2", "roth", k, D(0), owner=1),
+            Account("inh", "ira", k, D(0), inherited=Inherited(2020, "stretch", first_rmd_age=99)),
+            Account("roth1", "roth", k, D(0), owner=0),
+            Account("ira2", "ira", k, D(0), owner=1),
+            Account("ira1", "ira", k, D(0), owner=0),
+        ),
+        taxable_balance=D(0),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        living_expenses=D(3500),
+        auto_withdrawals=True,
+        conversions=Conversions("ira1", "conv"),
     )
     r = project(s).rows[0]
     assert r.automatic == 3500 and r.tax.total == 0
@@ -285,8 +387,15 @@ def test_senior_deduction_phase_out_uses_magi_with_excluded_foreign_income():
     """Decision e (SPEC 8 step 3): MAGI = AGI 70,000 + excluded foreign income 10,000 = 80,000, so the 6,000
     senior deduction loses 6% x 5,000 = 300. Without the foreign income it is the full 6,000."""
     s = Scenario(
-        start_year=2026, years=1, round_to=D("0.01"), people=(Person(1960),), accounts=(),
-        taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0), incomes=(IncomeStream("other", D(70000)),),
+        start_year=2026,
+        years=1,
+        round_to=D("0.01"),
+        people=(Person(1960),),
+        accounts=(),
+        taxable_balance=D(0),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        incomes=(IncomeStream("other", D(70000)),),
         medicare=MedicareConfig(excluded_foreign_income=((2026, D(10000)),)),
     )
     assert project(s).rows[0].tax.deduction == 16100 + 2050 + 5700
@@ -296,8 +405,15 @@ def test_senior_deduction_phase_out_uses_magi_with_excluded_foreign_income():
 def test_survivor_without_own_social_security_gets_the_deceaseds():
     """Review 1 #1 (SPEC 5.1): person 2 has no benefit entry; after person 1 dies in 2026 they get person 1's."""
     s = Scenario(
-        start_year=2026, years=3, round_to=D("0.01"), people=(Person(1955, death_age=71), Person(1955)), accounts=(),
-        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0), ss=(SSBenefit(owner=0, current=D(30000)),),
+        start_year=2026,
+        years=3,
+        round_to=D("0.01"),
+        people=(Person(1955, death_age=71), Person(1955)),
+        accounts=(),
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        ss=(SSBenefit(owner=0, current=D(30000)),),
     )
     assert [r.household.ss for r in project(s).rows] == [(D(30000), 0), (0, D(30000)), (0, D(30000))]
 
@@ -307,8 +423,15 @@ def test_spousal_excess_unreduced_when_it_begins_at_fra():
     Person 1 claims at 67 in 2031; the spousal excess 40,000 / 2 - 10,000 = 10,000 begins then, at person 2's
     FRA, so it is not reduced: 17,000."""
     s = Scenario(
-        start_year=2026, years=6, round_to=D("0.01"), people=(Person(1964), Person(1964)), accounts=(),
-        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0), ss_spousal=True,
+        start_year=2026,
+        years=6,
+        round_to=D("0.01"),
+        people=(Person(1964), Person(1964)),
+        accounts=(),
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        ss_spousal=True,
         ss=(SSBenefit(owner=0, pia=D(40000), claim_age=67), SSBenefit(owner=1, pia=D(10000), claim_age=62)),
     )
     rows = project(s).rows
@@ -318,9 +441,13 @@ def test_spousal_excess_unreduced_when_it_begins_at_fra():
 def test_entered_conversion_rounds_to_round_to():
     """Review 1 #3 (SPEC 3.2): an entered 12,345.67 converts as 12,300 at Round_To $100."""
     s = Scenario(
-        start_year=2026, years=1, people=(Person(1960),),
+        start_year=2026,
+        years=1,
+        people=(Person(1960),),
         accounts=(Account("ira", "ira", D(100000), D(0)), Account("conv", "roth", D(0), D(0))),
-        taxable_balance=D(100000), taxable_return=D(0), qualified_share=D(0),
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
         conversions=Conversions("ira", "conv", entered=((2026, D("12345.67")),)),
     )
     r = project(s).rows[0]
@@ -333,9 +460,17 @@ def test_niit_subtracts_state_tax_allocated_to_nii_when_itemizing():
     30% x (600,000 - 505,000) = 11,900. Allocated: 11,900 x 300,000 / 600,000 = 5,950. NIIT 3.8% x 294,050 =
     11,173.90; without itemizing it is 3.8% x 300,000 = 11,400."""
     s = Scenario(
-        start_year=2026, years=1, round_to=D("0.01"), people=(Person(1960),), accounts=(),
-        taxable_balance=D(3000000), taxable_return=D("0.10"), qualified_share=D(0), living_expenses=D(300000),
-        incomes=(IncomeStream("other", D(300000)),), itemized=D(50000),
+        start_year=2026,
+        years=1,
+        round_to=D("0.01"),
+        people=(Person(1960),),
+        accounts=(),
+        taxable_balance=D(3000000),
+        taxable_return=D("0.10"),
+        qualified_share=D(0),
+        living_expenses=D(300000),
+        incomes=(IncomeStream("other", D(300000)),),
+        itemized=D(50000),
         states=(StateRules("Statia", flat_rate=D("0.05"), flat_base="agi"),),
     )
     r = project(s).rows[0]
@@ -344,6 +479,7 @@ def test_niit_subtracts_state_tax_allocated_to_nii_when_itemizing():
     assert project(dataclasses.replace(s, itemized=D(0))).rows[0].tax.niit == D(11400)
     # SALT cap and threshold after the data years: 101% a year through 2029, then the 10,000 floor
     from engine import year_data
+
     sc = lambda y: year_data(y)["federal"]["salt_cap"]
     assert (sc(2028)["cap"], sc(2028)["threshold"]) == (D("41212.04"), D("515150.50"))
     assert sc(2030)["cap"] == 10000
@@ -355,23 +491,33 @@ def test_stress_couple_death_everything_on_conserves_balances():
     each account's end = start + flows + earnings (taxable: - tax), and all flows net to the external ones."""
     mixes = {n: Mix(D("0.6"), D("0.4")) for n in ("taxable", "ira1", "ira2", "roth1", "conv", "inh")}
     s = Scenario(
-        start_year=2026, years=6, round_to=D("0.01"),
+        start_year=2026,
+        years=6,
+        round_to=D("0.01"),
         people=(Person(1955, death_age=73), Person(1958)),
-        accounts=(Account("ira1", "ira", D(400000), D(0), owner=0),
-                  Account("ira2", "ira", D(150000), D(0), owner=1, contribution=Contribution(D(3000))),
-                  Account("roth1", "roth", D(50000), D(0), owner=0, contribution=Contribution(D(1000))),
-                  Account("conv", "roth", D(10000), D(0), owner=0),
-                  Account("inh", "ira", D(80000), D(0), owner=1, inherited=Inherited(2027))),
-        taxable_balance=D(60000), taxable_return=D(0), qualified_share=D("0.3"),
-        living_expenses=D(90000), inflation=D("0.03"), auto_withdrawals=True, taxable_minimum=D(20000),
+        accounts=(
+            Account("ira1", "ira", D(400000), D(0), owner=0),
+            Account("ira2", "ira", D(150000), D(0), owner=1, contribution=Contribution(D(3000))),
+            Account("roth1", "roth", D(50000), D(0), owner=0, contribution=Contribution(D(1000))),
+            Account("conv", "roth", D(10000), D(0), owner=0),
+            Account("inh", "ira", D(80000), D(0), owner=1, inherited=Inherited(2027)),
+        ),
+        taxable_balance=D(60000),
+        taxable_return=D(0),
+        qualified_share=D("0.3"),
+        living_expenses=D(90000),
+        inflation=D("0.03"),
+        auto_withdrawals=True,
+        taxable_minimum=D(20000),
         ss=(SSBenefit(owner=0, current=D(36000), cola=D("0.02")), SSBenefit(owner=1, pia=D(20000), claim_age=68)),
         conversions=Conversions("ira1", "conv", entered=((2026, D(40000)), (2027, D(40000)), (2029, D(30000)))),
         qcds=(Qcd("ira1", 71, D(5000), 6),),
         spia=Spia(D(30000), "taxable", 71, 71, D(3000), cola=D("0.01"), annuitant=0, survivor=D("0.5")),
         medicare=MedicareConfig(prior_magi=(D(250000), D(240000)), part_d=True),
         states=(StateRules("Statia", flat_rate=D("0.04")),),
-        allocation=Allocation(method="c", mode="r-t", returns=ClassReturns(D("0.07"), D("0.04"), D(0), D("0.02")),
-                              mixes=mixes, target=D("0.6")),
+        allocation=Allocation(
+            method="c", mode="r-t", returns=ClassReturns(D("0.07"), D("0.04"), D(0), D("0.02")), mixes=mixes, target=D("0.6")
+        ),
     )
     p = project(s)
     assert [r.household.mfj for r in p.rows] == [True, True, True, False, False, False]
@@ -381,7 +527,18 @@ def test_stress_couple_death_everything_on_conserves_balances():
             assert r.end[n] == r.start[n] + r.flows[n] + r.earnings[n] - (r.tax.total if n == "taxable" else 0), (r.year, n)
         h, sp, m = r.household, r.spia, r.medicare
         arrive = D(80000) if r.year == 2027 else D(0)
-        external = (sum(h.ss) + h.pension + h.other + h.earned + sp.payment - sp.purchase + arrive
-                    - r.living_expenses - r.temporary_expenses - m.premiums - r.qcd)
+        external = (
+            sum(h.ss)
+            + h.pension
+            + h.other
+            + h.earned
+            + sp.payment
+            - sp.purchase
+            + arrive
+            - r.living_expenses
+            - r.temporary_expenses
+            - m.premiums
+            - r.qcd
+        )
         assert sum(r.flows.values()) == external, r.year
         assert sum(r.end.values()) == sum(r.start.values()) + external + sum(r.earnings.values()) - r.tax.total, r.year

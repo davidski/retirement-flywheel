@@ -10,8 +10,17 @@ CENTS = D("0.01")
 
 
 def scen(*accts, start=2026, years=1, **kw):
-    return Scenario(start_year=start, years=years, people=(Person(1980),), accounts=accts,
-                    taxable_balance=D(0), taxable_return=D(0), qualified_share=D(0), round_to=CENTS, **kw)
+    return Scenario(
+        start_year=start,
+        years=years,
+        people=(Person(1980),),
+        accounts=accts,
+        taxable_balance=D(0),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        round_to=CENTS,
+        **kw,
+    )
 
 
 def h(name="h", balance=120000, rate=0, year=2020, rule="ten_year", **kw):
@@ -76,8 +85,7 @@ def test_withdrawal_in_arrival_year_capped_at_arrived_balance():
 
 
 def test_automatic_withdrawal_draws_arriving_balance_without_earnings():
-    s = scen(h(balance=10000, rate="0.05", year=2026), auto_withdrawals=True, taxable_minimum=D(4000),
-             living_expenses=D(0))
+    s = scen(h(balance=10000, rate="0.05", year=2026), auto_withdrawals=True, taxable_minimum=D(4000), living_expenses=D(0))
     r = project(s).rows[0]
     assert r.automatic == 4000 and r.earnings["h"] == 0 and r.end["h"] == 6000
 
@@ -106,16 +114,19 @@ def test_p4_before_plan_counts_inheritance_year_as_year_one():
     assert project(dataclasses.replace(s, parity=True)).rows[0].inherited_rmd == D("11111.11")  # entry 2 (1/9)
 
 
-@pytest.mark.parametrize("bad", [
-    lambda: scen(h("a"), h("b"), h("c")),  # at most two
-    lambda: scen(Account("r", "roth", D(1), D(0), inherited=Inherited(2020))),  # must be an IRA
-    lambda: scen(h(withdrawals=(Withdrawal(D(1)), Withdrawal(D(1))))),  # one schedule each
-    lambda: scen(h(year=1979)),  # before birth
-    lambda: Inherited(2020, schedule=(D("0.1"),) * 9),
-    lambda: Inherited(2020, schedule=(D(2),) + (D(0),) * 9),
-    lambda: Inherited(2020, rule="rollover"),
-    lambda: Inherited(2020, "stretch", first_rmd_age=-1),
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        lambda: scen(h("a"), h("b"), h("c")),  # at most two
+        lambda: scen(Account("r", "roth", D(1), D(0), inherited=Inherited(2020))),  # must be an IRA
+        lambda: scen(h(withdrawals=(Withdrawal(D(1)), Withdrawal(D(1))))),  # one schedule each
+        lambda: scen(h(year=1979)),  # before birth
+        lambda: Inherited(2020, schedule=(D("0.1"),) * 9),
+        lambda: Inherited(2020, schedule=(D(2),) + (D(0),) * 9),
+        lambda: Inherited(2020, rule="rollover"),
+        lambda: Inherited(2020, "stretch", first_rmd_age=-1),
+    ],
+)
 def test_validation(bad):
     with pytest.raises(ValueError):
         bad()

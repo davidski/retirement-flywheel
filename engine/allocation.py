@@ -1,4 +1,5 @@
 """Asset-class returns, glide path, rebalancing and the taxable-earnings split (SPEC 4.2-4.4)."""
+
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -9,6 +10,7 @@ KINDS = ("taxable", "roth", "conversion", "ira", "inherited")  # account kinds t
 @dataclass(frozen=True)
 class ClassReturns:
     """Nominal return of each asset class (SPEC 4.2); used exactly, never rounded to 0.1% (V41)."""
+
     stocks: Decimal
     bonds: Decimal
     tax_exempt: Decimal
@@ -22,6 +24,7 @@ class ClassReturns:
 @dataclass(frozen=True)
 class Mix:
     """Class mix of one account. Money market is the remainder (SPEC 4.2)."""
+
     stocks: Decimal
     bonds: Decimal = D(0)
     tax_exempt: Decimal = D(0)
@@ -44,6 +47,7 @@ class Allocation:
     account's mix; "t-r" / "r-t" rebalance to `target`, the portfolio stock share (method c only).
     From `change_age` (person 1's age) `mixes_after` and `target_after` apply; class returns do not change.
     """
+
     method: str = "a"
     mode: str = "o"
     returns: ClassReturns | None = None
@@ -60,14 +64,14 @@ class Allocation:
         rebal = self.mode in ("t-r", "r-t")
         glide = self.change_age is not None
         ok = (
-            self.method in ("a", "c") and self.mode in ("o", "t-r", "r-t")
+            self.method in ("a", "c")
+            and self.mode in ("o", "t-r", "r-t")
             and (c or (not rebal and not glide and self.returns is None and not self.mixes))  # V42, 4.2
             and (not c or (self.returns is not None and "taxable" in self.mixes))
             and (not rebal or self.target is not None)
             and (self.target is None or 0 <= self.target <= 1)
             and (self.target_after is None or 0 <= self.target_after <= 1)
-            and (not glide or (self.change_age >= 0 and self.mixes_after is not None
-                               and (not rebal or self.target_after is not None)))
+            and (not glide or (self.change_age >= 0 and self.mixes_after is not None and (not rebal or self.target_after is not None)))
             and all(m.tax_exempt == 0 for n, m in {**self.mixes, **(self.mixes_after or {})}.items() if n != "taxable")
             and 0 <= self.tax_exempt_share <= 1
             and 0 <= self.undistributed_share <= 1
@@ -94,8 +98,10 @@ class Allocation:
         if self.method == "a":
             return base
         c = self.returns
-        return {n: (m := self.mix(n, age)).stocks * c.stocks + m.bonds * c.bonds
-                + m.tax_exempt * c.tax_exempt + m.money_market * c.money_market for n in base}
+        return {
+            n: (m := self.mix(n, age)).stocks * c.stocks + m.bonds * c.bonds + m.tax_exempt * c.tax_exempt + m.money_market * c.money_market
+            for n in base
+        }
 
     def earnings(self, age, start, end_before, kinds, parity, r, base, keep=()):
         """Earnings by account name (incl. "taxable") and the taxable account's tax-exempt earnings.

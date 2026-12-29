@@ -2,6 +2,7 @@
 
 Pure helpers: engine/core.py calls them from the year loop and keeps the account balances.
 """
+
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -14,14 +15,14 @@ D = Decimal
 class Schedule:
     """Amount, yearly change, first and last owner age. Starts the first plan year at or after
     `start_age` with `amount`, then grows from last year's rounded amount (SPEC 7.1, 7.2, 7.6)."""
+
     amount: Decimal
     change: Decimal = D(0)
     start_age: int = 0
     end_age: int | None = None  # last age paid; None = horizon
 
     def __post_init__(self):
-        if not (self.amount >= 0 and self.change > -1 and self.start_age >= 0
-                and (self.end_age is None or self.end_age >= self.start_age)):
+        if not (self.amount >= 0 and self.change > -1 and self.start_age >= 0 and (self.end_age is None or self.end_age >= self.start_age)):
             raise ValueError(f"invalid schedule: {self}")
 
 
@@ -36,6 +37,7 @@ class Conversions:
 
     Either `entered` ((year, amount) pairs) or a calculated `schedule`. `withdrawals` are entered
     (year, amount) draws on the conversion account; calculated ones are Account.withdrawals."""
+
     source: str  # traditional IRA name
     target: str  # Roth-kind conversion account, same owner
     entered: tuple[tuple[int, Decimal], ...] = ()
@@ -46,6 +48,7 @@ class Conversions:
 @dataclass(frozen=True)
 class Qcd:
     """QCD stream (SPEC 7.5): `amount` a year for `years` years from the source IRA owner's `start_age`."""
+
     source: str  # traditional IRA name
     start_age: int
     amount: Decimal
@@ -60,17 +63,25 @@ def scenario_ok(s) -> bool:
     """Validation of the fields this module adds to Account and Scenario."""
     accts = {a.name: a for a in s.accounts}
     c = s.conversions
-    pairs = (lambda t: len({y for y, _ in t}) == len(t) and all(a >= 0 for _, a in t))
+    pairs = lambda t: len({y for y, _ in t}) == len(t) and all(a >= 0 for _, a in t)
     return (
         all(a.spouse_birth_year is None or (a.kind == "ira" and a.spouse_birth_year >= 1850) for a in s.accounts)
         and all(q.source in accts and accts[q.source].kind == "ira" for q in s.qcds)
-        and (c is None or (
-            c.source in accts and accts[c.source].kind == "ira" and not accts[c.source].inherited  # 7.4: no conversion
-            and c.target in accts and accts[c.target].kind == "roth"
-            and accts[c.source].owner == accts[c.target].owner
-            and accts[c.target].contribution is None
-            and not (c.entered and c.schedule)
-            and pairs(c.entered) and pairs(c.withdrawals)))
+        and (
+            c is None
+            or (
+                c.source in accts
+                and accts[c.source].kind == "ira"
+                and not accts[c.source].inherited  # 7.4: no conversion
+                and c.target in accts
+                and accts[c.target].kind == "roth"
+                and accts[c.source].owner == accts[c.target].owner
+                and accts[c.target].contribution is None
+                and not (c.entered and c.schedule)
+                and pairs(c.entered)
+                and pairs(c.withdrawals)
+            )
+        )
     )
 
 
