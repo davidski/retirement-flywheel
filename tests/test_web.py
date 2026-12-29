@@ -901,3 +901,8 @@ def test_year_detail_has_a_panel_for_that_year_only(opened):
     assert f"Warnings in {year}" in page and "was scheduled to withdraw from the P1 IRA" in panel and "own dollars" in panel
     clean = next(y for y in range(2027, 2057) if f'id="yr-{y}" class="warned"' not in html)
     assert "Warnings in" not in opened.get(f"/s/{NAME}/detail?y={clean}").text
+
+
+def test_warning_popovers_wrap_inside_the_nowrap_year_table():
+    css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
+    assert "white-space: normal" in css.split(".wpop {")[1].split("}")[0]  # table.years th/td are nowrap, and a popover inherits it
