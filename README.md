@@ -41,31 +41,35 @@ The full rules are in the [specification](docs/SPEC.md).
 
 ### Requirements
 
-- [`uv`](https://docs.astral.sh/uv/) (for example, `brew install uv`).
-- Python 3.12 or later. `uv` installs it for you if needed.
+Python 3.12 or later, plus one of these installers:
 
-### Run the app
+- [`pipx`](https://pipx.pypa.io/) (for example, `brew install pipx` or
+  `python3 -m pip install --user pipx`).
+- [`uv`](https://docs.astral.sh/uv/) (for example, `brew install uv`). `uv`
+  also installs Python for you if needed.
 
-From a source checkout, start the app. It opens `http://127.0.0.1:8765` in
-your browser:
+### Install and run
 
-```sh
-uv run flywheel
-```
-
-To use another port and open the browser yourself, run this instead:
+Install the `flywheel` command with `pipx`:
 
 ```sh
-uv run flywheel --port 9000 --no-browser
+pipx install "retirement-flywheel @ git+https://github.com/davidski/retirement-flywheel"
+flywheel
 ```
 
-Press Ctrl+C in the terminal to stop the server.
-
-Or run it without a checkout:
+Or with `uv`:
 
 ```sh
-uvx --from git+https://github.com/davidski/retirement-flywheel flywheel
+uv tool install "retirement-flywheel @ git+https://github.com/davidski/retirement-flywheel"
+flywheel
 ```
+
+To try the app once without installing it, run
+`uvx --from "retirement-flywheel @ git+https://github.com/davidski/retirement-flywheel" flywheel`.
+
+`flywheel` opens `http://127.0.0.1:8765` in your browser. To use another port
+and open the browser yourself, run `flywheel --port 9000 --no-browser`. Press
+Ctrl+C in the terminal to stop the server.
 
 On first run the app creates an example couple to explore. Edit it, or create
 your own scenario from the scenario list (**All scenarios** in the header, or the **Retirement Flywheel** title), where you can also rename, duplicate, delete, or import an RPM workbook. Results recalculate as you type;
@@ -94,8 +98,10 @@ code change.
 
 To get new tax years, update your copy:
 
-- From a source checkout, run `git pull`.
+- With `pipx`, run `pipx upgrade retirement-flywheel`.
+- With `uv tool`, run `uv tool upgrade retirement-flywheel`.
 - With `uvx`, add `--refresh` to the command once to fetch the latest version.
+- From a source checkout, run `git pull`.
 
 Years after the last data file are projected by indexing. Federal brackets
 and deductions grow with the **Inflation** rate you set in Setup; a rate of 0
@@ -133,6 +139,8 @@ under [documented divergences](docs/SPEC.md#14b-documented-divergences) and
 [RPM data differences](docs/SPEC.md#14c-known-rpm-v27-data-differences).
 
 ## Develop
+
+From a source checkout, run the app with `uv run flywheel`. Other tasks:
 
 ```sh
 just test     # pytest

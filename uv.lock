@@ -294,19 +294,14 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "jinja2" },
+    { name = "openpyxl" },
     { name = "starlette" },
     { name = "uvicorn" },
-]
-
-[package.optional-dependencies]
-rpm = [
-    { name = "openpyxl" },
 ]
 
 [package.dev-dependencies]
 dev = [
     { name = "httpx2" },
-    { name = "openpyxl" },
     { name = "pytest" },
     { name = "ruff" },
     { name = "rumdl" },
@@ -315,16 +310,14 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "jinja2", specifier = ">=3.1" },
-    { name = "openpyxl", marker = "extra == 'rpm'", specifier = ">=3.1" },
+    { name = "openpyxl", specifier = ">=3.1" },
     { name = "starlette", specifier = ">=0.40" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]
-provides-extras = ["rpm"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx2", specifier = ">=2.18.4" },
-    { name = "openpyxl", specifier = ">=3.1" },
     { name = "pytest" },
     { name = "ruff", specifier = "==0.17.8" },
     { name = "rumdl", specifier = "==0.4.2" },
