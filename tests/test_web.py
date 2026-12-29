@@ -553,6 +553,8 @@ def test_use_this_sets_the_aca_and_agi_fill_fields(opened):
     f = d.built.scenario.conversions.fill
     assert (f.kind, f.value, f.change, f.start_age, f.end_age) == ("agi", D(90000), D("0.02"), 62, 66)
     assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:abc"}).status_code == 404
+    for bad in ("agi:NaN", "agi:Infinity", "agi:sNaN"):
+        assert opened.post(f"/s/{NAME}/sweep/use", data={"target": bad}).status_code == 404
     assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "aca:9"}).status_code == 404
 
 
