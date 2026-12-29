@@ -1,0 +1,12 @@
+<div id="strip" class="strip"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% if strip %}
+  <p class="lead">Plan minus baseline{{ "" if nominal else ", present value" }}</p>
+  <dl>
+  {% for it in strip %}<div><dt>{{ it.label }}</dt><dd{% if it.bad %} class="bad"{% endif %}>{{ it.value }}</dd></div>{% endfor %}
+  <div class="case"><dt>Social Security case</dt><dd>{{ {'primary': 'Primary', 'alternate': 'Alternate', 'none': 'None'}[s.ss_case] }}</dd></div>
+  </dl>
+  {% if stale %}<p class="stale" role="status">Showing the last inputs that worked. Fix the highlighted inputs in Setup.</p>{% endif %}
+{% else %}
+  <p class="stale" role="status">Fix the highlighted inputs in Setup to see results.</p>
+{% endif %}
+</div>

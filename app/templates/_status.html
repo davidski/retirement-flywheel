@@ -1,0 +1,1 @@
+<span id="save-state" role="status" class="state{% if d.dirty %} dirty{% endif %}"{% if oob %} hx-swap-oob="true"{% endif %}>{% if not d.built.cmp %}Inputs need attention{% elif d.dirty %}Unsaved changes{% else %}Saved{% endif %}</span>

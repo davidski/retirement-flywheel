@@ -1,17 +1,29 @@
 [project]
 name = "rpmng"
 version = "0.1.0"
+description = "Retirement planning model: Roth conversions, taxes and Social Security, run locally."
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["starlette>=0.40", "jinja2>=3.1", "uvicorn>=0.30"]
+
+[project.scripts]
+rpmng = "app.cli:main"
 
 [dependency-groups]
 dev = [
     "pytest",
+    "httpx2>=2.18.4",
     "ruff==0.17.8",
 ]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app", "engine"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"data" = "data"  # engine/tax.py reads <package parent>/data
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

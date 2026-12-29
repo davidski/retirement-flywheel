@@ -1,0 +1,402 @@
+"""The Setup form: text values <-> Scenario (SPEC 11.1 editor scope). Pure, no I/O.
+
+`values` is a dict of strings, one per input (what the browser sent). `build` turns it into a Scenario and Settings,
+or into per-field messages; `values_of` is its inverse and refuses a scenario the form cannot show exactly.
+"""
+
+import re
+from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
+from functools import lru_cache
+
+from engine import Account, IncomeStream, Inherited, MedicareConfig, Person, Scenario, Settings, SSBenefit, StateRules
+from engine.compare import Comparison, compare
+from engine.conversions import Conversions, Schedule
+from engine.tax import year_data
+
+D = Decimal
+BIG = D(10) ** 12
+SLOTS = ("pension1", "pension2", "other1", "other2", "earned1", "earned2")  # SPEC 5.2: two pensions, two other, one earned each
+CONV_YEAR = re.compile(r"conv_\d{4}")
+
+
+def _defaults() -> dict[str, str]:
+    v = {
+        "start_year": "2027",
+        "years": "30",
+        "round_to": "100",
+        "people": "2",
+        "auto": "1",
+        "taxable_minimum": "50000",
+        "parity": "0",
+        "medicare": "1",
+        "p1_birth": "1962",
+        "p1_death": "95",
+        "p2_birth": "1964",
+        "p2_death": "95",
+        "taxable_balance": "400000",
+        "taxable_return": "4",
+        "qualified_share": "80",
+        "p1_ira": "900000",
+        "p1_ira_return": "5",
+        "p1_roth": "150000",
+        "p1_roth_return": "5",
+        "p2_ira": "450000",
+        "p2_ira_return": "5",
+        "p2_roth": "100000",
+        "p2_roth_return": "5",
+        "living_expenses": "90000",
+        "inflation": "2.5",
+        "state_rate": "4",
+        "ss_case": "primary",
+        "ss_spousal": "0",
+        "ssp1_pia": "36000",
+        "ssp1_age": "67",
+        "ssp2_pia": "24000",
+        "ssp2_age": "67",
+        "ssp_cut": "",
+        "ssp_cut_year": "",
+        "ssa1_pia": "36000",
+        "ssa1_age": "67",
+        "ssa2_pia": "24000",
+        "ssa2_age": "67",
+        "ssa_cut": "21",
+        "ssa_cut_year": "2033",
+        "conv_mode": "entered",
+        "conv_owner": "1",
+        "conv_amount": "40000",
+        "conv_change": "0",
+        "conv_from": "65",
+        "conv_to": "74",
+        "discount_rate": "3",
+        "heirs_rate": "20",
+        "heirs_divisor": "14.8",
+    }
+    for k in (1, 2):
+        v.update({f"inh{k}_balance": "0", f"inh{k}_owner": "1", f"inh{k}_rate": "5", f"inh{k}_year": "2024", f"inh{k}_rule": "ten_year"})
+    for slot in SLOTS:
+        v.update({f"{slot}_amount": "0", f"{slot}_change": "0", f"{slot}_start": "", f"{slot}_end": ""})
+    v["pension1_amount"], v["pension1_start"] = "18000", "65"
+    for slot, owner in (("pension1", "1"), ("pension2", "2"), ("other1", "1"), ("other2", "2")):
+        v[f"{slot}_owner"] = owner
+    v.update({f"conv_{y}": "40000" for y in range(2027, 2037)})  # ages 65-74 of person 1
+    return v
+
+
+DEFAULTS = _defaults()
+CHECKBOXES = ("auto", "parity", "medicare", "ss_spousal")
+CHOICES = {
+    "people": ("1", "2"),
+    "ss_case": ("primary", "alternate", "none"),
+    "conv_mode": ("entered", "schedule", "none"),
+    "conv_owner": ("1", "2"),
+    "inh1_owner": ("1", "2"),
+    "inh2_owner": ("1", "2"),
+    "inh1_rule": ("ten_year", "stretch"),
+    "inh2_rule": ("ten_year", "stretch"),
+    **{f"{s}_owner": ("1", "2") for s in SLOTS[:4]},
+}
+
+
+def accepts(key: str) -> bool:
+    return key in DEFAULTS or bool(CONV_YEAR.fullmatch(key))
+
+
+def clean(key: str, text: str) -> str:
+    """A submitted value, kept only if it could be one: checkboxes and choices are snapped to their options."""
+    text = text.strip()[:40]
+    if key in CHECKBOXES:
+        return "1" if text == "1" else "0"
+    if key in CHOICES and text not in CHOICES[key]:
+        return DEFAULTS[key]
+    return text
+
+
+@lru_cache(maxsize=1024)
+def _year_data(year, index, round_to):  # parsing the TOML dominates a projection; the engine never changes what it gets
+    return year_data(year, index, round_to)
+
+
+def data_for(s: Scenario):
+    return lambda year: _year_data(year, s.federal_index, s.round_to)
+
+
+@dataclass
+class Built:
+    scenario: Scenario | None = None
+    settings: Settings | None = None
+    cmp: Comparison | None = None  # the plan against its baseline, computed once to be sure the engine accepts it
+    errors: dict[str, str] = field(default_factory=dict)  # input key -> message
+    problem: str | None = None  # the engine refused a combination the fields cannot be blamed for
+
+
+class _Parse:
+    def __init__(self, v):
+        self.v, self.err = v, {}
+
+    def _fail(self, k, msg):
+        self.err.setdefault(k, msg)
+
+    def dec(self, k, lo=D(0), hi=BIG):
+        text = re.sub(r"[,$%\s]", "", self.v.get(k, ""))
+        if text == "":
+            return self._fail(k, "Enter a number")
+        try:
+            d = D(text)
+        except InvalidOperation:
+            return self._fail(k, "Enter a number, such as 25000")
+        if not d.is_finite() or not lo <= d <= hi:
+            return self._fail(k, f"Enter a number from {lo:,.0f} to {hi:,.0f}" if hi < BIG else f"Enter a number of at least {lo:,.0f}")
+        return d
+
+    def opt(self, k, lo=D(0), hi=BIG):
+        """Blank = None."""
+        return None if self.v.get(k, "").strip() == "" else self.dec(k, lo, hi)
+
+    def whole(self, k, lo, hi, blank_ok=False):
+        d = self.opt(k, D(lo), D(hi)) if blank_ok else self.dec(k, D(lo), D(hi))
+        if d is not None and d != d.to_integral_value():
+            return self._fail(k, "Enter a whole number")
+        return None if d is None else int(d)
+
+    def pct(self, k, lo=-50, hi=100, blank_ok=False):
+        d = self.opt(k, D(lo), D(hi)) if blank_ok else self.dec(k, D(lo), D(hi))
+        return None if d is None else d / 100
+
+
+def build(v: dict[str, str]) -> Built:
+    """Values -> Scenario and Settings, or the first message for every input that is wrong."""
+    p = _Parse(v)
+    n = int(v["people"])
+    start = p.whole("start_year", 2026, 2100)
+    years = p.whole("years", 1, 40)
+    round_to = p.dec("round_to", D("0.01"), D(10000))
+    ppl = [(p.whole(f"p{i}_birth", 1900, 2100), p.whole(f"p{i}_death", 0, 120, blank_ok=True)) for i in (1, 2)[:n]]
+    for i, (b, dead) in enumerate(ppl, 1):
+        if start and b and b > start:
+            p._fail(f"p{i}_birth", "Born after the start year")
+        if start and b and dead is not None and b + dead < start:
+            p._fail(f"p{i}_death", "Death age is before the start year")
+    people = tuple(Person(b or 1960, death_age=dead) for b, dead in ppl)
+    inflation = p.pct("inflation", -10, 50)
+
+    accounts = []
+    for i in (1, 2)[:n]:
+        for kind, label in (("ira", "IRA"), ("roth", "Roth")):
+            accounts.append(Account(f"P{i} {label}", kind, p.dec(f"p{i}_{kind}") or D(0), p.pct(f"p{i}_{kind}_return") or D(0), i - 1))
+    for k in (1, 2):
+        bal = p.dec(f"inh{k}_balance")
+        if bal:
+            owner = int(v[f"inh{k}_owner"])
+            year = p.whole(f"inh{k}_year", 1900, 2100)
+            if owner > n:
+                p._fail(f"inh{k}_owner", "Person 2 is not in the plan")
+            elif year and ppl[owner - 1][0] and year < ppl[owner - 1][0]:
+                p._fail(f"inh{k}_year", "Inherited before the owner was born")
+            accounts.append(
+                Account(
+                    f"Inherited {k}",
+                    "ira",
+                    bal,
+                    p.pct(f"inh{k}_rate") or D(0),
+                    min(owner, n) - 1,
+                    inherited=Inherited(year or 2024, v[f"inh{k}_rule"]),
+                )
+            )
+
+    def benefits(tag):
+        out = []
+        for i in (1, 2)[:n]:
+            pia = p.dec(f"ss{tag}{i}_pia")
+            age = p.whole(f"ss{tag}{i}_age", 62, 70)
+            if pia:
+                b = ppl[i - 1][0]
+                if b and b < 1943:
+                    p._fail(f"ss{tag}{i}_pia", "Social Security needs a birth year of 1943 or later")
+                if age and start and b and age < start - b:
+                    p._fail(f"ss{tag}{i}_age", f"Already past {age} in {start}; use a later age")
+                out.append(SSBenefit(i - 1, pia, age or 67, cola=inflation or D(0)))
+        return tuple(out)
+
+    def cut(tag):
+        c, y = p.pct(f"ss{tag}_cut", 0, 100, blank_ok=True), p.whole(f"ss{tag}_cut_year", 2026, 2200, blank_ok=True)
+        if c and y is None:
+            p._fail(f"ss{tag}_cut_year", "Enter the year the cut starts")
+        return (c, y) if c and y else None
+
+    ss, ss_cut, ss_alt, ss_alt_cut = benefits("p"), cut("p"), benefits("a"), cut("a")
+    if v["ss_spousal"] == "1" and n < 2:
+        p._fail("ss_spousal", "Needs two people")
+
+    incomes = []
+    for slot in SLOTS:
+        amount = p.dec(f"{slot}_amount")
+        if not amount:
+            continue
+        owner = int(v.get(f"{slot}_owner", slot[-1]))  # earned income has no owner input: earned1 is person 1's
+        if owner > n:
+            p._fail(f"{slot}_owner" if f"{slot}_owner" in v else f"{slot}_amount", "Person 2 is not in the plan")
+            continue
+        s0, s1 = p.whole(f"{slot}_start", 0, 120, blank_ok=True), p.whole(f"{slot}_end", 0, 120, blank_ok=True)
+        if s1 is not None and s1 < (s0 or 0):
+            p._fail(f"{slot}_end", "Ends before it starts")
+        incomes.append(IncomeStream(slot[:-1], amount, p.pct(f"{slot}_change", -50, 50) or D(0), s0 or 0, s1, owner - 1))
+
+    conv = None
+    mode = v["conv_mode"]
+    if mode != "none":
+        o = int(v["conv_owner"])
+        if o > n:
+            p._fail("conv_owner", "Person 2 is not in the plan")
+        elif mode == "schedule":
+            a, ch = p.dec("conv_amount"), p.pct("conv_change")
+            f0, t0 = p.whole("conv_from", 0, 120), p.whole("conv_to", 0, 120, blank_ok=True)
+            if t0 is not None and f0 is not None and t0 < f0:
+                p._fail("conv_to", "Ends before it starts")
+            if not p.err:
+                conv = Conversions(f"P{o} IRA", f"P{o} Roth", schedule=Schedule(a, ch, f0, t0))
+        else:
+            entered = []
+            for y in range(start or 2027, (start or 2027) + (years or 1)):
+                a = p.dec(f"conv_{y}") if v.get(f"conv_{y}", "").strip() else None
+                if a:
+                    entered.append((y, a))
+            conv = Conversions(f"P{o} IRA", f"P{o} Roth", entered=tuple(entered))
+
+    state = p.pct("state_rate", 0, 20)
+    st = Settings(
+        discount_rate=p.pct("discount_rate") or D(0),
+        heirs_rate=p.pct("heirs_rate", 0, 100) or D(0),
+        heirs_divisor=p.dec("heirs_divisor", D("0.1"), D(100)) or D("14.8"),
+    )
+    plain = dict(
+        taxable_balance=p.dec("taxable_balance"),
+        taxable_return=p.pct("taxable_return"),
+        qualified_share=p.pct("qualified_share", 0, 100),
+        living_expenses=p.dec("living_expenses"),
+        taxable_minimum=p.dec("taxable_minimum"),
+    )
+    if p.err:
+        return Built(errors=p.err)
+    try:
+        s = Scenario(
+            start_year=start,
+            years=years,
+            people=people,
+            accounts=tuple(accounts),
+            **plain,
+            inflation=inflation,
+            auto_withdrawals=v["auto"] == "1",
+            round_to=round_to,
+            federal_index=inflation,  # brackets index with inflation after the last data year; no separate input
+            parity=v["parity"] == "1",
+            ss=ss,
+            ss_spousal=v["ss_spousal"] == "1",
+            ss_cut=ss_cut,
+            ss_alt=ss_alt,
+            ss_alt_cut=ss_alt_cut,
+            ss_case=v["ss_case"],
+            incomes=tuple(incomes),
+            conversions=conv,
+            states=(StateRules("State", flat_rate=state, flat_base="agi"),) if state else (),
+            medicare=MedicareConfig() if v["medicare"] == "1" else None,
+        )
+        return Built(s, st, cmp=compare(s, settings=st, data_for=data_for(s)))
+    except FileNotFoundError:
+        return Built(errors={"start_year": f"No reference data for {start}"})
+    except (ValueError, ArithmeticError, KeyError, IndexError):
+        return Built(problem="The engine rejected this combination of inputs. Check ages, claiming ages and the conversion owner.")
+
+
+def txt(d: Decimal) -> str:
+    return format(d.normalize(), "f")
+
+
+def values_of(s: Scenario, st: Settings) -> dict[str, str]:
+    """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
+    why = "This scenario uses inputs the editor cannot show yet (events, SPIA, QCDs, rebalancing or state brackets)."
+    try:
+        v = {k: x for k, x in DEFAULTS.items() if not CONV_YEAR.fullmatch(k)}
+        acct = {a.name: a for a in s.accounts}
+        pct = lambda d: txt(d * 100)
+        v.update(
+            start_year=str(s.start_year),
+            years=str(s.years),
+            round_to=txt(s.round_to),
+            people=str(len(s.people)),
+            taxable_balance=txt(s.taxable_balance),
+            taxable_return=pct(s.taxable_return),
+            qualified_share=pct(s.qualified_share),
+            taxable_minimum=txt(s.taxable_minimum),
+            living_expenses=txt(s.living_expenses),
+            inflation=pct(s.inflation),
+            state_rate=pct(s.states[0].flat_rate) if s.states else "0",
+            auto="1" if s.auto_withdrawals else "0",
+            parity="1" if s.parity else "0",
+            medicare="1" if s.medicare else "0",
+            ss_case=s.ss_case,
+            ss_spousal="1" if s.ss_spousal else "0",
+            discount_rate=pct(st.discount_rate),
+            heirs_rate=pct(st.heirs_rate),
+            heirs_divisor=txt(st.heirs_divisor),
+        )
+        for i, pe in enumerate(s.people, 1):
+            v[f"p{i}_birth"], v[f"p{i}_death"] = str(pe.birth_year), "" if pe.death_age is None else str(pe.death_age)
+            for kind, label in (("ira", "IRA"), ("roth", "Roth")):
+                a = acct[f"P{i} {label}"]
+                v[f"p{i}_{kind}"], v[f"p{i}_{kind}_return"] = txt(a.balance), pct(a.rate)
+        for k, a in enumerate((a for a in s.accounts if a.inherited), 1):
+            v.update(
+                {
+                    f"inh{k}_balance": txt(a.balance),
+                    f"inh{k}_owner": str(a.owner + 1),
+                    f"inh{k}_rate": pct(a.rate),
+                    f"inh{k}_year": str(a.inherited.year),
+                    f"inh{k}_rule": a.inherited.rule,
+                }
+            )
+        for tag, bens, ct in (("p", s.ss, s.ss_cut), ("a", s.ss_alt, s.ss_alt_cut)):
+            for i in (1, 2):
+                v[f"ss{tag}{i}_pia"] = "0"
+            for b in bens:
+                v[f"ss{tag}{b.owner + 1}_pia"], v[f"ss{tag}{b.owner + 1}_age"] = txt(b.pia), str(b.claim_age)
+            v[f"ss{tag}_cut"], v[f"ss{tag}_cut_year"] = (pct(ct[0]), str(ct[1])) if ct else ("", "")
+        for slot in SLOTS:
+            v[f"{slot}_amount"] = "0"
+        seen = {}
+        for inc in s.incomes:
+            seen[inc.kind] = seen.get(inc.kind, 0) + 1
+            slot = f"{inc.kind}{seen[inc.kind] if inc.kind != 'earned' else inc.owner + 1}"
+            v.update(
+                {
+                    f"{slot}_amount": txt(inc.amount),
+                    f"{slot}_change": pct(inc.change),
+                    f"{slot}_start": str(inc.start_age),
+                    f"{slot}_end": "" if inc.end_age is None else str(inc.end_age),
+                }
+            )
+            if inc.kind != "earned":
+                v[f"{slot}_owner"] = str(inc.owner + 1)
+        v["conv_mode"] = "none"
+        if c := s.conversions:
+            v["conv_owner"] = str(acct[c.source].owner + 1)
+            if c.schedule:
+                sc = c.schedule
+                v.update(
+                    conv_mode="schedule",
+                    conv_amount=txt(sc.amount),
+                    conv_change=pct(sc.change),
+                    conv_from=str(sc.start_age),
+                    conv_to="" if sc.end_age is None else str(sc.end_age),
+                )
+            else:
+                v["conv_mode"] = "entered"
+                v.update({f"conv_{y}": txt(a) for y, a in c.entered})
+            if c.withdrawals:
+                raise ValueError(why)
+        b = build(v)
+        if b.scenario != s or b.settings != st:
+            raise ValueError(why)
+        return v
+    except (ValueError, KeyError, IndexError, AttributeError, TypeError, ArithmeticError):
+        raise ValueError(why) from None

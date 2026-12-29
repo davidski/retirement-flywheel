@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Scenarios - RPMng{% endblock %}
+{% block main %}
+<h2>Scenarios</h2>
+<p class="sub">Each scenario is one file in <code>{{ folder }}</code>. Open one to change it; nothing is written until you press Save.</p>
+{% if error %}<p class="problem" role="alert">{{ error }}</p>{% endif %}
+{% if names %}
+<table class="lib">
+  <caption class="sr-only">Saved scenarios</caption>
+  <thead><tr><th scope="col">Name</th><th scope="col">Duplicate as</th><th scope="col">Rename to</th><th scope="col"><span class="sr-only">Delete</span></th></tr></thead>
+  <tbody>
+  {% for n in names %}
+  <tr>
+    <th scope="row"><a href="/s/{{ n|q }}/setup">{{ n }}</a></th>
+    <td><form method="post" action="/s/{{ n|q }}/duplicate" class="inline"><label class="sr-only" for="dup-{{ loop.index }}">Name for the copy of {{ n }}</label><input id="dup-{{ loop.index }}" name="to" required maxlength="64" class="txt"><button>Duplicate</button></form></td>
+    <td><form method="post" action="/s/{{ n|q }}/rename" class="inline"><label class="sr-only" for="ren-{{ loop.index }}">New name for {{ n }}</label><input id="ren-{{ loop.index }}" name="to" required maxlength="64" class="txt"><button>Rename</button></form></td>
+    <td><details class="del"><summary>Delete</summary><form method="post" action="/s/{{ n|q }}/delete"><p>Delete {{ n }} for good?</p><button class="danger">Delete {{ n }}</button></form></details></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No scenarios yet. Create one below.</p>
+{% endif %}
+<form method="post" action="/new" class="newform">
+  <h3>New scenario</h3>
+  <label for="new-name">Name</label>
+  <input id="new-name" name="name" required maxlength="64" class="txt" autocomplete="off">
+  <label for="new-from">Start from</label>
+  <select id="new-from" name="from">
+    <option value="">The example household's inputs</option>
+    {% for n in names %}<option value="{{ n }}">A copy of {{ n }}</option>{% endfor %}
+  </select>
+  <button class="primary">Create</button>
+</form>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "scen.html" %}
+{% block tab %}
+<h2>Compare</h2>
+{% if no_results %}
+<p>Fix the highlighted inputs in <a href="/s/{{ name|q }}/setup">Setup</a> to compare.</p>
+{% else %}
+<form method="get" class="inline picker2">
+  <label for="other">Compare {{ name }} with</label>
+  <select id="other" name="other">
+    <option value="">Its own baseline (the same plan with no conversions)</option>
+    {% for n in others %}<option value="{{ n }}"{% if n == other %} selected{% endif %}>{{ n }} (saved copy)</option>{% endfor %}
+  </select>
+  <button>Compare</button>
+</form>
+{% if other_error %}<p class="problem" role="alert">{{ other_error }}</p>{% else %}
+<p class="sub">Each difference is {{ name }} minus {{ label|lower if not other else label }}. Scenarios must start in the same year and run the same number of years.</p>
+<div class="cols">
+  <section aria-labelledby="h-sum">
+    <h3 id="h-sum">Lifetime figures</h3>
+    <table>
+      <caption class="sr-only">Lifetime figures for {{ name }}, {{ label }} and the difference</caption>
+      <thead><tr><th scope="col">Figure</th><th scope="col">{{ name }}</th><th scope="col">{{ label }}</th><th scope="col">Difference</th></tr></thead>
+      <tbody>{% for a, p, b, d in summary %}<tr><th scope="row">{{ a }}</th><td>{{ p }}</td><td>{{ b }}</td><td>{{ d }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <p class="sub">The portfolio ends above {{ label }} in {{ cmp.years_above }} years and below it in {{ cmp.years_below }}. Heirs' tax benefit: {{ cmp.heirs_benefit|money }} (the other's heirs' tax minus this one's). After-tax income is RPM's measure: account growth plus income less tax, not spendable income. These lifetime figures are nominal or present value as labelled; they do not follow the dollars toggle.</p>
+  </section>
+  <section aria-labelledby="h-yr">
+    <h3 id="h-yr">Year by year, {{ dol.label|lower }}</h3>
+    <div class="scroll"><table class="years">
+      <caption class="sr-only">Portfolio at year end for {{ name }} and {{ label }}, by year</caption>
+      <thead><tr><th scope="col">Year</th><th scope="col">Age</th><th scope="col" class="n">{{ name }}</th><th scope="col" class="n">{{ label }}</th><th scope="col" class="n">Difference</th><th scope="col" class="n">Tax difference</th></tr></thead>
+      <tbody>{% for y in years %}<tr><th scope="row">{{ y.year }}</th><td>{{ y.age }}</td><td class="n">{{ y.plan|money }}</td><td class="n">{{ y.base|money }}</td><td class="n{% if y.diff < 0 %} bad{% endif %}">{{ y.diff|money }}</td><td class="n">{{ y.tax|money }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

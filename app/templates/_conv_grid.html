@@ -1,0 +1,43 @@
+{% if conv %}
+{% set src = s.conversions.source if s.conversions else "IRA" %}{% set tgt = s.conversions.target if s.conversions else "Roth" %}
+<ul class="key" aria-label="Key to the bars">
+  <li><i class="sw sw-other"></i>Other ordinary taxable income</li>
+  <li><i class="sw sw-conv"></i>Conversion</li>
+  <li>Marks: where the 12%, 22% and 24% brackets start. The bar ends where the 32% bracket starts.</li>
+</ul>
+<p class="sub">Figures here are in each year's own dollars, as the tax brackets are. {{ "Your amounts are entered the same way." if mode == "entered" }}</p>
+<table class="grid">
+  <caption class="sr-only">Roth conversion by year, with where it falls in the federal brackets</caption>
+  <thead><tr>
+    <th scope="col">Year</th><th scope="col">Age</th>
+    <th scope="col">Convert<br>{{ src }} to {{ tgt }}</th>
+    <th scope="col" class="l">Ordinary taxable income in the brackets</th>
+    <th scope="col">Top rate</th><th scope="col">Room in<br>bracket</th><th scope="col">AGI</th>
+    <th scope="col">{{ src }}<br>at year end</th><th scope="col">{{ tgt }}<br>at year end</th>
+  </tr></thead>
+  <tbody>
+  {% for r in conv %}
+  <tr>
+    <th scope="row">{{ r.year }}</th><td>{{ r.age }}</td>
+    <td>
+      {% if mode == "entered" %}
+      <label class="sr-only" for="f-conv_{{ r.year }}">Conversion in {{ r.year }}</label>
+      <input id="f-conv_{{ r.year }}" name="conv_{{ r.year }}" value="{{ v.get('conv_' ~ r.year, '') }}" inputmode="decimal" autocomplete="off" spellcheck="false" class="amt{% if conv_errors.get('conv_' ~ r.year) %} invalid{% endif %}" aria-describedby="err-conv_{{ r.year }}"{% if conv_errors.get('conv_' ~ r.year) %} aria-invalid="true"{% endif %}>
+      <div id="err-conv_{{ r.year }}" class="err">{% if conv_errors.get('conv_' ~ r.year) %}<span class="sr-only">Problem: </span>{{ conv_errors['conv_' ~ r.year] }}{% endif %}</div>
+      {% else %}{{ r.conversion|money }}{% endif %}
+    </td>
+    <td class="l">
+      <svg class="bar" viewBox="0 0 300 16" role="img" aria-label="{{ r.ordinary|money }} other ordinary taxable income and {{ r.taxable_conversion|money }} of the {{ r.conversion|money }} conversion taxable{% if r.over %}, past the 32% bracket{% endif %}">
+        <rect x="0" y="0" width="300" height="16" class="bar-bg"/>
+        <rect x="0" y="0" width="{{ (r.bar_other * 300)|round(1) }}" height="16" class="bar-other"/>
+        <rect x="{{ (r.bar_other * 300)|round(1) }}" y="0" width="{{ (r.bar_conv * 300)|round(1) }}" height="16" class="bar-conv"/>
+        {% for x, rate in r.ticks %}<line x1="{{ (x * 300)|round(1) }}" x2="{{ (x * 300)|round(1) }}" y1="-2" y2="18" class="bar-tick"/>{% endfor %}
+      </svg>{% if r.over %}<span class="over">past 32%</span>{% endif %}
+    </td>
+    <td>{{ r.rate|pct }}</td><td>{{ r.room|money if r.room is not none else "none" }}</td><td>{{ r.agi|money }}</td>
+    <td>{{ r.source|money }}</td><td>{{ r.target|money }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}

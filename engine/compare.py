@@ -140,6 +140,7 @@ def derive_baseline(plan: Scenario) -> Scenario:
         conversions=c and replace(c, entered=(), schedule=None),
         ss=plan.ss if plan.ss_baseline is None else plan.ss_baseline,
         ss_baseline=None,
+        ss_case="primary",
         base_withdrawal_adjust=(),
     )
 

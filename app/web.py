@@ -1,0 +1,435 @@
+"""The local web app (SPEC 11.1): Starlette routes over the scenario store, with one in-memory draft per open scenario.
+
+Edits go to the draft (recalculated, not saved); Save writes it. The draft is what every tab shows, so a tab change
+never loses an edit. Everything is bound to 127.0.0.1 by `app.cli`; the middleware below also refuses a foreign Host
+(DNS rebinding) and a cross-site POST, because any web page can aim a form at localhost.
+"""
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+
+from starlette.applications import Starlette
+from starlette.exceptions import HTTPException
+from starlette.middleware import Middleware
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse, RedirectResponse, Response
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
+from starlette.templating import Jinja2Templates
+
+from app import form, store, views
+from engine import compare
+
+HERE = Path(__file__).parent
+MAX_BODY = 64_000
+TABS = (("setup", "Setup"), ("conversions", "Roth conversions"), ("detail", "Year detail"), ("results", "Results"), ("compare", "Compare"))
+EXAMPLE = "Example couple"
+CSP = (
+    "default-src 'self'; style-src 'self' https://fonts.bunny.net; font-src https://fonts.bunny.net; "
+    "img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
+@dataclass
+class Draft:
+    name: str
+    values: dict
+    saved: dict  # the values as last saved or loaded
+    built: form.Built
+    good: form.Built | None = None  # the last build that worked: tabs keep showing it while an input is wrong
+
+    @property
+    def shown(self) -> form.Built | None:
+        return self.built if self.built.cmp else self.good
+
+    @property
+    def dirty(self) -> bool:
+        return self.values != self.saved
+
+    def rebuild(self):
+        self.built = form.build(self.values)
+        if self.built.cmp:
+            self.good = self.built
+
+
+class App(Starlette):
+    folder: Path | None
+    drafts: dict[str, Draft]
+
+
+def money(x) -> str:
+    return "0" if x is None or round(x) == 0 else f"{round(x):,}".replace("-", "−")
+
+
+def create_app(folder=None) -> App:
+    templates = Jinja2Templates(directory=HERE / "templates")
+    templates.env.filters.update(money=money, pct=lambda x: f"{x * 100:.0f}%", q=lambda s: quote(s, safe=""))
+    templates.env.globals.update(TABS=TABS, MAX_YEAR=2100)
+
+    def pick(request) -> Path:
+        return Path(request.app.folder or store.default_dir())
+
+    def first_run(request):
+        """The example ships on the first visit: an empty folder before the notice is dismissed."""
+        d = pick(request)
+        if not store.names(d) and request.cookies.get("rpmng_notice") != "1":
+            vals = dict(form.DEFAULTS)
+            b = form.build(vals)
+            store.save(EXAMPLE, b.scenario, b.settings, folder=d)
+
+    def page(request, template, status=200, **ctx):
+        ctx.setdefault("folder", pick(request))
+        ctx.setdefault("show_notice", request.cookies.get("rpmng_notice") != "1")
+        return templates.TemplateResponse(request, template, ctx, status_code=status)
+
+    def get_draft(request, name: str) -> Draft:
+        if not store.NAME.fullmatch(name):
+            raise HTTPException(404)
+        drafts = request.app.drafts
+        if name not in drafts:
+            try:
+                s, st = store.load(name, folder=pick(request))
+            except FileNotFoundError:
+                raise HTTPException(404) from None
+            except (ValueError, OSError) as e:
+                raise HTTPException(422, f"{name} could not be read: {e}") from None
+            try:
+                v = form.values_of(s, st)
+            except ValueError as e:
+                raise HTTPException(422, f"{name} cannot be opened here: {e}") from None
+            drafts[name] = d = Draft(name, v, dict(v), form.build(v))
+            d.good = d.built if d.built.cmp else None
+        return drafts[name]
+
+    def nominal_set(request) -> set[str]:
+        return {unquote(x) for x in request.cookies.get("rpmng_nominal", "").split(",") if x}
+
+    def scenario_ctx(request, name, tab, **extra):
+        d = get_draft(request, name)
+        sh = d.shown
+        nominal = name in nominal_set(request)
+        ctx = dict(
+            d=d,
+            name=name,
+            tab=tab,
+            v=d.values,
+            errors=d.built.errors,
+            problem=d.built.problem,
+            sh=sh,
+            nominal=nominal,
+            stale=bool(sh) and sh is not d.built,
+            no_results=sh is None,
+            conv_errors={k: m for k, m in d.built.errors.items() if form.CONV_YEAR.fullmatch(k)},
+        )
+        if sh:
+            s, cmp = sh.scenario, sh.cmp
+            dol = views.Dollars(nominal, s.inflation)
+            ctx.update(s=s, cmp=cmp, dol=dol, strip=views.strip(cmp, s, nominal))
+        ctx.update(extra)
+        return ctx
+
+    async def body(request) -> dict[str, str]:
+        raw = b""
+        async for chunk in request.stream():
+            raw += chunk
+            if len(raw) > MAX_BODY:
+                raise HTTPException(413)
+        return {k: v[-1] for k, v in parse_qs(raw.decode("utf-8", "replace"), keep_blank_values=True).items()}
+
+    def back(name, tab="setup", **q):
+        qs = "&".join(f"{k}={quote(str(v))}" for k, v in q.items())
+        return RedirectResponse(f"/s/{quote(name, safe='')}/{tab}" + (f"?{qs}" if qs else ""), 303)
+
+    # ---- library ------------------------------------------------------------------------------------------
+
+    async def library(request):
+        first_run(request)
+        return page(request, "library.html", names=store.names(pick(request)), error=request.query_params.get("error"))
+
+    async def new(request):
+        f = await body(request)
+        name = f.get("name", "").strip()
+        src = f.get("from", "")
+        try:
+            if not store.NAME.fullmatch(name):
+                raise ValueError("Use 1 to 64 letters, digits, spaces, dots, dashes or underscores, starting with a letter or digit.")
+            if name in store.names(pick(request)):
+                raise ValueError(f"A scenario named {name} already exists.")
+            if src:
+                s, st = store.load(src, folder=pick(request))
+            else:
+                b = form.build(form.DEFAULTS)
+                s, st = b.scenario, b.settings
+            store.save(name, s, st, folder=pick(request))
+        except (ValueError, OSError) as e:
+            return RedirectResponse(f"/?error={quote(str(e))}", 303)
+        return back(name)
+
+    async def duplicate(request):
+        name = request.path_params["name"]
+        f = await body(request)
+        return await new_from(request, f.get("to", "").strip(), name)
+
+    async def new_from(request, to, src):
+        try:
+            if not store.NAME.fullmatch(to):
+                raise ValueError("Use 1 to 64 letters, digits, spaces, dots, dashes or underscores, starting with a letter or digit.")
+            if to in store.names(pick(request)):
+                raise ValueError(f"A scenario named {to} already exists.")
+            s, st = store.load(src, folder=pick(request))
+            store.save(to, s, st, folder=pick(request))
+        except (ValueError, OSError) as e:
+            return RedirectResponse(f"/?error={quote(str(e))}", 303)
+        return back(to)
+
+    async def rename(request):
+        name, f = request.path_params["name"], await body(request)
+        to = f.get("to", "").strip()
+        try:
+            if not store.NAME.fullmatch(to):
+                raise ValueError("Use 1 to 64 letters, digits, spaces, dots, dashes or underscores, starting with a letter or digit.")
+            if to in store.names(pick(request)):
+                raise ValueError(f"A scenario named {to} already exists.")
+            d = get_draft(request, name)
+            old = store._path(name, pick(request))
+            store._path(to, pick(request))
+            old.rename(old.with_name(to + ".json"))
+            request.app.drafts[to] = request.app.drafts.pop(name)
+            d.name = to
+        except HTTPException as e:
+            return RedirectResponse(f"/?error={quote(str(e.detail))}", 303)
+        except (ValueError, OSError) as e:
+            return RedirectResponse(f"/?error={quote(str(e))}", 303)
+        return RedirectResponse("/", 303)
+
+    async def delete(request):
+        name = request.path_params["name"]
+        if not store.NAME.fullmatch(name):
+            raise HTTPException(404)
+        try:
+            store._path(name, pick(request)).unlink()
+        except FileNotFoundError:
+            pass
+        except (ValueError, OSError) as e:
+            return RedirectResponse(f"/?error={quote(str(e))}", 303)
+        request.app.drafts.pop(name, None)
+        return RedirectResponse("/", 303)
+
+    async def dismiss(request):
+        r = RedirectResponse(request.headers.get("referer") or "/", 303)
+        r.set_cookie("rpmng_notice", "1", max_age=365 * 86400, samesite="strict")
+        return r
+
+    # ---- scenario tabs ------------------------------------------------------------------------------------
+
+    async def open_(request):
+        return back(request.path_params["name"])
+
+    async def setup(request):
+        return page(request, "setup.html", **scenario_ctx(request, request.path_params["name"], "setup"))
+
+    async def conversions(request):
+        ctx = scenario_ctx(request, request.path_params["name"], "conversions")
+        if ctx["sh"]:
+            ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows)
+            ctx["mode"] = ctx["v"]["conv_mode"]
+        return page(request, "conversions.html", **ctx)
+
+    async def detail(request):
+        ctx = scenario_ctx(request, request.path_params["name"], "detail")
+        if ctx["sh"]:
+            s, cmp, dol = ctx["s"], ctx["cmp"], ctx["dol"]
+            plan = views.figs(s, cmp.plan.rows, dol)
+            try:
+                i = int(request.query_params.get("y", "")) - s.start_year
+            except ValueError:
+                i = 0
+            i = min(max(i, 0), len(plan) - 1)
+            ctx.update(det=views.detail(s, cmp.plan.rows, plan, i, dol), years=[(f["year"], f["ages"]) for f in plan], i=i)
+        return page(request, "detail.html", **ctx)
+
+    async def results(request):
+        ctx = scenario_ctx(request, request.path_params["name"], "results")
+        if ctx["sh"]:
+            s, cmp, dol = ctx["s"], ctx["cmp"], ctx["dol"]
+            plan, base = views.figs(s, cmp.plan.rows, dol), views.figs(s, cmp.baseline.rows, dol)
+            which = request.query_params.get("chart", "balance")
+            which = which if which in views.CHARTS else "balance"
+            sets = views.column_sets(s)
+            cols = request.query_params.get("cols", "overview")
+            cols = cols if cols in sets else "overview"
+            d = cmp.diff
+            ctx.update(
+                chart_key=which,
+                chart=views.chart(which, s, cmp.plan.rows, cmp.baseline.rows, plan, base),
+                charts=views.CHARTS,
+                cols=cols,
+                sets=sets,
+                table=views.year_table(s, plan, base, cols),
+                warnings=cmp.plan.warnings,
+                lede=lede(d, nominal=ctx["nominal"]),
+            )
+        return page(request, "results.html", **ctx)
+
+    def lede(d, nominal):
+        x = d.ending if nominal else d.ending_pv
+        if not x or round(x) == 0:
+            return "The plan ends level with the baseline."
+        return (
+            f"With these conversions the portfolio ends ${money(abs(x))} {'higher' if x > 0 else 'lower'} than without them"
+            f"{'' if nominal else ', in present value'}."
+        )
+
+    async def compare_tab(request):
+        ctx = scenario_ctx(request, request.path_params["name"], "compare")
+        other = request.query_params.get("other", "")
+        ctx.update(others=[n for n in store.names(pick(request)) if n != request.path_params["name"]], other=other, other_error=None)
+        if ctx["sh"]:
+            s, cmp = ctx["s"], ctx["cmp"]
+            label = "Baseline"
+            if other:
+                try:
+                    o_s, _ = store.load(other, folder=pick(request))
+                    same = (o_s.federal_index, o_s.round_to) == (s.federal_index, s.round_to)
+                    cmp = compare(s, o_s, ctx["sh"].settings, data_for=form.data_for(s) if same else None)
+                    label = other
+                except FileNotFoundError:
+                    ctx["other_error"] = "That scenario no longer exists."
+                except (ValueError, OSError) as e:
+                    ctx["other_error"] = f"Cannot compare with {other}: {e}"
+            if not ctx["other_error"]:
+                dol = ctx["dol"]
+                a, b = views.figs(s, cmp.plan.rows, dol), views.figs(s, cmp.baseline.rows, dol)
+                ctx.update(
+                    cmp=cmp,
+                    summary=views.summary_rows(cmp),
+                    label=label,
+                    years=[
+                        dict(
+                            year=p["year"],
+                            age=p["age"],
+                            plan=p["end"],
+                            base=q["end"],
+                            diff=p["end"] - q["end"],
+                            tax=p["taxes"] - q["taxes"],
+                            income=p["ss"] + p["other_income"] - q["ss"] - q["other_income"],
+                        )
+                        for p, q in zip(a, b)
+                    ],
+                )
+        return page(request, "compare.html", **ctx)
+
+    async def edit(request):
+        name = request.path_params["name"]
+        d, f = get_draft(request, name), await body(request)
+        for k, v in f.items():
+            if form.accepts(k):
+                d.values[k] = form.clean(k, v)
+        d.rebuild()
+        tab = f.get("_tab", "setup")
+        ctx = scenario_ctx(request, name, tab)
+        if tab == "conversions" and ctx["sh"]:
+            ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows)
+            ctx["mode"] = d.values["conv_mode"]
+        return templates.TemplateResponse(
+            request, "_edit.html", {**ctx, "keys": [k for k in form.DEFAULTS if k != "ss_case" and not form.CONV_YEAR.fullmatch(k)]}
+        )
+
+    async def save(request):
+        name = request.path_params["name"]
+        d = get_draft(request, name)
+        if not d.built.cmp:
+            return back(name, "setup", error="Fix the highlighted inputs before saving.")
+        try:
+            store.save(name, d.built.scenario, d.built.settings, folder=pick(request))
+        except (ValueError, OSError) as e:
+            return back(name, "setup", error=f"Could not save: {e}")
+        d.saved = dict(d.values)
+        return RedirectResponse(safe_next(request, (await body(request)).get("next")) or f"/s/{quote(name, safe='')}/setup", 303)
+
+    def safe_next(request, nxt):
+        """A same-site path under /s/ only."""
+        return nxt if nxt and re.fullmatch(r"/s/[^/?#]+/[a-z]+(\?[\w=&%.-]*)?", nxt) else None
+
+    async def dollars(request):
+        name, f = request.path_params["name"], await body(request)
+        get_draft(request, name)
+        cur = nominal_set(request)
+        cur = cur | {name} if f.get("mode") == "nominal" else cur - {name}
+        r = RedirectResponse(safe_next(request, f.get("next")) or f"/s/{quote(name, safe='')}/results", 303)
+        r.set_cookie("rpmng_nominal", ",".join(quote(n, safe="") for n in sorted(cur)), max_age=365 * 86400, samesite="strict")
+        return r
+
+    async def conv_mode(request):
+        name, f = request.path_params["name"], await body(request)
+        d = get_draft(request, name)
+        mode = f.get("mode")
+        if mode in ("entered", "schedule", "none"):
+            if mode == "entered" and d.values["conv_mode"] == "schedule" and d.shown:  # keep the calculated amounts as the start
+                for y in [k for k in d.values if form.CONV_YEAR.fullmatch(k)]:
+                    del d.values[y]
+                d.values.update({f"conv_{r.year}": form.txt(r.conversion) for r in d.shown.cmp.plan.rows if r.conversion})
+            d.values["conv_mode"] = mode
+            d.rebuild()
+        return back(name, "conversions")
+
+    async def csv_(request):
+        ctx = scenario_ctx(request, request.path_params["name"], "results")
+        if not ctx["sh"]:
+            raise HTTPException(409, "Fix the inputs first.")
+        s, cmp, dol = ctx["s"], ctx["cmp"], ctx["dol"]
+        text = views.csv_text(s, views.figs(s, cmp.plan.rows, dol), views.figs(s, cmp.baseline.rows, dol), dol)
+        fname = re.sub(r"[^A-Za-z0-9._-]", "_", request.path_params["name"])
+        return Response(text, media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{fname}.csv"'})
+
+    async def headers_and_origin(request: Request, call_next):
+        if request.method == "POST":
+            origin = request.headers.get("origin")
+            if origin and origin != "null" and urlsplit(origin).netloc != request.headers.get("host"):
+                return PlainTextResponse("Cross-site request refused.", 403)
+            if origin == "null":
+                return PlainTextResponse("Cross-site request refused.", 403)
+        resp = await call_next(request)
+        resp.headers["Content-Security-Policy"] = CSP
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Referrer-Policy"] = "same-origin"
+        return resp
+
+    async def http_error(request, exc):
+        msg = exc.detail if exc.status_code in (409, 413, 422) else "Not found" if exc.status_code == 404 else "Request refused"
+        return page(request, "error.html", status=exc.status_code, message=msg, code=exc.status_code)
+
+    routes = [
+        Route("/", library),
+        Route("/new", new, methods=["POST"]),
+        Route("/dismiss", dismiss, methods=["POST"]),
+        Route("/s/{name}", open_),
+        Route("/s/{name}/duplicate", duplicate, methods=["POST"]),
+        Route("/s/{name}/rename", rename, methods=["POST"]),
+        Route("/s/{name}/delete", delete, methods=["POST"]),
+        Route("/s/{name}/edit", edit, methods=["POST"]),
+        Route("/s/{name}/save", save, methods=["POST"]),
+        Route("/s/{name}/dollars", dollars, methods=["POST"]),
+        Route("/s/{name}/conversions/mode", conv_mode, methods=["POST"]),
+        Route("/s/{name}/year-table.csv", csv_),
+        Route("/s/{name}/setup", setup),
+        Route("/s/{name}/conversions", conversions),
+        Route("/s/{name}/detail", detail),
+        Route("/s/{name}/results", results),
+        Route("/s/{name}/compare", compare_tab),
+        Mount("/static", StaticFiles(directory=HERE / "static"), name="static"),
+    ]
+    app = App(
+        routes=routes,
+        exception_handlers={HTTPException: http_error},
+        middleware=[
+            Middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"]),
+            Middleware(BaseHTTPMiddleware, dispatch=headers_and_origin),
+        ],
+    )
+    app.folder, app.drafts = folder, {}
+    return app
