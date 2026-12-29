@@ -542,3 +542,32 @@ def test_stress_couple_death_everything_on_conserves_balances():
         )
         assert sum(r.flows.values()) == external, r.year
         assert sum(r.end.values()) == sum(r.start.values()) + external + sum(r.earnings.values()) - r.tax.total, r.year
+
+
+def test_p12_inherited_ira_held_from_year_one_is_counted_twice_under_rebalancing():
+    """P12: with parity, an inherited IRA held from plan year 1 counts as start balance and again as an inflow
+    in the rebalancing, in both orders: its earnings double and the stock target's total is too large by its
+    balance, which shifts the residual account (IRA 1). Stocks earn 10%, bonds 4%; the inherited IRA (50,000,
+    no RMD) is all stock, IRA 1 (100,000) 50/50, target 50%."""
+    mixes = {"taxable": Mix(D("0.5"), D("0.5")), "ira1": Mix(D("0.5"), D("0.5")), "inh": Mix(D(1))}
+    for mode in ("r-t", "t-r"):
+        s = Scenario(
+            start_year=2026,
+            years=1,
+            round_to=D("0.01"),
+            people=(Person(1960),),
+            accounts=(
+                Account("ira1", "ira", D(100000), D(0)),
+                Account("inh", "ira", D(50000), D(0), inherited=Inherited(2020, schedule=(D(0),) * 10)),
+            ),
+            taxable_balance=D(0),
+            taxable_return=D(0),
+            qualified_share=D(0),
+            allocation=_classes(mode=mode, target=D("0.5"), mixes=mixes),
+        )
+        off = project(s).rows[0].earnings
+        on = project(dataclasses.replace(s, parity=True)).rows[0].earnings
+        # off: target 75,000; inh 50,000 stock = 5,000; IRA 1 takes the other 25,000 stock: 2,500 + 4% x 75,000
+        assert (off["inh"], off["ira1"]) == (D(5000), D(5500)), mode
+        # on: counted as 100,000, target 100,000, all in inh: 10,000; IRA 1 holds no stock: 4% x 100,000
+        assert (on["inh"], on["ira1"]) == (D(10000), D(4000)), mode

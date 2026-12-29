@@ -128,7 +128,7 @@ class Scenario:
     round_to: Decimal = D(100)  # SPEC 3.2; 0.01 = exact cents
     federal_index: Decimal = D(0)  # indexing rate after the last data year (SPEC 8.1)
     exclude_taxes: bool = False  # SPEC 8 item 7: no income tax in any year, both scenarios
-    parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P2, P4-P11
+    parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P2, P4-P13
     single_year: int | None = None  # year a survivor files single; None = the year after the first death (SPEC 3)
     ss: tuple[SSBenefit, ...] = ()  # Social Security, one per person (SPEC 5.1)
     ss_spousal: bool = False
@@ -418,19 +418,19 @@ def project(s: Scenario, data_for=None) -> Projection:
         caps = {nm: _drain_cap(rate[nm], bal[nm], avail[nm], r) for nm in order}
         capacity = sum(caps.values())
 
-        def settle(W):
+        def settle(W, addback=D(0)):  # addback: P13's sizing pass leaves IRA contributions out of the taxable average
             take, left = {}, W
             for name in order:
                 take[name] = min(left, caps[name])
                 left -= take[name]
-            earn_t = _earnings(rate["taxable"], taxable, cash + W - left, r)
+            earn_t = _earnings(rate["taxable"], taxable, cash + W - left + addback, r)
             earn = {
                 name: _account_earnings(rate[name], bal[name], avail[name], take.get(name, D(0)), caps.get(name, D(0)), r)
                 for name, a in accts.items()
             }
             te, undist = D(0), D(0)
             if al:  # SPEC 4.3 rebalancing replaces the rate-based earnings; 4.4 split
-                end_b = {"taxable": cash + W - left, **{nm: avail[nm] - take.get(nm, D(0)) for nm in accts}}
+                end_b = {"taxable": cash + W - left + addback, **{nm: avail[nm] - take.get(nm, D(0)) for nm in accts}}
                 keep = {nm for nm in accts if take.get(nm, D(0)) > 0 and take[nm] >= caps[nm]}  # drained: 7.7
                 start_b = {"taxable": taxable, **bal}
                 for nm in (nm for nm in accts if arrive[nm]):  # an inherited IRA arriving this year (7.4)
@@ -438,6 +438,9 @@ def project(s: Scenario, data_for=None) -> Projection:
                         start_b[nm] = arrive[nm]  # P4: it earns a full year, as if a start balance
                     else:
                         end_b[nm] = D(0)  # outside the portfolio until it arrives at year end: no earnings
+                if s.parity and n == 0:  # P12: an inherited IRA held from year 1 is counted twice (start and as an inflow)
+                    for nm in (nm for nm in accts if kinds[nm] == "inherited" and not arrive[nm]):
+                        start_b[nm], end_b[nm] = start_b[nm] + bal[nm], end_b[nm] + bal[nm]
                 e, te = al.earnings(ages[0], start_b, end_b, kinds, s.parity, r, {"taxable": earn_t, **earn}, keep)
                 earn_t, earn = e["taxable"], {nm: e[nm] for nm in accts}
             income = max(D(0), earn_t)  # a loss lowers the balance but is not income
@@ -479,7 +482,11 @@ def project(s: Scenario, data_for=None) -> Projection:
 
         W, iters, out = D(0), 0, None
         out = settle(W)
-        if s.auto_withdrawals:
+        if s.auto_withdrawals and s.parity:  # P13: one pass, earnings without W and without IRA contributions
+            need = s.taxable_minimum - (cash + settle(D(0), sum(contrib.values()))[2] - prior_tax)
+            W, iters = r(min(max(D(0), need), capacity)), 1
+            out = settle(W)
+        elif s.auto_withdrawals:
             for iters in range(1, MAX_ITER + 1):  # noqa: B007 (read after the loop)
                 sizing_tax = prior_tax if s.parity else out[6].total  # parity: P1, prior year's tax, 0 in year 1
                 need = s.taxable_minimum - (cash + out[2] - sizing_tax)  # shortfall before W's own cash
