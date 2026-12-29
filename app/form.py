@@ -825,7 +825,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
     why = (
         "This scenario uses inputs the editor cannot show yet (state brackets, contributions, step changes, temporary expenses, "
-        "an itemized deduction, or more QCD streams or cash events than it has rows)."
+        "one-off expense or AGI adjustments, an itemized deduction, or more QCD streams or cash events than it has rows)."
     )
     try:
         v = {k: x for k, x in DEFAULTS.items() if not CONV_YEAR.fullmatch(k)}

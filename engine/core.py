@@ -127,6 +127,8 @@ class Scenario:
     inflation: Decimal = D(0)
     steps: tuple[tuple[int, Decimal], ...] = ()  # (person-1 age, one-time permanent change)
     temporary_expenses: tuple[Expense, ...] = ()
+    expense_adjustments: tuple[tuple[int, Decimal], ...] = ()  # (year, one-off amount, may be < 0): that year's expenses only (SPEC 6)
+    agi_adjustments: tuple[tuple[int, Decimal], ...] = ()  # (year, amount, may be < 0): added to ordinary income, not cash (SPEC 8 step 1)
     auto_withdrawals: bool = False
     taxable_minimum: Decimal = D(0)
     withdrawal_order: tuple[str, ...] | None = None  # account names; None = IRAs then Roths
@@ -170,6 +172,7 @@ class Scenario:
             and all(len(a.withdrawals) <= 2 for a in self.accounts)  # SPEC 7.2
             and 1 <= self.years <= 40  # SPEC 1
             and self.round_to > 0
+            and all(len({y for y, _ in adj}) == len(adj) for adj in (self.expense_adjustments, self.agi_adjustments))  # one per year
             and valid_states(self.states, self.state_move_year, self.start_year)
             and self.living_expenses >= 0
             and self.itemized >= 0
@@ -422,6 +425,10 @@ def project(s: Scenario, data_for=None) -> Projection:
                         living *= 1 + pct
                 living = r(living)
             temp = sum((e.amount for e in s.temporary_expenses if e.start_year <= year <= e.end_year), D(0))
+            # one-off adjustment (SPEC 6): a taxable outflow like `temp`, but never part of next year's `living` base;
+            # reported with the temporary expenses
+            temp += sum((r(a) for y, a in s.expense_adjustments if y == year), D(0))
+            agi_adj = sum((r(a) for y, a in s.agi_adjustments if y == year), D(0))
 
             # Steps 6-8: earnings, automatic withdrawals and tax. Automatic withdrawals W are flows in the
             # earnings average (4.1) and add taxable income, so everything is evaluated for a given W.
@@ -497,7 +504,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 ira = dist - (  # IRA contributions deducted; parity V21/P15: never
                     D(0) if s.parity else sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))
                 )
-                ordinary = ira + interest + hy.ordinary + sp.taxable
+                ordinary = ira + interest + hy.ordinary + sp.taxable + agi_adj
                 ltcg = qd + ev.ltcg
                 hy.ss_taxable = h.taxable_ss(hy, ordinary + ltcg + te)  # SPEC 8 step 2: provisional income
                 st = None
