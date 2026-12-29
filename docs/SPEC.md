@@ -777,14 +777,34 @@ proof of concept used by its author.
 - **Network**: the only external request is fonts from Bunny Fonts
   (fonts.bunny.net), with a system font fallback. Everything else is served
   locally.
-- **Screens**: scenario library (list, create, duplicate, rename, delete, data
-  folder shown); scenario editor (inputs grouped by spec section, field-level
-  validation messages); results (year table with switchable column sets, one
-  balance chart); comparison (plan vs its baseline, or any two scenarios); CSV
-  export of the year table.
+- **Screens**: a scenario library (list, create, duplicate, rename, delete, data
+  folder shown), and per scenario a tab bar: **Setup** (the whole page given to
+  inputs, grouped by spec section, field-level validation messages); **Roth
+  conversions** (one editable amount per year, and on each row where the
+  ordinary taxable income and the conversion fall in the federal brackets, the
+  top rate, room left in that bracket, AGI and the source IRA and Roth year-end
+  balances); **Year detail** (one year at a time: money in, money out and the
+  net to the taxable account; each account's start, flows, earnings, tax and
+  end; the tax-return lines); **Results** (year table with switchable column
+  sets; a chart picker over one shared chart: portfolio balance with the
+  baseline, balances by account stacked, income and expenses, federal and
+  state tax with average and marginal rates, and withdrawal rate; RPM's other
+  single-series charts (taxable SS, RMDs, expenses as a share of investments,
+  taxable balance) come later as picker entries); **Cash flow** (RPM's
+  portfolio cash-flow diagram: start and end balances of the portfolio,
+  taxable, IRAs and Roths, with earnings, income, expenses, taxes,
+  withdrawals, RMDs and conversions as arrows between them, for the whole plan
+  or one year; later); **Compare** (plan vs its baseline, or any two
+  scenarios). A summary strip of plan-minus-baseline figures stays above every
+  tab. CSV export of the year table.
+- **Social Security cases**: primary and alternate benefit sets (benefit,
+  claiming age, cut and cut year per person), and a case selector: Primary,
+  Alternate or None (no Social Security at all). As in RPM, the baseline always
+  uses the primary set. The year-by-year conversion amounts are entered
+  conversions (7.6); a calculated schedule stays available in Setup.
 - **Editor scope for the proof of concept**: the demo's inputs plus income
-  streams and inherited IRAs. Events, SPIA, QCDs, rebalancing modes and state
-  brackets come later.
+  streams, inherited IRAs and both Social Security cases. Events, SPIA, QCDs,
+  rebalancing modes and state brackets come later.
 - **Behaviour**: any input change recalculates and swaps in the results
   (debounced ~300 ms); saving is explicit, so an edit never overwrites a saved
   scenario by accident.
@@ -799,9 +819,10 @@ proof of concept used by its author.
   respected. Desktop first (1280 px+), usable on tablets; phones view results.
 - **Design**: cool chart-paper palette (paper #F6F8F7, ink #1F2B33, grid
   #D3DCDF, plan #1D6A86, baseline #8C9399 dashed, unfavourable #8A3A68);
-  Atkinson Hyperlegible Next with tabular figures; inputs in a left rail of
-  collapsible groups, results on the right; one full-width horizon chart with an
-  age ruler marking SS claiming, first RMD and deaths as the signature element.
+  Atkinson Hyperlegible Next with tabular figures; tabs across the top, each
+  given the full width; the Results tab's full-width horizon chart with an age
+  ruler marking SS claiming, first RMD and deaths, and the Roth conversions
+  tab's per-year bracket bars, are the signature elements.
 - `app/demo.py` is removed when milestone 5 merges.
 
 ## 12. Milestones
