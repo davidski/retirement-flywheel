@@ -451,7 +451,7 @@ Per person:
   added at the end of that year, with no RMD or earnings that year; scheduled
   withdrawals and automatic withdrawals may draw it that year. The balance
   entered is the balance at that point. In `t-r` and `r-t` it is outside the
-  rebalancing portfolio that year (parity: P4).
+  rebalancing portfolio that year and earns nothing, in every mode.
 - Stretch: RMD = start balance ÷ factor. The factor is the Single Life
   expectancy at the first RMD age (the owner's age in the year after the
   inheritance), less 1 for each later year. Below 1, the whole balance is paid.
@@ -889,8 +889,7 @@ circularity decision (8.3) requires. Each has a test.
 - **P4. Inherited-IRA year counting.** The inheritance year counts as year 1 of
   the 10-year schedule. Arriving in the plan, the account skips entry 1 and
   empties one year early; inherited in plan year 1, it opens with its balance
-  and pays entry 1 that year. In `t-r` and `r-t`, an account arriving in the
-  plan earns a full year in its arrival year (none in `o`).
+  and pays entry 1 that year.
   [conv R24, R26, Q11; rebal Q4]
 - **P5. IRA 1 is the uncapped residual in rebalancing.** IRA 1 takes the rest
   of the stock target even above its balance, so its non-stock dollars can go
@@ -1048,7 +1047,8 @@ Not reproduced: Retirement Flywheel uses the figures in `data/`. The parity chec
 figures instead.
 
 - **D1.** RPM v27's single-filer brackets for its first year (2027) are the 2026
-  IRS brackets (10% to $12,400, 12% to $50,400, ...). Its standard deduction,
+  IRS brackets (10% to $12,400, 12% to $50,400, ...); its married brackets are
+  2027 figures. Its standard deduction,
   65+ addition and LTCG thresholds are 2027 figures. Its tax factors year cell
   still reads 2026.
 - **D2.** RPM grants the OBBBA 65+ deduction in its first three plan years by
@@ -1056,8 +1056,8 @@ figures instead.
   [tax R8, Q-T3]
 - **D3.** RPM's claiming factors are rounded to three decimals (86.7%, 93.3%;
   spousal similar), not exact fractions. Only FRA 66 and 67 exist. [ss R2, S3]
-- **D4.** RPM uses its IRMAA table (labelled 2026) unindexed for its first plan
-  year. [medicare R9]
+- **D4.** RPM's IRMAA table (labelled 2026) holds 2027 values: it is unindexed
+  for the first plan year and indexed from plan year 2. [medicare R9]
 - **D5.** RPM projects every federal figure from one first-year set; Retirement Flywheel uses
   each published year's file and indexes only after the last one. For parity,
   load RPM's first-year set as the only data year. [tax R1]
