@@ -1060,6 +1060,13 @@ proof of concept used by its author.
     is no withdrawal; $0 is kept. A draw above what the account holds after the
     year's conversion is capped, and the engine's warning shows above the grid and
     in Results. Year detail shows the draw as a flow of the conversion account.
+  - Roth conversions warnings (9.4, 7.6): above the grid, one plain-language line
+    per run of consecutive years with the same warning (fill target already
+    exceeded, fill limited by the IRA, conversion capped, conversion-account
+    withdrawal capped), each linking to its first row. Each affected row has a
+    marker beside the year and a light tint; the marker opens a popover with
+    that year's figures and the measure and limit in words. The engine's
+    warning text is unchanged; the figures come from structured data on it.
   - QCDs: four stream rows (IRA, start age, amount, years) and each person's
     offset carried in.
   - Cash events: six rows inside Spending (age, person, cash in, cash out,

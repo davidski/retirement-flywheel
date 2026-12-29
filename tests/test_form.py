@@ -671,3 +671,89 @@ def test_a_withdrawal_shows_in_year_by_year_and_as_a_flow_of_the_conversion_acco
     det = views.detail(s, rows, views.figs(s, rows, dol), i, dol)
     assert det["walk"]["Withdrawals, deposits and cash flow"]["P1 Roth"] == -1000  # the conversion is its own line
     assert det["total_in"] - det["total_out"] == det["net"]
+
+
+def _notes(*ws, **conv):
+    from engine.conversions import Warn
+
+    s = form.build(values(**conv)).scenario
+    return views.conversion_notes(s, [Warn(f"{y}: {k}", k, y, d) for k, y, d in ws])
+
+
+def test_warnings_group_into_runs_of_consecutive_years_with_a_link_to_the_first_row():
+    over = lambda y: ("fill_over", y, dict(kind="aca", level=D(4), measure=D(105700), limit=D("90920.4")))
+    lines, by_year = _notes(over(2029), over(2030), over(2031), over(2034), conv_mode="none", fill="1", fill_kind="aca", fill_aca="400")
+    assert [(ln["year"], ln["text"]) for ln in lines] == [
+        (
+            2029,
+            "2029-2031: ACA income already above 400% of the poverty guideline before any conversion, so nothing extra is converted (3 years)",
+        ),
+        (2034, "2034: ACA income already above 400% of the poverty guideline before any conversion, so nothing extra is converted"),
+    ]
+    assert by_year[2030] == [
+        "ACA income is $105,700, above the $90,920 limit (400% of the poverty guideline) before any conversion, so nothing extra is converted this year."
+    ] and set(by_year) == {2029, 2030, 2031, 2034}
+
+
+@pytest.mark.parametrize(
+    "kind, level_key, level, measure, words",
+    [
+        ("bracket", "fill_bracket", "22", "Ordinary taxable income", "the top of the 22% bracket"),
+        ("irmaa", "fill_irmaa", "2", "MAGI for the IRMAA tier", "the top of IRMAA tier 2"),
+        ("irmaa", "fill_irmaa", "0", "MAGI for the IRMAA tier", "the IRMAA threshold with no surcharge"),
+        ("agi", "fill_agi", "90000", "AGI", "your AGI target"),
+    ],
+)
+def test_each_fill_kind_names_its_measure_and_limit(kind, level_key, level, measure, words):
+    lines, by_year = _notes(
+        ("fill_over", 2030, dict(kind=kind, level=D(level), measure=D(5000), limit=D(4000))),
+        conv_mode="none",
+        fill="1",
+        fill_kind=kind,
+        **{level_key: level},
+    )
+    assert lines[0]["text"] == f"2030: {measure} already above {words} before any conversion, so nothing extra is converted"
+    assert by_year[2030] == [
+        f"{measure} is $5,000, above the $4,000 limit ({words}) before any conversion, so nothing extra is converted this year."
+    ]
+
+
+def test_the_other_warnings_of_the_tab_and_only_those():
+    from engine.conversions import Warn
+
+    lines, by_year = _notes(
+        ("fill_capped", 2030, dict(converted=D(7000), source="P1 IRA")),
+        ("conv_cap", 2030, dict(account="P1 IRA", take=D(100), want=D(900))),
+        ("conv_cap", 2031, dict(account="P1 IRA", take=D(0), want=D(900))),
+        ("cwd_cap", 2031, dict(account="P1 Roth", take=D(50), want=D(60))),
+        conv_mode="none",
+    )
+    assert [ln["text"] for ln in lines] == [
+        "2030: the fill stopped at what the P1 IRA can convert, with room left under the target",
+        "2030-2031: the conversion is cut to what the P1 IRA holds (2 years)",
+        "2031: the withdrawal from P1 Roth is cut to what it holds after the conversion",
+    ]
+    assert by_year[2030][1] == "$900 was set to convert from the P1 IRA, but only $100 is available, so that is converted."
+    assert (
+        by_year[2031][1] == "$60 was set to withdraw from the P1 Roth, but it holds $50 after this year's conversion, so that is withdrawn."
+    )
+    other = Warn("2030: QCD from P1 IRA capped", "qcd_cap", 2030, {})  # kinds that belong elsewhere, and plain strings, are left out
+    assert views.conversion_notes(form.build(form.DEFAULTS).scenario, [other, "2030: taxable ends low"]) == ([], {})
+
+
+def test_engine_warnings_carry_their_data_and_keep_their_text():
+    b = form.build(values(cwd_2028="9" + "0" * 9, conv_mode="none", fill="1", fill_kind="agi", fill_agi="1000"))
+    ws = b.cmp.plan.warnings
+    cap = next(w for w in ws if getattr(w, "kind", "") == "cwd_cap")
+    assert (
+        cap.year == 2028
+        and cap.data["account"] == "P1 Roth"
+        and cap == f"2028: scheduled withdrawal from P1 Roth capped at {cap.data['take']} (wanted {cap.data['want']})"
+    )
+    over = [w for w in ws if getattr(w, "kind", "") == "fill_over"]
+    assert (
+        [w.year for w in over] == list(range(2027, 2037))
+        and over[0].data["kind"] == "agi"
+        and over[0].data["measure"] > over[0].data["limit"] == 1000
+    )
+    assert over[0] == f"2027: fill target already exceeded with no fill ({over[0].data['measure']} over 1000)"

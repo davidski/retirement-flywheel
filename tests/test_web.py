@@ -803,7 +803,8 @@ def test_withdrawals_edit_per_year_and_survive_a_mode_switch(opened):
 def test_a_withdrawal_over_the_conversion_account_shows_the_engine_warning(opened):
     edit(opened, conv_mode="none", cwd_2028="900000000")
     html = opened.get(f"/s/{NAME}/conversions").text
-    assert 'aria-label="Fill and withdrawal warnings"' in html and "2028: scheduled withdrawal from P1 Roth capped" in html
+    assert '<li><a href="#conv-2028">2028: the withdrawal from P1 Roth is cut to what it holds after the conversion</a></li>' in html
+    assert "2028: scheduled withdrawal from P1 Roth capped" not in html  # no raw engine text here
     assert "2028: scheduled withdrawal from P1 Roth capped" in opened.get(f"/s/{NAME}/results").text
 
 
@@ -827,3 +828,26 @@ def test_a_scenario_with_conversion_account_withdrawals_opens_and_saves_unchange
     assert opened.app.drafts[EXAMPLE].values["cwd_2030"] == "2500"
     assert form.values_of(saved, st) == opened.app.drafts[EXAMPLE].values
     assert "Saved" in edit(opened, cwd_2030="2500").text  # editing back to the saved value is clean
+
+
+def test_warned_rows_get_a_marker_a_tint_and_a_popover_with_the_figures(opened):
+    edit(opened, conv_mode="none", fill="1", fill_kind="agi", fill_agi="1000", cwd_2028="900000000")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert "2027-2036: AGI already above your AGI target before any conversion, so nothing extra is converted (10 years)" in html
+    assert (
+        'href="#conv-2027"' in html and '<tr id="conv-2027" class="warned">' in html and '<tr id="conv-2037">' in html
+    )  # 2037 is past the fill ages
+    assert 'class="wmark" popovertarget="warn-2027" aria-label="Warning for 2027: show details"' in html
+    pop = re.search(r'<div popover id="warn-2028" class="wpop" role="note">(.*?)</div>', html, re.S).group(1)
+    assert re.search(r"AGI is \$[\d,]+, above the \$1,000 limit \(your AGI target\) before any conversion", pop)
+    assert "$900,000,000 was set to withdraw from the P1 Roth, but it holds $" in pop  # two notes in one year's popover
+
+
+def test_a_clean_grid_has_no_warning_markers(opened):
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert 'class="wmark"' not in html and 'class="warns"' not in html and 'class="warned"' not in html
+
+
+def test_warning_styles_follow_the_palette_in_both_themes():
+    css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
+    assert "tr.warned" in css and ".wmark" in css and ".wpop" in css and "var(--color-bad)" in css.split(".wmark")[1].split("}")[0]

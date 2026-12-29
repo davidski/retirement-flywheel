@@ -12,6 +12,19 @@ from .tax import DATA_DIR, rnd, year_data
 D = Decimal
 
 
+class Warn(str):
+    """A warning that is its own text and also says what happened: `kind`, `year` and `data` (Decimal figures, names), so a
+    view never parses the string. Equal to the plain string it replaces."""
+
+    def __new__(cls, text: str, kind: str, year: int, data: dict | None = None):
+        self = super().__new__(cls, text)
+        self.kind, self.year, self.data = kind, year, data or {}
+        return self
+
+    def __getnewargs__(self):  # copy and pickle
+        return str(self), self.kind, self.year, self.data
+
+
 @dataclass(frozen=True)
 class Schedule:
     """Amount, yearly change, first and last owner age. Starts the first plan year at or after
@@ -166,7 +179,14 @@ def convert(c: Conversions | None, name: str, year: int, age: int, left: Decimal
     want = want or D(0)
     take = min(max(want, floor), max(D(0), left))
     if take < want:
-        warns.append(f"{year}: conversion from {name} capped at {take} (wanted {want})")
+        warns.append(
+            Warn(
+                f"{year}: conversion from {name} capped at {take} (wanted {want})",
+                "conv_cap",
+                year,
+                dict(account=name, take=take, want=want),
+            )
+        )
     return take
 
 
@@ -247,7 +267,14 @@ def entered_withdrawal(c: Conversions | None, name: str, year: int, left: Decima
     want = r(dict(c.withdrawals).get(year, D(0))) if c is not None and name == c.target else D(0)
     take = min(want, max(D(0), left))
     if take < want:
-        warns.append(f"{year}: scheduled withdrawal from {name} capped at {take} (wanted {want})")
+        warns.append(
+            Warn(
+                f"{year}: scheduled withdrawal from {name} capped at {take} (wanted {want})",
+                "cwd_cap",
+                year,
+                dict(account=name, take=take, want=want),
+            )
+        )
     return take
 
 

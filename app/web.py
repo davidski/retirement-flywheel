@@ -303,8 +303,7 @@ def create_app(folder=None) -> App:
         if ctx["sh"]:
             ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, int(ctx["v"]["conv_owner"]))
             ctx["mode"] = ctx["v"]["conv_mode"]
-            roth = f"withdrawal from P{ctx['v']['conv_owner']} Roth capped"  # the conversion account's draws (7.6), whoever entered them
-            ctx["fill_warnings"] = [w for w in ctx["cmp"].plan.warnings if "fill" in w or roth in w]
+            ctx["note_lines"], ctx["notes"] = views.conversion_notes(ctx["s"], ctx["cmp"].plan.warnings)
         return ctx
 
     async def conversions(request):

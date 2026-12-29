@@ -2,7 +2,7 @@
 {% set c = s.conversions %}{% set src = c.source if c else "P" ~ v.conv_owner ~ " IRA" %}{% set tgt = c.target if c else "P" ~ v.conv_owner ~ " Roth" %}
 {% set fill = c.fill if c else None %}{% set floor = mode == "entered" and fill %}
 {% set has_aca = conv|selectattr("aca_marks")|list|length > 0 %}
-{% if fill_warnings %}<ul class="warns" aria-label="Fill and withdrawal warnings">{% for w in fill_warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+{% if note_lines %}<ul class="warns" aria-label="Warnings">{% for l in note_lines %}<li><a href="#conv-{{ l.year }}">{{ l.text }}</a></li>{% endfor %}</ul>{% endif %}
 <ul class="key" aria-label="Key to the bars">
   <li><i class="sw sw-other"></i>Other ordinary taxable income</li>
   <li><i class="sw sw-conv"></i>Conversion</li>
@@ -23,8 +23,9 @@
   </tr></thead>
   <tbody>
   {% for r in conv %}
-  <tr>
-    <th scope="row">{{ r.year }}</th><td>{{ r.age }}</td>
+  {% set ns = notes.get(r.year) %}
+  <tr id="conv-{{ r.year }}"{% if ns %} class="warned"{% endif %}>
+    <th scope="row">{{ r.year }}{% if ns %} <button type="button" class="wmark" popovertarget="warn-{{ r.year }}" aria-label="Warning for {{ r.year }}: show details">!</button><div popover id="warn-{{ r.year }}" class="wpop" role="note"><h4>{{ r.year }}</h4>{% for n in ns %}<p>{{ n }}</p>{% endfor %}</div>{% endif %}</th><td>{{ r.age }}</td>
     {% if mode == "entered" %}
     <td>
       <label class="sr-only" for="f-conv_{{ r.year }}">{{ "Floor" if floor else "Conversion" }} in {{ r.year }}</label>

@@ -371,6 +371,63 @@ def aca_marks(s: Scenario, r: YearRow, ot: Decimal, dom: Decimal) -> list[tuple[
     return [m for m in marks if 0 <= m[0] <= 1]
 
 
+NOTE_KINDS = ("fill_over", "fill_capped", "conv_cap", "cwd_cap")  # the engine's Warn kinds this tab shows
+MEASURES = {"bracket": "ordinary taxable income", "irmaa": "MAGI for the IRMAA tier", "aca": "ACA income", "agi": "AGI"}
+
+
+def _limit_words(f) -> str:
+    """The fill's limit in words, for the plain-language lines (the dollars are in each year's note)."""
+    if f.kind == "bracket":
+        return f"the top of the {f.value * 100:.0f}% bracket"
+    if f.kind == "irmaa":
+        return "the IRMAA threshold with no surcharge" if f.value == 0 else f"the top of IRMAA tier {int(f.value)}"
+    return f"{f.value * 100:.0f}% of the poverty guideline" if f.kind == "aca" else "your AGI target"
+
+
+def _span(years: list[int]) -> str:
+    return str(years[0]) if len(years) == 1 else f"{years[0]}-{years[-1]}"
+
+
+def conversion_notes(s: Scenario, warnings: list) -> tuple[list[dict], dict[int, list[str]]]:
+    """The fill and conversion warnings of this tab, from the engine's structured `Warn`s (never parsed from text):
+    one line per run of consecutive years with the same kind, each with its first year, and per year the plain-language
+    notes with figures for the row's popover. Figures are the year's own dollars, like the grid."""
+    usd = lambda x: f"${x:,.0f}"
+    f = s.conversions.fill if s.conversions else None
+    up = lambda t: t[0].upper() + t[1:]
+    by_year: dict[int, list[str]] = {}
+    runs = []  # (first year, kind order, years, the first warning)
+    for k, kind in enumerate(NOTE_KINDS):
+        run = None
+        for w in sorted((w for w in warnings if getattr(w, "kind", None) == kind), key=lambda w: w.year):
+            d = w.data
+            if kind == "fill_over":
+                text = f"{up(MEASURES[d['kind']])} is {usd(d['measure'])}, above the {usd(d['limit'])} limit ({_limit_words(f)}) before any conversion, so nothing extra is converted this year."
+            elif kind == "fill_capped":
+                text = f"The fill converted {usd(d['converted'])}, all that the {d['source']} can convert. The target still has room."
+            elif kind == "conv_cap":
+                text = f"{usd(d['want'])} was set to convert from the {d['account']}, but only {usd(d['take'])} is available, so that is converted."
+            else:
+                text = f"{usd(d['want'])} was set to withdraw from the {d['account']}, but it holds {usd(d['take'])} after this year's conversion, so that is withdrawn."
+            by_year.setdefault(w.year, []).append(text)
+            if run and run[2][-1] == w.year - 1:
+                run[2].append(w.year)
+            elif not (run and run[2][-1] == w.year):
+                run = (w.year, k, [w.year], d)
+                runs.append(run)
+    lines = []
+    for first, k, years, d in sorted(runs, key=lambda r: r[:2]):
+        n = f" ({len(years)} years)" if len(years) > 1 else ""
+        what = {
+            "fill_over": f"{up(MEASURES[d.get('kind', 'agi')])} already above {_limit_words(f) if f else ''} before any conversion, so nothing extra is converted",
+            "fill_capped": f"the fill stopped at what the {d.get('source')} can convert, with room left under the target",
+            "conv_cap": f"the conversion is cut to what the {d.get('account')} holds",
+            "cwd_cap": f"the withdrawal from {d.get('account')} is cut to what it holds after the conversion",
+        }[NOTE_KINDS[k]]
+        lines.append({"text": f"{_span(years)}: {what}{n}", "year": first})
+    return lines, by_year
+
+
 def conversion_rows(s: Scenario, rows: list[YearRow], owner: int = 1) -> list[dict]:
     """Nominal figures per year for the conversions grid: where the conversion sits in the federal brackets.
     `owner` names the accounts when the plan has no conversions (withdrawals alone also need none)."""
