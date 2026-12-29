@@ -24,8 +24,8 @@
   </tbody>
 </table></div>
 {% endmacro %}
-{% macro addrow(pre) %}<p><button type="button" hx-post="/s/{{ name|slug }}/addrow?add={{ pre }}" class="btn">Add row</button></p>{% endmacro %}
-{% macro brtable(pre, caption) %}
+{% macro addrow(pre, what) %}{% if ROWS(v, pre) < MAX_ROWS %}<p><button type="button" hx-post="/s/{{ name|slug }}/addrow?add={{ pre }}" class="btn" aria-label="Add row: {{ what }}">Add row</button></p>{% endif %}{% endmacro %}
+{% macro brtable(pre, caption, where="") %}
 <div class="scroll"><table>
   <caption>{{ caption }}</caption>
   <thead><tr><th scope="col">Row</th><th scope="col">Taxable income over $</th><th scope="col">Rate %</th></tr></thead>
@@ -37,7 +37,7 @@
   {% endfor %}
   </tbody>
 </table></div>
-{{ addrow(pre) }}
+{{ addrow(pre, caption ~ where) }}
 {% endmacro %}
 {% macro statebox(m, n) %}
 {% set methods = (("flat", "Flat rate"), ("brackets", "Brackets")) %}
@@ -46,9 +46,9 @@
     <div class="when-flat{{ n }}">{{ fld(m ~ "state_rate", "Rate", "%") }}{{ sel(m ~ "state_base", "Applied to", (("agi", "State AGI"), ("taxable", "State taxable income"))) }}</div>
     <div class="when-brackets{{ n }}">
       <p class="note">Enter the figures from your state's instructions for the plan's first year. The first bracket starts at 0; leave unused rows blank.</p>
-      {{ brtable(m ~ "sb", "Single filers") }}
+      {{ brtable(m ~ "sb", "Single filers", ", second state" if m else "") }}
       {{ chk(m ~ "state_same", "Joint filers use the same table") }}
-      <div class="when-mfj{{ n }}">{{ brtable(m ~ "sm", "Married filing jointly") }}</div>
+      <div class="when-mfj{{ n }}">{{ brtable(m ~ "sm", "Married filing jointly", ", second state" if m else "") }}</div>
     </div>
     {{ sel(m ~ "state_deduction", "Deduction", (("standard", "Standard, per person"), ("itemized", "The federal itemized amount"))) }}
     {{ fld(m ~ "state_std", "Standard deduction per person", "$") }}{{ fld(m ~ "state_exempt", "Exemption per person", "$") }}
@@ -121,7 +121,7 @@
       <thead><tr><th scope="col">Step</th><th scope="col">Person 1's age</th><th scope="col">Change %</th></tr></thead>
       <tbody>{% for i in range(1, ROWS(v, "step") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("step%d_age" % i, "Age of step %d" % i) }}{{ cell("step%d_pct" % i, "Change of step %d" % i) }}</tr>{% endfor %}</tbody>
     </table></div>
-    {{ addrow("step") }}
+    {{ addrow("step", "Expense steps") }}
   </fieldset></details>
   <details class="sect" id="s-temps"><summary><span>Temporary expenses</span><span class="sum" id="sum-temps">{{ sums.temps }}</span></summary><fieldset><legend class="sr-only">Temporary expenses</legend>
     <p class="note">A flat amount a year, not inflated, added to living expenses from the first year through the last year. A row with nothing in it is left out.</p>
@@ -130,7 +130,7 @@
       <thead><tr><th scope="col">Expense</th><th scope="col">Amount per year</th><th scope="col">First year</th><th scope="col">Last year</th></tr></thead>
       <tbody>{% for i in range(1, ROWS(v, "temp") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("temp%d_amount" % i, "Amount of temporary expense %d" % i, money=True) }}{{ cell("temp%d_start" % i, "First year of temporary expense %d" % i) }}{{ cell("temp%d_end" % i, "Last year of temporary expense %d" % i) }}</tr>{% endfor %}</tbody>
     </table></div>
-    {{ addrow("temp") }}
+    {{ addrow("temp", "Temporary expenses") }}
   </fieldset></details>
   <details class="sect" id="s-events"><summary><span>Cash events</span><span class="sum" id="sum-events">{{ sums.events }}</span></summary><fieldset><legend class="sr-only">Cash events</legend>
     <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label or amounts is left out.</p>

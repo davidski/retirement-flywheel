@@ -427,3 +427,18 @@ def test_a_scenario_with_other_state_names_stays_editable_and_keeps_them(tmp_pat
     assert (v["state_name"], v["m_state_name"]) == ("A", "B")
     assert form.build(v).scenario == s
     assert form.build(form.DEFAULTS | dict(state_move_year="2035")).scenario.states[1].name == "State 2"
+
+
+def test_an_extra_benefit_needs_a_benefit():
+    assert form.build(form.DEFAULTS | dict(ssp1_pia="0", ssp1_extra="5000")).errors == {"ssp1_extra": "Needs a benefit entered"}
+
+
+def test_add_row_buttons_name_their_table_and_go_at_the_limit(tmp_path):
+    s, settings = imported()
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    store.save("Imported", s, settings, folder=c.app.folder)
+    page = c.get("/s/imported/setup").text
+    assert 'aria-label="Add row: Expense steps"' in page and 'aria-label="Add row: Married filing jointly, second state"' in page
+    for _ in range(form.MAX_ROWS):
+        c.post("/s/imported/addrow?add=step", data={})
+    assert 'addrow?add=step"' not in c.get("/s/imported/setup").text

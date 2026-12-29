@@ -785,6 +785,8 @@ def build(v: dict[str, str]) -> Built:
             first, last = p.whole(k + "extra_from", 0, MAX_AGE, blank_ok=True), p.whole(k + "extra_to", 0, MAX_AGE, blank_ok=True)
             if None not in (first, last) and last < first:
                 p._fail(k + "extra_to", "Ends before it starts")
+            if extra and not pia:
+                p._fail(k + "extra", "Needs a benefit entered")
             if pia:
                 b = ppl[i - 1][0]
                 if b and b < 1943:
