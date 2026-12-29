@@ -183,8 +183,10 @@ def test_host_and_origin_are_checked(c):
 def test_headers_and_no_external_resources(opened):
     r = opened.get(f"/s/{NAME}/results")
     assert "script-src 'self'" in r.headers["content-security-policy"]
-    hosts = set(re.findall(r'(?:src|href)="(https?://[^/"]+)', r.text))
-    assert hosts == {"https://fonts.bunny.net"}
+    loaded = set(re.findall(r'src="(https?://[^/"]+)', r.text)) | set(re.findall(r'<link[^>]*href="(https?://[^/"]+)', r.text))
+    assert loaded == {"https://fonts.bunny.net"}  # the only outside request
+    links = set(re.findall(r'<a [^>]*href="(https?://[^/"]+)', r.text))
+    assert links == {"https://github.com", "https://www.bogleheads.org"}  # navigation only, nothing fetched
     assert opened.get("/static/htmx.min.js").status_code == 200 and opened.get("/static/app.css").status_code == 200
 
 
