@@ -190,14 +190,14 @@ def cashflow(ages, years, parts: dict[str, list[float]], out: dict[str, list[flo
                 )
             below[i] += v
     body.append('<polyline points="' + " ".join(f"{f.xb(i):.1f},{f.y(v):.1f}" for i, v in enumerate(spend)) + '" class="ch-spend"/>')
-    label = f"Money in by source against living expenses and taxes, ages {ages[0]} to {ages[-1]}. Data table below."
+    label = f"Money in by source against expenses and taxes, ages {ages[0]} to {ages[-1]}. Data table below."
     h, r = _cols(
         f, **{k: (money, v) for k, v in parts.items()}, **{k: (money, v) for k, v in out.items()}, **{"Expenses and taxes": (money, spend)}
     )
     return Chart(
         _svg(f, ("".join(body), True), label),
         label,
-        [(f"f{j % 6}", k) for j, k in enumerate(parts)] + [("k-spend", "Living expenses and taxes")],
+        [(f"f{j % 6}", k) for j, k in enumerate(parts)] + [("k-spend", "Expenses and taxes")],
         h,
         r,
     )

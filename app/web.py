@@ -144,12 +144,12 @@ def create_app(folder=None) -> App:
             nominal=nominal,
             stale=bool(sh) and sh is not d.built,
             no_results=sh is None,
-            conv_errors={k: m for k, m in d.built.errors.items() if form.CONV_YEAR.fullmatch(k)},
+            conv_errors={k: m for k, m in d.built.errors.items() if form.is_conv_key(k)},
         )
         if sh:
             s, cmp = sh.scenario, sh.cmp
             dol = views.Dollars(nominal, s.inflation)
-            ctx.update(s=s, cmp=cmp, dol=dol, strip=views.strip(cmp, s, nominal))
+            ctx.update(s=s, cmp=cmp, dol=dol, strip=views.strip(cmp, s, nominal), conv_summary=views.conv_summary(s))
         ctx.update(extra)
         return ctx
 
@@ -279,12 +279,16 @@ def create_app(folder=None) -> App:
     async def setup(request):
         return page(request, "setup.html", **scenario_ctx(request, name_of(request), "setup"))
 
-    async def conversions(request):
-        ctx = scenario_ctx(request, name_of(request), "conversions")
+    def conv_ctx(ctx):
+        """What the Roth conversions tab and its grid need."""
         if ctx["sh"]:
             ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows)
             ctx["mode"] = ctx["v"]["conv_mode"]
-        return page(request, "conversions.html", **ctx)
+            ctx["fill_warnings"] = [w for w in ctx["cmp"].plan.warnings if "fill" in w]
+        return ctx
+
+    async def conversions(request):
+        return page(request, "conversions.html", **conv_ctx(scenario_ctx(request, name_of(request), "conversions")))
 
     async def detail(request):
         ctx = scenario_ctx(request, name_of(request), "detail")
@@ -381,12 +385,12 @@ def create_app(folder=None) -> App:
         d.rebuild()
         tab = f.get("_tab", "setup")
         ctx = scenario_ctx(request, name, tab)
-        if tab == "conversions" and ctx["sh"]:
-            ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows)
-            ctx["mode"] = d.values["conv_mode"]
-        return templates.TemplateResponse(
-            request, "_edit.html", {**ctx, "keys": [k for k in form.DEFAULTS if k != "ss_case" and not form.CONV_YEAR.fullmatch(k)]}
-        )
+        if tab == "conversions":
+            conv_ctx(ctx)
+        keys = [
+            k for k in form.DEFAULTS if k != "ss_case" and not form.CONV_YEAR.fullmatch(k) and form.is_conv_key(k) == (tab == "conversions")
+        ]
+        return templates.TemplateResponse(request, "_edit.html", {**ctx, "keys": keys})
 
     async def save(request):
         name = name_of(request)
@@ -421,7 +425,9 @@ def create_app(folder=None) -> App:
             if mode == "entered" and d.values["conv_mode"] == "schedule" and d.shown:  # keep the calculated amounts as the start
                 for y in [k for k in d.values if form.CONV_YEAR.fullmatch(k)]:
                     del d.values[y]
-                d.values.update({f"conv_{r.year}": form.txt(r.conversion) for r in d.shown.cmp.plan.rows if r.conversion})
+                # the schedule alone: a fill's amounts would otherwise be saved as floors
+                alone = form.build({**d.values, "fill": "0"}).cmp if d.values["fill"] == "1" else d.shown.cmp
+                d.values.update({f"conv_{r.year}": form.txt(r.conversion) for r in (alone.plan.rows if alone else ()) if r.conversion})
             d.values["conv_mode"] = mode
             d.rebuild()
         return back(name, "conversions")

@@ -1,26 +1,5 @@
 {% extends "scen.html" %}
-{% macro fld(key, label, unit="", cls="", ph="") %}
-<div class="fld{% if cls %} {{ cls }}{% endif %}">
-  <label for="f-{{ key }}">{{ label }}</label>
-  <span class="inp"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false"{% if ph %} placeholder="{{ ph }}"{% endif %} aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}>{% if unit %}<span class="unit" aria-hidden="true">{{ unit }}</span>{% endif %}</span>
-  <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>
-</div>
-{% endmacro %}
-{% macro sel(key, label, options) %}
-<div class="fld">
-  <label for="f-{{ key }}">{{ label }}</label>
-  <span class="inp"><select id="f-{{ key }}" name="{{ key }}" aria-describedby="err-{{ key }}">{% for val, text in options %}<option value="{{ val }}"{% if v[key] == val %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></span>
-  <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>
-</div>
-{% endmacro %}
-{% macro chk(key, label) %}
-<div class="fld chk">
-  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="{{ key }}" value="0">
-  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="f-{{ key }}" name="{{ key }}" value="1"{% if v[key] == "1" %} checked{% endif %} aria-describedby="err-{{ key }}">
-  <label for="f-{{ key }}">{{ label }}</label>
-  <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>
-</div>
-{% endmacro %}
+{% from "_macros.html" import fld, sel, chk with context %}
 {% macro age(key, label) %}
 <td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><span class="age"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="range" min="62" max="70" step="1" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] or 67 }}" aria-describedby="err-{{ key }}"><output for="f-{{ key }}" aria-hidden="true">{{ v[key] or 67 }}</output></span><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
@@ -46,7 +25,7 @@
 {% block tab %}
 <h2>Setup</h2>
 <p class="sub">Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%). To plan for a couple, set People to Two. An amount or rate of 0 means none; a blank age or year means none or no limit.</p>
-<p id="conv-errors" class="problem-line" role="status">{% if conv_errors %}Some Roth conversion amounts need fixing; open the Roth conversions tab.{% endif %}</p>
+<p id="conv-errors" class="problem-line" role="status">{% if conv_errors %}Some Roth conversion inputs need fixing; open the Roth conversions tab.{% endif %}</p>
 <form id="setup" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace" class="setup">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="setup">
 
@@ -65,10 +44,23 @@
 </fieldset></details>
 
 
-<details open class="sect"><summary><span>Spending, Medicare and state tax</span></summary><fieldset><legend class="sr-only">Spending, Medicare and state tax</legend>
+<details open class="sect"><summary><span>Spending and state tax</span></summary><fieldset><legend class="sr-only">Spending and state tax</legend>
   {{ fld("living_expenses", "Living expenses, first year", "$") }}{{ fld("inflation", "Inflation", "%") }}
   {{ fld("state_rate", "State income tax, flat share of AGI (0 for none)", "%") }}
-  <h4>Medicare</h4>
+</fieldset></details>
+
+<details open class="sect"><summary><span>Health insurance</span></summary><fieldset><legend class="sr-only">Health insurance</legend>
+  <div class="grp"><h4>Before 65: ACA</h4>
+  {{ chk("aca", "Model ACA premium tax credits (people aged 64 or under)") }}
+  <div class="when-aca">
+  {{ fld("aca_bench1", "Benchmark premium, person 1, per year", "$") }}
+  {{ fld("aca_bench2", "Benchmark premium, person 2, per year", "$", "only-two") }}
+  {{ fld("aca_growth", "Benchmark premium growth, per year", "%") }}
+  {{ chk("aca_expenses", "Pay the net premium as an expense (off: report it only)") }}
+  <p class="note">The benchmark is the second-lowest-cost silver plan in the first year, in that year's dollars; 0 for someone with no marketplace plan. The credit uses the Medicare model's income, so turn that on below. With the credit on, the Roth conversions tab marks the 400% line on the bars.</p>
+  </div>
+  </div>
+  <div class="grp"><h4>From 65: Medicare</h4>
   {{ chk("medicare", "Model Medicare IRMAA surcharges") }}
   <div class="when-medicare">
   {{ fld("magi_2", "Medicare MAGI two years before the plan", "$") }}
@@ -78,6 +70,7 @@
   {{ chk("irmaa_in_expenses", "Pay surcharges as an expense (off: report them only)") }}
   {{ chk("base_premiums", "Show base Part B and D premiums as their own expense (off: they are inside living expenses)") }}
   {{ fld("part_d_premium", "Part D plan premium, per person per month", "$", "when-base") }}
+  </div>
   </div>
 </fieldset></details>
 
@@ -92,18 +85,19 @@
 </fieldset></details>
 
 <details open class="sect"><summary><span>Roth conversions</span></summary><fieldset><legend class="sr-only">Roth conversions</legend>
-  {{ sel("conv_mode", "How conversions are set", (("entered", "Entered by year (Roth conversions tab)"), ("schedule", "Calculated schedule"), ("none", "None"))) }}
-  {{ sel("conv_owner", "Convert from", (("1", "Person 1's IRA to their Roth"), ("2", "Person 2's IRA to their Roth"))) }}
-  <p class="note">Calculated schedule, used when it is selected above:</p>
-  {{ fld("conv_amount", "First amount", "$") }}{{ fld("conv_change", "Yearly change", "%") }}
-  {{ fld("conv_from", "From age") }}{{ fld("conv_to", "To age (blank for the end of the plan)") }}
+  <p class="conv-sum">{{ conv_summary }}</p>
+  <p class="note"><a href="/s/{{ name|slug }}/conversions">Edit on the Roth conversions tab</a></p>
 </fieldset></details>
 
 <details open class="sect"><summary><span>Comparison with the baseline</span></summary><fieldset><legend class="sr-only">Comparison with the baseline</legend>
-  {{ fld("discount_rate", "Real discount rate", "%") }}{{ fld("heirs_rate", "Heirs' tax rate", "%") }}{{ fld("heirs_divisor", "Heirs' RMD divisor (one-year estimate, parity only)") }}
-  {{ sel("heirs_pattern", "Heirs draw the IRAs over 10 years", (("even", "Evenly (balance / years left)"), ("rmd", "By the annual minimum, the rest in year 10"))) }}
+  {{ fld("discount_rate", "Real discount rate", "%") }}
+  <h4>Heirs' tax</h4>
+  <p class="note">The heirs draw every traditional and inherited IRA over the 10 years after the plan and pay the flat rate on each year's draw. The tax is discounted to the end of the plan.</p>
+  {{ fld("heirs_rate", "Heirs' tax rate", "%") }}
+  {{ sel("heirs_pattern", "How the heirs draw the IRAs", (("even", "Evenly (balance / years left)"), ("rmd", "By the annual minimum, the rest in year 10"))) }}
   {{ fld("heirs_age", "Heirs' age in the first year after the plan", cls="when-rmd") }}
   {{ fld("heirs_discount", "Discount rate for the heirs' tax (blank for inflation)", "%") }}
+  {{ fld("heirs_divisor", "Heirs' RMD divisor (used only by the one-year estimate under RPM parity)") }}
 </fieldset></details>
 </div>
 <details open class="sect wide"><summary><span>Accounts, returns and allocation</span></summary><fieldset><legend class="sr-only">Accounts, returns and allocation</legend>
