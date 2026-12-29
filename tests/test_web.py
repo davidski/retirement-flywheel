@@ -534,7 +534,7 @@ def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened
     body = r.text.split('id="sweep-result"')[1]
     # the example has Medicare inputs but no ACA block: six measures (no "years without the ACA credit")
     assert r.status_code == 200 and body.count('<div class="mchart') == 6 and "Years without the ACA credit" not in body
-    assert body.count(">Use this<") == 7 and "current plan" in body and ">best<" in body
+    assert body.count(">Use this</button>") == 7 and "current plan" in body and ">best<" in body
     assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
     assert body.count("<tr") == 1 + 1 + 7  # header, the plan as it stands (entered amounts), 7 targets
     assert body.count("IRMAA tier") == 0 and "IRMAA tier" in sweep(opened, irmaa="1").text
@@ -583,7 +583,7 @@ def test_use_this_sets_the_aca_and_agi_fill_fields(opened):
     )
     body = sweep(opened, **{"from": "62", "to": "66"}).text
     assert "AGI at $90,000 (the plan&#39;s own amount)" in body or "AGI at $90,000 (the plan's own amount)" in body
-    assert body.count(">Use this<") == 7 + 1
+    assert body.count(">Use this</button>") == 7 + 1
     opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
     f = d.built.scenario.conversions.fill
     assert (f.kind, f.value, f.change, f.start_age, f.end_age) == ("agi", D(90000), D("0.02"), 62, 66)
