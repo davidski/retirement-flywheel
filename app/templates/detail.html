@@ -15,6 +15,9 @@
   {% if i < years|length - 1 %}<a class="btn" href="?y={{ years[i+1][0] }}" aria-label="Next year, {{ years[i+1][0] }}">{{ years[i+1][0] }} ›</a>{% endif %}
 </div>
 <p class="sub">{{ dol.label }}, rounded to the dollar; columns can differ by a dollar from the rounding. The engine's own figures are in nominal dollars.</p>
+{% if year_notes %}
+<section class="warnpanel" aria-labelledby="h-wn"><h3 id="h-wn">Warnings in {{ yr }}</h3><ul class="warns">{% for n in year_notes %}<li>{{ n }}</li>{% endfor %}</ul><p class="note">Figures in these warnings are in {{ yr }}'s own dollars.</p></section>
+{% endif %}
 <div class="cols">
   <section aria-labelledby="h-cash">
     <h3 id="h-cash">Money in and out</h3>

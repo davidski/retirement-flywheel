@@ -907,6 +907,13 @@ rounded (3.2).
 - Missed RMD: a 10-year inherited IRA with a balance after its deadline (other
   RMDs are taken automatically).
 
+Each warning keeps its text (`year: message`) and also carries what happened:
+a kind (negative balance, solve not converged, taxable below its minimum, idle
+account, capped scheduled withdrawal, capped conversion, capped conversion-account
+withdrawal, fill target exceeded or limited, SPIA skipped, QCD early or capped,
+missed RMD), the year and its figures. The app words them in plain language from
+that data and never parses the text (11.1).
+
 Not reproduced from RPM: results storage slots, the Summary and AA Summary
 pages, the conversion verdict text, the plan/baseline waterfall and the Social
 Security breakeven. Scenario save, clone and diff replace them.
@@ -1061,13 +1068,18 @@ proof of concept used by its author.
     is no withdrawal; $0 is kept. A draw above what the account holds after the
     year's conversion is capped, and the engine's warning shows above the grid and
     in Results. Year detail shows the draw as a flow of the conversion account.
-  - Roth conversions warnings (9.4, 7.6): above the grid, one plain-language line
-    per run of consecutive years with the same warning (fill target already
-    exceeded, fill limited by the IRA, conversion capped, conversion-account
-    withdrawal capped), each linking to its first row. Each affected row has a
-    marker beside the year and a light tint; the marker opens a popover with
-    that year's figures and the measure and limit in words. The engine's
-    warning text is unchanged; the figures come from structured data on it.
+  - Warnings (9.4), one look on every screen: a line per run of consecutive
+    years with the same warning about the same account, in plain language with
+    the run's length, linking to its first row; a warning with no year is a line
+    with no link. Each affected year has a marker beside it and a light row tint;
+    the marker is a button that opens a native popover with that year's figures,
+    in that year's own dollars, naming the measure and the limit or balance.
+    Results lists the lines above Year by year and marks its rows (every column
+    set); Year detail has a panel for the year shown; the Roth conversions tab
+    shows its own kinds (fill target exceeded or limited, conversion capped,
+    conversion-account withdrawal capped) above and in its grid. One macro
+    renders all of them. The Conversion sweep tab keeps its count of fill
+    warnings.
   - QCDs: four stream rows (IRA, start age, amount, years) and each person's
     offset carried in.
   - Cash events: six rows inside Spending (age, person, cash in, cash out,

@@ -1,0 +1,169 @@
+"""Engine warnings in plain words (SPEC 9.4, 11.1): one line per run of years with the same warning, and per year the
+note for that row's popover. Built from the structured `Warn`s the engine emits, never by parsing their text. Pure."""
+
+from engine import Scenario
+
+MEASURES = {"bracket": "ordinary taxable income", "irmaa": "MAGI for the IRMAA tier", "aca": "ACA income", "agi": "AGI"}
+CONVERSION_KINDS = ("fill_over", "fill_capped", "conv_cap", "cwd_cap")  # what the Roth conversions tab shows
+
+
+def usd(x) -> str:
+    return f"-${-x:,.0f}" if x < 0 else f"${x:,.0f}"
+
+
+def _up(t: str) -> str:
+    return t[0].upper() + t[1:]
+
+
+def _limit_words(f) -> str:
+    """The fill's limit in words (the dollars are in each year's note)."""
+    if f is None:
+        return "its limit"
+    if f.kind == "bracket":
+        return f"the top of the {f.value * 100:.0f}% bracket"
+    if f.kind == "irmaa":
+        return "the IRMAA threshold with no surcharge" if f.value == 0 else f"the top of IRMAA tier {int(f.value)}"
+    return f"{f.value * 100:.0f}% of the poverty guideline" if f.kind == "aca" else "your AGI target"
+
+
+def _age(x) -> str:
+    return f"{int(x)}½" if x % 1 else str(int(x))
+
+
+def _are(names) -> tuple[str, str]:
+    return (", ".join(names), "is" if len(names) == 1 else "are")
+
+
+# kind: (what groups a run, the run's phrase, the year's note). `f` is the plan's fill, `d` the warning's figures.
+# A run is consecutive years with the same kind and the same key (the account the warning is about).
+KINDS = {
+    "fill_over": (
+        lambda d: d["kind"],
+        lambda f, d: f"{_up(MEASURES[d['kind']])} already above {_limit_words(f)} before any conversion, so nothing extra is converted",
+        lambda f, d: (
+            f"{_up(MEASURES[d['kind']])} is {usd(d['measure'])}, above the {usd(d['limit'])} limit ({_limit_words(f)}) before any conversion, so nothing extra is converted this year."
+        ),
+    ),
+    "fill_capped": (
+        lambda d: d["source"],
+        lambda f, d: f"the fill stopped at what the {d['source']} can convert, with room left under the target",
+        lambda f, d: f"The fill converted {usd(d['converted'])}, all that the {d['source']} can convert. The target still has room.",
+    ),
+    "conv_cap": (
+        lambda d: d["account"],
+        lambda f, d: f"the conversion is cut to what the {d['account']} holds",
+        lambda f, d: (
+            f"{usd(d['want'])} was set to convert from the {d['account']}, but only {usd(d['take'])} is available, so that is converted."
+        ),
+    ),
+    "cwd_cap": (
+        lambda d: d["account"],
+        lambda f, d: f"the withdrawal from {d['account']} is cut to what it holds after the conversion",
+        lambda f, d: (
+            f"{usd(d['want'])} was set to withdraw from the {d['account']}, but it holds {usd(d['take'])} after this year's conversion, so that is withdrawn."
+        ),
+    ),
+    "wd_cap": (
+        lambda d: d["account"],
+        lambda f, d: f"the scheduled withdrawal from the {d['account']} is cut to what it holds",
+        lambda f, d: (
+            f"{usd(d['want'])} was scheduled to withdraw from the {d['account']}, but only {usd(d['take'])} is available at that point in the year, so that is withdrawn."
+        ),
+    ),
+    "qcd_early": (
+        lambda d: d["source"],
+        lambda f, d: f"the QCD from the {d['source']} is before the eligible age, so none is paid",
+        lambda f, d: (
+            f"A QCD from the {d['source']} is set for this year, but its owner is {d['age']} and QCDs start at {_age(d['eligible'])}, so none is paid."
+        ),
+    ),
+    "qcd_cap": (
+        lambda d: d["source"],
+        lambda f, d: f"the QCD from the {d['source']} is cut to what is allowed",
+        lambda f, d: (
+            f"{usd(d['want'])} was set as a QCD from the {d['source']}, but only {usd(d['take'])} can be paid: the annual limit is {usd(d['limit'])}, and the IRA must hold the rest."
+        ),
+    ),
+    "spia_skipped": (
+        lambda d: d["funding"],
+        lambda f, d: "the annuity purchase is skipped, because the account that pays for it holds less than the price",
+        lambda f, d: (
+            f"The annuity costs {usd(d['price'])}, but the {d['funding']} account holds {usd(d['balance'])} at the start of the year, so it is not bought and pays nothing."
+        ),
+    ),
+    "inherited_deadline": (
+        lambda d: d["account"],
+        lambda f, d: f"the inherited IRA {d['account']} still holds money after its 10-year deadline",
+        lambda f, d: (
+            f"The inherited IRA {d['account']} still holds {usd(d['balance'])} after its 10-year deadline, the end of {d['deadline']}. That is a missed RMD."
+        ),
+    ),
+    "taxable_min": (
+        lambda d: None,
+        lambda f, d: "the taxable account ends below its minimum",
+        lambda f, d: (
+            f"The taxable account ends the year at {usd(d['end'])}, below its {usd(d['minimum'])} minimum, and automatic withdrawals could not close the gap."
+        ),
+    ),
+    "idle_accounts": (
+        lambda d: d["accounts"],
+        lambda f, d: "{} {} not in the withdrawal order, so never drawn automatically".format(*_are(d["accounts"])),
+        lambda f, d: (
+            "{} {} not in the withdrawal order, so automatic withdrawals never draw from {}, although the taxable account is below its minimum.".format(
+                *_are(d["accounts"]), "it" if len(d["accounts"]) == 1 else "them"
+            )
+        ),
+    ),
+    "negative": (
+        lambda d: d["account"],
+        lambda f, d: f"the {d['account']} ends the year negative",
+        lambda f, d: f"The {d['account']} ends the year at {usd(d['balance'])}. More was taken than it held; check the inputs.",
+    ),
+    "auto_nonconv": (
+        lambda d: None,
+        lambda f, d: "the automatic withdrawal did not settle",
+        lambda f, d: (
+            f"The automatic withdrawal did not settle within {d['iterations']} passes, so this year's withdrawals, tax and balances may be slightly off."
+        ),
+    ),
+}
+
+
+def notes(s: Scenario, warnings: list, kinds=None) -> tuple[list[dict], dict[int, list[str]]]:
+    """(lines, by_year). `lines`: {"text", "year"} one per run of consecutive years with the same warning, the first year
+    being the row to link to; a warning with no year (plan-wide, or text the engine gave no figures for) is a line with
+    year None and no row. `by_year`: the plain-language notes with figures for that year's popover or panel, in the
+    year's own dollars. `kinds` limits it to some kinds (and drops the rest, plan-wide ones included)."""
+    f = s.conversions.fill if s.conversions else None
+    by_year: dict[int, list[str]] = {}
+    runs = []  # (first year, kind order, years, key, the first figures)
+    plain = []  # (year or None, text)
+    open_run = {}
+    for w in sorted(warnings, key=lambda w: getattr(w, "year", None) or 0):
+        kind = getattr(w, "kind", None)
+        if kind not in KINDS:
+            if kinds is None:
+                y = getattr(w, "year", None)
+                plain.append((y, str(w)))
+                if y is not None:
+                    by_year.setdefault(y, []).append(str(w))
+            continue
+        if kinds is not None and kind not in kinds:
+            continue
+        key_of, _, note = KINDS[kind]
+        by_year.setdefault(w.year, []).append(note(f, w.data))
+        key = (kind, key_of(w.data))
+        run = open_run.get(key)
+        if run and run[2][-1] == w.year - 1:
+            run[2].append(w.year)
+        elif not (run and run[2][-1] == w.year):
+            run = (w.year, list(KINDS).index(kind), [w.year], key, w.data)
+            runs.append(run)
+            open_run[key] = run
+    lines = [(0, -1, {"text": t, "year": None}) for y, t in plain if y is None]
+    lines += [(y, -1, {"text": t, "year": y}) for y, t in plain if y is not None]
+    for first, k, years, key, d in runs:
+        span = str(years[0]) if len(years) == 1 else f"{years[0]}-{years[-1]}"
+        n = f" ({len(years)} years)" if len(years) > 1 else ""
+        lines.append((first, k, {"text": f"{span}: {KINDS[key[0]][1](f, d)}{n}", "year": first}))
+    return [ln for _, _, ln in sorted(lines, key=lambda t: t[:2])], by_year

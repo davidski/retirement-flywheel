@@ -261,7 +261,7 @@
   /* A conversions row with a warning: a tint (the marker and the popover say what, so colour is not the only cue). */
   tr.warned > * { background: color-mix(in srgb, var(--color-bad) 9%, transparent); }
   .wmark { padding: 0 7px; margin-left: 4px; min-height: 0; border-radius: 999px; border-color: var(--color-bad); color: var(--color-bad); font-weight: 700; font-size: .85rem; line-height: 1.35; }
-  .wpop { margin: auto; max-width: min(26rem, calc(100vw - 2rem)); padding: 12px 16px; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-bad); border-radius: 4px; font-weight: 400; text-align: left; box-shadow: 0 6px 24px rgb(0 0 0 / .25); }
+  .wpop { white-space: normal; margin: auto; max-width: min(26rem, calc(100vw - 2rem)); padding: 12px 16px; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-bad); border-radius: 4px; font-weight: 400; text-align: left; box-shadow: 0 6px 24px rgb(0 0 0 / .25); }
   .wpop h4 { margin: 0 0 4px; font-size: 1rem; } .wpop p { margin: 4px 0 0; }
   .wpop::backdrop { background: rgb(0 0 0 / .15); }
   td.n, th.n { text-align: right; }

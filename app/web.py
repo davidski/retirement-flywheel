@@ -21,7 +21,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
-from app import form, store, views
+from app import form, notes, store, views
 from engine import compare, project, sweep
 from engine.conversions import Conversions
 
@@ -386,7 +386,10 @@ def create_app(folder=None) -> App:
             except ValueError:
                 i = 0
             i = min(max(i, 0), len(plan) - 1)
-            ctx.update(det=views.detail(s, cmp.plan.rows, plan, i, dol), years=[(f["year"], f["ages"]) for f in plan], i=i)
+            year_notes = notes.notes(s, cmp.plan.warnings)[1].get(plan[i]["year"], [])
+            ctx.update(
+                det=views.detail(s, cmp.plan.rows, plan, i, dol), years=[(f["year"], f["ages"]) for f in plan], i=i, year_notes=year_notes
+            )
         return page(request, "detail.html", **ctx)
 
     async def results(request):
@@ -407,7 +410,7 @@ def create_app(folder=None) -> App:
                 cols=cols,
                 sets=sets,
                 table=views.year_table(s, plan, base, cols),
-                warnings=cmp.plan.warnings,
+                **dict(zip(("note_lines", "notes"), notes.notes(s, cmp.plan.warnings))),
                 lede=lede(d, nominal=ctx["nominal"], rate=ctx["pv_rate"]),
             )
         return page(request, "results.html", **ctx)

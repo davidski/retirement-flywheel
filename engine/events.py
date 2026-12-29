@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
+from .warn import Warn
+
 D = Decimal
 
 
@@ -106,7 +108,12 @@ class SpiaState:
                 purchase, self.owned = self.price, True
             else:
                 self.skipped = True
-                warning = f"{year}: SPIA purchase skipped, price {self.price} exceeds the start balance {funding_start}"
+                warning = Warn(
+                    f"{year}: SPIA purchase skipped, price {self.price} exceeds the start balance {funding_start}",
+                    "spia_skipped",
+                    year,
+                    dict(price=self.price, balance=funding_start, funding=s.funding),
+                )
         pay = D(0)
         if self.owned and age >= s.start_age and (s.end_age is None or age <= s.end_age):
             full = r(s.income) if self.paid is None else r(self.paid * (1 + s.cola))
