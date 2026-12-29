@@ -272,7 +272,7 @@ def _cols(ages, years, **named):
 
 def balance(ages, years, plan, base, marks, base_label="Baseline: the same plan with no conversions") -> Chart:
     diff = [a - b for a, b in zip(plan, base)]
-    top = max(plan + base) * 1.04 or 1
+    top = max(0, *plan, *base) * 1.04 or 1  # zero stays in range: the area closes at 0
 
     def main(f):
         area = (

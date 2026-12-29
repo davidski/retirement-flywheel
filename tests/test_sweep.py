@@ -75,7 +75,7 @@ def test_entered_and_calculated_amounts_are_replaced_not_a_floor():
 
 
 def test_default_ages_follow_the_plans_own_conversions():
-    assert default_ages(scen()) == (0, None)
+    assert default_ages(scen()) == (66, None)  # no conversions: the first plan year to the horizon
     assert default_ages(scen(conv=dict(fill=Fill("bracket", D("0.22"), 62, 70)))) == (62, 70)
     assert default_ages(scen(conv=dict(schedule=Schedule(D(1), D(0), 65, None)))) == (65, None)
     # born 1960: 2026 -> 66, 2028 -> 68; a zero amount is not a conversion

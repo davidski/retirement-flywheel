@@ -93,7 +93,7 @@ def default_ages(s: Scenario) -> tuple[int, int | None]:
         return c.schedule.start_age, c.schedule.end_age
     birth = s.people[next(a.owner for a in s.accounts if a.name == c.source)].birth_year
     years = [y for y, a in c.entered if a]
-    return (min(years) - birth, max(years) - birth) if years else (0, None)
+    return (min(years) - birth, max(years) - birth) if years else (s.start_year - birth, None)
 
 
 def sweep(

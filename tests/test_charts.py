@@ -59,3 +59,9 @@ def test_cashflow_draws_negative_income_below_zero():
     ch = charts.cashflow(AGES, YEARS, {"Social Security": [3e4] * 6, "Other": [-5e3] * 6}, {"Taxes": [1e4] * 6})
     assert 'class="ch-zero"' in ch.svg and any(t.startswith("−") for t in ytick_labels(ch.svg))
     assert ch.svg.count("<rect") >= 12  # a bar for each source and year, the negative ones below the rule
+
+
+def test_balance_all_negative_keeps_zero_in_range():
+    """Review finding: with every balance negative the range excluded 0, where the area closes."""
+    ch = charts.balance(AGES, YEARS, [-4e5] * 6, [-4e5] * 6, [])
+    assert {"−$400k", "−$200k"} <= set(ytick_labels(ch.svg))  # the main panel spans down from 0
