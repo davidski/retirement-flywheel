@@ -2,7 +2,7 @@
 {% macro fld(key, label, unit="") %}
 <div class="fld">
   <label for="f-{{ key }}">{{ label }}</label>
-  <span class="inp"><input id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}>{% if unit %}<span class="unit" aria-hidden="true">{{ unit }}</span>{% endif %}</span>
+  <span class="inp"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}>{% if unit %}<span class="unit" aria-hidden="true">{{ unit }}</span>{% endif %}</span>
   <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>
 </div>
 {% endmacro %}
@@ -15,14 +15,14 @@
 {% endmacro %}
 {% macro chk(key, label) %}
 <div class="fld chk">
-  <input type="hidden" name="{{ key }}" value="0">
-  <input type="checkbox" id="f-{{ key }}" name="{{ key }}" value="1"{% if v[key] == "1" %} checked{% endif %} aria-describedby="err-{{ key }}">
+  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="{{ key }}" value="0">
+  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="f-{{ key }}" name="{{ key }}" value="1"{% if v[key] == "1" %} checked{% endif %} aria-describedby="err-{{ key }}">
   <label for="f-{{ key }}">{{ label }}</label>
   <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>
 </div>
 {% endmacro %}
 {% macro cell(key, label) %}
-<td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" autocomplete="off" spellcheck="false" class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
+<td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false" class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
 {% set PEOPLE = (("1", "Person 1"), ("2", "Person 2")) %}
 {% block tab %}
@@ -30,7 +30,7 @@
 <p class="sub">Every input, grouped as the spec groups them. Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%). Person 2 fields are used when People is 2.</p>
 <p id="conv-errors" class="problem-line" role="status">{% if conv_errors %}Some Roth conversion amounts need fixing; open the Roth conversions tab.{% endif %}</p>
 <form id="setup" hx-post="/s/{{ name|q }}/edit" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace" class="setup">
-<input type="hidden" name="_tab" value="setup">
+<input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="setup">
 
 <div class="narrow">
 <fieldset><legend>Plan</legend>
@@ -102,7 +102,7 @@
 <fieldset class="wide"><legend>Social Security</legend>
   <div class="seg" role="radiogroup" aria-label="Social Security case for the plan">
     {% for val, text in (("primary", "Primary"), ("alternate", "Alternate"), ("none", "None")) %}
-    <label><input type="radio" name="ss_case" value="{{ val }}"{% if v.ss_case == val %} checked{% endif %}> {{ text }}</label>
+    <label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="radio" name="ss_case" value="{{ val }}"{% if v.ss_case == val %} checked{% endif %}> {{ text }}</label>
     {% endfor %}
   </div>
   <p class="note">The baseline always uses the primary benefits. Pick Alternate to run the plan with the other set (for example a cut), or None to leave Social Security out.</p>

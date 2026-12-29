@@ -9,13 +9,13 @@
   {% include "_status.html" %}
   {% if sh %}
   <form method="post" action="/s/{{ name|q }}/dollars">
-    <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
-    <input type="hidden" name="mode" value="{{ 'real' if nominal else 'nominal' }}">
+    <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+    <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="mode" value="{{ 'real' if nominal else 'nominal' }}">
     <button title="{{ dol.label }} now">{{ "Show today's dollars" if nominal else "Show nominal dollars" }}</button>
   </form>
   {% endif %}
   <form method="post" action="/s/{{ name|q }}/save">
-    <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+    <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
     <button class="primary">Save</button>
   </form>
 </div>

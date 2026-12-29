@@ -222,3 +222,9 @@ def test_exclude_taxes_zeroes_every_income_tax_and_shows_in_the_strip(opened):
     values = {**form.values_of(*store.load(EXAMPLE, folder=opened.app.folder)), "exclude_taxes": "1"}
     edit(opened, **{k: v for k, v in values.items() if not (k in form.CHECKBOXES and v == "0")})
     assert "Income taxes</dt><dd" in opened.get(f"/s/{NAME}/setup").text
+
+
+@pytest.mark.parametrize("tab", ["setup", "conversions"])
+def test_password_managers_are_told_to_ignore_every_input(opened, tab):
+    inputs = re.findall(r"<input [^>]*>", opened.get(f"/s/{NAME}/{tab}").text + opened.get("/").text)
+    assert inputs and all("data-1p-ignore" in i and 'autocomplete="off"' in i for i in inputs)
