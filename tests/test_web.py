@@ -103,7 +103,7 @@ def test_conversion_mode_switch_keeps_the_calculated_amounts(opened):
 def test_social_security_case_selector(opened):
     base = opened.get(f"/s/{NAME}/results").text
     edit(opened, ss_case="alternate")
-    assert "Social Security case</dt><dd>Alternate" in opened.get(f"/s/{NAME}/results").text
+    assert "Social Security</dt><dd>Alternate" in opened.get(f"/s/{NAME}/results").text
     cmp = opened.app.drafts[EXAMPLE].built.cmp
     assert (
         cmp.baseline.rows[10].household.ss != cmp.plan.rows[10].household.ss
@@ -196,3 +196,13 @@ def test_pages_have_one_h1_and_labelled_inputs(opened):
         ids = set(re.findall(r'<label[^>]*for="([^"]+)"', html))
         inputs = re.findall(r'<(?:input|select)[^>]*\bid="([^"]+)"', html)
         assert inputs and all(i in ids for i in inputs), [i for i in inputs if i not in ids]
+
+
+def test_strip_shows_whether_roth_conversions_are_on(opened):
+    def shown():
+        return re.search(r"<dt>Roth conversions</dt><dd>([^<]*)", opened.get(f"/s/{NAME}/setup").text).group(1)
+
+    assert shown() == "By year"
+    for mode, label in (("none", "Off"), ("schedule", "Calculated")):
+        opened.post(f"/s/{NAME}/conversions/mode", data={"mode": mode})
+        assert shown() == label
