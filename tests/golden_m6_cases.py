@@ -9,6 +9,7 @@ conversion account), inh1, inh2 (inherited IRA 1 and 2). Shapes follow RPM v27's
 - RPM applies one federal indexing rate (3.2%).
 """
 
+import dataclasses
 from decimal import Decimal as D
 
 from engine import (
@@ -206,8 +207,14 @@ def case_c() -> Scenario:
     )
 
 
+def case_t() -> Scenario:
+    """T: case A with t-r rebalancing instead of r-t."""
+    a = case_a()
+    return dataclasses.replace(a, allocation=dataclasses.replace(a.allocation, mode="t-r"))
+
+
 def cases() -> dict[str, Scenario]:
-    return {"A": case_a(), "B": case_b(), "C": case_c()}
+    return {"A": case_a(), "B": case_b(), "C": case_c(), "T": case_t()}
 
 
 def unexpected(warnings: list[str]) -> list[str]:

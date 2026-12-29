@@ -1,13 +1,13 @@
-"""Golden regression against RPM v27: three synthetic households (golden_m6_cases.py) run with parity=True, year by year.
+"""Golden regression against RPM v27: four synthetic households (golden_m6_cases.py) run with parity=True, year by year.
 
 Expected values are RPM's results for the same inputs, stored per field and year in golden_m6.json ("A/plan" is the
 plan, "A/base" the baseline with no conversions and default SS; case C has no baseline). A field passes when the engine
 is within 100 (Round_To) in every year outside its KNOWN ranges. KNOWN lists every divergence from RPM explicitly, by
 case, field and year range, with its id; those years are skipped (see test_known_divergence), never tolerated silently.
-Ids: R4 and R5 are fixed; R7 (RPM sizes automatic withdrawals in one pass), R8 (RPM does not deduct IRA contributions)
+Ids: R7 (RPM sizes automatic withdrawals in one pass), R8 (RPM does not deduct IRA contributions)
 and R9 (RPM's IRA earnings average leaves out automatic withdrawals) are known differences; R10 (RPM keeps a survivor's
-larger Social Security benefit on the deceased's row) moves no total; 'open' is an unexplained gap, case A IRA 1 earnings
-in 2030 and everything that follows from it.
+larger Social Security benefit on the deceased's row) moves no total. Cases A and T (A with t-r rebalancing) match RPM
+in every field and year. A KNOWN range in which the engine matches in every year fails test_known_divergence: delete it.
 
 The engine is fed RPM's own data figures rather than its per-year files: one first-year set indexed from year 1 at the
 federal indexing rate, 2026 single brackets with 2027 married brackets, deduction and thresholds, the married standard
@@ -140,34 +140,10 @@ FIELDS = {
 }  # fmt: skip
 
 # ---- known divergences: (case/projection, field, first year, last year, id) -----------------------------------------
-# Years in a range are skipped, so a range can be wider than the years that actually differ.
+# Years in a range are skipped, so a range can be wider than the years that actually differ; at least one must.
 
 C_IDS = "R7/R8/R9"  # case C: R8 from 2026, then R9 and R7 (2027-2029); the later years are the knock-on in balances
 KNOWN = (
-    # A, plan: IRA 1 earnings are 700 off in 2030 (open); balances, RMDs and taxes follow. 2038-2050 AGI is up to 200 off
-    ("A/plan", "earnings IRA 1", 2030, 2030, "open"),
-    ("A/plan", "start IRA 1", 2031, 2053, "open"),
-    ("A/plan", "end IRA 1", 2030, 2053, "open"),
-    ("A/plan", "start taxable", 2039, 2053, "open"),
-    ("A/plan", "end taxable", 2038, 2053, "open"),
-    ("A/plan", "start total", 2031, 2053, "open"),
-    ("A/plan", "end total", 2030, 2053, "open"),
-    ("A/plan", "AGI", 2038, 2050, "open"),
-    ("A/plan", "ordinary taxable income", 2038, 2050, "open"),
-    ("A/plan", "state AGI", 2038, 2050, "open"),
-    ("A/plan", "state taxable income", 2038, 2050, "open"),
-    # A, baseline: the same gap
-    ("A/base", "earnings IRA 1", 2030, 2030, "open"),
-    ("A/base", "start IRA 1", 2031, 2053, "open"),
-    ("A/base", "end IRA 1", 2030, 2053, "open"),
-    ("A/base", "start taxable", 2040, 2053, "open"),
-    ("A/base", "end taxable", 2039, 2053, "open"),
-    ("A/base", "start total", 2031, 2053, "open"),
-    ("A/base", "end total", 2030, 2053, "open"),
-    ("A/base", "AGI", 2047, 2053, "open"),
-    ("A/base", "ordinary taxable income", 2049, 2053, "open"),
-    ("A/base", "state AGI", 2047, 2053, "open"),
-    ("A/base", "state taxable income", 2047, 2053, "open"),
     # B: after person 2 dies RPM leaves the survivor's benefit on person 2's row; SS total and everything taxed are equal
     ("B/plan", "SS, person 1", 2043, 2053, "R10"),
     ("B/plan", "SS, person 2", 2043, 2053, "R10"),
@@ -210,18 +186,23 @@ def test_no_unexpected_warnings(runs, key):
     assert not unexpected(runs[key].warnings)
 
 
-@pytest.mark.parametrize("key,field", [(k, f) for k, v in EXPECTED.items() for f in v["fields"]])
-def test_golden(runs, key, field):
+def differences(runs, key, field):
+    """(year, RPM, engine) for every year the engine is more than TOL from RPM."""
     rows, want = runs[key].rows, EXPECTED[key]
     assert rows[0].year == want["first_year"] and len(rows) == len(want["fields"][field])
-    bad = [
-        (r.year, rpm, got)
-        for r, rpm in zip(rows, want["fields"][field], strict=True)
-        if not skipped(key, field, r.year) and abs(rpm - (got := FIELDS[field](r))) > TOL
-    ]
+    got = [(r.year, rpm, FIELDS[field](r)) for r, rpm in zip(rows, want["fields"][field], strict=True)]
+    return [(y, rpm, g) for y, rpm, g in got if abs(rpm - g) > TOL]
+
+
+@pytest.mark.parametrize("key,field", [(k, f) for k, v in EXPECTED.items() for f in v["fields"]])
+def test_golden(runs, key, field):
+    bad = [x for x in differences(runs, key, field) if not skipped(key, field, x[0])]
     assert not bad, f"{key} {field}: (year, RPM, engine) {bad}"
 
 
 @pytest.mark.parametrize("key,field,first,last,rid", KNOWN, ids=[f"{k}-{f}" for k, f, *_ in KNOWN])
-def test_known_divergence(key, field, first, last, rid):
+def test_known_divergence(runs, key, field, first, last, rid):
+    assert any(first <= y <= last for y, *_ in differences(runs, key, field)), (
+        f"{key} {field} {first}-{last} ({rid}) no longer diverges: delete it"
+    )
     pytest.skip(f"{rid}: {key} {field} {first}-{last} differs from RPM")
