@@ -72,7 +72,7 @@
   @media (max-height: 600px), (max-width: 720px) { .pinned { position: static; } }
   .top .home { color: var(--color-plan); font-size: .95rem; }
   .top h1 a.tagline { text-decoration: underline; text-underline-offset: 2px; }
-  .top h1 .tagline { font-size: 0.875rem; font-weight: 400; color: var(--color-mute); margin-left: 0.5rem; }
+  .top h1 .tagline { display: block; width: fit-content; font-size: 0.8rem; font-weight: 400; color: var(--color-mute); line-height: 1.2; }
   .sname { font-weight: 500; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tabs { display: flex; gap: 2px; align-self: stretch; }
   .tabs a { display: flex; align-items: center; padding: 0 14px; color: var(--color-mute); text-decoration: none; border-bottom: 3px solid transparent; min-height: 56px; }
