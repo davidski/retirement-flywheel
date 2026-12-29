@@ -3,6 +3,7 @@
 import dataclasses
 from decimal import Decimal as D
 
+import pytest
 from test_golden_household import EXPECTED as HH
 from test_golden_household import S as COUPLE
 
@@ -643,21 +644,23 @@ def _p16(**kw):
     return Scenario(**{**base, **kw})
 
 
-def test_p16_automatic_withdrawals_stay_out_of_the_ira_earnings_average_and_the_drain_cap():
-    """P16 (V32): IRA 1 (10,000 at 10%) and IRA 2 (50,000) fund a 20,000 shortfall. Parity: earnings ignore the draw,
-    so IRA 1 earns 1,000 on its 10,000 and drains at 11,000 (balance plus its earnings), IRA 2 gives 9,000 and earns
-    5,000. Without parity the draw is a flow: IRA 1 drains at 11,000 / 1.05 = 10,476.19 and IRA 2 earns 4,523.81."""
+@pytest.mark.parametrize("kinds", [("ira", "ira"), ("ira", "roth"), ("roth", "roth")])
+def test_p16_automatic_withdrawals_stay_out_of_the_earnings_average_and_the_drain_cap(kinds):
+    """P16 (V32), traditional IRAs and Roths alike: account a (10,000 at 10%) and b (50,000) fund a 20,000 shortfall,
+    a drawn first. Parity: earnings ignore the draw, so a earns 1,000 on its 10,000 and drains at 11,000 (balance
+    plus its earnings), b gives 9,000 and earns 5,000. Without parity the draw is a flow: a drains at
+    11,000 / 1.05 = 10,476.19 and b earns 4,523.81."""
     s = _p16(
         years=1,
         living_expenses=D(20000),
         auto_withdrawals=True,
-        accounts=(Account("ira1", "ira", D(10000), D("0.1")), Account("ira2", "ira", D(50000), D("0.1"), owner=0)),
+        accounts=(Account("a", kinds[0], D(10000), D("0.1")), Account("b", kinds[1], D(50000), D("0.1"))),
     )
     on = project(dataclasses.replace(s, parity=True)).rows[0]
     off = project(s).rows[0]
-    assert (on.earnings["ira1"], on.earnings["ira2"], on.end["ira1"], on.end["ira2"]) == (1000, 5000, 0, 46000)
+    assert (on.earnings["a"], on.earnings["b"], on.end["a"], on.end["b"]) == (1000, 5000, 0, 46000)
     assert on.automatic == off.automatic == 20000
-    assert off.end["ira1"] == 0 and off.end["ira2"] == 45000 and off.earnings["ira2"] == D("4523.81")
+    assert (off.earnings["a"], off.earnings["b"], off.end["a"], off.end["b"]) == (D("476.19"), D("4523.81"), 0, 45000)
 
 
 def test_p16_inherited_scheduled_withdrawals_and_roth_spia_purchases_stay_out_of_the_average():
