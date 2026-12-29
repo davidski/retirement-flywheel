@@ -91,7 +91,10 @@
   <p class="note">The qualified share of taxable earnings is taxed as qualified dividends.</p>
   {{ chk("auto", "Withdraw automatically", "Keeps the taxable account at its minimum.") }}
   <div class="when-auto">{{ fld("taxable_minimum", "Taxable minimum", "$") }}
-  <p class="note">What automatic withdrawals keep in the taxable account.</p></div>
+  <p class="note">What automatic withdrawals keep in the taxable account.</p>
+  {{ chk("wo_custom", "Choose the withdrawal order", "Off: IRAs first, then Roths. Each account is drawn to zero before the next.") }}
+  <div class="when-custom">{% for k in WO_KEYS %}{{ sel(k, "Draw " ~ loop.index, WO_OPTIONS) }}{% endfor %}
+  <p class="note">Accounts left out are never drawn automatically. An account can be listed once.</p></div></div>
   <table class="accts">
     <caption class="sr-only">IRA and Roth accounts</caption>
     <thead><tr><th scope="col">Account</th><th scope="col">Balance $</th><th scope="col" class="when-acct">Return %</th><th scope="col">Owner</th></tr></thead>
