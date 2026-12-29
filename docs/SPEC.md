@@ -4,15 +4,15 @@ Status: draft 0.2, 2026-12-29.
 
 ## 1. Purpose
 
-Retirement Flywheel projects a US household's finances year by year from the current year to
-a chosen horizon (up to 40 years). It answers "what happens if" questions about
-retirement decisions, chiefly:
+Retirement Flywheel projects a US household's finances year by year from the
+current year to a chosen horizon (up to 40 years). It answers "what happens if"
+questions about retirement decisions, chiefly:
 
 - How large should Roth conversions be each year?
 - When should each spouse claim Social Security?
 - What do required minimum distributions (RMDs), federal and state taxes, and
   Medicare surcharges (IRMAA) cost over the plan?
-- How do balances, after-tax income and heirs' tax exposure compare between two
+- How do balances, after-tax income, and heirs' tax exposure compare between two
   scenarios?
 
 It is deterministic: the user supplies return and inflation assumptions; there
@@ -20,23 +20,23 @@ is no Monte Carlo and no automatic optimizer in v1.
 
 ## 2. Relationship to RPM
 
-Retirement Flywheel is derived from RPM (Retiree Portfolio Model) v27, with the author's
-permission. RPM is the reference for behavior: where this spec is silent, Retirement Flywheel
-does what RPM v27 does. Rules are restated here in plain language and
-implemented as code from public sources (IRS, SSA, CMS, state revenue
-departments).
+Retirement Flywheel is derived from RPM (Retiree Portfolio Model) v27, with the
+author's permission. RPM is the reference for behavior: where this spec is
+silent, Retirement Flywheel does what RPM v27 does. Rules are restated here in
+plain language and implemented as code from public sources (IRS, SSA, CMS, state
+revenue departments).
 
 Contributors must not commit spreadsheets (`*.xls*` is ignored) or any real
 household's data. Only synthetic example households and pass/fail results may
 enter this repository.
 
 **Quirk policy.** Where RPM v27 differs from law or first principles (a
-"quirk"), Retirement Flywheel's default follows law and first principles. A quirk is
-reproduced only if it changes results within the parity scope below. It then
-sits behind the engine's `parity` switch (off by default), with a test. Every
-other quirk is fixed and listed as a documented divergence. Section 13 lists
-both, plus differences in RPM's built-in data. The research behind them is in
-[docs/research/](research/README.md).
+"quirk"), Retirement Flywheel's default follows law and first principles. A
+quirk is reproduced only if it changes results within the parity scope below. It
+then sits behind the engine's `parity` switch (off by default), with a test.
+Every other quirk is fixed and listed as a documented divergence. Section 13
+lists both, plus differences in RPM's built-in data. The research behind them is
+in [docs/research/](research/README.md).
 
 **Parity scope.** The features that decide which quirks get the `parity`
 switch:
@@ -57,7 +57,7 @@ switch:
   an optional death age, and the plan year in which a survivor switches to
   single filing. Person 1 is the primary person: unless a rule names an owner,
   ages in schedules (expenses, withdrawals, conversions, events) are person 1's.
-- Plan runs from a start year for N years. Age for a year is the age reached in
+- The plan runs from a start year for N years. Age for a year is the age reached in
   that year.
 - Amounts are annual; nothing is prorated except the first year of a Social
   Security benefit (section 5.1). A person's death age is the last full year of
@@ -83,7 +83,7 @@ Each year, for each scenario, in this order:
 3. Scheduled flows. Within each traditional IRA: contributions; the RMD on the
    start balance; a SPIA purchase; scheduled withdrawal 1; the Roth conversion;
    scheduled withdrawal 2. Then inherited-IRA RMDs and withdrawals, Roth and
-   conversion-account withdrawals, QCDs and events.
+   conversion-account withdrawals, QCDs, and events.
 4. Income: Social Security, pensions, other and earned income, SPIA payments.
 5. Expenses: living expenses (with IRMAA from two years earlier), temporary
    expenses, one-off adjustments.
@@ -96,8 +96,8 @@ Each year, for each scenario, in this order:
    premium when it counts as an expense (6.2). End balances.
 10. The year's Medicare MAGI is stored for the IRMAA test two years later.
 
-All income, withdrawals, RMDs and event cash land in the taxable account.
-Contributions, expenses, QCDs, taxes and taxable-funded SPIA purchases leave it.
+All income, withdrawals, RMDs, and event cash land in the taxable account.
+Contributions, expenses, QCDs, taxes, and taxable-funded SPIA purchases leave it.
 Balances may go negative: the model warns (9.4) and continues. After the last
 plan year everything is zero; nothing is liquidated or sold at the end.
 
@@ -118,7 +118,7 @@ Rounded to `Round_To`:
 - each year's Social Security benefit per stream, pension, other income and
   SPIA payment;
 - contributions, scheduled and automatic withdrawals, RMDs, conversions, QCDs;
-- living expenses (after inflation, step change and IRMAA, before temporary
+- living expenses (after inflation, step change, and IRMAA, before temporary
   expenses); the IRMAA surcharge; Medicare MAGI; the SPIA exclusion; each
   person's ACA benchmark premium and the expected contribution (6.2);
 - in the Social Security worksheet: half of benefits, and the final taxable
@@ -131,7 +131,7 @@ Rounding of indexed figures (section 8.1), each year from the prior year's
 rounded figure unless noted:
 
 - federal bracket tops and LTCG thresholds: nearest min(`Round_To`, $100);
-- standard deduction, state standard deduction and state exemption: nearest $50;
+- standard deduction, state standard deduction, and state exemption: nearest $50;
 - 65+ additional deduction: the last data year's amount compounded, then
   nearest $50 (not built on the prior year's rounded figure);
 - itemized deduction: nearest $50, then the total deduction to `Round_To`;
@@ -291,19 +291,20 @@ Per person:
   (20 CFR 404.410(b)), not the age of the spouse's own claim.
   Needs the entered PIA of both people.
 - Survivor: on a death, the survivor keeps the larger of their own benefit (0
-  without a benefit of their own) and the deceased's benefit as it would have run (COLA and cut included), with no
-  widow(er) reduction, from the year after the death. A benefit earns no
-  delayed credits after its owner's death: a deceased who had not claimed is
-  treated as claiming at the death age, never below FRA. The smaller benefit
-  stops after the death year. The spousal top-up stops at a death.
+  without a benefit of their own) and the deceased's benefit as it would have
+  run (COLA and cut included), with no widow(er) reduction, from the year after
+  the death. A benefit earns no delayed credits after its owner's death: a
+  deceased who had not claimed is treated as claiming at the death age, never
+  below FRA. The smaller benefit stops after the death year. The spousal top-up
+  stops at a death.
 
 ### 5.2 Pensions, other income and earned income
 
-- Up to two pensions, two other-income streams and earned income (wages,
-  self-employment; one stream per person). Each: owner (default person 1), annual amount, yearly
-  change (may be negative), start and end ages of the owner, survivor
-  percentage (default 100%; 0% for earned income): after the owner's death
-  the stream pays that share of what it would have paid.
+- Up to two pensions, two other-income streams, and earned income (wages,
+  self-employment; one stream per person). Each: owner (default person 1),
+  annual amount, yearly change (may be negative), start and end ages of the
+  owner, survivor percentage (default 100%; 0% for earned income): after the
+  owner's death the stream pays that share of what it would have paid.
 - The start year pays the entered amount (no growth before the start). Each
   later year: last year's rounded amount × (1 + change). The end age is the
   last year paid; blank means to the horizon. A stream that reaches 0 stays 0.
@@ -349,7 +350,7 @@ Per person:
 
 - Base living expenses (excluding income taxes) for year 1, not inflated in
   year 1. Each later year: last year's living expense without last year's
-  IRMAA, temporary expenses and one-off adjustment, × (1 + inflation), ×
+  IRMAA, temporary expenses, and one-off adjustment, × (1 + inflation), ×
   (1 + step) in a step year, plus this year's IRMAA, rounded; then temporary
   expenses are added.
 - Step changes: at chosen person-1 ages, each a one-time permanent percentage.
@@ -401,14 +402,14 @@ Per person:
   the federal indexing rate, to the nearest $10.
 - The flags are RPM's. They report eligible years only.
 
-**Premium tax credit estimate** (beyond RPM; off unless the
-scenario carries an ACA block, `Scenario.aca`, so it changes no existing
-result). It needs no Medicare inputs: ACA MAGI is Medicare MAGI (6.1) plus
-non-taxable Social Security whether or not the Medicare model is on, and the
-excluded foreign income that Medicare MAGI adds is the Medicare inputs' row, so
-it is 0 without them. The flags above are part of the Medicare model and are
-reported with it. Scenario files saved with the block inside the Medicare
-inputs (`medicare.aca`) load with it moved to `aca`. Inputs:
+**Premium tax credit estimate** (beyond RPM; off unless the scenario carries an
+ACA block, `Scenario.aca`, so it changes no existing result). It needs no
+Medicare inputs: ACA MAGI is Medicare MAGI (6.1) plus non-taxable Social
+Security whether or not the Medicare model is on. The excluded foreign income
+that Medicare MAGI adds is a Medicare input row, so it is 0 without them. The
+flags above are part of the Medicare model and are reported with it. Scenario
+files saved with the block inside the Medicare inputs (`medicare.aca`) load with
+it moved to `aca`. Inputs:
 
 - A benchmark premium per person: the annual premium of that person's
   second-lowest-cost silver plan in plan year 1, a yearly escalation rate, and
@@ -423,7 +424,7 @@ age is a whole-year approximation: the year a person reaches 65 has no
 credit, as the flag (and IRMAA, 6.1) treat it, so someone turning 65 mid-year
 loses the part-year credit. The year's benchmark is the covered people's sum.
 
-- Poverty line, household size and ACA MAGI are the flag's (above). The
+- Poverty line, household size, and ACA MAGI are the flag's (above). The
   income ratio is ACA MAGI ÷ the guideline.
 - Eligible: the ratio is at least 100% and at most 400% (IRC 36B(c)(1)(A); the
   flag's strict inequalities differ at the exact edge only). Above 400% the
@@ -446,7 +447,7 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
   tax: it is not in the year's earnings average (4.1), and counts in the
   shortfall that sizes automatic withdrawals (7.7, 8.3). Off, it is reported
   only. Both the credit and the net premium are reported either way.
-- Reported: per year, the benchmark, credit and net premium; in the summary,
+- Reported: per year, the benchmark, credit, and net premium; in the summary,
   lifetime credit and lifetime net premium.
 
 ## 7. Withdrawals, contributions and conversions
@@ -485,10 +486,9 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
   case is an input on the IRA (the spouse's birth year, meaning the spouse is
   its sole beneficiary), tested every year. In a couple it must be the
   partner's birth year, and Joint Life applies only while both are alive (the
-  death year included); afterwards the Uniform factor applies. The balance is
-  the start-of-year balance, which is the prior year-end balance.
+  death year included); afterwards the Uniform factor applies.
 - Paid in the same year (no April 1 deferral) to the taxable account. Same-year
-  contributions, conversions and withdrawals do not change it. Scheduled
+  contributions, conversions, and withdrawals do not change it. Scheduled
   withdrawals do not count toward it; a QCD does (7.5).
 - After the owner's death: section 3.
 
@@ -537,7 +537,7 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
   cut part is not paid, with a warning (9.4). The limit applies to each owner's
   streams together.
 - Owner: a QCD from an IRA the survivor took over (section 3) uses the
-  survivor's age, limit and offset; an inherited IRA's QCD stays its
+  survivor's age, limit, and offset; an inherited IRA's QCD stays its
   beneficiary's.
 - Offset (IRC 408(d)(8)(A), last sentence): the excluded amount is reduced by
   the owner's deductible traditional IRA contributions for years in which the
@@ -551,13 +551,13 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
 
 - From a chosen person's traditional IRA (default person 1) to the conversion
   account. Entered year by year, or calculated from a starting amount, annual
-  change and age range (blank end age = to the horizon).
+  change, and age range (blank end age = to the horizon).
 - Capped at what is available: start balance + contributions − RMD − SPIA
   purchase − scheduled withdrawal 1. A capped entry gets a warning. A
   calculated series starts like a schedule (7.2) and grows from the uncapped
   prior amount. The conversion account belongs to the converting person; its
   opening balance counts.
-- Counted in AGI, provisional income, Medicare MAGI and state IRA income.
+- Counted in AGI, provisional income, Medicare MAGI, and state IRA income.
 - Plan only: the baseline has none.
 - Entered conversions round to `Round_To` (3.2).
 - Conversion-account withdrawals: entered by year, or calculated (amount,
@@ -647,7 +647,7 @@ gives exactly the same results as before.
   the order the accounts are entered in. Each account
   is drawn to zero, including that year's earnings, before the next: the most
   an account gives up is T with `avail - T + earnings(T) = 0`, where `avail` is
-  its balance after other flows and earnings use the 4.1 average with T as a
+  its balance after other flows, and earnings use the 4.1 average with T as a
   flow (`T = (avail + rate × (start + avail) / 2) / (1 + rate / 2)`), rounded
   (3.2). A drained account ends at 0.
 - The order may list only some accounts; an unlisted account is never drawn
@@ -675,13 +675,13 @@ Federal, per year:
    single-filing year. From the "tax on benefits ends" year, taxable benefits
    are 0, federal and state.
 3. AGI, then the larger of standard and itemized deduction. Standard includes
-   age 65+ additions (each living filer's own age, so a survivor is judged
-   on their own) and any temporary deductions in
-   law. These come from reference data, not user input. Example: the 65+
-   deduction under the One Big Beautiful Bill Act (OBBBA) is $6,000 per person
-   aged 65+ for 2025-2028, then $0. Each person's amount is reduced, not below
-   0, by 6% of MAGI (AGI plus excluded foreign income) over $75,000 single /
-   $150,000 joint (IRC sec. 151(d)(5)(C)(iii); parity: P11). It applies with either deduction. Itemized:
+   age 65+ additions (each living filer's own age, so a survivor is judged on
+   their own) and any temporary deductions in law. These come from reference
+   data, not user input. Example: the 65+ deduction under the One Big Beautiful
+   Bill Act (OBBBA) is $6,000 per person aged 65+ for 2025-2028, then $0. Each
+   person's amount is reduced, not below 0, by 6% of MAGI (AGI plus excluded
+   foreign income) over $75,000 single / $150,000 joint (IRC sec.
+   151(d)(5)(C)(iii); parity: P11). It applies with either deduction. Itemized:
    first-year amount (used as entered), yearly change (later years from the
    prior year's figure, to $50), end year (the last year it applies; blank =
    horizon). The larger of itemized and standard (with its 65+ additions)
@@ -705,11 +705,11 @@ Federal, per year:
    scenarios.
 7. Exclude income taxes (off by default): every income tax is 0 in every year
    and in both scenarios: federal ordinary tax, the tax on qualified dividends
-   and LTCG, NIIT and state tax. Taxable income, AGI and the other tax-return
+   and LTCG, NIIT, and state tax. Taxable income, AGI, and the other tax-return
    lines are still computed and shown, so IRMAA, taxable Social Security and
    the bracket view still work; IRMAA is a premium, not an income tax, and
    stays. The heirs' tax estimate (9.3) is not affected. With taxes excluded
-   the comparison shows only differences in growth, RMDs and withdrawals.
+   the comparison shows only differences in growth, RMDs, and withdrawals.
    The summary strip shows when this is on. RPM's version leaves LTCG tax and
    NIIT in (V44).
 
@@ -730,22 +730,24 @@ Federal, per year:
 - Up to two states; the user can enter a move to the second state in a given
   year (the second state applies from that year on). Each state uses either a
   flat percentage (of state AGI or of state taxable income) or up to N brackets
-  per filing status. Retirement Flywheel bundles no state rules: every figure is an input.
+  per filing status. Retirement Flywheel bundles no state rules: every figure is
+  an input.
 - State AGI = federal AGI with a per-state inclusion fraction for: taxable
   Social Security (0 or 100% of the federal taxable amount), each pension and
-  other-income stream, IRA distributions and conversions net of QCDs, LTCG,
-  and the taxable account's tax-exempt interest. Plus a state AGI adjustment
-  input. A fraction of 1 leaves the federal amount in (the default); the
-  tax-exempt interest fraction adds that interest, which is outside federal
-  AGI (default 0). The adjustment is entered per year.
-  A stream included in part (a fraction strictly between 0 and 1) is rounded
-  to Round_To before it joins state AGI, each stream on its own, so state AGI
-  can differ from the exact figure by up to half a rounding unit per stream.
-- Deduction: state standard deduction per person, or the federal itemized
-  amount (the year's entered itemized figure, 0 after its end year, even when
-  the federal return takes the standard deduction). Exemption per person. Count: 2 while married, 1 after. State
-  taxable income = state AGI − deduction − exemptions, floored at 0.
-- A state escalation rate indexes deduction, exemption and bracket tops from
+  other-income stream, IRA distributions and conversions net of QCDs, LTCG, and
+  the taxable account's tax-exempt interest. Plus a state AGI adjustment input.
+  A fraction of 1 leaves the federal amount in (the default); the tax-exempt
+  interest fraction adds that interest, which is outside federal AGI (default
+  0). The adjustment is entered per year. A stream included in part (a fraction
+  strictly between 0 and 1) is rounded to `Round_To` before it joins state AGI,
+  each stream on its own, so state AGI can differ from the exact figure by up to
+  half a rounding unit per stream.
+- Deduction: state standard deduction per person, or the federal itemized amount
+  (the year's entered itemized figure, 0 after its end year, even when the
+  federal return takes the standard deduction). Exemption per person. Count: 2
+  while married, 1 after. State taxable income = state AGI − deduction −
+  exemptions, floored at 0.
+- A state escalation rate indexes deduction, exemption, and bracket tops from
   plan year 2. Each state escalates from plan year 1 whether or not it is the
   current state, each year from the prior year's rounded figure (3.2).
   Deduction and exemption escalate as one household total, not per person: the
@@ -759,10 +761,9 @@ Federal, per year:
 
 #### 8.2.1 Progressive state tax in the editor
 
-The engine already
-computes everything in 8.2.
-This section specifies the editor that exposes it, so that a household in a
-graduated-rate state (for example California, New York or Oregon) can model it.
+The engine already computes everything in 8.2. This section specifies the editor
+that exposes it, so that a household in a graduated-rate state (for example
+California, New York, or Oregon) can model it.
 
 Decided: no bundled state rules (section 12). The user enters every figure
 from their state's instructions. The editor helps by putting the inputs in
@@ -775,21 +776,22 @@ should come from (the plan's start year).
   rate (state rate > 0) or None (0); their results do not change.
 - **Flat rate:** the rate and its base, state AGI (today's only option, the
   default) or state taxable income.
-- **Brackets:** a table of 12 rows to start with (Add row gives more, up to 40), each a lower bound and a rate, with
-  the first bound fixed at 0. Single and married filing jointly have separate
-  tables. A **Same as single** checkbox, on by default, hides the joint table
-  (V19 behaviour: `brackets_mfj` is None).
+- **Brackets:** a table of 12 rows to start with (**Add row** gives more, up to
+  40), each a lower bound and a rate, with the first bound fixed at 0. Single
+  and married filing jointly have separate tables. A **Same as single**
+  checkbox, on by default, hides the joint table (V19 behavior: `brackets_mfj`
+  is None).
 - **Deduction:** the state standard deduction per person, or the federal
   itemized amount. **Exemption:** an amount per person.
-- **Escalation:** a yearly rate that indexes the deduction, exemption and
+- **Escalation:** a yearly rate that indexes the deduction, exemption, and
   bracket bounds from plan year 2 (8.2). Blank means the plan's inflation;
   0 freezes them.
-- **Income the state taxes:** one share per stream in `STREAMS`: Social
-  Security (Taxed or Not taxed), IRA distributions and conversions,
-  long-term capital gains, each pension and other-income stream, and the
-  taxable account's tax-exempt interest. Each share is 0 to 100%. The
-  default is 100%, except tax-exempt interest, which defaults to 0. Collapsed by default, with a one-line summary
-  of anything that differs from the default.
+- **Income the state taxes:** one share per stream in `STREAMS`: Social Security
+  (Taxed or Not taxed), IRA distributions and conversions, long-term capital
+  gains, each pension and other-income stream, and the taxable account's
+  tax-exempt interest. Each share is 0 to 100%. The default is 100%, except
+  tax-exempt interest, which defaults to 0. Collapsed by default, with a
+  one-line summary of anything that differs from the default.
 - **Move:** an optional second state, with the same inputs and a move year
   (`state_move_year`). The second state applies from that year on. A blank
   move year means no move, and the second state's inputs are then hidden and
@@ -807,7 +809,7 @@ For brackets it shows the top rate and the year-1 bound at which the top rate
 starts. The Year detail tab already shows state tax per year. For a plan with
 a move, the detail also names the state for each year.
 
-**Import.** An RPM workbook's state brackets, deduction, exemption, escalation
+**Import.** An RPM workbook's state brackets, deduction, exemption, escalation,
 and income shares map to these inputs, and its second state too (11.2).
 
 **Tests.** A golden household in `docs/examples/golden-state.md` already
@@ -824,11 +826,11 @@ treatment of IRMAA or ACA, and any built-in table of states.
 ### 8.3 Circularity
 
 Earnings exclude same-year taxes (4.1), so tax never feeds back into earnings.
-The only loop is automatic withdrawals (7.7): they are sized to cover the
-year's shortfall, which includes the year's tax and the taxable account's
-earnings, both of which depend on the withdrawals. The solve covers earnings
-as well as tax, and the net ACA premium (6.2, a function of AGI) when it counts as
-an expense: each trial withdrawal is evaluated for earnings, tax, premium and
+The only loop is automatic withdrawals (7.7): they are sized to cover the year's
+shortfall, which includes the year's tax and the taxable account's earnings,
+both of which depend on the withdrawals. The solve covers earnings as well as
+tax, and the net ACA premium (6.2, a function of AGI) when it counts as an
+expense: each trial withdrawal is evaluated for earnings, tax, premium and
 shortfall together.
 
 - Default: solve each year exactly by fixed-point iteration on the withdrawal
@@ -842,21 +844,20 @@ shortfall together.
   trial conversion runs the whole year, this solve included, so the target holds
   after the loop settles.
 - `parity`: size the shortfall with the prior year's total tax, 0 in year 1
-  (P1). The taxable account may then end below its minimum. The net ACA premium is
-  not an RPM figure: it is always the year's own, at the automatic withdrawal being
-  tried (in P13's single pass, at none).
+  (P1). The taxable account may then end below its minimum. The net ACA premium
+  is not an RPM figure: it is always the year's own, at the automatic withdrawal
+  being tried (in P13's single pass, at none).
 
 Not modeled in v1: AMT, deduction phase-outs other than the OBBBA 65+
-deduction's, credits, early-withdrawal
-penalties, Roth 5-year rules, non-deductible IRA basis, contribution limits,
-payroll tax, the Social Security earnings test, realization of undistributed
-gains, cost basis of sold assets.
+deduction's, credits, early-withdrawal penalties, Roth 5-year rules,
+non-deductible IRA basis, contribution limits, payroll tax, the Social Security
+earnings test, realization of undistributed gains, cost basis of sold assets.
 
 ## 9. Scenarios and outputs
 
 A **scenario** is a complete input set. The core comparison is
 *baseline* (no conversions, default claiming ages) vs *plan*. Users can save,
-name, clone and diff scenarios.
+name, clone, and diff scenarios.
 Saved scenarios are JSON files in `$XDG_DATA_HOME/flywheel/scenarios`
 (default `~/.local/share/flywheel/scenarios`), or in `$FLYWHEEL_SCENARIOS`; pages
 show the folder with `~` for the home directory.
@@ -865,7 +866,7 @@ show the folder with `~` for the home directory.
 
 The baseline is the plan with:
 
-- no Roth conversions, entered, calculated or fill-to-target (its conversion
+- no Roth conversions, entered, calculated, or fill-to-target (its conversion
   account keeps its opening balance and its withdrawals);
 - any plan-only Social Security override removed (default claiming ages): the
   plan scenario's optional default benefits replace its benefits in the
@@ -891,12 +892,12 @@ Per year, per scenario:
 
 - Start/end balance and earnings per account; contributions, withdrawals, RMDs,
   conversions, QCDs.
-- Portfolio change by kind: earnings; pensions, annuities and wages; Social
-  Security; inheritances and sales; expenditures, SPIA purchases and QCDs;
+- Portfolio change by kind: earnings; pensions, annuities, and wages; Social
+  Security; inheritances and sales; expenditures, SPIA purchases, and QCDs;
   living expenses; taxes. Transfers between accounts are not changes.
-- Income by source; AGI, Medicare MAGI, taxable income; federal (ordinary,
-  LTCG, NIIT) and state tax; IRMAA surcharge and tier; ACA flags; ACA benchmark premium, premium tax
-  credit and net premium (6.2).
+- Income by source; AGI, Medicare MAGI, taxable income; federal (ordinary, LTCG,
+  NIIT) and state tax; IRMAA surcharge and tier; ACA flags; ACA benchmark
+  premium, premium tax credit and net premium (6.2).
 - Average federal rate = federal tax ÷ taxable income (0 if none). Marginal
   rate = rate of the highest ordinary bracket with income.
 - After-tax income = earnings of all accounts + Social Security + SPIA
@@ -949,11 +950,11 @@ benefit is baseline tax minus plan tax.
 6. The taxable account gets a basis step-up at death: no heirs' tax. Roth and
    the conversion account: none.
 
-The rate, pattern, heirs' age, discount rate and returns are output settings
+The rate, pattern, heirs' age, discount rate, and returns are output settings
 shared by both cases. The "RMD divisor" setting (default 14.8) belongs only to
 the one-year estimate of P17 and is unused otherwise; it stays so that saved
 scenarios keep loading. Settings added later default when a saved
-scenario lacks them. Each draw, each account's earnings and each year's tax is
+scenario lacks them. Each draw, each account's earnings, and each year's tax is
 rounded (3.2).
 
 ### 9.4 Warnings
@@ -979,7 +980,7 @@ missed RMD), the year and its figures. The app words them in plain language from
 that data and never parses the text (11.1).
 
 Not reproduced from RPM: results storage slots, the Summary and AA Summary
-pages, the conversion verdict text, the plan/baseline waterfall and the Social
+pages, the conversion verdict text, the plan/baseline waterfall, and the Social
 Security breakeven. Scenario save, clone and diff replace them.
 
 ### 9.5 Conversion sweep
@@ -990,9 +991,9 @@ measure. A sweep changes nothing in the scenario.
 
 - **Targets**: "no fill" (the plan with no conversions at all), and a list of
   fill targets. Default: the top of each federal bracket with a top, 10, 12, 22,
-  24, 32 and 35%. Optional: the IRMAA tiers 0 to 4 (6.1; they need the Medicare
+  24, 32, and 35%. Optional: the IRMAA tiers 0 to 4 (6.1; they need the Medicare
   inputs), and, when the plan has an ACA block (6.2), the ACA limits at 150,
-  200, 250, 300 and 400% of the poverty guideline. When the plan's own fill is
+  200, 250, 300, and 400% of the poverty guideline. When the plan's own fill is
   an `agi` target, its amount is one more row, with the plan's yearly change;
   no other AGI amount is swept.
 - **Each run** is the plan with its conversions replaced: the same source IRA
@@ -1008,7 +1009,7 @@ measure. A sweep changes nothing in the scenario.
   9.2 conventions and the 10-year heirs' projection (9.3) whatever the
   `parity` switch says.
   1. Ending portfolio, present value.
-  2. Lifetime tax including the Medicare surcharge: federal, state and IRMAA
+  2. Lifetime tax including the Medicare surcharge: federal, state, and IRMAA
      (6.1), present value of the sum.
   3. After-tax income, present value.
   4. Heirs' tax: 9.3's discounted sum, which stands at the plan's end,
@@ -1020,8 +1021,8 @@ measure. A sweep changes nothing in the scenario.
      the years the conversions cost.
 - **Fill warnings** (9.4) per run: the count of years with a fill warning, shown
   beside the measures.
-- **Best**: for a chosen measure, the run with the highest 1, 3 or 5, or the
-  lowest 2, 4, 6 or 7 (the first in the list on a tie). It is a ranking of
+- **Best**: for a chosen measure, the run with the highest 1, 3, or 5, or the
+  lowest 2, 4, 6, or 7 (the first in the list on a tie). It is a ranking of
   the measure alone: it does not weigh one measure against another, and the
   sweep says nothing about the plan's other years.
 - A target the plan cannot use (an IRMAA tier without the Medicare inputs, a
@@ -1033,8 +1034,9 @@ measure. A sweep changes nothing in the scenario.
 Tax brackets, deductions, IRMAA tiers, RMD and life-expectancy tables (Uniform
 Lifetime, Joint Life, Single Life), Social Security bend points and claiming
 factors, NIIT and Social Security thresholds, OBBBA amounts, the SALT cap, QCD
-limits, the ACA poverty guideline and applicable-percentage table live in versioned data files
-(`data/<year>.toml`), one per tax year. Each value cites its source URL.
+limits, and the ACA poverty guideline and applicable-percentage table live in
+versioned data files (`data/<year>.toml`), one per tax year. Each value cites
+its source URL.
 Updating to a new year is a data change, not a code change.
 
 ## 11. Architecture
@@ -1051,80 +1053,88 @@ Updating to a new year is a data change, not a code change.
 
 Audience: an open-source successor to RPM for Bogleheads users.
 
-- **Run**: `uv run flywheel` from a clone, or
-  `uvx --from git+https://github.com/davidski/retirement-flywheel flywheel`. Not published to
-  PyPI. A `[project.scripts]` entry point starts uvicorn on 127.0.0.1 only,
+- **Run**: `uv run flywheel` from a clone, or `uvx --from
+  git+https://github.com/davidski/retirement-flywheel flywheel`. Not published
+  to PyPI. A `[project.scripts]` entry point starts uvicorn on 127.0.0.1 only,
   port 8765 by default (`--port`), and opens the browser (`--no-browser`).
 - **Stack**: Starlette with Jinja2 templates; htmx vendored in the repo; Tailwind
   CSS built by the pinned standalone CLI (`just setup` fetches it once, `just css`
   builds), with the built CSS committed; charts are server-rendered SVG.
 - **Network**: no external requests. The typeface (Atkinson Hyperlegible
-  Next, SIL OFL 1.1, licence in `app/static/fonts/OFL.txt`) is bundled, with a
+  Next, SIL OFL 1.1, license in `app/static/fonts/OFL.txt`) is bundled, with a
   system font fallback.
-- **Screens**: a scenario library (list, open, create, duplicate, rename, delete,
-  import an RPM workbook (11.2), data folder shown; a new scenario starts
-  blank unless the example is chosen), and per scenario a tab bar: **Setup** (the whole page given to
-  inputs, grouped by spec section, field-level validation messages; sections in
-  order of use: Plan, Household, Accounts and balances, Taxes, Spending, Income, Social
-  Security, then Health insurance, Inherited IRAs, Scheduled withdrawals, QCDs,
-  Annuity (SPIA), Roth conversions, Comparison and Returns and allocation,
-  collapsed with a one-line summary of their values,
-  and RPM compatibility last, holding every parity option; a sticky one-line
-  index links to the six everyday sections and, as "More settings", to the
-  collapsed block; a collapsed section
-  with a message opens itself); **Roth conversions** (an editable conversion and
-  withdrawal amount per year, and on each row where the ordinary taxable income and the conversion
-  fall in the federal brackets, the top rate, room left in that bracket, AGI and
-  the source IRA and Roth year-end balances); **Year detail** (one year at a
-  time: money in, money out and the net to the taxable account; each account's
-  start, flows, earnings, tax and end; the tax-return lines); **Results** (year
-  table with switchable column sets; a chart picker, one row of plain links per
-  labelled category with the current chart marked rather than linked, over one
-  shared chart. Balances: portfolio balance with the baseline, balances by account stacked, taxable account balance.
-  Income and spending: income and expenses, expenses as a share of investments.
-  Taxes: federal and state tax with average and marginal rates, taxable Social
-  Security. Withdrawals and RMDs: withdrawal rate, RMDs with the owners' IRAs
-  and inherited IRAs as separate series. Each chart has its data table);
+- **Screens**: a scenario library (list, open, create, duplicate, rename,
+  delete, import an RPM workbook (11.2), data folder shown; a new scenario
+  starts blank unless the example is chosen), and per scenario a tab bar:
+  **Setup** (the whole page given to inputs, grouped by spec section,
+  field-level validation messages; sections in order of use: Plan, Household,
+  Accounts and balances, Taxes, Spending, Income, Social Security, then Health
+  insurance, Inherited IRAs, Scheduled withdrawals, QCDs, Annuity (SPIA), Roth conversions, Comparison, and Returns and allocation, collapsed with a one-line
+  summary of their values, and RPM compatibility last, holding every parity
+  option; a sticky one-line index links to the six everyday sections and, as
+  "More settings", to the collapsed block; a collapsed section with a message
+  opens itself); **Roth conversions** (an editable conversion and withdrawal
+  amount per year, and on each row where the ordinary taxable income and the
+  conversion fall in the federal brackets, the top rate, room left in that
+  bracket, AGI, and the source IRA and Roth year-end balances); **Year detail**
+  (one year at a time: money in, money out, and the net to the taxable account;
+  each account's start, flows, earnings, tax, and end; the tax-return lines);
+  **Results** (year table with switchable column sets; a chart picker, one row
+  of plain links per labeled category with the current chart marked rather than
+  linked, over one shared chart. Balances: portfolio balance with the baseline,
+  balances by account stacked, taxable account balance. Income and spending:
+  income and expenses, expenses as a share of investments. Taxes: federal and
+  state tax with average and marginal rates, taxable Social Security.
+  Withdrawals and RMDs: withdrawal rate, RMDs with the owners' IRAs and
+  inherited IRAs as separate series. Each chart has its data table);
   **Conversion sweep** (9.5: one fill target per row against the baseline, a
   chart of one measure, run by a button; "Use this" sets the plan's conversions
   to that target); **Cash flow** (RPM's portfolio cash-flow diagram: start and
-  end balances of the portfolio, taxable, IRAs and Roths, with earnings, income,
-  expenses, taxes, withdrawals, RMDs and conversions as arrows between them, for
-  the whole plan or one year; later); **Compare** (plan vs its baseline, or any
-  two scenarios). Only the tab row is pinned. A summary strip of
-  plan-minus-baseline figures sits above each tab's content and scrolls with it;
-  the Roth conversions mode and the Social Security case, which are inputs, show
-  in the header beside the scenario name. CSV export of the year table.
+  end balances of the portfolio, taxable, IRAs, and Roths, with earnings,
+  income, expenses, taxes, withdrawals, RMDs, and conversions as arrows between
+  them, for the whole plan or one year; later); **Compare** (plan vs its
+  baseline, or any two scenarios). Only the tab row is pinned. A summary strip
+  of plan-minus-baseline figures sits above each tab's content and scrolls with
+  it; the Roth conversions mode and the Social Security case, which are inputs,
+  show in the header beside the scenario name. CSV export of the year table.
 - **Social Security cases**: primary and alternate benefit sets (benefit,
   claiming age, cut and cut year per person), and a case selector: Primary,
-  Alternate or None (no Social Security at all). As in RPM, the baseline always
+  Alternate, or None (no Social Security at all). As in RPM, the baseline always
   uses the primary set. The year-by-year conversion amounts are entered
   conversions (7.6). The Roth conversions tab owns all conversion inputs: the
   mode (entered, calculated schedule, none), the converting person, the
-  calculated schedule's fields and the fill-to-target settings (7.6.1: kind, a
+  calculated schedule's fields, and the fill-to-target settings (7.6.1: kind, a
   control fitted to the kind, ages, and for AGI a yearly change). With a fill,
   entered or calculated amounts are its floor and the converted amount is shown
-  read-only beside them. Setup's Roth conversions section only summarises the
+  read-only beside them. Setup's Roth conversions section only summarizes the
   setting and links to the tab. With the ACA estimate on, the bars mark where
   ACA income reaches 100% and 400% of the poverty guideline. Setup's Health
   insurance section holds the ACA estimate (6.2) under "Before 65", usable with
-  the Medicare model off, and Medicare (6.1) under "From 65"; the ACA credit and net premium show as their own
-  columns in Year by year and lines in Year detail. The Conversion sweep tab's
-  checkboxes add the IRMAA tiers (with the Medicare model) and the ACA limits
-  (with an ACA estimate). "Use this" sets the fill fields (on, kind, level, the
-  swept ages; an AGI row keeps the plan's yearly change) and the
-  amounts mode to none, so no set amounts act as a floor.
-- **Editor scope**: the demo's inputs plus income
-  streams, inherited IRAs, both Social Security cases, returns and
-  allocation (4.2 to 4.4: asset-class returns, a mix per account, rebalancing,
-  the glide path and the taxable-earnings split), scheduled withdrawals (7.2),
-  conversion-account withdrawals entered by year (7.6), QCDs (7.5), cash events
-  (5.4) and the SPIA (5.3). State brackets, IRA contributions, step changes,
-  temporary expenses and the itemized deduction, a second state, each person's Social Security COLA, FRA, extra benefit and current benefit, one-off expense and AGI adjustments, and the year federal tax on Social Security ends have fields too. Expense steps, temporary expenses, bracket rows and each adjustment table start with
-  4, 4, 12 and 2 rows; Add row gives one more (a button that posts the current fields to `/s/<name>/addrow` and sends the page to the new row), up to 40; each row has a Remove button (the same post to `/s/<name>/removerow`) that deletes it and moves the later rows up, and a table at its starting rows clears the last row instead. Withdraw automatically sits with the taxable balance, and Taxable minimum shows only while it is on. A scenario
-  the editor cannot show exactly opens read-only: Results, Detail and Compare
-  work; Setup, Roth conversions and Conversion sweep show why it cannot be
-  edited, and every edit is refused. It is never half shown.
+  the Medicare model off, and Medicare (6.1) under "From 65"; the ACA credit and
+  net premium show as their own columns in Year by year and lines in Year
+  detail. The Conversion sweep tab's checkboxes add the IRMAA tiers (with the
+  Medicare model) and the ACA limits (with an ACA estimate). "Use this" sets the
+  fill fields (on, kind, level, the swept ages; an AGI row keeps the plan's
+  yearly change) and the amounts mode to none, so no set amounts act as a floor.
+- **Editor scope**: the demo's inputs plus income streams, inherited IRAs, both
+  Social Security cases, returns and allocation (4.2 to 4.4: asset-class
+  returns, a mix per account, rebalancing, the glide path, and the
+  taxable-earnings split), scheduled withdrawals (7.2), conversion-account
+  withdrawals entered by year (7.6), QCDs (7.5), cash events (5.4), and the SPIA
+  (5.3). State brackets, IRA contributions, step changes, temporary expenses
+  and the itemized deduction, a second state, each person's Social Security
+  COLA, FRA, extra benefit, and current benefit, one-off expense and AGI
+  adjustments, and the year federal tax on Social Security ends have fields too.
+  Expense steps, temporary expenses, bracket rows, and each adjustment table
+  start with 4, 4, 12, and 2 rows; **Add row** gives one more (a button that
+  posts the current fields to `/s/<name>/addrow` and sends the page to the new
+  row), up to 40; each row has a **Remove** button (the same post to
+  `/s/<name>/removerow`) that deletes it and moves the later rows up, and a
+  table at its starting rows clears the last row instead. Withdraw automatically
+  sits with the taxable balance, and Taxable minimum shows only while it is on.
+  A scenario the editor cannot show exactly opens read-only: Results, Detail,
+  and Compare work; Setup, Roth conversions, and Conversion sweep show why it
+  cannot be edited, and every edit is refused. It is never half shown.
   - Scheduled withdrawals: a table of the two schedules per IRA and Roth and the
     one per inherited IRA (amount, yearly change, start and end age). A schedule
     is a row with any of amount, start or end age filled; the first of an
@@ -1158,47 +1168,46 @@ Audience: an open-source successor to RPM for Bogleheads users.
     ratio only for a taxable-funded one.
   - A scenario with more QCD streams or events than the rows is refused.
   - Where they show: Year detail lists the annuity payments, cash events, the
-    RMDs paid as QCDs and the annuity purchase from the taxable account in the
-    money lines, and the QCDs, annuity income and capital gains in the tax
-    return; Year by year's Income set gains QCD, annuity and cash-event
+    RMDs paid as QCDs, and the annuity purchase from the taxable account in the
+    money lines, and the QCDs, annuity income, and capital gains in the tax
+    return; Year by year's Income set gains QCD, annuity, and cash-event
     columns, and the income chart the annuity payments, when the plan has
     them.
-- **Behaviour**: any input change recalculates and swaps in the results
+- **Behavior**: any input change recalculates and swaps in the results
   (debounced ~300 ms); saving is explicit, so an edit never overwrites a saved
   scenario by accident.
 - **Dollars**: views default to today's dollars (deflated by the living-expense
   inflation rate, as in 9.2), with a nominal toggle remembered per scenario, shown
-  only on Results, Year detail and Compare. The engine stays nominal. Figures that
+  only on Results, Year detail, and Compare. The engine stays nominal. Figures that
   are present value (9.2) say so with the discount rate: the summary strip, the
-  Results headline and the sweep; the plan-minus-baseline panel under the balance
+  Results headline, and the sweep; the plan-minus-baseline panel under the balance
   chart is plain dollars in the chosen setting, not discounted, says which in its
   title, and labels its final value. Dollar inputs show thousands separators (added
   by script on blur, removed before anything is sent).
 - **First run**: a notice (not financial or tax advice; data stays on this
   computer; where it is stored). Also in the footer and on the library screen.
 - **Examples**: one synthetic example scenario ships with the app.
-- **Appearance**: system, light or dark, remembered in a cookie; the dark palette
+- **Appearance**: system, light, or dark, remembered in a cookie; the dark palette
   meets the same AA contrast floor.
 - **Quality floor**: semantic tables with headers, full keyboard use, visible
   focus, AA contrast, a data-table alternative for each chart, reduced motion
   respected. Desktop first (1280 px+), usable on tablets; phones view results.
 - **Design**: cool chart-paper palette (paper #F6F8F7, ink #1F2B33, grid
-  #D3DCDF, plan #1D6A86, baseline #8C9399 dashed, unfavourable #8A3A68);
+  #D3DCDF, plan #1D6A86, baseline #8C9399 dashed, unfavorable #8A3A68);
   Atkinson Hyperlegible Next with tabular figures; tabs across the top, each
   given the full width; the Results tab's full-width horizon chart with an age
-  ruler marking SS claiming, first RMD and deaths, and the Roth conversions
+  ruler marking SS claiming, first RMD, and deaths, and the Roth conversions
   tab's per-year bracket bars, are the signature elements.
 - **Chart rules**: no dual-axis charts; to compare two scales, stack aligned
   single-axis panels that share the year axis (the taxes chart, and the
-  portfolio balance with its plan-minus-baseline panel). Area, stacked and bar
+  portfolio balance with its plan-minus-baseline panel). Area, stacked, and bar
   charts start the y-axis at 0, and negative values are drawn below a zero rule,
   never clamped; line charts need not start at 0.
-  - Editor coverage. IRA 1, IRA 2, Roth 1 and Roth 2 can each belong to either
+  - Editor coverage. IRA 1, IRA 2, Roth 1, and Roth 2 can each belong to either
     person; a slot whose owner is not in the plan is left out. Conversions pick a
     source IRA and a target, a Roth of the same owner or a separate Conversion
     Roth. Files saved with the old per-person names (`P1 IRA` and so on) are
-    renamed when loaded. A blank Social Security COLA, federal indexing rate or
-    state escalation follows inflation. The automatic-withdrawal order (7.7) is a
+    renamed when loaded. A blank Social Security COLA, federal indexing rate, or state escalation follows inflation. The automatic-withdrawal order (7.7) is a
     "Choose the withdrawal order" box under Taxable minimum with one select per
     possible account, in drawing order; a blank select leaves the account out.
     Scheduled withdrawals have a "Baseline adjustment" column (9.1), one optional
@@ -1237,11 +1246,11 @@ Decided (2026-12-29):
 ## 13. RPM v27 quirks and differences
 
 References such as [loop R5] cite a report in
-[docs/research/](research/README.md) (`loop`, `ss`, `tax`, `conv`,
-`medicare`, `outputs`, `rebal`). R is a rule number; other IDs are that
-report's candidate quirks. Former IDs: Q1 is now V1. V14 merged into V44. Q2 stays withdrawn: the
-married 65+ addition is indexed like the single one. Q3 is now V35. The
-rounding rule (3.2) replaces Q4 and Q5.
+[docs/research/](research/README.md) (`loop`, `ss`, `tax`, `conv`, `medicare`,
+`outputs`, `rebal`). R is a rule number; other IDs are that report's candidate
+quirks. Former IDs: Q1 is now V1. V14 merged into V44. Q2 stays withdrawn: the
+married 65+ addition is indexed like the single one. Q3 is now V35. The rounding
+rule (3.2) replaces Q4 and Q5.
 
 ### 13a. Reproduced behind `parity`
 
@@ -1309,7 +1318,7 @@ Each has a test.
   Without parity it is deducted. [conv Q6; ss S19]
 - **P16. Earnings averages leave out some flows.** The 4.1 average ignores
   automatic withdrawals (every IRA and Roth), the scheduled withdrawals of
-  inherited IRAs and a Roth's SPIA purchase. A traditional IRA's SPIA purchase
+  inherited IRAs, and a Roth's SPIA purchase. A traditional IRA's SPIA purchase
   stays in. So an account earns the same whatever is drawn, and an automatic
   withdrawal can take at most its balance after the year's earnings (7.7:
   `avail + earnings`, not the T formula); the drained account ends at 0. From
@@ -1340,8 +1349,8 @@ Couples and deaths:
   notional age; one method cell drives both IRAs; the IRA 2 beneficiary row
   lacks the start-age test. [conv R19, Q8, Q9]
 - **V3.** Joint Life is a manual one-age-gap table in RPM, and turning it on
-  breaks the inherited stretch lookup. Retirement Flywheel applies it automatically.
-  [conv R18, Q10]
+  breaks the inherited stretch lookup. Retirement Flywheel applies it
+  automatically. [conv R18, Q10]
 - **V4.** RPM's spousal benefit replaces the own benefit instead of adding the
   excess. [ss S5]
 - **V5.** RPM's spousal and survivor choices use inconsistent flags, an
@@ -1378,8 +1387,9 @@ Taxes:
 - **V18.** RPM's average rate is 0 whenever ordinary taxable income is 0; its
   marginal rate skips a bracket whose rounded tax is 0. [tax R12, Q-T14;
   outputs C10]
-- **V19.** RPM has one state bracket table for both filing statuses. Retirement Flywheel
-  allows one per status; entering the same table matches RPM. [tax Q-T16]
+- **V19.** RPM has one state bracket table for both filing statuses. Retirement
+  Flywheel allows one per status; entering the same table matches RPM. [tax
+  Q-T16]
 
 Social Security and income:
 
@@ -1393,7 +1403,7 @@ Social Security and income:
 - **V23.** RPM's first plan year pays a pension or other income stream even if
   its end age has passed. [ss S17]
 
-Withdrawals, RMDs, conversions and QCDs:
+Withdrawals, RMDs, conversions, and QCDs:
 
 - **V24.** RPM's QCD leaves the source IRA untouched: the IRA pays its full
   distribution, the taxable account pays the gift, and AGI drops by the full
@@ -1420,10 +1430,10 @@ Earnings and outputs:
 
 - **V32.** RPM's earnings averages leave out automatic withdrawals, Roth SPIA
   purchases (and SPIA income credited back to an IRA or Roth), and scheduled
-  withdrawals (inherited IRAs), in every mode. From year 2, its taxable zero-earnings test looks at
-  last year's start balance. Parity reproduces it (P16).
-  [loop R8, Q2, Q13; conv Q16; rebal R19, R21, Q10]
-- **V33.** RPM shows taxes, RMDs and the heirs' benefit as baseline minus plan
+  withdrawals (inherited IRAs), in every mode. From year 2, its taxable
+  zero-earnings test looks at last year's start balance. Parity reproduces it
+  (P16). [loop R8, Q2, Q13; conv Q16; rebal R19, R21, Q10]
+- **V33.** RPM shows taxes, RMDs, and the heirs' benefit as baseline minus plan
   and the rest as plan minus baseline. Retirement Flywheel uses plan minus baseline
   throughout (heirs' benefit keeps its section 9.3 sign). [outputs C4]
 - **V34.** RPM credits IRA- and Roth-funded SPIA payments back to the funding
@@ -1438,15 +1448,15 @@ Earnings and outputs:
 - **V37.** RPM ignores a tax-exempt share in IRAs and Roths (that slice earns
   nothing), and under method `a` takes tax-exempt earnings from the class mix.
   [medicare F3, F5]
-- **V38.** RPM rounds end balances to whole dollars. Retirement Flywheel does not (matters
-  only for `Round_To` below $1). [loop R2]
+- **V38.** RPM rounds end balances to whole dollars. Retirement Flywheel does
+  not (matters only for `Round_To` below $1). [loop R2]
 - **V39.** RPM's base-only withdrawal adjustment can carry its own growth rate,
   and the baseline's IRA 1 availability drops year-1 contributions.
   [loop Q7, Q8]
 - **V40.** RPM's rebalancing gives Roth 2 its full desired stock even when the
   target is used up. [rebal Q3]
-- **V41.** In mode `o` RPM rounds each account's blended rate to 0.1%; Retirement Flywheel
-  uses exact rates in every mode. [rebal Q7; medicare R29]
+- **V41.** In mode `o` RPM rounds each account's blended rate to 0.1%;
+  Retirement Flywheel uses exact rates in every mode. [rebal Q7; medicare R29]
 - **V42.** RPM silently uses class returns when method `a` is combined with
   rebalancing. Retirement Flywheel rejects that combination. [rebal R8, Q8]
 - **V43.** RPM does not limit the conversion account's stock outflow to the
@@ -1457,22 +1467,21 @@ Earnings and outputs:
 
 ### 13c. Known RPM v27 data differences
 
-Not reproduced: Retirement Flywheel uses the figures in `data/`. The parity check loads RPM's
-figures instead.
+Not reproduced: Retirement Flywheel uses the figures in `data/`. The parity
+check loads RPM's figures instead.
 
 - **D1.** RPM v27's single-filer brackets for its first year (2027) are the 2026
   IRS brackets (10% to $12,400, 12% to $50,400, ...); its married brackets are
-  2027 figures. Its standard deduction,
-  65+ addition and LTCG thresholds are 2027 figures. Its tax factors year cell
-  still reads 2026.
+  2027 figures. Its standard deduction, 65+ addition and LTCG thresholds are
+  2027 figures. Its tax factors year cell still reads 2026.
 - **D2.** RPM grants the OBBBA 65+ deduction in its first three plan years by
   position (2027-2029 for a 2027 start), not for tax years 2025-2028.
   [tax R8, Q-T3]
 - **D3.** RPM's claiming factors are rounded to three decimals (86.7%, 93.3%;
   spousal similar), not exact fractions. Only FRA 66 and 67 exist. [ss R2, S3]
-- **D4.** RPM's IRMAA table (labelled 2026) holds 2027 values: it is unindexed
+- **D4.** RPM's IRMAA table (labeled 2026) holds 2027 values: it is unindexed
   for the first plan year and indexed from plan year 2. [medicare R9]
-- **D5.** RPM projects every federal figure from one first-year set; Retirement Flywheel uses
-  each published year's file and indexes only after the last one. For parity,
-  load RPM's first-year set as the only data year. [tax R1]
+- **D5.** RPM projects every federal figure from one first-year set; Retirement
+  Flywheel uses each published year's file and indexes only after the last one.
+  For parity, load RPM's first-year set as the only data year. [tax R1]
 - **D6.** RPM's MFJ standard deduction is 2 x the single chain, rounded to 50.
