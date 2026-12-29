@@ -300,6 +300,9 @@ class _Parse:
         return None if d is None else d / 100
 
 
+MAX_AGE = 999  # ages and spans: the engine sets no ceiling; with births from 1900 and 40-year plans no real value comes near
+
+
 def _mix(p: _Parse, pre: str, slug: str) -> Mix | None:
     k = f"{pre}_{slug}_"
     s, b = p.pct(k + "stocks", 0, 100), p.pct(k + "bonds", 0, 100)
@@ -388,7 +391,7 @@ def _withdrawals(p: _Parse, v: dict[str, str], n: int, names: set[str]) -> dict[
             elif gap:
                 p._fail(k + "amount", "Fill in the first withdrawal before the second")
             amount, change = p.dec(k + "amount"), p.pct(k + "change", -50, 50)
-            a, b = p.whole(k + "start", 0, 120, blank_ok=True), p.whole(k + "end", 0, 120, blank_ok=True)
+            a, b = p.whole(k + "start", 0, MAX_AGE, blank_ok=True), p.whole(k + "end", 0, MAX_AGE, blank_ok=True)
             if b is not None and b < (a or 0):
                 p._fail(k + "end", "Ends before it starts")
             elif amount is not None and change is not None:
@@ -407,7 +410,7 @@ def _qcds(p: _Parse, v: dict[str, str], names: set[str]) -> tuple[Qcd, ...]:
         if all(v[k + f].strip() == "" for f in ("amount", "start", "years")):
             continue
         name, label = by_slug[v[k + "source"]]
-        amount, start, years = p.dec(k + "amount"), p.whole(k + "start", 0, 120), p.whole(k + "years", 1, 100)
+        amount, start, years = p.dec(k + "amount"), p.whole(k + "start", 0, MAX_AGE), p.whole(k + "years", 1, MAX_AGE)
         if name not in names:
             p._fail(k + "source", "Person 2 is not in the plan" if "P2" in name else "This inherited IRA has no balance")
         elif None not in (amount, start, years):
@@ -422,7 +425,7 @@ def _events(p: _Parse, v: dict[str, str], n: int) -> tuple[Event, ...]:
         k = f"ev{i}_"
         if v[k + "age"].strip() == "" and v[k + "label"].strip() == "" and all(_zero(v[k + f]) for f in ("in", "out", "ltcg")):
             continue
-        age = p.whole(k + "age", 0, 120)
+        age = p.whole(k + "age", 0, MAX_AGE)
         amounts = [p.opt(k + f) or D(0) for f in ("in", "out", "ltcg")]
         if int(v[k + "person"]) > n:
             p._fail(k + "person", "Person 2 is not in the plan")
@@ -443,8 +446,8 @@ def _spia(p: _Parse, v: dict[str, str], n: int) -> Spia | None:
     price = p.dec("spia_price")
     if price == 0:
         p._fail("spia_price", "Enter a price above 0")
-    buy, start = p.whole("spia_purchase_age", 0, 120), p.whole("spia_start_age", 0, 120)
-    end = p.whole("spia_end_age", 0, 120, blank_ok=True)
+    buy, start = p.whole("spia_purchase_age", 0, MAX_AGE), p.whole("spia_start_age", 0, MAX_AGE)
+    end = p.whole("spia_end_age", 0, MAX_AGE, blank_ok=True)
     income, cola = p.dec("spia_income"), p.pct("spia_cola", -50, 100)
     share = p.pct("spia_exclusion", 0, 100) if funding == "taxable" else D(0)
     survivor = p.pct("spia_survivor", 0, 100)

@@ -503,6 +503,9 @@ def full_rows():
         dict(ev1_label="Roof, 2030 (≈ $9k) — 100%", ev1_age="65"),  # punctuation and non-ASCII
         dict(ev1_label="y" * form.LABEL_MAX, ev1_age="65"),
         dict(ev3_in="999999999999", ev3_age="120"),
+        dict(
+            ev1_age="127", ev1_in="1", wd_p1_ira_1_amount="1", wd_p1_ira_1_start="130", qcd1_amount="1", qcd1_start="71", qcd1_years="150"
+        ),  # past 120: the engine has no ceiling
         dict(spia="1", spia_funding="ira", spia_annuitant="2"),
         dict(spia="1", spia_funding="roth", spia_annuitant="1", spia_survivor="100", spia_cola="-50"),
         dict(spia="1", spia_purchase_age="50", spia_start_age="50", spia_income="0", spia_end_age="50"),  # owned before the plan, $0 income
@@ -562,7 +565,7 @@ def test_the_example_projects_the_effects_of_each_feature():
         (dict(wd_p1_ira_2_amount="1"), "wd_p1_ira_2_amount", "first withdrawal before the second"),
         (dict(wd_inh1_1_amount="1"), "wd_inh1_1_amount", "no balance"),
         (dict(qcd1_amount="100"), "qcd1_start", "Enter a number"),
-        (dict(qcd1_amount="100", qcd1_start="71", qcd1_years="0"), "qcd1_years", "from 1 to 100"),
+        (dict(qcd1_amount="100", qcd1_start="71", qcd1_years="0"), "qcd1_years", "from 1 to 999"),
         (dict(qcd1_amount="100", qcd1_start="71", qcd1_years="2", qcd1_source="inh1"), "qcd1_source", "no balance"),
         (
             dict(qcd1_amount="100", qcd1_start="71", qcd1_years="2", qcd1_source="p2_ira", people="1"),
@@ -574,7 +577,7 @@ def test_the_example_projects_the_effects_of_each_feature():
         (dict(ev1_label="memo"), "ev1_age", "Enter a number"),
         (dict(ev1_age="70", ev1_out="x"), "ev1_out", "Enter a number"),
         (dict(ev1_age="70", ev1_in="-5"), "ev1_in", "at least 0"),
-        (dict(ev1_age="121"), "ev1_age", "from 0 to 120"),
+        (dict(ev1_age="1000"), "ev1_age", "from 0 to 999"),
         (dict(ev1_age="70", ev1_person="2", people="1"), "ev1_person", "Person 2 is not in the plan"),
         (dict(ev1_age="70", ev1_label="z" * (form.LABEL_MAX + 1)), "ev1_label", "characters or fewer"),
         (dict(spia="1", spia_price="0"), "spia_price", "above 0"),
