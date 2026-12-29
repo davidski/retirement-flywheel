@@ -532,9 +532,10 @@ gives exactly the same results as before.
   conversion is the larger of the entered or calculated amount and the fill
   amount; a fill never lowers one. A calculated series keeps growing from its own
   uncapped amounts, not from what the fill converted.
-- **Amount**: the largest conversion, a multiple of `Round_To` (so rounded
-  down), for which the target holds in the year's settled figures. It is at
-  most what 7.6 lets the IRA convert (the cap) and never negative.
+- **Amount**: the largest conversion on the grid below, a multiple of
+  `Round_To` (so rounded down), for which the target holds in the year's
+  settled figures. It is at most what 7.6 lets the IRA convert (the cap) and
+  never negative.
 - **Targets**, each judged on the conversion year's own figures, filing status
   and tables (all indexed as in 8.1 and 6.1):
   1. `bracket`: the level is an ordinary rate (0.22). Ordinary taxable income
@@ -561,14 +562,20 @@ gives exactly the same results as before.
   trials, each with its own 8.3 solve inside, never from a formula:
   1. with no fill (entered or calculated amount only). If the target fails
      here, convert nothing more and warn (9.4);
-  2. with the most the IRA can convert. If the target holds, that is the
-     answer, with a warning that the cap binds (9.4);
-  3. otherwise bisection on multiples of `Round_To` between the two, ending
-     when the next multiple fails. About log2(cap / `Round_To`) trials plus one
-     final run (about 30 with exact cents).
-  Tolerance: none beyond `Round_To`. The answer meets the target and the next
-  multiple does not. A trial leaves no trace: warnings and the year-to-year
-  schedule state (7.1, 7.2, 7.5) are put back before each one.
+  2. with the conversion that would meet the target if each dollar converted
+     added one dollar to the measure. Taxable Social Security, the senior
+     deduction phase-out and tax-bracket kinks make the measure rise faster, so
+     this usually overshoots; if the IRA cannot convert that much the cap is the
+     answer when the target holds there (warning, 9.4);
+  3. then secant steps on the measure, each hit followed by one more multiple of
+     the grid (a straight stretch ends there), and plain bisection after six
+     steps; typically 5 to 10 trials, never more than about 40.
+  The grid is `Round_To`, but at least $1 when automatic withdrawals are on:
+  their solve stops within $1 (8.3), so the measure jitters by about that much
+  and a finer grid would only chase the noise. Tolerance: none beyond the grid.
+  The answer meets the target and the next multiple does not. A trial leaves no
+  trace: warnings and the year-to-year schedule state (7.1, 7.2, 7.5) are put
+  back before each one.
 - **Limits**: the search assumes the measure does not fall as the conversion
   rises. It can, rarely: with automatic withdrawals draining the source IRA
   first, a bigger conversion leaves less to draw and moves withdrawals to a

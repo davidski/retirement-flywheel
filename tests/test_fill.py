@@ -197,20 +197,38 @@ def test_fill_round_trips_through_json():
     assert loads(dumps(s))[0] == s
 
 
-@pytest.mark.parametrize("room", [-1, 0, 1, 99, 100, 1234, 777700, 10**6])
-def test_search_finds_the_largest_multiple_that_holds(room):
-    """`room` stands for a measure that rises with the conversion; cap 800,000, floor 0."""
-    cap, trials = D(800000), 0
-    g = fill_search(STEP)
+def run_search(measure, cap=D(800000)):
+    """Drive fill_search against a rising `measure(conversion)` with target 0; returns (conversion, outcome, trials)."""
+    g, trials, floor = fill_search(STEP), 0, None
     floor = next(g)
     while True:
         trials += 1
         c = min(floor, cap)
         try:
-            floor = g.send((c <= room, c))
+            floor = g.send((measure(c) <= 0, c, -measure(c)))
         except StopIteration as e:
-            outcome = e.value
-            break
-    want = D(0) if room < 0 else min(cap, D(room) // STEP * STEP)
-    assert c == want and trials <= 16
-    assert outcome == ("capped" if room >= cap else "over" if room < 0 else "ok")
+            return c, e.value, trials
+
+
+@pytest.mark.parametrize("room", [-1, 0, 1, 99, 100, 1234, 777700, 10**6])
+@pytest.mark.parametrize("slope", [D(1), D("1.85"), D("0.4")])
+def test_search_finds_the_largest_multiple_that_holds(room, slope):
+    c, outcome, trials = run_search(lambda c: slope * c - room)  # measure = slope x conversion, target `room`
+    cap = D(800000)
+    want = D(0) if room < 0 else min(cap, (D(room) / slope) // STEP * STEP)
+    assert c == want and trials <= 20
+    assert outcome == ("over" if room < 0 else "capped" if slope * cap <= room else "ok")
+
+
+def test_search_handles_kinks_and_a_deduction_zone():
+    """Piecewise-linear measures (brackets, taxable Social Security, a deduction absorbing the first dollars)."""
+    zone = lambda c: max(D(0), c - 24200) * D("1.85") if c < 60000 else (60000 - 24200) * D("1.85") + (c - 60000) * D("1.06") - 100000
+    for target in (30000, 70000, 120000):
+        f = lambda c, target=target: zone(c) - target
+        c, outcome, trials = run_search(f)
+        assert f(c) <= 0 < f(c + STEP) and outcome == "ok" and trials <= 20, (target, c, trials)
+
+
+def test_search_trial_counts_stay_small_on_a_straight_measure():
+    assert run_search(lambda c: c - 74600)[2] <= 5
+    assert run_search(lambda c: D("1.06") * c - 126745)[2] <= 8

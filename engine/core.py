@@ -17,6 +17,7 @@ from .conversions import (
     fill_active,
     fill_check,
     fill_search,
+    fill_step,
     qcd_amounts,
     qcd_taxable,
     rmd_divisor,
@@ -337,7 +338,11 @@ def project(s: Scenario, data_for=None) -> Projection:
 
         # SPEC 7.6.1: a fill-to-target year is evaluated in trials of the conversion; undo what a trial changed.
         cfg = s.conversions
-        search = fill_search(s.round_to) if cfg and cfg.fill and fill_active(cfg.fill, ages[accts[cfg.source].owner]) else None
+        search = (
+            fill_search(fill_step(s.round_to, s.auto_withdrawals))
+            if cfg and cfg.fill and fill_active(cfg.fill, ages[accts[cfg.source].owner])
+            else None
+        )
         snap = (dict(last_amount), len(warns), list(qcd_offset))
         floor = next(search) if search else D(0)
         while True:
@@ -538,7 +543,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 magi = medicare_magi(tax.agi, te, foreign, s.round_to)
                 ok, measure, limit = fill_check(s, cfg.fill, d, year, hy.mfj, tax, magi, magi + nontaxable_ss)
                 try:
-                    floor = search.send((ok, conv_total))
+                    floor = search.send((ok, conv_total, limit - measure))
                 except StopIteration as e:
                     if e.value == "over":
                         warns.append(f"{year}: fill target already exceeded with no fill ({measure} over {limit})")

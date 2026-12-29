@@ -4,7 +4,7 @@ Pure helpers: engine/core.py calls them from the year loop and keeps the account
 """
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 
 from .medicare import medicare_table, poverty_guideline, tier_of
 from .tax import DATA_DIR, rnd, year_data
@@ -193,21 +193,50 @@ def fill_check(s, f: Fill, d: dict, year: int, mfj: bool, tax, magi: Decimal, ac
     return tax.agi <= limit, tax.agi, limit
 
 
+def fill_step(round_to: Decimal, auto_withdrawals: bool) -> Decimal:
+    """The search grid: `Round_To`, but at least $1 with automatic withdrawals, whose solve stops within $1 (8.3)
+    and so makes the measure jitter by about that much."""
+    return round_to * (D(1) / round_to).to_integral_value(ROUND_CEILING) if auto_withdrawals and round_to < 1 else round_to
+
+
 def fill_search(step: Decimal):
     """SPEC 7.6.1 search. Yields the conversion floor to run the year with and is sent (target met,
-    conversion made); it ends when the trial just run is the answer, with value "over" (target exceeded
-    with no fill), "capped" (met at all the IRA can convert) or "ok" (the largest multiple of `step` that
-    meets it, found by bisection; the next multiple does not)."""
-    ok, lo = yield D(0)
+    conversion made, margin = limit - measure) for it. It ends when the trial just run is the answer, with
+    value "over" (target exceeded with no fill), "capped" (met at all the IRA can convert) or "ok" (the
+    largest multiple of `step` that meets it: the next multiple fails).
+
+    Trials: none; then the slope-1 guess (a conversion adds dollar for dollar, more with Social Security),
+    which usually overshoots a little; then secant steps on the margin, each hit followed by the next
+    multiple up, which ends it on a straight stretch; plain bisection after six secant steps."""
+    up = lambda x: (x / step).to_integral_value(ROUND_CEILING) * step  # ceiling on the step grid
+    ok, lo, m_lo = yield D(0)
     if not ok:
         return "over"
-    ok, hi = yield FILL_CAP
-    if ok:
-        return "capped"
-    while hi - lo > step:
-        mid = lo + (hi - lo) // (2 * step) * step
-        ok, _ = yield mid
-        lo, hi = (mid, hi) if ok else (lo, mid)
+    probe = lo + max(step, up(m_lo))
+    ok, c, m = yield probe
+    if ok and c < probe:
+        return "capped"  # the IRA ran out first
+    if ok:  # the conversion absorbed by a deduction first: try the most the IRA can convert
+        lo, m_lo = c, m
+        ok, c, m = yield FILL_CAP
+        if ok:
+            return "capped"
+    hi, m_hi = c, m
+    a, b, edge = (lo, m_lo), (hi, m_hi), False  # the last two trials that were not edge trials
+    for turn in range(1000):
+        w = hi - lo
+        if w <= step:
+            break
+        if edge:
+            mid = lo + step
+        else:  # secant on the last two trials, on the grid and strictly inside (lo, hi)
+            guess = a[0] + a[1] * (b[0] - a[0]) / (a[1] - b[1]) if turn < 6 and a[1] != b[1] else lo + w / 2
+            mid = min(max(guess // step * step, lo + step), hi - step)
+        ok, c, m = yield mid
+        if not edge:
+            a, b = b, (mid, m)
+        edge = ok and not edge and turn < 6
+        lo, m_lo, hi, m_hi = (mid, m, hi, m_hi) if ok else (lo, m_lo, mid, m)
     yield lo
     return "ok"
 
