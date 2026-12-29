@@ -6,15 +6,6 @@
 {% include "_cases.html" %}
 <div class="ctl">
   {% set nxt = request.url.path ~ ("?" ~ request.url.query if request.url.query else "") %}
-  {% if sh and tab in ("results", "detail", "compare") %}
-  <div class="modes" role="group" aria-label="Dollars shown">
-    {% for mode, label in (("real", "Today's $"), ("nominal", "Nominal $")) %}<form method="post" action="/s/{{ name|slug }}/dollars">
-      <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="next" value="{{ nxt }}">
-      <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="mode" value="{{ mode }}">
-      <button aria-pressed="{{ 'true' if (mode == 'nominal') == nominal else 'false' }}">{{ label }}</button>
-    </form>{% endfor %}
-  </div>
-  {% endif %}
   {% include "_status.html" %}
   {% if not d.readonly %}
   <form method="post" action="/s/{{ name|slug }}/save">
@@ -35,5 +26,15 @@
 {% block main %}
 {% if error %}<p class="problem" role="alert">{{ error }}</p>{% endif %}
 <div id="problem">{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}</div>
+  {% if sh and tab in ("results", "detail", "compare") %}
+  {% set nxt = request.url.path ~ ("?" ~ request.url.query if request.url.query else "") %}
+  <div class="modes dollars" role="group" aria-label="Dollars shown">
+    {% for mode, label in (("real", "Today's $"), ("nominal", "Nominal $")) %}<form method="post" action="/s/{{ name|slug }}/dollars">
+      <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="next" value="{{ nxt }}">
+      <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="mode" value="{{ mode }}">
+      <button aria-pressed="{{ 'true' if (mode == 'nominal') == nominal else 'false' }}">{{ label }}</button>
+    </form>{% endfor %}
+  </div>
+  {% endif %}
 {% block tab %}{% endblock %}
 {% endblock %}

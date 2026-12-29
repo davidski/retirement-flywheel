@@ -101,8 +101,7 @@
   .tabs a:hover { color: var(--color-ink); }
   .tabs a[aria-current=page] { color: var(--color-ink); font-weight: 700; border-color: var(--color-plan); }
   .ctl { margin-left: auto; display: flex; gap: 14px; align-items: center; }
-  .ctl .modes { margin: 0; }
-  .ctl .modes button { padding: 2px 12px; }
+  .modes.dollars { justify-content: flex-end; }  /* display setting, top right of the tabs it changes */
   .state { white-space: nowrap; min-width: 9.5rem; text-align: right; color: var(--color-mute); font-size: .93rem; }  /* same width saved or not, so the header never reflows */
   .state::before { content: ""; display: inline-block; box-sizing: border-box; width: .6em; height: .6em; margin-right: .45em; border: 2px solid currentColor; border-radius: 50%; vertical-align: .05em; }  /* hollow = saved, filled = not */
   .state.dirty, .state.bad { color: var(--color-ink); font-weight: 700; }
