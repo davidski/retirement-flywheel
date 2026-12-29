@@ -52,7 +52,7 @@ def ticks(lo: float, hi: float, n: int = 5) -> list[float]:
     mag = 10 ** math.floor(math.log10(raw))
     step = next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag >= raw)
     t, out = math.floor(lo / step) * step, []
-    while t <= hi + step / 2:
+    while not out or out[-1] < hi - step * 1e-9:  # end on a tick at or above `hi`: nothing is drawn past the top gridline
         out.append(round(t, 6))
         t += step
     return out
@@ -444,6 +444,7 @@ def sweep(names: list[str], vals: list[float], fmt, best: int | None, higher: bo
         return labels + f'<text x="{W - f.rm}" y="{f.bot + B - 2}" text-anchor="end" class="ch-ax">Fill target</text>'
 
     lo, hi = min(0, *vals), max(0, *vals)
+    lo, hi = (lo * 1.15, hi) if best is not None and vals[best] < 0 else (lo, hi * 1.15)  # room for the best bar's label
     label = f"{what}, plan minus baseline, by fill target." + (f" Best: {names[best]}, {fmt(vals[best])}." if best is not None else "")
     svg = _svg(range(n), range(n), [Panel(lo, hi, draw, 330 - T - B, f"{what}, plan minus baseline", fmt)], label, axis=axis)
     return Chart(

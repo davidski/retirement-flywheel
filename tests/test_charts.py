@@ -71,3 +71,19 @@ def test_balance_all_negative_keeps_zero_in_range():
     """Review finding: with every balance negative the range excluded 0, where the area closes."""
     ch = charts.balance(AGES, YEARS, [-4e5] * 6, [-4e5] * 6, [])
     assert {"−$400k", "−$200k"} <= set(ytick_labels(ch.svg))  # the main panel spans down from 0
+
+
+def test_ticks_always_reach_the_highest_value():
+    """Bars ran past the top gridline into the panel title when the top was less than half a step over a tick."""
+    for lo, hi in ((-19e3, 46e3), (0, 41e3), (0, 1.09e6), (-4e5, -1e3), (0, 7.3), (1.6e6, 1.75e6)):
+        t = charts.ticks(lo, hi)
+        assert t[0] <= lo and t[-1] >= hi, (lo, hi, t)
+
+
+def test_sweep_best_label_stays_below_the_panel_title():
+    names, vals = ["No fill", "10%", "12%", "35%"], [0.0, 22e3, 46e3, -19e3]  # the screenshot: a $20k step, top tick was $40k
+    ch = charts.sweep(names, vals, charts.money, 2, True, "Ending portfolio")
+    title_y = float(re.search(r'<text x="[^"]*" y="([^"]*)" class="ch-pt">', ch.svg).group(1))
+    label_y = float(re.search(r'<text x="[^"]*" y="([^"]*)"[^>]*class="ch-ml ch-bl">', ch.svg).group(1))
+    rect_top = min(float(y) for y in re.findall(r'<rect x="[^"]*" y="([^"]*)"', ch.svg))
+    assert title_y + 12 < label_y < rect_top
