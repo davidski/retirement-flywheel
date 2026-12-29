@@ -163,3 +163,10 @@ def test_web_import_refuses_a_file_that_is_not_a_workbook(tmp_path):
     r = c.post("/import", data={"name": "Junk"}, files={"book": ("junk.xlsx", b"not a zip")})
     assert r.url.path == "/" and "Import failed" in r.text
     assert "Junk" not in store.names(tmp_path / "scn")
+
+
+def test_started_benefits_import_for_the_person_whose_start_age_is_their_age():
+    s, _, flags = rpm.scenario({**CELLS, "E130": "y", "G127": 65}.get)  # person 1 is 65 in 2030
+    assert [b.current for b in s.ss] == [D(24000), None] and not any("E130" in f for f in flags)
+    _, _, flags = rpm.scenario({**CELLS, "E130": "y"}.get)  # nobody's start age is their age
+    assert any("E130" in f for f in flags)

@@ -1216,8 +1216,9 @@ proof of concept used by its author.
    `flywheel --import WORKBOOK NAME`, or the library's import form. v27 cell map (v26 read with it and
    flagged); the imported scenario has `parity` on. Not imported, and flagged
    when set: SPIA, QCDs, asset sales and expenditures, the alternative SS
-   block, future federal rate changes, base-case withdrawal
-   adjustments, and benefits already started.
+   block, future federal rate changes, and base-case withdrawal adjustments.
+   Benefits already started (E130) import as the current benefit of each
+   person whose start age is their first-year age, as RPM reads them.
 9. Editor coverage for imports, so that an imported workbook can be edited.
    See [docs/research/editor.md](research/editor.md).
    - Done: RPM's account layout. The editor has IRA 1, IRA 2, Roth 1 and Roth
