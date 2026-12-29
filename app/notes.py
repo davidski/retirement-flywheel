@@ -81,7 +81,12 @@ KINDS = {
         lambda d: d["source"],
         lambda f, d: f"the QCD from the {d['source']} is cut to what is allowed",
         lambda f, d: (
-            f"{usd(d['want'])} was set as a QCD from the {d['source']}, but only {usd(d['take'])} can be paid: the annual limit is {usd(d['limit'])}, and the IRA must hold the rest."
+            f"{usd(d['want'])} was set as a QCD from the {d['source']}, but only {usd(d['take'])} can be paid: "
+            + (
+                f"the owner's annual QCD limit is {usd(d['limit'])}, less any QCDs already paid this year."
+                if d["bound"] == "limit"
+                else f"the {d['source']} holds only {usd(d['take'])} for it."
+            )
         ),
     ),
     "spia_skipped": (

@@ -293,10 +293,13 @@ def qcd_amounts(qcds, owner: dict, ages: list, d: dict, year: int, index_rate: D
             warns.append(Warn(text, "qcd_early", year, dict(source=q.source, age=age, eligible=d["conversions"]["qcd"]["eligible_age"])))
             continue
         limit = qcd_limit(d, year, index_rate)
-        got = max(D(0), min(want, limit - used.get(own, D(0)), bal[q.source] - out.get(q.source, D(0))))
+        room, held = limit - used.get(own, D(0)), bal[q.source] - out.get(q.source, D(0))
+        got = max(D(0), min(want, room, held))
         if got < want:
             text = f"{year}: QCD from {q.source} capped at {got} (wanted {want}; annual limit {limit})"
-            warns.append(Warn(text, "qcd_cap", year, dict(source=q.source, take=got, want=want, limit=limit)))
+            # what cut it: the owner's annual limit (less QCDs already paid) or the IRA's balance
+            bound = "limit" if room <= held else "balance"
+            warns.append(Warn(text, "qcd_cap", year, dict(source=q.source, take=got, want=want, limit=limit, bound=bound)))
         out[q.source] = out.get(q.source, D(0)) + got
         used[own] = used.get(own, D(0)) + got
     return out
