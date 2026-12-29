@@ -3,18 +3,18 @@
 {% block header %}
 <span class="sname">{{ name }}</span>
 <nav aria-label="Sections of {{ name }}" class="tabs">
-  {% for t, label in TABS %}<a href="/s/{{ name|q }}/{{ t }}"{% if t == tab %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  {% for t, label in TABS %}<a href="/s/{{ name|slug }}/{{ t }}"{% if t == tab %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
 <div class="ctl">
   {% include "_status.html" %}
   {% if sh %}
-  <form method="post" action="/s/{{ name|q }}/dollars">
+  <form method="post" action="/s/{{ name|slug }}/dollars">
     <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
     <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="mode" value="{{ 'real' if nominal else 'nominal' }}">
     <button title="{{ dol.label }} now">{{ "Show today's dollars" if nominal else "Show nominal dollars" }}</button>
   </form>
   {% endif %}
-  <form method="post" action="/s/{{ name|q }}/save">
+  <form method="post" action="/s/{{ name|slug }}/save">
     <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
     <button class="primary">Save</button>
   </form>
@@ -22,7 +22,7 @@
 {% endblock %}
 {% block strip %}{% include "_strip.html" %}{% endblock %}
 {% block main %}
-{% if request.query_params.error %}<p class="problem" role="alert">{{ request.query_params.error }}</p>{% endif %}
+{% if error %}<p class="problem" role="alert">{{ error }}</p>{% endif %}
 <div id="problem">{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}</div>
 {% block tab %}{% endblock %}
 {% endblock %}

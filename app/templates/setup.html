@@ -44,7 +44,7 @@
 <h2>Setup</h2>
 <p class="sub">Every input, grouped as the spec groups them. Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%). Person 2 fields are used when People is 2.</p>
 <p id="conv-errors" class="problem-line" role="status">{% if conv_errors %}Some Roth conversion amounts need fixing; open the Roth conversions tab.{% endif %}</p>
-<form id="setup" hx-post="/s/{{ name|q }}/edit" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace" class="setup">
+<form id="setup" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace" class="setup">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="setup">
 
 <div class="narrow">

@@ -2,7 +2,7 @@
 {% block tab %}
 {% if no_results %}
 <h2>Results</h2>
-<p>Fix the highlighted inputs in <a href="/s/{{ name|q }}/setup">Setup</a> to see results.</p>
+<p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to see results.</p>
 {% else %}
 <h2 class="lede">{{ lede }}</h2>
 <p class="sub">{{ s.start_year }} to {{ s.start_year + cmp.plan.rows|length - 1 }}, {{ dol.label|lower }}. {% if nominal %}Amounts are what the engine computes, with no adjustment for inflation.{% else %}Each year's amount is divided by inflation since the first plan year ({{ (s.inflation * 100)|round(1) }}% a year).{% endif %}</p>
@@ -27,7 +27,7 @@
   <h3 id="h-years">Year by year</h3>
   <div class="tabs2">
     <nav aria-label="Columns">{% for k, (label, _) in sets.items() %}<a href="?chart={{ chart_key }}&amp;cols={{ k }}"{% if k == cols %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-    <a class="btn" href="/s/{{ name|q }}/year-table.csv">Export CSV</a>
+    <a class="btn" href="/s/{{ name|slug }}/year_table.csv">Export CSV</a>
   </div>
   <div class="scroll"><table class="years">
     <caption class="sr-only">{{ sets[cols][0] }} by year, {{ dol.label|lower }}</caption>

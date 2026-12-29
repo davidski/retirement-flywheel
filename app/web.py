@@ -81,7 +81,7 @@ def theme_of(request) -> str:
 
 def create_app(folder=None) -> App:
     templates = Jinja2Templates(directory=HERE / "templates")
-    templates.env.filters.update(money=money, pct=lambda x: f"{x * 100:.0f}%", q=lambda s: quote(s, safe=""))
+    templates.env.filters.update(money=money, pct=lambda x: f"{x * 100:.0f}%", slug=store.slug)
     templates.env.globals.update(TABS=TABS, MAX_YEAR=2100, MIX_ROWS=form.MIX_ROWS)
 
     def pick(request) -> Path:
@@ -99,7 +99,12 @@ def create_app(folder=None) -> App:
         ctx.setdefault("folder", shown(pick(request)))
         ctx.setdefault("show_notice", request.cookies.get("flywheel_notice") != "1")
         ctx.setdefault("theme", theme_of(request))
-        return templates.TemplateResponse(request, template, ctx, status_code=status)
+        flash = unquote(request.cookies.get("flywheel_error", ""))
+        ctx.setdefault("error", flash or None)
+        r = templates.TemplateResponse(request, template, ctx, status_code=status)
+        if flash:
+            r.delete_cookie("flywheel_error")  # shown once
+        return r
 
     def get_draft(request, name: str) -> Draft:
         if not store.NAME.fullmatch(name):
@@ -148,6 +153,32 @@ def create_app(folder=None) -> App:
         ctx.update(extra)
         return ctx
 
+    def name_of(request) -> str:
+        """The scenario a URL's snake_case slug names; 404 when none does."""
+        want = request.path_params["name"]
+        for n in store.names(pick(request)):
+            if store.slug(n) == want:
+                return n
+        raise HTTPException(404)
+
+    def check_new(request, to, renaming=None):
+        if not store.NAME.fullmatch(to):
+            raise ValueError("Use 1 to 64 letters, digits, spaces, dots, dashes or underscores, starting with a letter or digit.")
+        for n in store.names(pick(request)):
+            if n != renaming and store.slug(n) == store.slug(to):
+                raise ValueError(
+                    f"A scenario named {n} already exists."
+                    if n == to
+                    else f"{to} is too close to the existing name {n}: both would be /s/{store.slug(to)}."
+                )
+
+    def flash(r, message):  # shown once on the next page; kept out of the URL
+        r.set_cookie("flywheel_error", quote(message), max_age=60, samesite="strict")
+        return r
+
+    def oops(message):
+        return flash(RedirectResponse("/", 303), message)
+
     async def body(request) -> dict[str, str]:
         raw = b""
         async for chunk in request.stream():
@@ -156,25 +187,23 @@ def create_app(folder=None) -> App:
                 raise HTTPException(413)
         return {k: v[-1] for k, v in parse_qs(raw.decode("utf-8", "replace"), keep_blank_values=True).items()}
 
-    def back(name, tab="setup", **q):
+    def back(name, tab="setup", error=None, **q):
         qs = "&".join(f"{k}={quote(str(v))}" for k, v in q.items())
-        return RedirectResponse(f"/s/{quote(name, safe='')}/{tab}" + (f"?{qs}" if qs else ""), 303)
+        r = RedirectResponse(f"/s/{store.slug(name)}/{tab}" + (f"?{qs}" if qs else ""), 303)
+        return flash(r, error) if error else r
 
     # ---- library ------------------------------------------------------------------------------------------
 
     async def library(request):
         first_run(request)
-        return page(request, "library.html", names=store.names(pick(request)), error=request.query_params.get("error"))
+        return page(request, "library.html", names=store.names(pick(request)))
 
     async def new(request):
         f = await body(request)
         name = f.get("name", "").strip()
         src = f.get("from", "")
         try:
-            if not store.NAME.fullmatch(name):
-                raise ValueError("Use 1 to 64 letters, digits, spaces, dots, dashes or underscores, starting with a letter or digit.")
-            if name in store.names(pick(request)):
-                raise ValueError(f"A scenario named {name} already exists.")
+            check_new(request, name)
             if src:
                 s, st = store.load(src, folder=pick(request))
             else:
@@ -182,34 +211,28 @@ def create_app(folder=None) -> App:
                 s, st = b.scenario, b.settings
             store.save(name, s, st, folder=pick(request))
         except (ValueError, OSError) as e:
-            return RedirectResponse(f"/?error={quote(str(e))}", 303)
+            return oops(str(e))
         return back(name)
 
     async def duplicate(request):
-        name = request.path_params["name"]
+        name = name_of(request)
         f = await body(request)
         return await new_from(request, f.get("to", "").strip(), name)
 
     async def new_from(request, to, src):
         try:
-            if not store.NAME.fullmatch(to):
-                raise ValueError("Use 1 to 64 letters, digits, spaces, dots, dashes or underscores, starting with a letter or digit.")
-            if to in store.names(pick(request)):
-                raise ValueError(f"A scenario named {to} already exists.")
+            check_new(request, to)
             s, st = store.load(src, folder=pick(request))
             store.save(to, s, st, folder=pick(request))
         except (ValueError, OSError) as e:
-            return RedirectResponse(f"/?error={quote(str(e))}", 303)
+            return oops(str(e))
         return back(to)
 
     async def rename(request):
-        name, f = request.path_params["name"], await body(request)
+        name, f = name_of(request), await body(request)
         to = f.get("to", "").strip()
         try:
-            if not store.NAME.fullmatch(to):
-                raise ValueError("Use 1 to 64 letters, digits, spaces, dots, dashes or underscores, starting with a letter or digit.")
-            if to in store.names(pick(request)):
-                raise ValueError(f"A scenario named {to} already exists.")
+            check_new(request, to, renaming=name)
             d = get_draft(request, name)
             old = store._path(name, pick(request))
             store._path(to, pick(request))
@@ -217,13 +240,13 @@ def create_app(folder=None) -> App:
             request.app.drafts[to] = request.app.drafts.pop(name)
             d.name = to
         except HTTPException as e:
-            return RedirectResponse(f"/?error={quote(str(e.detail))}", 303)
+            return oops(str(e.detail))
         except (ValueError, OSError) as e:
-            return RedirectResponse(f"/?error={quote(str(e))}", 303)
+            return oops(str(e))
         return RedirectResponse("/", 303)
 
     async def delete(request):
-        name = request.path_params["name"]
+        name = name_of(request)
         if not store.NAME.fullmatch(name):
             raise HTTPException(404)
         try:
@@ -231,7 +254,7 @@ def create_app(folder=None) -> App:
         except FileNotFoundError:
             pass
         except (ValueError, OSError) as e:
-            return RedirectResponse(f"/?error={quote(str(e))}", 303)
+            return oops(str(e))
         request.app.drafts.pop(name, None)
         return RedirectResponse("/", 303)
 
@@ -251,20 +274,20 @@ def create_app(folder=None) -> App:
     # ---- scenario tabs ------------------------------------------------------------------------------------
 
     async def open_(request):
-        return back(request.path_params["name"])
+        return back(name_of(request))
 
     async def setup(request):
-        return page(request, "setup.html", **scenario_ctx(request, request.path_params["name"], "setup"))
+        return page(request, "setup.html", **scenario_ctx(request, name_of(request), "setup"))
 
     async def conversions(request):
-        ctx = scenario_ctx(request, request.path_params["name"], "conversions")
+        ctx = scenario_ctx(request, name_of(request), "conversions")
         if ctx["sh"]:
             ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows)
             ctx["mode"] = ctx["v"]["conv_mode"]
         return page(request, "conversions.html", **ctx)
 
     async def detail(request):
-        ctx = scenario_ctx(request, request.path_params["name"], "detail")
+        ctx = scenario_ctx(request, name_of(request), "detail")
         if ctx["sh"]:
             s, cmp, dol = ctx["s"], ctx["cmp"], ctx["dol"]
             plan = views.figs(s, cmp.plan.rows, dol)
@@ -277,7 +300,7 @@ def create_app(folder=None) -> App:
         return page(request, "detail.html", **ctx)
 
     async def results(request):
-        ctx = scenario_ctx(request, request.path_params["name"], "results")
+        ctx = scenario_ctx(request, name_of(request), "results")
         if ctx["sh"]:
             s, cmp, dol = ctx["s"], ctx["cmp"], ctx["dol"]
             plan, base = views.figs(s, cmp.plan.rows, dol), views.figs(s, cmp.baseline.rows, dol)
@@ -309,9 +332,11 @@ def create_app(folder=None) -> App:
         )
 
     async def compare_tab(request):
-        ctx = scenario_ctx(request, request.path_params["name"], "compare")
-        other = request.query_params.get("other", "")
-        ctx.update(others=[n for n in store.names(pick(request)) if n != request.path_params["name"]], other=other, other_error=None)
+        name = name_of(request)
+        ctx = scenario_ctx(request, name, "compare")
+        want = request.query_params.get("other", "")  # a slug, like the path
+        other = next((n for n in store.names(pick(request)) if want and store.slug(n) == want), "")
+        ctx.update(others=[n for n in store.names(pick(request)) if n != name], other=other, other_error=None)
         if ctx["sh"]:
             s, cmp = ctx["s"], ctx["cmp"]
             label = "Baseline"
@@ -348,7 +373,7 @@ def create_app(folder=None) -> App:
         return page(request, "compare.html", **ctx)
 
     async def edit(request):
-        name = request.path_params["name"]
+        name = name_of(request)
         d, f = get_draft(request, name), await body(request)
         for k, v in f.items():
             if form.accepts(k):
@@ -364,7 +389,7 @@ def create_app(folder=None) -> App:
         )
 
     async def save(request):
-        name = request.path_params["name"]
+        name = name_of(request)
         d = get_draft(request, name)
         if not d.built.cmp:
             return back(name, "setup", error="Fix the highlighted inputs before saving.")
@@ -373,23 +398,23 @@ def create_app(folder=None) -> App:
         except (ValueError, OSError) as e:
             return back(name, "setup", error=f"Could not save: {e}")
         d.saved = dict(d.values)
-        return RedirectResponse(safe_next(request, (await body(request)).get("next")) or f"/s/{quote(name, safe='')}/setup", 303)
+        return RedirectResponse(safe_next(request, (await body(request)).get("next")) or f"/s/{store.slug(name)}/setup", 303)
 
     def safe_next(request, nxt):
         """A same-site path under /s/ only."""
         return nxt if nxt and re.fullmatch(r"/s/[^/?#]+/[a-z]+(\?[\w=&%.-]*)?", nxt) else None
 
     async def dollars(request):
-        name, f = request.path_params["name"], await body(request)
+        name, f = name_of(request), await body(request)
         get_draft(request, name)
         cur = nominal_set(request)
         cur = cur | {name} if f.get("mode") == "nominal" else cur - {name}
-        r = RedirectResponse(safe_next(request, f.get("next")) or f"/s/{quote(name, safe='')}/results", 303)
+        r = RedirectResponse(safe_next(request, f.get("next")) or f"/s/{store.slug(name)}/results", 303)
         r.set_cookie("flywheel_nominal", ",".join(quote(n, safe="") for n in sorted(cur)), max_age=365 * 86400, samesite="strict")
         return r
 
     async def conv_mode(request):
-        name, f = request.path_params["name"], await body(request)
+        name, f = name_of(request), await body(request)
         d = get_draft(request, name)
         mode = f.get("mode")
         if mode in ("entered", "schedule", "none"):
@@ -402,12 +427,12 @@ def create_app(folder=None) -> App:
         return back(name, "conversions")
 
     async def csv_(request):
-        ctx = scenario_ctx(request, request.path_params["name"], "results")
+        ctx = scenario_ctx(request, name_of(request), "results")
         if not ctx["sh"]:
             raise HTTPException(409, "Fix the inputs first.")
         s, cmp, dol = ctx["s"], ctx["cmp"], ctx["dol"]
         text = views.csv_text(s, views.figs(s, cmp.plan.rows, dol), views.figs(s, cmp.baseline.rows, dol), dol)
-        fname = re.sub(r"[^A-Za-z0-9._-]", "_", request.path_params["name"])
+        fname = re.sub(r"[^A-Za-z0-9._-]", "_", name_of(request))
         return Response(text, media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{fname}.csv"'})
 
     async def headers_and_origin(request: Request, call_next):
@@ -440,7 +465,7 @@ def create_app(folder=None) -> App:
         Route("/s/{name}/save", save, methods=["POST"]),
         Route("/s/{name}/dollars", dollars, methods=["POST"]),
         Route("/s/{name}/conversions/mode", conv_mode, methods=["POST"]),
-        Route("/s/{name}/year-table.csv", csv_),
+        Route("/s/{name}/year_table.csv", csv_),
         Route("/s/{name}/setup", setup),
         Route("/s/{name}/conversions", conversions),
         Route("/s/{name}/detail", detail),

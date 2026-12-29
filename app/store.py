@@ -12,6 +12,11 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}")  # no path separators, no
 MAX_BYTES = 1 << 20
 
 
+def slug(name: str) -> str:
+    """The name as it appears in URLs: lowercase snake_case ("Example couple" -> "example_couple")."""
+    return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+
+
 def default_dir() -> Path:
     """$FLYWHEEL_SCENARIOS, else $XDG_DATA_HOME/flywheel/scenarios (XDG default ~/.local/share)."""
     if env := os.environ.get("FLYWHEEL_SCENARIOS"):

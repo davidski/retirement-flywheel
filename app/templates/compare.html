@@ -2,13 +2,13 @@
 {% block tab %}
 <h2>Compare</h2>
 {% if no_results %}
-<p>Fix the highlighted inputs in <a href="/s/{{ name|q }}/setup">Setup</a> to compare.</p>
+<p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to compare.</p>
 {% else %}
 <form method="get" class="inrow picker2">
   <label for="other">Compare {{ name }} with</label>
   <select id="other" name="other">
     <option value="">Its own baseline (the same plan with no conversions)</option>
-    {% for n in others %}<option value="{{ n }}"{% if n == other %} selected{% endif %}>{{ n }} (saved copy)</option>{% endfor %}
+    {% for n in others %}<option value="{{ n|slug }}"{% if n == other %} selected{% endif %}>{{ n }} (saved copy)</option>{% endfor %}
   </select>
   <button>Compare</button>
 </form>

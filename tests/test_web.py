@@ -3,7 +3,6 @@
 import re
 from decimal import Decimal as D
 from html import unescape
-from urllib.parse import quote
 
 import pytest
 from starlette.testclient import TestClient
@@ -11,7 +10,7 @@ from starlette.testclient import TestClient
 from app import form, store, views
 from app.web import EXAMPLE, create_app
 
-NAME = quote(EXAMPLE)
+NAME = store.slug(EXAMPLE)
 
 
 @pytest.fixture
@@ -74,7 +73,8 @@ def test_invalid_input_gives_a_field_message_and_keeps_the_last_results(opened):
     assert "innerHTML:#err-living_expenses" in r.text and "Enter a number" in r.text
     page = opened.get(f"/s/{NAME}/results")
     assert page.status_code == 200 and "last inputs that worked" in page.text
-    assert opened.post(f"/s/{NAME}/save").url.query.decode().startswith("error=")  # refuses to save
+    r = opened.post(f"/s/{NAME}/save")
+    assert "Fix the highlighted inputs before saving." in r.text and "error=" not in str(r.url)  # refuses to save
     assert store.load(EXAMPLE, folder=opened.app.folder)[0].living_expenses == 90000
     assert "Saved" in edit(opened, living_expenses="90000").text and "Unsaved" not in edit(opened, living_expenses="90000").text
 
@@ -115,7 +115,7 @@ def test_social_security_case_selector(opened):
 
 
 def test_dollars_toggle_is_remembered_per_scenario(opened):
-    page = lambda n: unescape(opened.get(f"/s/{n}/results").text)
+    page = lambda n: unescape(opened.get(f"/s/{store.slug(n)}/results").text)
     assert "Show nominal dollars" in page(NAME)
     opened.post(f"/s/{NAME}/dollars", data={"mode": "nominal"})
     assert "Show today's dollars" in page(NAME) and "nominal dollars" in page(NAME)
@@ -126,7 +126,7 @@ def test_dollars_toggle_is_remembered_per_scenario(opened):
 def test_detail_year_and_csv(opened):
     assert "2031" in opened.get(f"/s/{NAME}/detail?y=2031").text
     assert opened.get(f"/s/{NAME}/detail?y=junk").status_code == 200
-    r = opened.get(f"/s/{NAME}/year-table.csv")
+    r = opened.get(f"/s/{NAME}/year_table.csv")
     assert r.headers["content-type"].startswith("text/csv") and r.text.splitlines()[0].startswith("Year,")
     assert len(r.text.splitlines()) == 31
 
@@ -135,8 +135,8 @@ def test_compare_with_another_scenario(opened):
     opened.post("/new", data={"name": "Second", "from": EXAMPLE})
     ok = opened.get(f"/s/{NAME}/compare?other=Second")
     assert ok.status_code == 200 and "Second" in ok.text
-    opened.post("/s/Second/edit", data={"_tab": "setup", "years": "20"})
-    opened.post("/s/Second/save")
+    opened.post("/s/second/edit", data={"_tab": "setup", "years": "20"})
+    opened.post("/s/second/save")
     bad = opened.get(f"/s/{NAME}/compare?other=Second")
     assert "same number of years" in bad.text
 
@@ -144,22 +144,24 @@ def test_compare_with_another_scenario(opened):
 def test_library_actions(opened):
     opened.post("/new", data={"name": "Copy me", "from": EXAMPLE})
     assert "Copy me" in store.names(opened.app.folder)
-    opened.post("/s/Copy%20me/duplicate", data={"to": "Twin"})
-    opened.post("/s/Twin/rename", data={"to": "Renamed"})
+    opened.post("/s/copy_me/duplicate", data={"to": "Twin"})
+    opened.post("/s/twin/rename", data={"to": "Renamed"})
     assert store.names(opened.app.folder) == ["Copy me", EXAMPLE, "Renamed"]
-    assert opened.get("/s/Renamed/setup").status_code == 200
-    opened.post("/s/Renamed/delete")
+    assert opened.get("/s/renamed/setup").status_code == 200
+    opened.post("/s/renamed/delete")
     assert "Renamed" not in store.names(opened.app.folder)
     r = opened.post("/new", data={"name": "../evil"}, follow_redirects=False)
-    assert "error=" in r.headers["location"] and store.names(opened.app.folder).count("../evil") == 0
-    assert "already exists" in opened.get(opened.post("/new", data={"name": EXAMPLE}, follow_redirects=False).headers["location"]).text
+    assert r.headers["location"] == "/" and store.names(opened.app.folder).count("../evil") == 0
+    assert "already exists" in opened.post("/new", data={"name": EXAMPLE}).text
+    assert "too close to the existing name" in opened.post("/new", data={"name": "example_couple"}).text  # same URL
+    assert "too close" not in opened.get("/").text  # the message is shown once
 
 
 def test_unknown_and_unopenable_scenarios(opened):
     assert opened.get("/s/Nope/setup").status_code == 404
     assert opened.get("/s/..%2Fx/setup").status_code == 404
     (opened.app.folder / "Odd.json").write_text("{}")
-    assert opened.get("/s/Odd/setup").status_code == 422
+    assert opened.get("/s/odd/setup").status_code == 422
     # a valid file the form cannot show (an event) is refused, never half shown
     from dataclasses import replace
 
@@ -167,7 +169,7 @@ def test_unknown_and_unopenable_scenarios(opened):
 
     s, st = store.load(EXAMPLE, folder=opened.app.folder)
     store.save("Events", replace(s, events=(Event(70, 0, D(5000)),)), st, folder=opened.app.folder)
-    r = opened.get("/s/Events/setup")
+    r = opened.get("/s/events/setup")
     assert r.status_code == 422 and "cannot be opened here" in r.text
 
 
@@ -265,15 +267,15 @@ def test_an_asset_class_scenario_opens_edits_and_recalculates(opened):
 
     b = form.build({**form.DEFAULTS, **GLIDE})
     store.save("By class", b.scenario, b.settings, folder=opened.app.folder)
-    page = opened.get("/s/By%20class/setup").text
+    page = opened.get("/s/by_class/setup").text
     assert 'value="55.5"' in page and 'value="70"' in page and 'name="rebal"' in page and re.search(r'<option value="t-r" selected', page)
-    plan = opened.get("/s/By%20class/results?cols=accounts")
+    plan = opened.get("/s/by_class/results?cols=accounts")
     assert plan.status_code == 200
     before = opened.app.drafts["By class"].built.cmp.plan.rows[-1].end
-    r = opened.post("/s/By%20class/edit", data={"_tab": "setup", "cr_stocks": "9"})
+    r = opened.post("/s/by_class/edit", data={"_tab": "setup", "cr_stocks": "9"})
     assert r.status_code == 200 and "Unsaved changes" in r.text
     assert opened.app.drafts["By class"].built.cmp.plan.rows[-1].end != before
-    assert opened.post("/s/By%20class/save").status_code == 200
+    assert opened.post("/s/by_class/save").status_code == 200
     assert store.load("By class", folder=opened.app.folder)[0].allocation.returns.stocks == D("0.09")
 
 

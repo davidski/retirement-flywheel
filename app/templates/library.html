@@ -11,10 +11,10 @@
   <tbody>
   {% for n in names %}
   <tr>
-    <th scope="row"><a href="/s/{{ n|q }}/setup">{{ n }}</a></th>
-    <td><form method="post" action="/s/{{ n|q }}/duplicate" class="inrow"><label class="sr-only" for="dup-{{ loop.index }}">Name for the copy of {{ n }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="dup-{{ loop.index }}" name="to" required maxlength="64" class="txt"><button>Duplicate</button></form></td>
-    <td><form method="post" action="/s/{{ n|q }}/rename" class="inrow"><label class="sr-only" for="ren-{{ loop.index }}">New name for {{ n }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="ren-{{ loop.index }}" name="to" required maxlength="64" class="txt"><button>Rename</button></form></td>
-    <td><details class="del"><summary>Delete</summary><form method="post" action="/s/{{ n|q }}/delete"><p>Delete {{ n }} for good?</p><button class="danger">Delete {{ n }}</button></form></details></td>
+    <th scope="row"><a href="/s/{{ n|slug }}/setup">{{ n }}</a></th>
+    <td><form method="post" action="/s/{{ n|slug }}/duplicate" class="inrow"><label class="sr-only" for="dup-{{ loop.index }}">Name for the copy of {{ n }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="dup-{{ loop.index }}" name="to" required maxlength="64" class="txt"><button>Duplicate</button></form></td>
+    <td><form method="post" action="/s/{{ n|slug }}/rename" class="inrow"><label class="sr-only" for="ren-{{ loop.index }}">New name for {{ n }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="ren-{{ loop.index }}" name="to" required maxlength="64" class="txt"><button>Rename</button></form></td>
+    <td><details class="del"><summary>Delete</summary><form method="post" action="/s/{{ n|slug }}/delete"><p>Delete {{ n }} for good?</p><button class="danger">Delete {{ n }}</button></form></details></td>
   </tr>
   {% endfor %}
   </tbody>
