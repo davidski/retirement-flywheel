@@ -113,6 +113,8 @@ def create_app(folder=None) -> App:
         MAX_ROWS=form.MAX_ROWS,
         STREAM_LABELS=form.STREAM_LABELS,
         ACCOUNT_SLOTS=form.ACCOUNT_SLOTS,
+        WO_KEYS=form.WO_KEYS,
+        WO_OPTIONS=(("", "None"), *((n, n) for n in form.WO_NAMES)),
     )
 
     def pick(request) -> Path:

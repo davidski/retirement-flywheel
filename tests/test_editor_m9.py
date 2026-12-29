@@ -584,3 +584,34 @@ def test_the_single_filing_year_round_trips_and_must_follow_the_first_death():
     assert form.build(v | dict(single_year=str(first))).errors == {"single_year": f"Must be after the first death ({first})"}
     assert form.build(form.DEFAULTS | dict(p1_death="", p2_death="", single_year="2050")).errors == {"single_year": "Needs a death age"}
     assert form.build(form.DEFAULTS | dict(people="1", single_year="2050")).scenario.single_year is None
+
+
+def test_a_custom_or_partial_withdrawal_order_round_trips_and_the_default_stays_default():
+    assert form.build(form.DEFAULTS).scenario.withdrawal_order is None
+    for order in (("Roth 1", "IRA 2", "IRA 1"), ("IRA 1", "IRA 2", "Roth 1"), ()):  # reordered, one account left out, none drawn
+        s = replace(form.build(form.DEFAULTS).scenario, withdrawal_order=order)
+        v = form.values_of(s, form.build(form.DEFAULTS).settings)  # not read-only
+        b = form.build(v)
+        assert not b.errors and not b.problem and b.scenario == s
+        assert form.values_of(b.scenario, b.settings) == v
+        assert loads(dumps(b.scenario, b.settings)) == (s, b.settings)
+    b = form.build(form.DEFAULTS | dict(wo_custom="1", wo1="Roth 1", wo3="IRA 1"))  # a blank slot is skipped
+    assert b.scenario.withdrawal_order == ("Roth 1", "IRA 1")
+    assert form.build(form.DEFAULTS | dict(wo1="Roth 1")).scenario.withdrawal_order is None  # slots are ignored while the box is off
+
+
+def test_the_withdrawal_order_refuses_a_repeat_or_an_account_not_in_the_plan():
+    v = form.DEFAULTS | dict(wo_custom="1", wo1="IRA 1", wo2="Roth 1", wo3="IRA 1")
+    assert form.build(v).errors == {"wo3": "IRA 1 is listed twice"}
+    assert form.build(v | dict(wo3="Inherited 1")).errors == {"wo3": "Inherited 1 is not in the plan"}
+    assert form.build(v | dict(auto="0")).scenario.withdrawal_order is None  # hidden with automatic withdrawals off: it does not block
+
+
+def test_a_scenario_with_a_custom_withdrawal_order_opens_editable_with_the_order_shown(tmp_path):
+    b = form.build(form.DEFAULTS)
+    s = replace(b.scenario, withdrawal_order=("Roth 1", "IRA 1"))
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    store.save("Ordered", s, b.settings, folder=c.app.folder)
+    page = c.get("/s/ordered/setup").text
+    assert "can't be edited here yet" not in page
+    assert re.search(r'id="f-wo_custom"[^>]*checked', page) and re.search(r'<option value="Roth 1" selected>', page)

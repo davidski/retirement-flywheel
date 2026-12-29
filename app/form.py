@@ -55,6 +55,8 @@ WD_ROWS = tuple((slug, name, label, 1 if slug.startswith("inh") else 2) for slug
 # historical p1_/p2_ names: p2_ira is IRA 2, whoever owns it.
 ACCOUNT_SLOTS = (("p1_ira", "IRA 1", "ira"), ("p1_roth", "Roth 1", "roth"), ("p2_ira", "IRA 2", "ira"), ("p2_roth", "Roth 2", "roth"))
 SLOT_NAME = {slug: name for slug, name, _ in ACCOUNT_SLOTS} | {"conv": "Conversion Roth"}
+WO_NAMES = (*SLOT_NAME.values(), "Inherited 1", "Inherited 2")  # every account the plan can have: one withdrawal-order slot each (SPEC 7.7)
+WO_KEYS = tuple(f"wo{i}" for i in range(1, len(WO_NAMES) + 1))
 QCD_SOURCES = tuple(row for row in MIX_ROWS if row[0] in ("p1_ira", "p2_ira", "inh1", "inh2"))  # traditional and inherited IRAs (SPEC 7.5)
 QCD_SLOTS, EVENT_SLOTS, LABEL_MAX = 4, 6, 120
 STEP_SLOTS, TEMP_SLOTS, BRACKET_ROWS, ADJ_SLOTS = (
@@ -96,6 +98,8 @@ def _defaults() -> dict[str, str]:
         "people": "2",
         "auto": "1",
         "taxable_minimum": "50000",
+        "wo_custom": "0",
+        **dict.fromkeys(WO_KEYS, ""),
         "parity": "0",
         "exclude_taxes": "0",
         "medicare": "1",
@@ -268,6 +272,7 @@ EXAMPLE = {  # the shipped example: large IRAs and Social Security at 70, so ten
 }
 CHECKBOXES = (
     "auto",
+    "wo_custom",
     "parity",
     "medicare",
     "ss_spousal",
@@ -307,6 +312,7 @@ CHOICES = {
     "conv_mode": ("entered", "schedule", "none"),
     "conv_source": ("p1_ira", "p2_ira"),
     "conv_target": ("p1_roth", "p2_roth", "conv"),
+    **{k: ("", *WO_NAMES) for k in WO_KEYS},
     **{f"{slug}_owner": ("1", "2") for slug, _, _ in ACCOUNT_SLOTS},
     "fill_kind": FILL_KINDS,
     "fill_bracket": FILL_RATES,
@@ -956,6 +962,19 @@ def build(v: dict[str, str]) -> Built:
                 base_premiums=v["base_premiums"] == "1",
                 irmaa_in_expenses=v["irmaa_in_expenses"] == "1",
             )
+    order = None  # SPEC 7.7: the default order, unless the box is ticked; a blank slot is left out
+    if v["wo_custom"] == "1":
+        picked = [(k, v[k]) for k in WO_KEYS if v[k]]
+        for i, (k, name) in enumerate(picked):
+            if name not in names:
+                p._fail(k, f"{name} is not in the plan")
+            elif name in [n for _, n in picked[:i]]:
+                p._fail(k, f"{name} is listed twice")
+        order = tuple(n for _, n in picked)
+        if v["auto"] != "1" and any(k in p.err for k in WO_KEYS):  # hidden with automatic withdrawals off: it must not block the plan
+            order = None
+            for k in WO_KEYS:
+                p.err.pop(k, None)
     if p.err:
         return Built(errors=p.err)
     try:
@@ -967,6 +986,7 @@ def build(v: dict[str, str]) -> Built:
             **plain,
             inflation=inflation,
             auto_withdrawals=v["auto"] == "1",
+            withdrawal_order=order,
             round_to=round_to,
             federal_index=inflation if fed_index is None else fed_index,
             steps=steps,
@@ -1198,7 +1218,7 @@ def _plan_values(s: Scenario) -> dict[str, str]:
 
 def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
-    why = "This scenario uses inputs the editor cannot show yet, such as the withdrawal order, the Social Security baseline, base withdrawal adjustments, a state's AGI adjustments, or more than 40 rows of an input."
+    why = "This scenario uses inputs the editor cannot show yet, such as the Social Security baseline, base withdrawal adjustments, a state's AGI adjustments, or more than 40 rows of an input."
     try:
         v = {k: x for k, x in DEFAULTS.items() if not CONV_YEAR.fullmatch(k)}
         acct = {a.name: a for a in s.accounts}
@@ -1215,6 +1235,8 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             living_expenses=txt(s.living_expenses),
             inflation=pct(s.inflation),
             auto="1" if s.auto_withdrawals else "0",
+            wo_custom="0" if s.withdrawal_order is None else "1",
+            **dict(zip(WO_KEYS, s.withdrawal_order or ())),
             parity="1" if s.parity else "0",
             exclude_taxes="1" if s.exclude_taxes else "0",
             medicare="1" if s.medicare else "0",

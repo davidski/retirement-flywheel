@@ -1253,7 +1253,12 @@ proof of concept used by its author.
      never).
    - Done: the year the survivor files single (E264; blank: the year after the
      first death).
-   - Still read-only: the withdrawal order, the Social Security baseline, base withdrawal
+   - Done: the automatic-withdrawal order (7.7): a "Choose the withdrawal order" box under
+     Taxable minimum (shown with Withdraw automatically) and one select per possible account,
+     in drawing order; a blank select leaves the account out, a repeat or an account not in the
+     plan is refused. A custom or partial order no longer opens read-only; unticked keeps the
+     default order.
+   - Still read-only: the Social Security baseline, base withdrawal
      adjustments, a state's AGI adjustments (no import sets them), and lists
      past 40 rows. The import does not
      reproduce V11 (RPM reads the first state's deduction choice for the
