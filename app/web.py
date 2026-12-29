@@ -163,7 +163,8 @@ def create_app(folder=None) -> App:
         if sh:
             s, cmp = sh.scenario, sh.cmp
             dol = views.Dollars(nominal, s.inflation)
-            ctx.update(s=s, cmp=cmp, dol=dol, strip=views.strip(cmp, s, nominal), conv_summary=views.conv_summary(s))
+            pv_rate = f"{(sh.settings.discount_rate * 100).normalize():f}%"  # the output setting (SPEC 9.2), named wherever a figure is present value
+            ctx.update(s=s, cmp=cmp, dol=dol, strip=views.strip(cmp, s, nominal), pv_rate=pv_rate, conv_summary=views.conv_summary(s))
         ctx.update(extra)
         return ctx
 
@@ -395,23 +396,23 @@ def create_app(folder=None) -> App:
             d = cmp.diff
             ctx.update(
                 chart_key=which,
-                chart=views.chart(which, s, cmp.plan.rows, cmp.baseline.rows, plan, base),
+                chart=views.chart(which, s, cmp.plan.rows, cmp.baseline.rows, plan, base, dol.label.lower()),
                 charts=views.CHARTS,
                 cols=cols,
                 sets=sets,
                 table=views.year_table(s, plan, base, cols),
                 warnings=cmp.plan.warnings,
-                lede=lede(d, nominal=ctx["nominal"]),
+                lede=lede(d, nominal=ctx["nominal"], rate=ctx["pv_rate"]),
             )
         return page(request, "results.html", **ctx)
 
-    def lede(d, nominal):
+    def lede(d, nominal, rate):
         x = d.ending if nominal else d.ending_pv
         if not x or round(x) == 0:
             return "The plan ends level with the baseline."
         return (
             f"With these conversions the portfolio ends ${money(abs(x))} {'higher' if x > 0 else 'lower'} than without them"
-            f"{'' if nominal else ', in present value'}."
+            f"{', in nominal dollars' if nominal else f', in present value at {rate} a year'}."
         )
 
     async def compare_tab(request):

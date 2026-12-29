@@ -418,7 +418,7 @@ def marks(s: Scenario, rows: list[YearRow]) -> list[tuple[int, str]]:
     return [m for m in out if rows[0].age <= m[0] <= rows[-1].age]
 
 
-def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list[dict]):
+def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list[dict], unit: str = ""):
     ages, years = [f["age"] for f in plan], [f["year"] for f in plan]
     fl = lambda key, src=plan: [float(f[key]) for f in src]
     if which == "accounts":
@@ -444,7 +444,7 @@ def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list
         return charts.taxes(ages, years, fl("federal"), fl("state"), fl("avg_rate"), fl("marginal"))
     if which == "wrate":
         return charts.rate(ages, years, fl("wrate"), fl("wrate", base))
-    return charts.balance(ages, years, fl("end"), fl("end", base), marks(s, rows))
+    return charts.balance(ages, years, fl("end"), fl("end", base), marks(s, rows), unit=unit)
 
 
 # --- Summary strip and Compare ---------------------------------------------------------------------------------

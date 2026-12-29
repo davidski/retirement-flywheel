@@ -5,7 +5,7 @@
 <p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to see results.</p>
 {% else %}
 <h2 class="lede">{{ lede }}</h2>
-<p class="sub">{{ s.start_year }} to {{ s.start_year + cmp.plan.rows|length - 1 }}, {{ dol.label|lower }}. {% if nominal %}Amounts are what the engine computes, with no adjustment for inflation.{% else %}Each year's amount is divided by inflation since the first plan year ({{ (s.inflation * 100)|round(1) }}% a year).{% endif %}</p>
+<p class="sub">{{ s.start_year }} to {{ s.start_year + cmp.plan.rows|length - 1 }}, {{ dol.label|lower }}. {% if nominal %}Amounts are what the engine computes, with no adjustment for inflation.{% else %}Each year's amount is divided by inflation since the first plan year ({{ (s.inflation * 100)|round(1) }}% a year). The headline and the strip above are present value, discounted a further {{ pv_rate }} a year, so they differ from the chart's final difference.{% endif %}</p>
 <nav aria-label="Chart" class="picker">
   {% for k, label in charts.items() %}<a href="?chart={{ k }}&amp;cols={{ cols }}"{% if k == chart_key %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>

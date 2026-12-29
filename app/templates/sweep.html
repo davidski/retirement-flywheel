@@ -4,7 +4,7 @@
 {% if no_results %}
 <p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to run a sweep.</p>
 {% else %}
-<p class="sub">Runs the plan once for each way of filling the brackets: each year in the age range, convert the most that keeps ordinary taxable income at the top of that bracket{% if s.medicare %} (or Medicare income in that tier){% endif %}. Your entered or calculated conversions are replaced in each run. Every figure is present value, plan minus baseline, whatever the dollars setting. Nothing is saved until you press Use this.</p>
+<p class="sub">Runs the plan once for each way of filling the brackets: each year in the age range, convert the most that keeps ordinary taxable income at the top of that bracket{% if s.medicare %} (or Medicare income in that tier){% endif %}. Your entered or calculated conversions are replaced in each run. Every figure is present value at {{ pv_rate }} a year, plan minus baseline, whatever the dollars setting. Nothing is saved until you press Use this.</p>
 <form method="post" action="/s/{{ name|slug }}/sweep" class="sweepform" hx-post="/s/{{ name|slug }}/sweep" hx-target="#sweep-result" hx-select="#sweep-result" hx-swap="outerHTML" hx-disabled-elt="find button">
   <label for="sw-from">From age</label>
   <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="sw-from" name="from" value="{{ f.get('from', '') }}" placeholder="{{ now[0] }}" inputmode="numeric" spellcheck="false" class="age2">
@@ -27,7 +27,7 @@
     <ul class="key" aria-label="Key to the chart">{% for cls, text in result.charts.values()|first|attr("key") %}<li><i class="sw {{ cls }}"></i>{{ text }}</li>{% endfor %}<li>Outlined: the best target for the measure shown</li></ul>
   </figure>
   <div class="scroll"><table class="sweeptab">
-    <caption>Each target against the baseline: present value, plan minus baseline (years for the counts)</caption>
+    <caption>Each target against the baseline: present value at {{ pv_rate }} a year, plan minus baseline (years for the counts)</caption>
     <thead><tr><th scope="col">Target</th>{% for k, (what, unit) in result.measures.items() %}<th scope="col" class="n">{{ what }}</th>{% endfor %}<th scope="col" class="n">Fill warnings</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
     <tbody>
     {% for r in result.rows %}
