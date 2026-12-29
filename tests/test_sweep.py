@@ -9,7 +9,20 @@ from engine import Account, IncomeStream, MedicareConfig, Person, Scenario, deri
 from engine.compare import Settings
 from engine.conversions import Conversions, Fill, Schedule
 from engine.medicare import AcaConfig
-from engine.sweep import BRACKET_TARGETS, DEFAULT_TARGETS, IRMAA_TARGETS, NO_FILL, Outcome, Sweep, SweepRow, default_ages, outcome, sweep
+from engine.sweep import (
+    ACA_TARGETS,
+    BRACKET_TARGETS,
+    DEFAULT_TARGETS,
+    IRMAA_TARGETS,
+    NO_FILL,
+    Outcome,
+    Sweep,
+    SweepRow,
+    default_ages,
+    outcome,
+    sweep,
+    targets_for,
+)
 
 
 def scen(years=1, born=1960, ira=600000, conv=None, **kw):
@@ -120,7 +133,7 @@ def test_aca_years_without_the_credit():
     s = scen(
         years=3,
         born=1964,
-        medicare=MedicareConfig(aca=AcaConfig((D(9000),))),
+        aca=AcaConfig((D(9000),)),
         incomes=(IncomeStream("pension", D(30000), D(0), 0, None, 0),),
     )
     sw = sweep(s, targets=(("bracket", D("0.12")),), ages=(62, 62))
@@ -135,3 +148,41 @@ def test_fill_warnings_count_years_the_target_was_exceeded_or_the_ira_ran_out():
     assert small.rows[0].warnings == 1
     rich = sweep(scen(years=2, incomes=(IncomeStream("pension", D(200000), D(0), 0, None, 0),)), targets=(NO_FILL, ("bracket", D("0.10"))))
     assert [r.warnings for r in rich.rows] == [0, 2]
+
+
+def test_target_list_adds_the_aca_limits_with_an_aca_block_and_the_plans_own_agi():
+    assert [v for _, v in ACA_TARGETS] == [D("1.5"), D(2), D("2.5"), D(3), D(4)] and {k for k, _ in ACA_TARGETS} == {"aca"}
+    plain = scen()
+    assert targets_for(plain, irmaa=True, aca=True) == DEFAULT_TARGETS  # no Medicare inputs, no ACA block: nothing to add
+    both = dataclasses.replace(plain, medicare=MedicareConfig(), aca=AcaConfig((D(9000),)))
+    assert targets_for(both) == DEFAULT_TARGETS
+    assert targets_for(both, aca=True) == DEFAULT_TARGETS + ACA_TARGETS
+    assert targets_for(both, irmaa=True, aca=True) == DEFAULT_TARGETS + IRMAA_TARGETS + ACA_TARGETS
+    own = scen(conv=dict(fill=Fill("agi", D(90000), 66, 70, D("0.02"))))
+    assert targets_for(own) == DEFAULT_TARGETS + (("agi", D(90000)),)
+    assert targets_for(scen(conv=dict(fill=Fill("aca", D(2))))) == DEFAULT_TARGETS  # only an AGI fill adds a row
+
+
+def test_aca_rows_run_with_or_without_the_medicare_model():
+    s = scen(born=1965, aca=AcaConfig((D(9000),)))  # 61, no Medicare inputs
+    assert s.medicare is None
+    sw = sweep(s, targets=(("aca", D("1.5")), ("aca", D(4))), ages=(61, 61))
+    low, high = (r.plan for r in sw.rows)
+    assert low.ending > high.ending  # 150% of 15,650 = 23,475 converted, against 62,600 at 400% (more tax)
+    assert sw.rows[0].plan == outcome(
+        dataclasses.replace(s, conversions=dataclasses.replace(s.conversions, fill=Fill("aca", D("1.5"), 61, 61))),
+        project(dataclasses.replace(s, conversions=dataclasses.replace(s.conversions, fill=Fill("aca", D("1.5"), 61, 61)))),
+        Settings(),
+    )
+
+
+def test_agi_row_is_the_plans_own_amount_and_yearly_change():
+    own = Fill("agi", D(80000), 66, 68, D("0.05"))
+    s = scen(years=3, conv=dict(fill=own))
+    sw = sweep(s, targets=targets_for(s), ages=(66, 68))
+    r = row(sw, "agi", 80000)
+    assert r.plan == outcome(s, project(s), Settings())  # the plan itself, change included
+    flat = sweep(s, targets=(("agi", D(80000)),), ages=(66, 68)).rows[0]
+    assert flat.plan == r.plan  # the same run: the row takes the plan's change, not 0
+    other = dataclasses.replace(s, conversions=dataclasses.replace(s.conversions, fill=Fill("agi", D(80000), 66, 68)))
+    assert sweep(other, targets=(("agi", D(80000)),), ages=(66, 68)).rows[0].plan != r.plan  # with no change it differs

@@ -10,11 +10,13 @@ from .tax import rnd
 
 D = Decimal
 
-# (kind, level); kind None = no fill, the plan with no conversions. Brackets: the ordinary rate, irmaa: the tier (7.6.1).
+# (kind, level); kind None = no fill, the plan with no conversions. Brackets: the ordinary rate, irmaa: the tier, aca: the multiple
+# of the poverty guideline, agi: the amount (7.6.1).
 Target = tuple[str | None, Decimal]
 NO_FILL: Target = (None, D(0))
 BRACKET_TARGETS: tuple[Target, ...] = tuple(("bracket", D(r) / 100) for r in (10, 12, 22, 24, 32, 35))
 IRMAA_TARGETS: tuple[Target, ...] = tuple(("irmaa", D(t)) for t in range(5))
+ACA_TARGETS: tuple[Target, ...] = tuple(("aca", D(p) / 100) for p in (150, 200, 250, 300, 400))
 DEFAULT_TARGETS: tuple[Target, ...] = (NO_FILL, *BRACKET_TARGETS)
 
 HIGHER_IS_BETTER = {  # Outcome field -> whether more is better (SPEC 9.5)
@@ -96,6 +98,18 @@ def default_ages(s: Scenario) -> tuple[int, int | None]:
     return (min(years) - birth, max(years) - birth) if years else (s.start_year - birth, None)
 
 
+def targets_for(plan: Scenario, irmaa: bool = False, aca: bool = False) -> tuple[Target, ...]:
+    """SPEC 9.5's list: the defaults, the IRMAA tiers if asked and the plan has Medicare inputs, the ACA limits if asked and
+    it has an ACA block, and the plan's own AGI amount when its fill is an AGI target."""
+    f = plan.conversions.fill if plan.conversions else None
+    return (
+        DEFAULT_TARGETS
+        + (IRMAA_TARGETS if irmaa and plan.medicare else ())
+        + (ACA_TARGETS if aca and plan.aca else ())
+        + ((("agi", f.value),) if f and f.kind == "agi" else ())
+    )
+
+
 def sweep(
     plan: Scenario,
     settings: Settings | None = None,
@@ -112,7 +126,9 @@ def sweep(
     base_out = outcome(base, project(base, data_for), settings, data_for)
     rows = []
     for kind, value in targets:
-        c = replace(plan.conversions, entered=(), schedule=None, fill=Fill(kind, value, start, end) if kind else None)
+        own = plan.conversions.fill
+        change = own.change if kind == "agi" and own else D(0)  # an AGI row keeps the plan's own yearly change
+        c = replace(plan.conversions, entered=(), schedule=None, fill=Fill(kind, value, start, end, change) if kind else None)
         s = replace(plan, conversions=c)
         proj = project(s, data_for)
         out = outcome(s, proj, settings, data_for)

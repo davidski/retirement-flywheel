@@ -312,7 +312,7 @@ def _allocation(p: _Parse, v: dict[str, str], names: set[str]) -> Allocation | N
 def _fill(p: _Parse, v: dict[str, str]) -> Fill | None:
     """SPEC 7.6.1 inputs. Only the chosen kind's fields are read: the others are hidden, so a bad one must not block the plan."""
     kind = v["fill_kind"]
-    if kind in ("irmaa", "aca") and v["medicare"] != "1":
+    if kind == "irmaa" and v["medicare"] != "1":
         return p._fail("fill_kind", "This target needs the Medicare model (Setup, Health insurance, From 65)")
     value = {
         "bracket": lambda: D(v["fill_bracket"]) / 100,
@@ -452,9 +452,7 @@ def build(v: dict[str, str]) -> Built:
         taxable_minimum=p.dec("taxable_minimum"),
     )
     medicare = aca = None
-    if v["aca"] == "1":  # SPEC 6.2: the credit uses the Medicare model's MAGI, so it lives inside it
-        if v["medicare"] != "1":
-            p._fail("aca", "Needs the Medicare model: turn it on under From 65")
+    if v["aca"] == "1":  # SPEC 6.2: stands alone, with the Medicare model on or off
         bench = tuple(p.dec(f"aca_bench{i}") for i in (1, 2)[:n])
         growth = p.pct("aca_growth", -50, 100)
         if not p.err:
@@ -469,7 +467,6 @@ def build(v: dict[str, str]) -> Built:
                 part_d_premium=premium,
                 base_premiums=v["base_premiums"] == "1",
                 irmaa_in_expenses=v["irmaa_in_expenses"] == "1",
-                aca=aca,
             )
     if p.err:
         return Built(errors=p.err)
@@ -496,6 +493,7 @@ def build(v: dict[str, str]) -> Built:
             conversions=conv,
             states=(StateRules("State", flat_rate=state, flat_base="agi"),) if state else (),
             medicare=medicare,
+            aca=aca,
             allocation=alloc,
         )
         return Built(s, st, cmp=compare(s, settings=st, data_for=data_for(s)))
@@ -545,11 +543,8 @@ def _alloc_values(al: Allocation) -> dict[str, str]:
     return v
 
 
-def _medicare_values(m) -> dict[str, str]:
-    if m is None:
-        return {}
-    a = m.aca
-    aca = (
+def _aca_values(a) -> dict[str, str]:
+    return (
         dict(
             aca="1",
             aca_bench1=txt(a.benchmark[0]),
@@ -560,7 +555,12 @@ def _medicare_values(m) -> dict[str, str]:
         if a
         else {}
     )
-    return aca | dict(
+
+
+def _medicare_values(m) -> dict[str, str]:
+    if m is None:
+        return {}
+    return dict(
         magi_2=txt(m.prior_magi[0]),
         magi_1=txt(m.prior_magi[1]),
         part_d="1" if m.part_d else "0",
@@ -594,6 +594,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             exclude_taxes="1" if s.exclude_taxes else "0",
             medicare="1" if s.medicare else "0",
             **_medicare_values(s.medicare),
+            **_aca_values(s.aca),
             ss_case=s.ss_case,
             ss_spousal="1" if s.ss_spousal else "0",
             discount_rate=pct(st.discount_rate),

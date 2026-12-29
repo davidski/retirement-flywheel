@@ -391,9 +391,10 @@ def test_fill_fields_that_do_not_apply_are_not_checked():
 
 def test_fill_messages_name_the_field():
     assert form.build(values(fill="1", fill_from="70", fill_to="65")).errors == {"fill_to": "Ends before it starts"}
-    for kind in ("irmaa", "aca"):
-        assert "fill_kind" in form.build(values(fill="1", fill_kind=kind, medicare="0")).errors
-        assert not form.build(values(fill="1", fill_kind=kind, medicare="1")).errors
+    assert "fill_kind" in form.build(values(fill="1", fill_kind="irmaa", medicare="0")).errors
+    assert not form.build(values(fill="1", fill_kind="irmaa", medicare="1")).errors
+    for medicare in ("0", "1"):  # the ACA limit needs no Medicare model (SPEC 6.2)
+        assert not form.build(values(fill="1", fill_kind="aca", medicare=medicare)).errors
     assert "conv_owner" in form.build(values(people="1", conv_owner="2", fill="1", conv_mode="none")).errors
     assert form.clean("fill_kind", "other") == "bracket" and form.clean("fill_bracket", "37") == "22" and form.clean("fill", "yes") == "0"
     assert form.is_conv_key("fill_to") and form.is_conv_key("conv_2030") and form.is_conv_key("conv_amount") and not form.is_conv_key("aca")
@@ -407,15 +408,17 @@ def test_a_fill_that_the_engine_runs_changes_the_conversions():
 
 
 def test_aca_fields_build_the_engine_config():
-    m = form.build(values(aca="1", aca_bench1="8000", aca_bench2="6000", aca_growth="4.5", aca_expenses="0")).scenario.medicare
-    assert (m.aca.benchmark, m.aca.growth, m.aca.in_expenses) == ((D(8000), D(6000)), D("0.045"), False)
-    assert form.build(values(aca="1", people="1")).scenario.medicare.aca.benchmark == (D(9000),)  # person 2's field is unused
-    assert form.build(values()).scenario.medicare.aca is None
+    m = form.build(values(aca="1", aca_bench1="8000", aca_bench2="6000", aca_growth="4.5", aca_expenses="0")).scenario.aca
+    assert (m.benchmark, m.growth, m.in_expenses) == ((D(8000), D(6000)), D("0.045"), False)
+    assert form.build(values(aca="1", people="1")).scenario.aca.benchmark == (D(9000),)  # person 2's field is unused
+    assert form.build(values()).scenario.aca is None
     assert form.build(values(aca="0", aca_bench1="abc")).errors == {}  # off: nothing is read
 
 
-def test_aca_needs_the_medicare_model_and_numbers():
-    assert "aca" in form.build(values(aca="1", medicare="0")).errors
+def test_aca_works_with_the_medicare_model_off_and_needs_numbers():
+    b = form.build(values(aca="1", medicare="0"))
+    assert not b.errors and b.scenario.medicare is None and b.scenario.aca is not None and b.cmp.plan.rows[0].aca is not None
+    assert form.values_of(b.scenario, b.settings)["aca"] == "1"  # and it shows back in the form
     assert form.build(values(aca="1", aca_growth="x")).errors.keys() == {"aca_growth"}
     assert "aca_bench1" in form.build(values(aca="1", aca_bench1="")).errors
 
@@ -426,7 +429,6 @@ def test_a_scenario_with_entered_aca_amounts_is_refused_not_misread():
     from engine import AcaConfig
 
     b = form.build(values(aca="1"))
-    aca = AcaConfig(b.scenario.medicare.aca.benchmark, entered=((2030, 0, D(1)),))
-    s = dataclasses.replace(b.scenario, medicare=dataclasses.replace(b.scenario.medicare, aca=aca))
+    s = dataclasses.replace(b.scenario, aca=AcaConfig(b.scenario.aca.benchmark, entered=((2030, 0, D(1)),)))
     with pytest.raises(ValueError):
         form.values_of(s, b.settings)

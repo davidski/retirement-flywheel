@@ -14,7 +14,7 @@ ACA_LOW, ACA_HIGH = D(1), D(4)  # 100% and 400% of the poverty guideline (SPEC 6
 
 @dataclass(frozen=True)
 class AcaConfig:
-    """Premium tax credit inputs (SPEC 6.2). The Scenario checks the person counts."""
+    """Premium tax credit inputs (SPEC 6.2), `Scenario.aca`. The Scenario checks the person counts."""
 
     benchmark: tuple[Decimal, ...]  # per person: annual second-lowest-cost silver premium in plan year 1; 0 = not on the marketplace
     growth: Decimal = D(0)  # yearly escalation of each person's benchmark
@@ -44,8 +44,7 @@ class MedicareConfig:
     part_d_premium: Decimal = D(0)  # monthly plan premium per person in plan year 1 dollars (base line only)
     base_premiums: bool = False  # separate base Part B/D premium line; off = assumed inside living expenses
     irmaa_in_expenses: bool = True  # off: the surcharge is reported only
-    excluded_foreign_income: tuple[tuple[int, Decimal], ...] = ()  # (year, amount) added to Medicare MAGI
-    aca: AcaConfig | None = None  # premium tax credit estimate (SPEC 6.2); None = flags only
+    excluded_foreign_income: tuple[tuple[int, Decimal], ...] = ()  # (year, amount) added to Medicare MAGI (and the ACA's, 6.2)
 
     def __post_init__(self):
         years = [y for y, _ in self.excluded_foreign_income]
@@ -118,6 +117,12 @@ def poverty_guideline(year: int, size: int, index_rate: Decimal) -> Decimal:
     return D(g)
 
 
+def aca_magi(agi, tax_exempt, foreign, nontaxable_ss, round_to) -> Decimal:
+    """ACA MAGI (SPEC 6.2): Medicare MAGI (6.1) + non-taxable Social Security. The one MAGI the flags, the credit and
+    the fill target use; `foreign` is the Medicare inputs' excluded foreign income (0 without them)."""
+    return medicare_magi(agi, tax_exempt, foreign, round_to) + nontaxable_ss
+
+
 def aca_flags(year, ages, alive, size, magi, nontaxable_ss, index_rate) -> tuple[bool, ...]:
     """Per person: aged 64 or under, alive, and ACA MAGI strictly between 100% and 400% of the guideline."""
     g = poverty_guideline(year, size, index_rate)
@@ -144,13 +149,14 @@ class AcaYear:
     benchmark: Decimal  # covered people's annual benchmark premium
     credit: Decimal  # premium tax credit
     premium: Decimal  # net: benchmark - credit
+    magi: Decimal  # the ACA MAGI the credit was judged on
 
 
 def aca_credit(year, size, aca_magi, benchmark, index_rate, round_to) -> AcaYear:
     """SPEC 6.2: credit = benchmark - applicable percentage x ACA MAGI (rounded), not below 0; none outside 100%-400%."""
     pct = applicable_percentage(year, aca_magi * 100 / poverty_guideline(year, size, index_rate)) if benchmark else None
     credit = D(0) if pct is None else max(D(0), benchmark - rnd(pct * aca_magi, round_to))
-    return AcaYear(benchmark, credit, benchmark - credit)
+    return AcaYear(benchmark, credit, benchmark - credit, aca_magi)
 
 
 @dataclass(frozen=True)
@@ -183,7 +189,6 @@ class Medicare:
         self.first_year, self.parity = first_year, parity
         self.magi: dict[int, Decimal] = {}
         self.tier: dict[int, int] = {}
-        self.bench: dict[int, tuple[Decimal, ...]] = {}  # per person, by year (SPEC 6.2)
 
     def begin(self, year, ages, deaths, joint) -> IrmaaYear:
         """Surcharge and base premiums for `year`. `deaths` is each person's death year or None; `joint` is
@@ -200,11 +205,6 @@ class Medicare:
         else:
             tier = tier_of(t.mfj if joint else t.single, lookback)
         self.tier[year] = tier
-        if c.aca:
-            prev, fixed = self.bench.get(year - 1), {(y, i): x for y, i, x in c.aca.entered}
-            self.bench[year] = tuple(
-                fixed.get((year, i), r(b) if prev is None else r(prev[i] * (1 + c.aca.growth))) for i, b in enumerate(c.aca.benchmark)
-            )
         monthly = sum(t.inc_b[:tier]) + (sum(t.inc_d[:tier]) if c.part_d else D(0))
         irmaa = D(0) if self.parity and enrolled != 2 else r(monthly * enrolled * MONTHS)  # parity: P2
         premiums = D(0)
@@ -216,19 +216,31 @@ class Medicare:
     def year_magi(self, year, agi, tax_exempt) -> Decimal:
         return medicare_magi(agi, tax_exempt, dict(self.cfg.excluded_foreign_income).get(year, D(0)), self.round_to)
 
-    def aca(self, year, ages, alive, size, agi, tax_exempt, nontaxable_ss) -> AcaYear | None:
-        """The year's credit (SPEC 6.2) for the people aged 64 or under and alive; needs `begin` for the year."""
-        if not self.cfg.aca:
-            return None
-        covered = sum((b for b, a, live in zip(self.bench[year], ages, alive) if a <= 64 and live), D(0))
-        return aca_credit(year, size, self.year_magi(year, agi, tax_exempt) + nontaxable_ss, covered, self.index_rate, self.round_to)
-
     def end(self, year, ages, alive, size, y: IrmaaYear, agi, tax_exempt=D(0), nontaxable_ss=D(0)) -> MedicareYear:
         """Store the year's Medicare MAGI (SPEC 3.1 step 10) and flag ACA years (SPEC 6.2)."""
         magi = self.year_magi(year, agi, tax_exempt)
         self.magi[year] = magi
         aca = aca_flags(year, ages, alive, size, magi, nontaxable_ss, self.index_rate)
         return MedicareYear(y.irmaa, y.premiums, y.tier, y.lookback_magi, y.enrolled, magi, aca)
+
+
+class Aca:
+    """Year-by-year premium tax credit estimate (SPEC 6.2): the benchmark path. Needs no Medicare inputs."""
+
+    def __init__(self, cfg: AcaConfig, index_rate: Decimal, round_to: Decimal):
+        self.cfg, self.index_rate, self.round_to = cfg, index_rate, round_to
+        self.bench: dict[int, tuple[Decimal, ...]] = {}  # per person, by year
+
+    def year(self, year, ages, alive, size, magi) -> AcaYear:
+        """The year's credit for the people aged 64 or under and alive, on ACA MAGI `magi` (see `aca_magi`). Years run in order;
+        asking again for a year (a fill trial) gives the same answer."""
+        c, r = self.cfg, lambda x: rnd(x, self.round_to)
+        prev, fixed = self.bench.get(year - 1), {(y, i): x for y, i, x in c.entered}
+        self.bench[year] = tuple(
+            fixed.get((year, i), r(b) if prev is None else r(prev[i] * (1 + c.growth))) for i, b in enumerate(c.benchmark)
+        )
+        covered = sum((b for b, a, live in zip(self.bench[year], ages, alive) if a <= 64 and live), D(0))
+        return aca_credit(year, size, magi, covered, self.index_rate, self.round_to)
 
 
 def aca_years(rows) -> tuple[int, ...]:

@@ -88,7 +88,7 @@
   .state.dirty, .state.bad { color: var(--color-ink); font-weight: 700; }
   .state.bad { color: var(--color-bad); }
   .state.dirty::before, .state.bad::before { background: currentColor; }
-  .ctl:has(.state.clean) .primary { opacity: .55; }  /* nothing to save */
+  .ctl:has(.state.clean) .primary { opacity: .75; }  /* nothing to save; not lower, the label stays AA */
   .strip { display: flex; flex-wrap: wrap; gap: 6px 28px; padding: 10px 28px; background: var(--color-surface); border-bottom: 1px solid var(--color-rule); align-items: baseline; }
   .strip dl { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 0; }
   .strip dl div { display: flex; gap: 8px; align-items: baseline; }
@@ -103,6 +103,7 @@
   .notice p { margin: 0; max-width: 100ch; }
   main { padding: 22px 28px 12px; }
   .foot { padding: 14px 28px 28px; color: var(--color-mute); font-size: .93rem; }
+  ::placeholder { color: var(--color-mute); opacity: 1; }
   .sub { color: var(--color-mute); max-width: 78ch; margin: 0 0 14px; }
   .note { color: var(--color-mute); font-size: .93rem; margin: 2px 0 6px; max-width: 70ch; }
 
@@ -204,7 +205,7 @@
 
   /* conversions */
   .bar { width: 300px; height: 16px; overflow: visible; vertical-align: middle; }
-  .bar-bg { fill: var(--color-surface); stroke: var(--color-rule); }
+  .bar-bg { fill: var(--color-surface); stroke: var(--color-field-line); }  /* the track end is the next bracket: 3:1 */
   .bar-other { fill: var(--color-other); stroke: color-mix(in srgb, var(--color-ink) 30%, transparent); }
   .bar-conv { fill: var(--color-plan); }
   .bar-tick { stroke: var(--color-ink); stroke-width: 1; }

@@ -121,8 +121,8 @@ def scenario_ok(s) -> bool:
 
 
 def fill_ok_for(s, f: Fill) -> bool:
-    """IRMAA and ACA targets need the Medicare inputs (foreign income); a bracket rate must be one with a top."""
-    if f.kind in ("irmaa", "aca"):
+    """An IRMAA target needs the Medicare inputs; the ACA one needs nothing (6.2); a bracket rate must be one with a top."""
+    if f.kind == "irmaa":
         return s.medicare is not None
     brackets = year_data(s.start_year, s.federal_index, s.round_to)["federal"]["brackets"]["single"]
     return f.kind != "bracket" or f.value in [rate for _, rate in brackets[:-1]]

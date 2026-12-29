@@ -26,7 +26,7 @@ from .conversions import (
 from .events import Event, EventYear, Spia, SpiaState, SpiaYear, events_for
 from .household import Household, HouseholdYear, valid_household
 from .income import IncomeStream, SSBenefit, valid_income
-from .medicare import AcaYear, Medicare, MedicareConfig, MedicareYear
+from .medicare import Aca, AcaConfig, AcaYear, Medicare, MedicareConfig, MedicareYear, aca_magi, medicare_magi
 from .state import StateRules, state_schedule, state_tax, valid_states
 from .tax import Tax, federal_tax, rnd, year_data
 
@@ -144,6 +144,7 @@ class Scenario:
     conversions: Conversions | None = None  # SPEC 7.6
     qcds: tuple[Qcd, ...] = ()  # SPEC 7.5
     medicare: MedicareConfig | None = None  # None = no IRMAA, premiums or ACA flags (SPEC 6)
+    aca: AcaConfig | None = None  # premium tax credit estimate (SPEC 6.2); needs no Medicare inputs
     spia: Spia | None = None  # SPEC 5.3
     events: tuple[Event, ...] = ()  # SPEC 5.4
     itemized: Decimal = D(0)  # federal itemized deduction, year 1 (SPEC 8 step 3); 0 = none
@@ -190,7 +191,7 @@ class Scenario:
             )
             and all(p.birth_year <= self.start_year for p in self.people)
             and all(e.person < len(self.people) for e in self.events)
-            and (self.medicare is None or self.medicare.aca is None or len(self.medicare.aca.benchmark) == len(self.people))  # SPEC 6.2
+            and (self.aca is None or len(self.aca.benchmark) == len(self.people))  # SPEC 6.2
             and (self.spia is None or (self.spia.annuitant < len(self.people) and self.spia.kind(self.accounts) is not None))
             and (self.allocation is None or self.allocation.valid_for(names))
             and all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people)
@@ -306,6 +307,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     living, prior_tax, prev_taxable = None, D(0), None  # prev_taxable: last year's taxable start (P16)
     h = Household(s, data_for)
     med = Medicare(s.medicare, s.inflation, s.federal_index, s.round_to, s.start_year, s.parity) if s.medicare else None
+    credit = Aca(s.aca, s.federal_index, s.round_to) if s.aca else None
     spia = SpiaState(s.spia, s.spia.kind(s.accounts), r) if s.spia else None
     rows, warns = [], []
     qcd_offset = [p.qcd_offset for p in s.people]
@@ -520,10 +522,14 @@ def project(s: Scenario, data_for=None) -> Projection:
                 if s.exclude_taxes:  # SPEC 8 item 7: every income tax is 0; the return lines stay
                     tax = replace(tax, ordinary_tax=D(0), qd_tax=D(0), niit=D(0), total=D(0), state=replace(tax.state, tax=D(0)))
                 nontaxable_ss = sum(hy.ss, D(0)) - hy.ss_taxable  # ACA MAGI adds it (6.2)
-                aca = med.aca(year, ages, hy.alive, 2 if hy.mfj else 1, tax.agi, te, nontaxable_ss) if med else None
+                aca = (
+                    credit.year(year, ages, hy.alive, 2 if hy.mfj else 1, aca_magi(tax.agi, te, foreign, nontaxable_ss, s.round_to))
+                    if credit
+                    else None
+                )
                 return W - left, take, earn_t, earn, interest, qd, tax, te, undist, aca
 
-            paid = lambda a: a.premium if a and s.medicare.aca.in_expenses else D(0)  # the net ACA premium, an expense (6.2)
+            paid = lambda a: a.premium if a and s.aca.in_expenses else D(0)  # the net ACA premium, an expense (6.2)
 
             W, iters, out = D(0), 0, None
             out = settle(W)
@@ -547,7 +553,7 @@ def project(s: Scenario, data_for=None) -> Projection:
             paid_auto, take, earn_t, earn, interest, qd, tax, te, undist, aca = out
             nontaxable_ss = sum(hy.ss, D(0)) - hy.ss_taxable  # ACA MAGI adds it (6.2)
             if search:
-                magi = med.year_magi(year, tax.agi, te) if med else D(0)  # the one MAGI the ACA credit uses too (6.2)
+                magi = medicare_magi(tax.agi, te, foreign, s.round_to)  # the one MAGI the ACA credit uses too (6.2)
                 ok, measure, limit = fill_check(s, cfg.fill, d, year, hy.mfj, tax, magi, magi + nontaxable_ss)
                 try:
                     floor = search.send((ok, conv_total, limit - measure))
