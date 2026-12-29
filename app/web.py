@@ -30,9 +30,9 @@ MAX_BODY = 64_000
 TABS = (
     ("setup", "Setup"),
     ("conversions", "Roth conversions"),
-    ("sweep", "Sweep"),
     ("detail", "Year detail"),
     ("results", "Results"),
+    ("sweep", "Conversion sweep"),
     ("compare", "Compare"),
 )
 EXAMPLE = "Example couple"

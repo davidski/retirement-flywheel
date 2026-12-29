@@ -990,25 +990,24 @@ proof of concept used by its author.
   and Returns and allocation, collapsed with a one-line summary of their values,
   and RPM compatibility last, holding every parity option; a sticky one-line
   index links to the sections and opens a collapsed one; a collapsed section
-  with a message opens itself); **Roth
-  conversions** (one editable amount per year, and on each row where the
-  ordinary taxable income and the conversion fall in the federal brackets, the
-  top rate, room left in that bracket, AGI and the source IRA and Roth year-end
-  balances); **Sweep** (9.5: one fill target per row against the baseline,
-  a chart of one measure, run by a button; "Use this" sets the plan's
-  conversions to that target); **Year detail** (one year at a time: money in,
-  money out and the net to the taxable account; each account's start, flows, earnings, tax and
-  end; the tax-return lines); **Results** (year table with switchable column
-  sets; a chart picker over one shared chart: portfolio balance with the
-  baseline, balances by account stacked, income and expenses, federal and
-  state tax with average and marginal rates, and withdrawal rate; RPM's other
-  single-series charts (taxable SS, RMDs, expenses as a share of investments,
-  taxable balance) come later as picker entries); **Cash flow** (RPM's
-  portfolio cash-flow diagram: start and end balances of the portfolio,
-  taxable, IRAs and Roths, with earnings, income, expenses, taxes,
-  withdrawals, RMDs and conversions as arrows between them, for the whole plan
-  or one year; later); **Compare** (plan vs its baseline, or any two
-  scenarios). Only the tab row is pinned. A summary strip of
+  with a message opens itself); **Roth conversions** (one editable amount per
+  year, and on each row where the ordinary taxable income and the conversion
+  fall in the federal brackets, the top rate, room left in that bracket, AGI and
+  the source IRA and Roth year-end balances); **Year detail** (one year at a
+  time: money in, money out and the net to the taxable account; each account's
+  start, flows, earnings, tax and end; the tax-return lines); **Results** (year
+  table with switchable column sets; a chart picker over one shared chart:
+  portfolio balance with the baseline, balances by account stacked, income and
+  expenses, federal and state tax with average and marginal rates, and
+  withdrawal rate; RPM's other single-series charts (taxable SS, RMDs, expenses
+  as a share of investments, taxable balance) come later as picker entries);
+  **Conversion sweep** (9.5: one fill target per row against the baseline, a
+  chart of one measure, run by a button; "Use this" sets the plan's conversions
+  to that target); **Cash flow** (RPM's portfolio cash-flow diagram: start and
+  end balances of the portfolio, taxable, IRAs and Roths, with earnings, income,
+  expenses, taxes, withdrawals, RMDs and conversions as arrows between them, for
+  the whole plan or one year; later); **Compare** (plan vs its baseline, or any
+  two scenarios). Only the tab row is pinned. A summary strip of
   plan-minus-baseline figures sits above each tab's content and scrolls with it;
   the Roth conversions mode and the Social Security case, which are inputs, show
   in the header beside the scenario name. CSV export of the year table.
@@ -1018,17 +1017,17 @@ proof of concept used by its author.
   uses the primary set. The year-by-year conversion amounts are entered
   conversions (7.6). The Roth conversions tab owns all conversion inputs: the
   mode (entered, calculated schedule, none), the converting person, the
-  calculated schedule's fields and the fill-to-target settings (7.6.1: kind,
-  a control fitted to the kind, ages, and for AGI a yearly change). With a
-  fill, entered or calculated amounts are its floor and the converted amount is
-  shown read-only beside them. Setup's Roth conversions section only
-  summarises the setting and links to the tab. With the ACA estimate on, the
-  bars mark where ACA income reaches 100% and 400% of the poverty guideline.
-  Setup's Health insurance section holds the ACA estimate (6.2) under "Before
-  65" and Medicare (6.1) under "From 65"; the ACA credit and net premium show
-  as their own columns in Year by year and lines in Year detail. The Sweep
-  tab's "Use this" sets the fill fields (on, kind, level, the swept ages) and
-  the amounts mode to none, so no set amounts act as a floor.
+  calculated schedule's fields and the fill-to-target settings (7.6.1: kind, a
+  control fitted to the kind, ages, and for AGI a yearly change). With a fill,
+  entered or calculated amounts are its floor and the converted amount is shown
+  read-only beside them. Setup's Roth conversions section only summarises the
+  setting and links to the tab. With the ACA estimate on, the bars mark where
+  ACA income reaches 100% and 400% of the poverty guideline. Setup's Health
+  insurance section holds the ACA estimate (6.2) under "Before 65" and Medicare
+  (6.1) under "From 65"; the ACA credit and net premium show as their own
+  columns in Year by year and lines in Year detail. The Conversion sweep tab's
+  "Use this" sets the fill fields (on, kind, level, the swept ages) and the
+  amounts mode to none, so no set amounts act as a floor.
 - **Editor scope for the proof of concept**: the demo's inputs plus income
   streams, inherited IRAs, both Social Security cases, and returns and
   allocation (4.2 to 4.4: asset-class returns, a mix per account, rebalancing,
