@@ -858,18 +858,20 @@ proof of concept used by its author.
 4. Scenario compare and summary metrics.
 5. Web app proof of concept (11.1).
 6. Parity check with existing models on synthetic households (private oracle).
-7. Beyond parity: fill-to-bracket conversions, conversion sweeps, an ACA
-   premium-tax-credit estimate.
+7. Beyond parity: fill-to-target conversions, conversion sweeps, an ACA
+   premium-tax-credit estimate, heirs' tax projected under the 10-year rule.
 8. RPM workbook import: read the Setup inputs of an RPM v26/v27 workbook into a
    scenario (optional `openpyxl` extra), flag anything it cannot map, and keep
    nothing from the workbook but the scenario.
 
 ## 13. Open questions
 
-- Scope of state tax: generic brackets only, or bundled rules for selected
-  states? (Built so far: generic only.)
-- Whether to replace the one-year heirs' estimate with a full 10-year-rule
-  projection after parity.
+Decided (2026-12-29):
+
+- State tax stays generic: flat percentage or up to N brackets (8.2), no
+  bundled rules for particular states.
+- The one-year heirs' estimate (9.3) is replaced after parity by a full
+  projection under the 10-year rule (milestone 7).
 
 ## 14. RPM v27 quirks and differences
 
