@@ -805,7 +805,7 @@ def test_a_withdrawal_over_the_conversion_account_shows_the_engine_warning(opene
     html = opened.get(f"/s/{NAME}/conversions").text
     assert '<li><a href="#conv-2028">2028: the withdrawal from P1 Roth is cut to what it holds after the conversion</a></li>' in html
     assert "2028: scheduled withdrawal from P1 Roth capped" not in html  # no raw engine text here
-    assert "2028: scheduled withdrawal from P1 Roth capped" in opened.get(f"/s/{NAME}/results").text
+    assert "2028: the withdrawal from P1 Roth is cut to what it holds after the conversion" in opened.get(f"/s/{NAME}/results").text
 
 
 def test_withdrawals_show_in_year_detail_and_year_by_year(opened):
@@ -863,3 +863,41 @@ def test_a_one_person_plan_never_shows_person_2_accounts_on_the_conversions_tab(
     edit(opened, people="1", conv_owner="2", cwd_2030="5")  # a withdrawal needs the account: a message, and the choice stays visible to fix
     html = opened.get(f"/s/{NAME}/conversions").text
     assert "Person 2 is not in the plan" in html and "(not in the plan)" in html
+
+
+PROVOKE_WD = dict(wd_p1_ira_1_amount="900000000", wd_p1_ira_1_start="65", wd_p1_ira_1_end="68")
+
+
+def test_the_example_plan_has_no_warnings(opened):
+    html = opened.get(f"/s/{NAME}/results").text
+    assert 'class="wmark"' not in html and 'class="warns"' not in html and "Warnings from the plan" not in html
+    assert "Warnings in" not in opened.get(f"/s/{NAME}/detail?y=2030").text
+
+
+def test_results_group_the_lines_mark_the_rows_and_open_a_popover(opened):
+    edit(opened, **PROVOKE_WD)
+    html = opened.get(f"/s/{NAME}/results").text
+    sect = html.split('id="h-warn"')[1].split("</section>")[0]
+    assert re.search(r'<li><a href="#yr-\d{4}">\d{4}(-\d{4})?: the scheduled withdrawal from the P1 IRA is cut to what it holds', sect)
+    assert not re.search(r"\d{4}: scheduled withdrawal from", html)  # no raw engine text
+    year = int(re.search(r'<tr id="yr-(\d{4})" class="warned">', html).group(1))
+    assert re.search(
+        rf'<th scope="row">{year} <button type="button" class="wmark" popovertarget="warn-{year}" aria-label="Warning for {year}: show details">',
+        html,
+    )
+    pop = re.search(rf'<div popover id="warn-{year}" class="wpop" role="note">(.*?)</div>', html, re.S).group(1)
+    assert "was scheduled to withdraw from the P1 IRA, but only $" in pop and "own dollars" in pop
+    assert html.count('class="warned"') == html.count('class="wmark"')
+    assert 'id="yr-' + str(year + 0) + '"' in opened.get(f"/s/{NAME}/results?cols=taxes").text  # every column set carries the markers
+    assert 'class="wmark"' in opened.get(f"/s/{NAME}/results?cols=taxes").text
+
+
+def test_year_detail_has_a_panel_for_that_year_only(opened):
+    edit(opened, **PROVOKE_WD)
+    html = opened.get(f"/s/{NAME}/results").text
+    year = int(re.search(r'<tr id="yr-(\d{4})" class="warned">', html).group(1))
+    page = opened.get(f"/s/{NAME}/detail?y={year}").text
+    panel = page.split('id="h-wn"')[1].split("</section>")[0]
+    assert f"Warnings in {year}" in page and "was scheduled to withdraw from the P1 IRA" in panel and "own dollars" in panel
+    clean = next(y for y in range(2027, 2057) if f'id="yr-{y}" class="warned"' not in html)
+    assert "Warnings in" not in opened.get(f"/s/{NAME}/detail?y={clean}").text

@@ -1,4 +1,5 @@
 {% extends "scen.html" %}
+{% from "_warn.html" import lines, marker %}
 {% block tab %}
 {% if no_results %}
 <h2>Results</h2>
@@ -20,8 +21,8 @@
     </table></div>
   </details>
 </figure>
-{% if warnings %}
-<section aria-labelledby="h-warn"><h3 id="h-warn">Warnings from the plan</h3><ul class="warns">{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></section>
+{% if note_lines %}
+<section aria-labelledby="h-warn"><h3 id="h-warn">Warnings from the plan</h3>{{ lines(note_lines, "yr-", "Warnings from the plan") }}</section>
 {% endif %}
 <section aria-labelledby="h-years">
   <h3 id="h-years">Year by year</h3>
@@ -32,7 +33,7 @@
   <div class="scroll"><table class="years">
     <caption class="sr-only">{{ sets[cols][0] }} by year, {{ dol.label|lower }}</caption>
     <thead><tr>{% for h in table.headers %}<th scope="col"{% if loop.index0 in table.right %} class="n"{% endif %}>{{ h }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for row in table.rows %}<tr>{% for c in row %}{% if loop.first %}<th scope="row">{{ c }}</th>{% else %}<td{% if loop.index0 in table.right %} class="n"{% endif %}>{{ c }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+    <tbody>{% for row in table.rows %}{% set yr = table.years[loop.index0] %}{% set ns = notes.get(yr) %}<tr id="yr-{{ yr }}"{% if ns %} class="warned"{% endif %}>{% for c in row %}{% if loop.first %}<th scope="row">{{ c }}{% if ns %} {{ marker(yr, ns) }}{% endif %}</th>{% else %}<td{% if loop.index0 in table.right %} class="n"{% endif %}>{{ c }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>
 </section>
 {% endif %}

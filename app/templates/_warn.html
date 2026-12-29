@@ -1,0 +1,7 @@
+{# One look for every engine warning: grouped lines (links to a row when the line has a year) and a marker whose popover has the year's figures. #}
+{% macro lines(items, row, label="Warnings") -%}
+{% if items %}<ul class="warns" aria-label="{{ label }}">{% for l in items %}<li>{% if l.year is not none %}<a href="#{{ row }}{{ l.year }}">{{ l.text }}</a>{% else %}{{ l.text }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+{%- endmacro %}
+{% macro marker(year, ns) -%}
+<button type="button" class="wmark" popovertarget="warn-{{ year }}" aria-label="Warning for {{ year }}: show details">!</button><div popover id="warn-{{ year }}" class="wpop" role="note"><h4>{{ year }}</h4>{% for n in ns %}<p>{{ n }}</p>{% endfor %}<p class="note">Figures are in {{ year }}'s own dollars.</p></div>
+{%- endmacro %}
