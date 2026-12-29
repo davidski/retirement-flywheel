@@ -1,7 +1,7 @@
 """RPM v26/v27 workbook import (SPEC 12, milestone 8): Setup inputs -> a scenario, plus what could not be mapped.
 
-`scenario(cell, ...)` is pure (a cell getter in, a scenario out); `read(path)` opens the workbook with the
-optional openpyxl extra (`uv sync --extra rpm`) and keeps nothing from it but the scenario. Cell map: RPM v27,
+`scenario(cell, ...)` is pure (a cell getter in, a scenario out); `read(path)` opens the workbook with
+openpyxl and keeps nothing from it but the scenario. Cell map: RPM v27,
 the inverse of the milestone 6 case writer; v26 is read with the same map and flagged.
 Ages in RPM are all "Your" age (person 1), so every schedule here is keyed to person 0.
 """
@@ -9,6 +9,8 @@ Ages in RPM are all "Your" age (person 1), so every schedule here is keyed to pe
 import re
 from dataclasses import replace
 from decimal import Decimal as D
+
+import openpyxl
 
 from engine import (
     Account,
@@ -307,11 +309,7 @@ def _named(x):
 
 
 def read(path) -> tuple[Scenario, Settings, list[str]]:
-    """Read an RPM v26/v27 workbook (.xlsm/.xlsx). Needs the `rpm` extra (openpyxl)."""
-    try:
-        import openpyxl
-    except ImportError:
-        raise RuntimeError("RPM import needs openpyxl: uv sync --extra rpm") from None
+    """Read an RPM v26/v27 workbook (.xlsm/.xlsx)."""
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True, keep_links=False)
     try:
         if "Setup" not in wb.sheetnames:
