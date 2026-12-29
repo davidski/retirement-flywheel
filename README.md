@@ -163,8 +163,8 @@ synthetic households only.
 ### Acknowledgments
 
 Retirement Flywheel wouldn't exist without RPM and its creator, BigFoot48.
-Over many years he has built, refined, and freely shared RPM, and patiently
-answered questions from everyone who used it. His careful modeling of taxes,
+Over many years they have built, refined, and freely shared RPM, and patiently
+answered questions from everyone who used it. Their careful modeling of taxes,
 RMDs, Social Security, and Roth conversions is the foundation this project
 stands on. Thank you, BigFoot.
 
