@@ -300,7 +300,9 @@ def project(s: Scenario, data_for=None) -> Projection:
     spia = SpiaState(s.spia, s.spia.kind(s.accounts), r) if s.spia else None
     rows, warns = [], []
     qcd_offset = [p.qcd_offset for p in s.people]
-    state_years = state_schedule(s.states, s.state_move_year, s.start_year, s.years, s.round_to)
+    state_years = state_schedule(
+        s.states, s.state_move_year, s.start_year, s.years, s.round_to, [2 if h.mfj(s.start_year + n) else 1 for n in range(s.years)]
+    )
 
     for n in range(h.n):
         year = s.start_year + n

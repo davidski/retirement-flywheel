@@ -78,26 +78,32 @@ class YearState:
     brackets_mfj: Brackets
 
 
-def _escalate(rules: StateRules, k: int, round_to: Decimal):
-    """Figures `k` plan years after year 1: each year from the prior year's rounded figure (SPEC 3.2)."""
+def _escalate(rules: StateRules, counts: list[int], round_to: Decimal):
+    """Figures `len(counts) - 1` plan years after year 1: each year from the prior year's rounded figure
+    (SPEC 3.2). Deduction and exemption chain as household totals (SPEC 8.2): year 1 is the per-person
+    figure times that year's head count, a change in count rescales the total before rounding, and the
+    per-person figure returned is the total over the year's count."""
     up, unit = 1 + rules.escalation, min(round_to, HUNDRED)
-    ded, ex = rules.standard_deduction, rules.exemption
+    ded, ex = rules.standard_deduction * counts[0], rules.exemption * counts[0]
     single, mfj = rules.brackets, rules.brackets_mfj or rules.brackets
-    for _ in range(k):
-        ded, ex = rnd(ded * up, FIFTY), rnd(ex * up, FIFTY)
+    for prev, n in zip(counts, counts[1:]):
+        scale = up * n / prev
+        ded, ex = rnd(ded * scale, FIFTY), rnd(ex * scale, FIFTY)
         single = tuple((lo if i == 0 else rnd(lo * up, unit), rate) for i, (lo, rate) in enumerate(single))
         mfj = tuple((lo if i == 0 else rnd(lo * up, unit), rate) for i, (lo, rate) in enumerate(mfj))
-    return ded, ex, single, mfj
+    return ded / counts[-1], ex / counts[-1], single, mfj
 
 
-def state_schedule(states, move_year, start_year, years, round_to) -> list[YearState]:
+def state_schedule(states, move_year, start_year, years, round_to, counts=None) -> list[YearState]:
     """One YearState per plan year; empty if there is no state. Each state escalates from plan year 1
-    whether or not it is the current one (RPM rule 23)."""
+    whether or not it is the current one (RPM rule 23). `counts` is the head count per plan year (2
+    while married, else 1); default all 1."""
+    counts = counts or [1] * years
     out = []
     for k in range(years if states else 0):
         year = start_year + k
         rules = states[1] if len(states) == 2 and year >= move_year else states[0]
-        out.append(YearState(year, rules, *_escalate(rules, k, round_to)))
+        out.append(YearState(year, rules, *_escalate(rules, counts[: k + 1], round_to)))
     return out
 
 

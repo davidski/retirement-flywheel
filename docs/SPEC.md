@@ -622,6 +622,11 @@ Federal, per year:
 - A state escalation rate indexes deduction, exemption and bracket tops from
   plan year 2. Each state escalates from plan year 1 whether or not it is the
   current state, each year from the prior year's rounded figure (3.2).
+  Deduction and exemption escalate as one household total, not per person: the
+  year-1 total is the per-person figure times the year's count, and each later
+  year is the prior total times the escalation, nearest $50. When filing turns
+  single, the total is rescaled by the change in count (1/2) before rounding.
+  Single filers: unchanged. [tax R23]
 - State tax uses the same year's federal figures; no separate loop. It is
   paid from the taxable account like federal tax and is part of the tax that
   sizes automatic withdrawals (7.7, 8.3).
@@ -1061,3 +1066,4 @@ figures instead.
 - **D5.** RPM projects every federal figure from one first-year set; Retirement Flywheel uses
   each published year's file and indexes only after the last one. For parity,
   load RPM's first-year set as the only data year. [tax R1]
+- **Q1.** RPM's MFJ standard deduction is 2 x the single chain, rounded to 50.
