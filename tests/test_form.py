@@ -141,9 +141,9 @@ def test_clean_snaps_choices_and_checkboxes():
     assert form.accepts("conv_2031") and not form.accepts("conv_x") and not form.accepts("_tab")
 
 
-def test_the_example_projects_the_same_as_a_hand_built_primary_set():
+def test_the_example_projects_thirty_years_from_2027_without_warnings():
     b = form.build(form.DEFAULTS)
-    assert [r.year for r in b.cmp.plan.rows][:2] == [2027, 2028]
+    assert [r.year for r in b.cmp.plan.rows] == list(range(2027, 2057))
     assert b.cmp.plan.warnings == []
 
 
@@ -190,7 +190,8 @@ def test_conversion_rows_place_the_conversion_in_the_brackets():
     assert row["conversion"] == 300000 and row["rate"] >= D("0.24") and row["bar_conv"] > 0
     assert row["source"] == b.cmp.plan.rows[0].end["P1 IRA"]
     none = views.conversion_rows(s, form.build(values(conv_mode="none")).cmp.plan.rows)
-    assert none[0]["conversion"] == 0 and none[0]["room"] is not None
+    # no ordinary taxable income: the whole 2027 MFJ 10% bracket (0 to 25,600) is room
+    assert (none[0]["conversion"], none[0]["rate"], none[0]["room"]) == (0, D("0.10"), 25600)
 
 
 def test_conversion_bar_draws_only_the_taxable_part():
@@ -767,4 +768,4 @@ def test_a_missing_conversion_owner_is_an_error_only_when_conversions_or_withdra
             form.build(values(people="1", conv_owner="2", **{"conv_mode": "none", **over})).errors.get("conv_owner")
             == "Person 2 is not in the plan"
         )
-    assert [r["source"] is not None for r in views.conversion_rows(quiet.scenario, quiet.cmp.plan.rows, 1)][0]
+    assert views.conversion_rows(quiet.scenario, quiet.cmp.plan.rows, 1)[0]["source"] == quiet.cmp.plan.rows[0].end["P1 IRA"]
