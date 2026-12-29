@@ -888,3 +888,29 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
         return v
     except (ValueError, KeyError, IndexError, AttributeError, TypeError, ArithmeticError):
         raise ValueError(why) from None
+
+
+BLANK = {  # "a blank scenario": the example's assumptions and ages, with no money and no conversions
+    **DEFAULTS,
+    **{
+        k: "0"
+        for k in (
+            "taxable_minimum",
+            "taxable_balance",
+            "p1_ira",
+            "p1_roth",
+            "p2_ira",
+            "p2_roth",
+            "living_expenses",
+            "ssp1_pia",
+            "ssp2_pia",
+            "ssa1_pia",
+            "ssa2_pia",
+            "pension1_amount",
+            "conv_amount",
+        )
+    },
+    **{f"conv_{y}": "0" for y in range(2027, 2037)},
+    "pension1_start": "",
+    "conv_mode": "none",
+}

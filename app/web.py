@@ -259,10 +259,10 @@ def create_app(folder=None) -> App:
         src = f.get("from", "")
         try:
             check_new(request, name)
-            if src:
+            if src and src != "*example":
                 s, st = store.load(src, folder=pick(request))
             else:
-                b = form.build(form.DEFAULTS)
+                b = form.build(form.DEFAULTS if src == "*example" else form.BLANK)
                 s, st = b.scenario, b.settings
             store.save(name, s, st, folder=pick(request))
         except (ValueError, OSError) as e:

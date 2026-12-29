@@ -913,3 +913,10 @@ def test_year_detail_has_a_panel_for_that_year_only(opened):
 def test_warning_popovers_wrap_inside_the_nowrap_year_table():
     css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
     assert "white-space: normal" in css.split(".wpop {")[1].split("}")[0]  # table.years th/td are nowrap, and a popover inherits it
+
+
+def test_new_blank_scenario_has_no_money(opened):
+    opened.post("/new", data={"name": "Blank"})
+    s, _ = store.load("Blank", folder=opened.app.folder)
+    assert s.living_expenses == 0
+    assert opened.get("/s/blank/setup").status_code == 200

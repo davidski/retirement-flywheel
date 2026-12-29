@@ -7,11 +7,12 @@
 {% if names %}
 <table class="lib">
   <caption class="sr-only">Saved scenarios</caption>
-  <thead><tr><th scope="col">Name</th><th scope="col">Duplicate as</th><th scope="col">Rename to</th><th scope="col"><span class="sr-only">Delete</span></th></tr></thead>
+  <thead><tr><th scope="col">Name</th><th scope="col"><span class="sr-only">Open</span></th><th scope="col">Duplicate as</th><th scope="col">Rename to</th><th scope="col"><span class="sr-only">Delete</span></th></tr></thead>
   <tbody>
   {% for n in names %}
   <tr>
     <th scope="row"><a href="/s/{{ n|slug }}/setup">{{ n }}</a></th>
+    <td><a class="btn primary" href="/s/{{ n|slug }}/setup" aria-label="Open {{ n }}">Open</a></td>
     <td><form method="post" action="/s/{{ n|slug }}/duplicate" class="inrow"><label class="sr-only" for="dup-{{ loop.index }}">Name for the copy of {{ n }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="dup-{{ loop.index }}" name="to" required maxlength="64" class="txt"><button>Duplicate</button></form></td>
     <td><form method="post" action="/s/{{ n|slug }}/rename" class="inrow"><label class="sr-only" for="ren-{{ loop.index }}">New name for {{ n }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="ren-{{ loop.index }}" name="to" required maxlength="64" class="txt"><button>Rename</button></form></td>
     <td><details class="del"><summary>Delete</summary><form method="post" action="/s/{{ n|slug }}/delete"><p>Delete {{ n }} for good?</p><button class="danger">Delete {{ n }}</button></form></details></td>
@@ -28,7 +29,8 @@
   <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="new-name" name="name" required maxlength="64" class="txt">
   <label for="new-from">Start from</label>
   <select id="new-from" name="from">
-    <option value="">The example household's inputs</option>
+    <option value="">A blank scenario</option>
+    <option value="*example">The example household's inputs</option>
     {% for n in names %}<option value="{{ n }}">A copy of {{ n }}</option>{% endfor %}
   </select>
   <button class="primary">Create</button>
