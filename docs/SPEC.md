@@ -757,11 +757,52 @@ Updating to a new year is a data change, not a code change.
 - `engine/`: pure Python library. Input: a scenario (validated with dataclasses
   or Pydantic). Output: a per-year table. No I/O except reading the reference
   data in `data/<year>.toml`; no web code.
-- `app/`: local web UI (FastAPI or similar plus a small front end): forms for
-  scenario inputs, results tables, charts, scenario compare. Runs on localhost.
+- `app/`: local web app (milestone 5), a proof of concept for now. See 11.1.
 - Scenarios are stored as JSON files in a user folder.
 - Tests: hand-checked unit tests per rule (for example a known Pub. 915
   worksheet), plus golden tests on synthetic households.
+
+### 11.1 Web app (milestone 5)
+
+Audience: an open-source successor to RPM for Bogleheads users; for now a
+proof of concept used by its author.
+
+- **Run**: `uv run rpmng` from a clone, or
+  `uvx --from git+https://github.com/<owner>/RPMng rpmng`. Not published to
+  PyPI. A `[project.scripts]` entry point starts uvicorn on 127.0.0.1 only,
+  port 8765 by default (`--port`), and opens the browser (`--no-browser`).
+- **Stack**: Starlette with Jinja2 templates; htmx vendored in the repo; Tailwind
+  CSS built by the pinned standalone CLI (`just setup` fetches it once, `just css`
+  builds), with the built CSS committed; charts are server-rendered SVG.
+- **Network**: the only external request is fonts from Bunny Fonts
+  (fonts.bunny.net), with a system font fallback. Everything else is served
+  locally.
+- **Screens**: scenario library (list, create, duplicate, rename, delete, data
+  folder shown); scenario editor (inputs grouped by spec section, field-level
+  validation messages); results (year table with switchable column sets, one
+  balance chart); comparison (plan vs its baseline, or any two scenarios); CSV
+  export of the year table.
+- **Editor scope for the proof of concept**: the demo's inputs plus income
+  streams and inherited IRAs. Events, SPIA, QCDs, rebalancing modes and state
+  brackets come later.
+- **Behaviour**: any input change recalculates and swaps in the results
+  (debounced ~300 ms); saving is explicit, so an edit never overwrites a saved
+  scenario by accident.
+- **Dollars**: views default to today's dollars (deflated by the living-expense
+  inflation rate, as in 9.2), with a nominal toggle remembered per scenario. The
+  engine stays nominal.
+- **First run**: a notice (not financial or tax advice; data stays on this
+  computer; where it is stored). Also in the footer and on the library screen.
+- **Examples**: one synthetic example scenario ships with the app.
+- **Quality floor**: semantic tables with headers, full keyboard use, visible
+  focus, AA contrast, a data-table alternative for each chart, reduced motion
+  respected. Desktop first (1280 px+), usable on tablets; phones view results.
+- **Design**: cool chart-paper palette (paper #F6F8F7, ink #1F2B33, grid
+  #D3DCDF, plan #1D6A86, baseline #8C9399 dashed, unfavourable #8A3A68);
+  Atkinson Hyperlegible Next with tabular figures; inputs in a left rail of
+  collapsible groups, results on the right; one full-width horizon chart with an
+  age ruler marking SS claiming, first RMD and deaths as the signature element.
+- `app/demo.py` is removed when milestone 5 merges.
 
 ## 12. Milestones
 
@@ -771,16 +812,19 @@ Updating to a new year is a data change, not a code change.
    circularity loop.
 3. Conversions, IRMAA, QCDs, inherited IRAs, events, SPIA, allocation.
 4. Scenario compare and summary metrics.
-5. Web UI.
+5. Web app proof of concept (11.1).
 6. Parity check with existing models on synthetic households (private oracle).
 7. Beyond parity: fill-to-bracket conversions, conversion sweeps, an ACA
    premium-tax-credit estimate.
+8. RPM workbook import: read the Setup inputs of an RPM v26/v27 workbook into a
+   scenario (optional `openpyxl` extra), flag anything it cannot map, and keep
+   nothing from the workbook but the scenario.
 
 ## 13. Open questions
 
 - Scope of state tax: generic brackets only, or bundled rules for selected
   states? (Built so far: generic only.)
-- Front-end technology for the web UI.
+- Project name before any public release (RPMng for now).
 - Whether to replace the one-year heirs' estimate with a full 10-year-rule
   projection after parity.
 
