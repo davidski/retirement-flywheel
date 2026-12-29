@@ -428,10 +428,11 @@ def test_the_remove_button_deletes_a_row_and_a_blank_one_leaves_a_clean_draft_cl
     assert (
         'aria-label="Remove step 3"' in page
         and "removerow?remove=temp&amp;row=1" in page
-        and 'aria-label="Remove agi adjustment 2"' in page
+        and 'aria-label="Remove AGI adjustment 2"' in page
     )
     c.post("/s/imported/addrow?add=step", data={})
     r = c.post("/s/imported/removerow?remove=step&row=5", data={})
+    assert r.headers["HX-Refresh"] == "true"
     assert r.headers["HX-Redirect"] == "/s/imported/setup#f-step4_pct" and not c.app.drafts["Imported"].dirty
     r = c.post("/s/imported/removerow?remove=temp&row=1", data={"_tab": "setup", "temp1_amount": "5", "temp2_amount": "7"})
     d = c.app.drafts["Imported"]

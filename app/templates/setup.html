@@ -34,7 +34,7 @@
   {% for i in range(1, ROWS(v, pre) + 1) %}
   <tr><th scope="row">{{ i }}</th>
     {% if i == 1 %}<td>0</td>{% else %}{{ cell("%s%d_lo" % (pre, i), "Lower bound of row %d, %s" % (i, caption), money=True) }}{% endif %}
-    {{ cell("%s%d_rate" % (pre, i), "Rate of row %d, %s" % (i, caption)) }}{{ rm(pre, i, "row of " ~ caption ~ where ~ ", row") }}</tr>
+    {{ cell("%s%d_rate" % (pre, i), "Rate of row %d, %s" % (i, caption)) }}{{ rm(pre, i, caption ~ where ~ ", row") }}</tr>
   {% endfor %}
   </tbody>
 </table></div>
@@ -137,11 +137,11 @@
   </fieldset></details>
   <details class="sect" id="s-adjs"><summary><span>One-off adjustments</span><span class="sum" id="sum-adjs">{{ sums.adjs }}</span></summary><fieldset><legend class="sr-only">One-off adjustments</legend>
     <p class="note">An amount for one year, in that year's dollars, one row a year; negative amounts allowed. An expense adjustment adds to that year's expenses only. An AGI adjustment adds to that year's ordinary income without being cash. A row with no year or amount is left out.</p>
-    {% for pre, caption, what in (("xadj", "Expense adjustments", "Expense"), ("aadj", "AGI adjustments", "AGI")) %}
+    {% for pre, caption, what in (("xadj", "Expense adjustments", "expense"), ("aadj", "AGI adjustments", "AGI")) %}
     <div class="scroll"><table class="rows">
       <caption>{{ caption }}</caption>
       <thead><tr><th scope="col">Row</th><th scope="col">Year</th><th scope="col">Amount</th><td></td></tr></thead>
-      <tbody>{% for i in range(1, ROWS(v, pre) + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("%s%d_year" % (pre, i), "Year of %s adjustment %d" % (what|lower, i)) }}{{ cell("%s%d_amount" % (pre, i), "Amount of %s adjustment %d" % (what|lower, i), money=True) }}{{ rm(pre, i, what|lower ~ " adjustment") }}</tr>{% endfor %}</tbody>
+      <tbody>{% for i in range(1, ROWS(v, pre) + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("%s%d_year" % (pre, i), "Year of %s adjustment %d" % (what, i)) }}{{ cell("%s%d_amount" % (pre, i), "Amount of %s adjustment %d" % (what, i), money=True) }}{{ rm(pre, i, what ~ " adjustment") }}</tr>{% endfor %}</tbody>
     </table></div>
     {{ addrow(pre, caption) }}
     {% endfor %}

@@ -604,9 +604,9 @@ def create_app(folder=None) -> App:
         d.rebuild()
         if was_clean and old.scenario and (d.built.scenario, d.built.settings) == (old.scenario, old.settings):
             d.saved = dict(d.values)
-        return Response(
-            headers={"HX-Redirect": f"/s/{store.slug(name)}/setup#f-{pre}{min(int(row), form.rows(d.values, pre))}_{form.ROWS[pre][0][-1]}"}
-        )
+        key = f"{pre}{min(int(row), form.rows(d.values, pre))}_{form.ROWS[pre][0][-1]}"
+        # the anchor is already on the stale page, so the redirect alone would not reload it
+        return Response(headers={"HX-Redirect": f"/s/{store.slug(name)}/setup#f-{key}", "HX-Refresh": "true"})
 
     async def save(request):
         name = name_of(request)
