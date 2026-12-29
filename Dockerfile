@@ -1,0 +1,14 @@
+FROM ghcr.io/astral-sh/uv:python3.15-trixie-slim
+WORKDIR /app
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_NO_DEV=1 FLYWHEEL_SCENARIOS=/data
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-install-project
+COPY app app
+COPY engine engine
+COPY data data
+RUN uv sync --frozen && chmod -R a+rX /app && useradd -u 1000 flywheel && mkdir /data && chown flywheel /data
+USER flywheel
+VOLUME /data
+EXPOSE 8765
+# No login in the app: publish only to localhost, e.g. docker run -p 127.0.0.1:8765:8765 -v flywheel:/data IMAGE
+CMD ["/app/.venv/bin/flywheel", "--host", "0.0.0.0", "--no-browser"]
