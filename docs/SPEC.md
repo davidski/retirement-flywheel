@@ -615,6 +615,9 @@ Federal, per year:
   input. A fraction of 1 leaves the federal amount in (the default); the
   tax-exempt interest fraction adds that interest, which is outside federal
   AGI (default 0). The adjustment is entered per year.
+  A stream included in part (a fraction strictly between 0 and 1) is rounded
+  to Round_To before it joins state AGI, each stream on its own, so state AGI
+  can differ from the exact figure by up to half a rounding unit per stream.
 - Deduction: state standard deduction per person, or the federal itemized
   amount (the year's entered itemized figure, 0 after its end year, even when
   the federal return takes the standard deduction). Exemption per person. Count: 2 while married, 1 after. State

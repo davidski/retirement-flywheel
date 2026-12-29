@@ -210,3 +210,16 @@ def test_projection_couple_to_survivor_state_deduction_and_exemption():
         assert st.taxable_income == max(D(0), st.agi - st.deduction - st.exemption) > 0
         assert st.tax == rnd(D("0.05") * st.taxable_income, R)
     assert [r.household.mfj for r in rows] == [True] * 3 + [False] * 2
+
+
+def test_partly_included_streams_are_rounded_one_by_one():
+    """8.2: each stream included in part is rounded to Round_To before it joins state AGI; 0, 1 and amounts already
+    on the unit are untouched. Round_To 100: half of 10,300 is 5,150 -> 5,200 (exclusion 5,100), 30% of 2,000 is 600,
+    exempt interest 50% of 1,100 is 550 -> 600 (added)."""
+    s = StateRules(
+        "T", flat_rate=D("0.1"), include=(("pension1", D("0.5")), ("other1", D("0.3")), ("exempt_interest", D("0.5")), ("ira", D(0)))
+    )
+    streams = {"pension1": 10300, "other1": 2000, "ira": 4000, "exempt_interest": 1100}
+    fed_agi = 10300 + 2000 + 4000 + 30000
+    # 46,300 - (10,300 - 5,200) - (2,000 - 600) - 4,000 + 600 = 36,400 (unrounded: 36,300)
+    assert tax(s, fed_agi, streams, round_to=D(100)).agi == 36400
