@@ -10,7 +10,7 @@ baseline: the same plan with no Roth conversions and the primary Social
 Security benefits. You see what a conversion schedule gains or costs in
 present value.
 
-![Results tab for a sample couple: portfolio balance of the plan against the no-conversion baseline, with Social Security and first-RMD markers, above the year-by-year table](docs/images/results.png)
+![Results tab for a sample couple: portfolio balance of the plan against the no-conversion baseline, with Social Security and first-RMD markers, above the plan-minus-baseline chart](docs/images/results.png)
 
 *The Results tab, showing the built-in example couple.*
 
@@ -77,7 +77,7 @@ the **Retirement Flywheel** title), where you can also rename, duplicate,
 delete, or import an RPM workbook. Results recalculate as you type; click
 **Save** to keep your changes.
 
-![Setup tab for the example couple: plan, household, spending, Medicare, inherited IRA, and Roth conversion inputs](docs/images/setup.png)
+![Setup tab for the example couple: plan, household, taxes, spending, and account inputs](docs/images/setup.png)
 
 *The Setup tab for the same example.*
 
