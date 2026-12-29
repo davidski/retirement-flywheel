@@ -91,6 +91,11 @@ The server listens on 127.0.0.1 only. Your scenarios never leave your
 computer, and the app makes no outside requests: its typeface, Atkinson
 Hyperlegible Next (SIL Open Font License), is bundled.
 
+The app answers only to `127.0.0.1` and `localhost`. Behind a reverse proxy,
+add its hostname with `FLYWHEEL_ALLOWED_HOSTS` (comma-separated, for example
+`FLYWHEEL_ALLOWED_HOSTS=flywheel.example.com`). The app has no login, so put
+authentication in front of it.
+
 ## Updating
 
 Tax figures live in data files, one per tax year: [`data/2026.toml`](data/2026.toml),
