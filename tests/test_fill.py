@@ -70,6 +70,15 @@ def test_aca_limit_is_a_share_of_the_poverty_guideline():
     assert p.rows[0].conversion == D(62600) and p.rows[0].medicare.aca == (False,)  # exactly 400% is not "below" it
 
 
+def test_aca_fill_needs_no_medicare_model():
+    s = scen(Fill("aca", D("2.5")), born=1965)  # no Medicare inputs, no ACA block
+    assert s.medicare is None and conv(s) == [D(39100)]
+    assert conv(dataclasses.replace(s, medicare=MedicareConfig())) == [D(39100)]  # the same with the Medicare model on
+    s2 = scen(Fill("aca", D(4)), born=1965, aca=AcaConfig((D(9000),)))  # with the credit: the target and the credit share the MAGI
+    r = project(s2).rows[0]
+    assert r.conversion == D(62600) and r.aca.magi == D(62600) and r.aca.credit > 0
+
+
 def test_aca_magi_counts_nontaxable_social_security():
     s = scen(Fill("aca", D(4)), born=1960, medicare=MedicareConfig(), ss=(SSBenefit(0, current=D(24000)),))
     r = project(s).rows[0]
@@ -187,7 +196,6 @@ def test_scenario_rejects_unusable_fills():
         Fill("bracket", D("0.37")),
         Fill("bracket", D("0.2")),
         Fill("irmaa", D(1)),
-        Fill("aca", D(4)),
     ):  # top rate; no such rate; no Medicare inputs
         with pytest.raises(ValueError):
             scen(f)
@@ -238,15 +246,19 @@ def test_search_trial_counts_stay_small_on_a_straight_measure():
 def test_aca_target_and_credit_share_magi_and_guideline():
     """Fill to 400%: the credit still applies there and is lost one step higher (6.2); the net premium, paid from
     taxable, is part of every trial (here through automatic withdrawals)."""
-    med = MedicareConfig(aca=AcaConfig((D(9000),), in_expenses=True))
-    s = scen(Fill("aca", D(4)), born=1965, medicare=med, auto_withdrawals=True, taxable_balance=D(5000), taxable_minimum=D(5000))
+    s = scen(
+        Fill("aca", D(4)),
+        born=1965,
+        aca=AcaConfig((D(9000),), in_expenses=True),
+        auto_withdrawals=True,
+        taxable_balance=D(5000),
+        taxable_minimum=D(5000),
+    )
     r = project(s).rows[0]
     limit = D(4) * D(15650)
-    assert (
-        r.automatic > 0 and r.medicare.magi <= limit and r.aca.credit > 0
-    )  # automatic withdrawals add IRA income: the fill is below 62,600
+    assert r.automatic > 0 and r.aca.magi <= limit and r.aca.credit > 0  # automatic withdrawals add IRA income: the fill is below 62,600
     over = project(dataclasses.replace(s, conversions=Conversions("ira", "conv", entered=((2026, r.conversion + STEP),)))).rows[0]
-    assert over.medicare.magi > limit and over.aca.credit == 0
+    assert over.aca.magi > limit and over.aca.credit == 0
 
 
 def test_no_cap_warning_when_the_ira_is_empty():

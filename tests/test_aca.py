@@ -19,12 +19,12 @@ BASE = Scenario(
     taxable_return=D(0),
     qualified_share=D(0),
     round_to=CENTS,
-    medicare=MedicareConfig(aca=AcaConfig((D(9000),))),
+    aca=AcaConfig((D(9000),)),  # no Medicare inputs: the estimate stands alone
 )
 
 
 def with_aca(s=BASE, **kw):
-    return dataclasses.replace(s, medicare=MedicareConfig(aca=AcaConfig(**{"benchmark": (D(9000),), **kw})))
+    return dataclasses.replace(s, aca=AcaConfig(**{"benchmark": (D(9000),), **kw}))
 
 
 def test_applicable_percentage_tiers_and_cliff():
@@ -63,7 +63,7 @@ def test_projection_reports_credit_and_benchmark_path():
 
 
 def test_default_reports_only_and_option_pays_it_from_taxable():
-    base = project(dataclasses.replace(BASE, medicare=MedicareConfig()))  # no ACA inputs
+    base = project(dataclasses.replace(BASE, aca=None))  # no ACA inputs
     off, on = project(BASE), project(with_aca(in_expenses=True))
     assert base.rows[0].aca is None
     assert [r.end for r in off.rows] == [r.end for r in base.rows] and off.rows[0].aca.premium == D("983.60")
@@ -74,7 +74,7 @@ def test_default_reports_only_and_option_pays_it_from_taxable():
 def test_people_aged_65_and_dead_are_not_covered():
     ira = Account("ira", "ira", D(500000), D(0), withdrawals=(Withdrawal(D(40000), D(0), 62),))
     s = dataclasses.replace(
-        BASE, people=(Person(1964), Person(1961)), years=4, accounts=(ira,), medicare=MedicareConfig(aca=AcaConfig((D(9000), D(7000))))
+        BASE, people=(Person(1964), Person(1961)), years=4, accounts=(ira,), aca=AcaConfig((D(9000), D(7000)))
     )  # ages 62..65, and 65..68
     assert [r.aca.benchmark for r in project(s).rows] == [9000, 9000, 9000, 0]  # person 1 turns 65 in year 4; person 2 is on Medicare
     s2 = dataclasses.replace(s, people=(Person(1964), Person(1966, death_age=61)), years=3)  # person 2: 60, last year 2027 (age 61)
@@ -88,7 +88,7 @@ def test_automatic_withdrawals_cover_the_net_premium():
         incomes=(IncomeStream("pension", D(20000), start_age=60),),
         living_expenses=D(20000),  # spends the pension, so the shortfall is the tax and the premium
         auto_withdrawals=True,
-        medicare=MedicareConfig(aca=AcaConfig((D(9000),), in_expenses=True)),
+        aca=AcaConfig((D(9000),), in_expenses=True),
     )
     for r in project(s).rows:
         # the shortfall is tax + net premium, and the premium follows the withdrawal's own income (AGI)
@@ -119,7 +119,40 @@ def test_files_saved_before_the_aca_block_still_load():
 
     from engine.serialize import dumps, loads
 
-    doc = json.loads(dumps(dataclasses.replace(BASE, medicare=MedicareConfig())))
-    assert doc["scenario"]["medicare"].pop("aca") is None
-    assert loads(json.dumps(doc))[0].medicare == MedicareConfig()
+    doc = json.loads(dumps(dataclasses.replace(BASE, aca=None)))
+    doc["scenario"].pop("aca")  # a file from before the field existed
+    assert loads(json.dumps(doc))[0].aca is None
     assert loads(dumps(BASE))[0] == BASE
+
+
+def test_files_with_aca_inside_medicare_are_migrated_and_round_trip():
+    import json
+
+    from engine.serialize import dumps, loads
+
+    s = dataclasses.replace(with_aca(growth=D("0.03"), entered=((2027, 0, D(9500)),), in_expenses=True), medicare=MedicareConfig())
+    doc = json.loads(dumps(s))
+    old = json.loads(json.dumps(doc))
+    old["scenario"]["medicare"]["aca"] = old["scenario"].pop("aca")  # the milestone 7 layout
+    got = loads(json.dumps(old))[0]
+    assert got == s and got.medicare == MedicareConfig() and got.aca == s.aca
+    assert loads(dumps(got))[0] == s and json.loads(dumps(got)) == doc  # saved back in the new place
+    old["scenario"]["medicare"]["aca"] = None  # an explicit null in the old place changes nothing
+    assert loads(json.dumps(old))[0].aca is None
+    old["scenario"]["aca"], old["scenario"]["medicare"]["aca"] = doc["scenario"]["aca"], doc["scenario"]["aca"]
+    with pytest.raises(ValueError, match="twice"):
+        loads(json.dumps(old))
+
+
+def test_the_estimate_needs_no_medicare_model_and_matches_it_when_on():
+    off = project(BASE)
+    assert BASE.medicare is None and off.rows[0].aca.credit == D("8016.40") and off.rows[0].aca.magi == D(23475)
+    on = project(dataclasses.replace(BASE, medicare=MedicareConfig()))
+    assert [r.aca for r in on.rows] == [r.aca for r in off.rows] and on.rows[0].medicare is not None
+    assert all(r.medicare is None for r in off.rows)
+
+
+def test_excluded_foreign_income_still_counts_when_the_medicare_inputs_give_it():
+    s = dataclasses.replace(BASE, medicare=MedicareConfig(excluded_foreign_income=((2026, D(10000)),)))
+    a, b = project(s).rows[0].aca, project(BASE).rows[0].aca
+    assert a.magi == b.magi + 10000 and a.credit < b.credit

@@ -334,7 +334,7 @@ def create_app(folder=None) -> App:
             try:
                 lo, hi = sweep_ages(f)
                 ages = (ctx["now"][0] if lo is None else lo, ctx["now"][1] if hi is None and lo is None else hi)
-                targets = sweep.DEFAULT_TARGETS + (sweep.IRMAA_TARGETS if f.get("irmaa") == "1" and s.medicare else ())
+                targets = sweep.targets_for(s, f.get("irmaa") == "1", f.get("aca") == "1")
                 data_for = form.data_for(s)
                 sw = sweep.sweep(s, settings, targets, ages, data_for)
                 proj = project(s, data_for)
@@ -356,13 +356,14 @@ def create_app(folder=None) -> App:
             d.values.update(fill="0", conv_mode="none")
         elif target := views.target_of(key):  # a fill with no set amounts: nothing acts as a floor (SPEC 9.5)
             kind, level = target
-            d.values.update(
+            field = {"bracket": "fill_bracket", "irmaa": "fill_irmaa", "aca": "fill_aca", "agi": "fill_agi"}[kind]
+            d.values.update(  # an AGI row is the plan's own: its yearly change stays as it is
                 conv_mode="none",
                 fill="1",
                 fill_kind=kind,
                 fill_from=str(lo or 0),
                 fill_to="" if hi is None else str(hi),
-                **{"fill_bracket" if kind == "bracket" else "fill_irmaa": f"{level * 100:.0f}" if kind == "bracket" else str(level)},
+                **{field: form.txt(level if kind in ("irmaa", "agi") else level * 100)},
             )
         else:
             raise HTTPException(404)

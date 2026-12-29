@@ -402,7 +402,13 @@ Per person:
 - The flags are RPM's. They report eligible years only.
 
 **Premium tax credit estimate** (milestone 7, beyond RPM; off unless the
-Medicare inputs carry an ACA block, so it changes no existing result). Inputs:
+scenario carries an ACA block, `Scenario.aca`, so it changes no existing
+result). It needs no Medicare inputs: ACA MAGI is Medicare MAGI (6.1) plus
+non-taxable Social Security whether or not the Medicare model is on, and the
+excluded foreign income that Medicare MAGI adds is the Medicare inputs' row, so
+it is 0 without them. The flags above are part of the Medicare model and are
+reported with it. Scenario files saved with the block inside the Medicare
+inputs (`medicare.aca`) load with it moved to `aca`. Inputs:
 
 - A benchmark premium per person: the annual premium of that person's
   second-lowest-cost silver plan in plan year 1, a yearly escalation rate, and
@@ -601,7 +607,7 @@ gives exactly the same results as before.
      under it. A yearly change (default 0, so not indexed: a fixed nominal
      figure) grows it, each year's figure rounded to `Round_To` directly from
      the year-1 amount.
-  `irmaa` and `aca` need the scenario's Medicare inputs (6.1).
+  `irmaa` needs the scenario's Medicare inputs (6.1); `aca` needs none (6.2).
 - **Solving**: a conversion changes taxable Social Security (8 step 2), state
   tax, the tax paid, and with automatic withdrawals the withdrawals, the
   taxable account's earnings and so the interest income (8.3: conversion, tax,
@@ -914,7 +920,10 @@ measure. A sweep changes nothing in the scenario.
 - **Targets**: "no fill" (the plan with no conversions at all), and a list of
   fill targets. Default: the top of each federal bracket with a top, 10, 12, 22,
   24, 32 and 35%. Optional: the IRMAA tiers 0 to 4 (6.1; they need the Medicare
-  inputs). The `aca` and `agi` kinds are not swept.
+  inputs), and, when the plan has an ACA block (6.2), the ACA limits at 150,
+  200, 250, 300 and 400% of the poverty guideline. When the plan's own fill is
+  an `agi` target, its amount is one more row, with the plan's yearly change;
+  no other AGI amount is swept.
 - **Each run** is the plan with its conversions replaced: the same source IRA
   and conversion account, no entered or calculated amounts (so no floor), and
   the fill, over one age range shared by every run. Everything else is the
@@ -1023,10 +1032,12 @@ proof of concept used by its author.
   read-only beside them. Setup's Roth conversions section only summarises the
   setting and links to the tab. With the ACA estimate on, the bars mark where
   ACA income reaches 100% and 400% of the poverty guideline. Setup's Health
-  insurance section holds the ACA estimate (6.2) under "Before 65" and Medicare
-  (6.1) under "From 65"; the ACA credit and net premium show as their own
+  insurance section holds the ACA estimate (6.2) under "Before 65", usable with
+  the Medicare model off, and Medicare (6.1) under "From 65"; the ACA credit and net premium show as their own
   columns in Year by year and lines in Year detail. The Conversion sweep tab's
-  "Use this" sets the fill fields (on, kind, level, the swept ages) and the
+  checkboxes add the Medicare tiers (with the Medicare model) and the ACA limits
+  (with an ACA estimate). "Use this" sets the fill fields (on, kind, level, the
+  swept ages; an AGI row keeps the plan's yearly change) and the
   amounts mode to none, so no set amounts act as a floor.
 - **Editor scope for the proof of concept**: the demo's inputs plus income
   streams, inherited IRAs, both Social Security cases, and returns and

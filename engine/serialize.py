@@ -129,4 +129,10 @@ def loads(text: str) -> tuple[Scenario, Settings]:
         raise ValueError(f"unsupported scenario file version: {doc.get('version')!r}")
     if doc.keys() - {"format", "version", "scenario", "settings"} or "scenario" not in doc:
         raise ValueError("scenario file needs exactly: format, version, scenario, settings")
-    return from_data(Scenario, doc["scenario"], "scenario"), from_data(Settings, doc.get("settings", {}), "settings")
+    sc = doc["scenario"]
+    if isinstance(sc, dict) and isinstance(sc.get("medicare"), dict) and "aca" in sc["medicare"]:  # milestone 7 files: ACA inside Medicare
+        moved = sc["medicare"].pop("aca")
+        if moved is not None and sc.get("aca") is not None:
+            raise ValueError("scenario: aca is given twice (scenario.aca and scenario.medicare.aca)")
+        sc["aca"] = sc.get("aca") if moved is None else moved
+    return from_data(Scenario, sc, "scenario"), from_data(Settings, doc.get("settings", {}), "settings")

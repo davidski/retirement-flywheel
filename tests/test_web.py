@@ -453,6 +453,17 @@ def test_aca_marks_draw_on_the_conversion_bars_only_while_someone_is_under_65(op
     )
 
 
+def test_aca_works_with_the_medicare_model_off(opened):
+    r = edit(opened, aca="1", aca_expenses="1", medicare="0")
+    d = opened.app.drafts[EXAMPLE]
+    assert "needs the medicare" not in r.text.lower() and d.built.scenario.medicare is None and d.built.scenario.aca is not None
+    health = opened.get(f"/s/{NAME}/results?cols=health").text
+    assert "ACA premium tax credit" in health and "IRMAA" not in health
+    assert "ACA benchmark premium" in opened.get(f"/s/{NAME}/detail?y=2027").text
+    assert 'class="bar-aca"' in opened.get(f"/s/{NAME}/conversions").text
+    assert "Needs the Medicare model" not in opened.get(f"/s/{NAME}/setup").text
+
+
 def test_compare_labels_the_ten_year_heirs_tax(opened):
     html = unescape(opened.get(f"/s/{NAME}/compare").text)
     assert "Heirs' tax on the IRAs, drawn over 10 years after the plan, present value" in html and "Comparison with the baseline" in html
@@ -483,6 +494,57 @@ def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened
     assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
     assert body.count("<tr") == 1 + 1 + 7  # header, the plan as it stands (entered amounts), 7 targets
     assert body.count("Medicare tier") == 0 and "Medicare tier" in sweep(opened, irmaa="1").text
+
+
+def test_sweep_offers_the_aca_limits_only_with_an_aca_block(opened):
+    body = lambda **kw: sweep(opened, **kw).text.split('id="sweep-result"')[1]
+    assert 'name="aca"' not in opened.get(f"/s/{NAME}/sweep").text and "ACA income at" not in body(aca="1")
+    aca_on(opened)
+    assert "Also try the ACA limits" in opened.get(f"/s/{NAME}/sweep").text
+    plain, aca = body(), body(aca="1")
+    assert "ACA income at" not in plain and "Years without the ACA credit" in plain  # unchecked: the default targets only
+    for pct in (150, 200, 250, 300, 400):
+        assert f"ACA income at {pct}% of the poverty guideline" in aca
+    edit(opened, medicare="0")  # the ACA estimate does not need the Medicare model
+    assert (
+        "Also try the ACA limits" in opened.get(f"/s/{NAME}/sweep").text
+        and "Also try the Medicare tiers" not in opened.get(f"/s/{NAME}/sweep").text
+    )
+    assert "ACA income at 250%" in body(aca="1")
+
+
+def test_use_this_sets_the_aca_and_agi_fill_fields(opened):
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "aca:2.5", "from": "60", "to": "64"})
+    d = opened.app.drafts[EXAMPLE]
+    assert (d.values["fill"], d.values["fill_kind"], d.values["fill_aca"], d.values["fill_from"], d.values["fill_to"]) == (
+        "1",
+        "aca",
+        "250",
+        "60",
+        "64",
+    )
+    f = d.built.scenario.conversions.fill
+    assert (f.kind, f.value, f.start_age, f.end_age) == ("aca", D("2.5"), 60, 64)
+    # the plan's own AGI fill is a row of the sweep, and Use this over other ages keeps its amount and yearly change
+    edit(
+        opened,
+        tab="conversions",
+        fill="1",
+        fill_kind="agi",
+        fill_agi="90000",
+        fill_change="2",
+        fill_from="60",
+        fill_to="64",
+        conv_mode="none",
+    )
+    body = sweep(opened, **{"from": "62", "to": "66"}).text
+    assert "AGI at $90,000 (the plan&#39;s own amount)" in body or "AGI at $90,000 (the plan's own amount)" in body
+    assert body.count(">Use this<") == 7 + 1
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
+    f = d.built.scenario.conversions.fill
+    assert (f.kind, f.value, f.change, f.start_age, f.end_age) == ("agi", D(90000), D("0.02"), 62, 66)
+    assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:abc"}).status_code == 404
+    assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "aca:9"}).status_code == 404
 
 
 def test_sweep_ages_are_checked(opened):
