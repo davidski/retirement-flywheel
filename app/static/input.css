@@ -41,8 +41,8 @@
   .top h1 { font-size: 1.35rem; font-weight: 700; margin: 0; }
   .top h1 a { color: var(--color-ink); text-decoration: none; }
   html { scroll-padding-top: 150px; }  /* focused fields are not hidden under the sticky header */
-  .sticky { position: sticky; top: 0; z-index: 10; background: var(--color-paper); }  /* header and summary strip stay in view */
-  @media (max-height: 600px), (max-width: 720px) { .sticky { position: static; } }
+  .pinned { position: sticky; top: 0; z-index: 10; background: var(--color-paper); }  /* header and summary strip stay in view */
+  @media (max-height: 600px), (max-width: 720px) { .pinned { position: static; } }
   .top .home { color: var(--color-plan); font-size: .95rem; }
   .top h1 a.tagline { text-decoration: underline; text-underline-offset: 2px; }
   .top h1 .tagline { font-size: 0.875rem; font-weight: 400; color: var(--color-mute); margin-left: 0.5rem; }
