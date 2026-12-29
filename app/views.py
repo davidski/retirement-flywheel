@@ -546,9 +546,23 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
         used(f"ev{i}_age", f"ev{i}_label") or any(nonzero(f"ev{i}_{f}") for f in ("in", "out", "ltcg"))
         for i in range(1, form.EVENT_SLOTS + 1)
     )
+    ctb = sum(used(*(f"ctb_{slug}_{f}" for f in ("amount", "start", "end"))) for slug, _, _ in form.ACCOUNT_SLOTS)
+    steps = sum(used(f"step{i}_age", f"step{i}_pct") for i in range(1, form.STEP_SLOTS + 1))
+    temps = sum(used(*(f"temp{i}_{f}" for f in ("amount", "start", "end"))) for i in range(1, form.TEMP_SLOTS + 1))
+    odd = sum(v[f"state_inc_{s}"] != x for s, x in form.SHARE_DEFAULT.items())
+    state = {
+        "none": "none",
+        "flat": f"flat {v['state_rate']}% of {'AGI' if v['state_base'] == 'agi' else 'taxable income'}",
+        "brackets": "brackets",
+    }
     plural = lambda n, word: f"{n} {word}{'s' * (n != 1)}" if n else "none"
     return {
         "withdrawals": plural(wd, "schedule"),
+        "contributions": plural(ctb, "account"),
+        "steps": plural(steps, "step"),
+        "temps": plural(temps, "expense"),
+        "state": state[v["state_method"]],
+        "shares": f"{odd} differ{'s' * (odd == 1)} from federal" if odd else "as in federal AGI",
         "qcds": plural(qcds, "stream"),
         "events": plural(events, "event"),
         "spia": f"${amount('spia_price')} buys ${amount('spia_income')} a year from age {v['spia_start_age']}"

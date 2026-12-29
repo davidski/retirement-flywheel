@@ -192,6 +192,10 @@
   .setup:has(#f-aca:not(:checked)) .when-aca,
   .setup:has(#f-base_premiums:not(:checked)) .when-base,
   .setup:has(#f-heirs_pattern option[value=even]:checked) .when-rmd,
+  .setup:has(#f-state_method option[value=none]:checked) .when-state,
+  .setup:not(:has(#f-state_method option[value=flat]:checked)) .when-flat,
+  .setup:not(:has(#f-state_method option[value=brackets]:checked)) .when-brackets,
+  .setup:has(#f-state_same:checked) .when-mfj,
   .setup:has(#f-spia:not(:checked)) .when-spia,
   .setup:not(:has(#f-spia_funding option[value=taxable]:checked)) .when-taxed { display: none; }
   .setup:has(#f-people option[value="1"]:checked) .only-two-col { visibility: collapse; }

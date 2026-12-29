@@ -109,6 +109,11 @@ def create_app(folder=None) -> App:
         QCD_SLOTS=form.QCD_SLOTS,
         QCD_OPTIONS=tuple((slug, label) for slug, _, label in form.QCD_SOURCES),
         EVENT_SLOTS=form.EVENT_SLOTS,
+        STEP_SLOTS=form.STEP_SLOTS,
+        TEMP_SLOTS=form.TEMP_SLOTS,
+        BRACKET_ROWS=form.BRACKET_ROWS,
+        STREAM_LABELS=form.STREAM_LABELS,
+        ACCOUNT_SLOTS=form.ACCOUNT_SLOTS,
     )
 
     def pick(request) -> Path:
