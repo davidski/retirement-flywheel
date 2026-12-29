@@ -18,3 +18,4 @@ and quirk IDs (Q1-Q5) inside the reports refer to SPEC draft 0.1.
 | [medicare](medicare.md) | IRMAA, ACA, SPIA, events, allocation, taxable split         |
 | [outputs](outputs.md)   | Outputs, baseline, PV, heirs, warnings                      |
 | [rebal](rebal.md)       | Asset-class returns and rebalancing                         |
+| [editor](editor.md)     | Inputs the web editor lacks (SPEC milestone 9)              |

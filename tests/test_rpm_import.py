@@ -5,7 +5,7 @@ from decimal import Decimal as D
 import openpyxl
 import pytest
 
-from app import rpm
+from app import rpm, store
 from app.cli import main
 from app.store import load
 from engine import project
@@ -132,3 +132,33 @@ def test_cli_saves_the_imported_scenario(tmp_path, monkeypatch, capsys):
 def test_a_workbook_that_is_not_rpm_is_refused(tmp_path):
     with pytest.raises(ValueError, match="v26 or v27"):
         rpm.read(book(tmp_path / "other.xlsx", version="Version 25.0"))
+
+
+def web(tmp_path):
+    from starlette.testclient import TestClient
+
+    from app.web import create_app
+
+    return TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+
+
+def test_web_import_saves_the_scenario_and_lists_what_was_left_out(tmp_path):
+    c = web(tmp_path)
+    data = book(tmp_path / "rpm.xlsx").read_bytes()
+    r = c.post("/import", data={"name": "From RPM"}, files={"book": ("rpm.xlsx", data)})
+    assert r.status_code == 200 and r.url.path == "/s/from_rpm/setup"
+    assert "All scenarios" in r.text and "Not imported" not in r.text
+    assert load("From RPM", folder=tmp_path / "scn") == rpm.scenario(CELLS.get, federal_index=0.03)[:2]
+
+    wb = openpyxl.load_workbook(tmp_path / "rpm.xlsx")
+    wb["Setup"]["E150"] = 50000  # a SPIA: not imported
+    wb.save(tmp_path / "spia.xlsx")
+    r = c.post("/import", data={"name": "With SPIA"}, files={"book": ("spia.xlsx", (tmp_path / "spia.xlsx").read_bytes())})
+    assert "Not imported from the workbook: Setup!E150" in r.text
+
+
+def test_web_import_refuses_a_file_that_is_not_a_workbook(tmp_path):
+    c = web(tmp_path)
+    r = c.post("/import", data={"name": "Junk"}, files={"book": ("junk.xlsx", b"not a zip")})
+    assert r.url.path == "/" and "Import failed" in r.text
+    assert "Junk" not in store.names(tmp_path / "scn")

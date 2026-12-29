@@ -6,7 +6,11 @@ never loses an edit. Everything is bound to 127.0.0.1 by `app.cli`; the middlewa
 """
 
 import re
+import tempfile
+import zipfile
 from dataclasses import dataclass, replace
+from email import policy as email_policy
+from email.parser import BytesParser
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
@@ -21,12 +25,13 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
-from app import form, notes, store, views
+from app import form, notes, rpm, store, views
 from engine import compare, project, sweep
 from engine.conversions import Conversions
 
 HERE = Path(__file__).parent
 MAX_BODY = 64_000
+MAX_BOOK = 32 << 20  # an RPM workbook is about 3 MB
 TABS = (
     ("setup", "Setup"),
     ("conversions", "Roth conversions"),
@@ -49,6 +54,7 @@ class Draft:
     saved: dict  # the values as last saved or loaded
     built: form.Built
     good: form.Built | None = None  # the last build that worked: tabs keep showing it while an input is wrong
+    readonly: str | None = None  # why the editor cannot show this scenario; results still work (an RPM import, say)
 
     @property
     def shown(self) -> form.Built | None:
@@ -137,10 +143,36 @@ def create_app(folder=None) -> App:
             try:
                 v = form.values_of(s, st)
             except ValueError as e:
-                raise HTTPException(422, f"{name} cannot be opened here: {e}") from None
+                try:
+                    built = form.Built(s, st, cmp=form.compare(s, settings=st, data_for=form.data_for(s)))
+                except (ValueError, ArithmeticError, KeyError, IndexError) as e2:
+                    raise HTTPException(422, f"{name} cannot be opened here: {e2}") from None
+                v = dict(form.DEFAULTS)  # never shown: the editing tabs show the notice instead
+                drafts[name] = Draft(name, v, dict(v), built, built, readonly=str(e))
+                return drafts[name]
             drafts[name] = d = Draft(name, v, dict(v), form.build(v))
             d.good = d.built if d.built.cmp else None
         return drafts[name]
+
+    def editable(request, name) -> Draft:
+        d = get_draft(request, name)
+        if d.readonly:
+            raise HTTPException(409, f"{name} is read-only here: {d.readonly}")
+        return d
+
+    def editor(template):
+        """A tab that edits inputs: read-only scenarios get the notice instead."""
+
+        def wrap(handler):
+            async def tab(request):
+                d = get_draft(request, name_of(request))
+                if d.readonly:
+                    return page(request, "readonly.html", **scenario_ctx(request, d.name, template))
+                return await handler(request)
+
+            return tab
+
+        return wrap
 
     def nominal_set(request) -> set[str]:
         return {unquote(x) for x in request.cookies.get("flywheel_nominal", "").split(",") if x}
@@ -198,12 +230,16 @@ def create_app(folder=None) -> App:
     def oops(message):
         return flash(RedirectResponse("/", 303), message)
 
-    async def body(request) -> dict[str, str]:
+    async def raw_body(request, limit=MAX_BODY) -> bytes:
         raw = b""
         async for chunk in request.stream():
             raw += chunk
-            if len(raw) > MAX_BODY:
+            if len(raw) > limit:
                 raise HTTPException(413)
+        return raw
+
+    async def body(request) -> dict[str, str]:
+        raw = await raw_body(request)
         return {k: v[-1] for k, v in parse_qs(raw.decode("utf-8", "replace"), keep_blank_values=True).items()}
 
     def back(name, tab="setup", error=None, **q):
@@ -232,6 +268,30 @@ def create_app(folder=None) -> App:
         except (ValueError, OSError) as e:
             return oops(str(e))
         return back(name)
+
+    async def import_(request):
+        """An uploaded RPM workbook becomes a new scenario; inputs that were not imported are listed on its Setup tab."""
+        ctype = request.headers.get("content-type", "")
+        if not ctype.startswith("multipart/form-data"):
+            raise HTTPException(422)
+        msg = BytesParser(policy=email_policy.default).parsebytes(
+            b"Content-Type: " + ctype.encode() + b"\r\n\r\n" + await raw_body(request, MAX_BOOK)
+        )
+        parts = {p.get_param("name", header="content-disposition"): p for p in msg.iter_parts()} if msg.is_multipart() else {}
+        name = (parts["name"].get_content() if "name" in parts else "").strip()
+        book = parts["book"].get_payload(decode=True) if "book" in parts else b""
+        try:
+            check_new(request, name)
+            if not book:
+                raise ValueError("Choose an RPM workbook to import.")
+            with tempfile.NamedTemporaryFile(suffix=".xlsx") as tmp:
+                tmp.write(book)
+                tmp.flush()
+                s, st, flags = rpm.read(tmp.name)
+            store.save(name, s, st, folder=pick(request))
+        except (ValueError, RuntimeError, OSError, zipfile.BadZipFile, KeyError) as e:
+            return oops(f"Import failed: {e}")
+        return back(name, error="Imported. Not imported from the workbook: " + "; ".join(flags) if flags else None)
 
     async def duplicate(request):
         name = name_of(request)
@@ -295,6 +355,7 @@ def create_app(folder=None) -> App:
     async def open_(request):
         return back(name_of(request))
 
+    @editor("setup")
     async def setup(request):
         return page(request, "setup.html", **scenario_ctx(request, name_of(request), "setup"))
 
@@ -307,6 +368,7 @@ def create_app(folder=None) -> App:
             ctx["note_lines"], ctx["notes"] = views.conversion_notes(ctx["s"], ctx["cmp"].plan.warnings)
         return ctx
 
+    @editor("conversions")
     async def conversions(request):
         return page(request, "conversions.html", **conv_ctx(scenario_ctx(request, name_of(request), "conversions")))
 
@@ -322,6 +384,7 @@ def create_app(folder=None) -> App:
             raise ValueError("To age is before From age.")
         return tuple(out)
 
+    @editor("sweep")
     async def sweep_tab(request):
         """GET: the form. POST: run the sweep (SPEC 9.5) and show it; nothing is kept, so each run is a fresh projection."""
         ctx = scenario_ctx(request, name_of(request), "sweep")
@@ -352,7 +415,7 @@ def create_app(folder=None) -> App:
     async def sweep_use(request):
         """Set the plan's conversions to one swept target, over the ages the sweep ran; then show them."""
         name, f = name_of(request), await body(request)
-        d = get_draft(request, name)
+        d = editable(request, name)
         key = f.get("target", "")
         try:
             lo, hi = sweep_ages(f)
@@ -467,7 +530,7 @@ def create_app(folder=None) -> App:
 
     async def edit(request):
         name = name_of(request)
-        d, f = get_draft(request, name), await body(request)
+        d, f = editable(request, name), await body(request)
         for k, v in f.items():
             if form.accepts(k):
                 d.values[k] = form.clean(k, v)
@@ -483,7 +546,7 @@ def create_app(folder=None) -> App:
 
     async def save(request):
         name = name_of(request)
-        d = get_draft(request, name)
+        d = editable(request, name)
         if not d.built.cmp:
             return back(name, "setup", error="Fix the highlighted inputs before saving.")
         try:
@@ -508,7 +571,7 @@ def create_app(folder=None) -> App:
 
     async def conv_mode(request):
         name, f = name_of(request), await body(request)
-        d = get_draft(request, name)
+        d = editable(request, name)
         mode = f.get("mode")
         if mode in ("entered", "schedule", "none"):
             if mode == "entered" and d.values["conv_mode"] == "schedule" and d.shown:  # keep the calculated amounts as the start
@@ -550,6 +613,7 @@ def create_app(folder=None) -> App:
     routes = [
         Route("/", library),
         Route("/new", new, methods=["POST"]),
+        Route("/import", import_, methods=["POST"]),
         Route("/dismiss", dismiss, methods=["POST"]),
         Route("/theme", theme, methods=["POST"]),
         Route("/s/{name}", open_),

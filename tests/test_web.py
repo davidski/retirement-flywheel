@@ -183,13 +183,15 @@ def test_unknown_and_unopenable_scenarios(opened):
     assert opened.get("/s/..%2Fx/setup").status_code == 404
     (opened.app.folder / "Odd.json").write_text("{}")
     assert opened.get("/s/odd/setup").status_code == 422
-    # a valid file the form cannot show (an itemized deduction) is refused, never half shown
+    # a valid file the form cannot show (an itemized deduction) opens read-only: results yes, edits no
     from dataclasses import replace
 
     s, st = store.load(EXAMPLE, folder=opened.app.folder)
     store.save("Itemized", replace(s, itemized=D(5000)), st, folder=opened.app.folder)
     r = opened.get("/s/itemized/setup")
-    assert r.status_code == 422 and "cannot be opened here" in r.text
+    assert r.status_code == 200 and "can't be edited here yet" in r.text and "/s/itemized/save" not in r.text
+    assert opened.get("/s/itemized/results").status_code == 200
+    assert opened.post("/s/itemized/edit", data={"_tab": "setup", "years": "5"}).status_code == 409
 
 
 def test_host_and_origin_are_checked(c):
@@ -591,7 +593,7 @@ def test_sweep_table_has_a_fill_warnings_column(opened):
 def test_brand_links_home_and_the_outside_links_are_in_the_footer(opened):
     html = opened.get(f"/s/{NAME}/results").text
     head, foot = html.split('<footer class="foot">')
-    assert '<h1><a href="/">Retirement Flywheel</a></h1>' in head and "All scenarios" not in html
+    assert '<h1><a href="/">Retirement Flywheel</a></h1>' in head and '<a href="/" class="back">All scenarios</a>' in head
     assert not re.findall(r'<a [^>]*href="https?:', head)  # no outside link above the footer
     assert '<span class="tagline">a tribute to RPM</span>' in head
     assert 'href="https://github.com/davidski/retirement-flywheel"' in foot and "bogleheads.org" in foot

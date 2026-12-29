@@ -33,4 +33,13 @@
   </select>
   <button class="primary">Create</button>
 </form>
+<form method="post" action="/import" enctype="multipart/form-data" class="newform">
+  <h3>Import an RPM workbook</h3>
+  <p class="sub">Reads the Setup inputs of an RPM v26 or v27 workbook into a new scenario. The workbook itself is not kept.</p>
+  <label for="imp-book">Workbook</label>
+  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="imp-book" name="book" type="file" required accept=".xlsm,.xlsx">
+  <label for="imp-name">Name</label>
+  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="imp-name" name="name" required maxlength="64" class="txt">
+  <button class="primary">Import</button>
+</form>
 {% endblock %}

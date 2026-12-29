@@ -1054,8 +1054,10 @@ proof of concept used by its author.
   the glide path and the taxable-earnings split), scheduled withdrawals (7.2),
   conversion-account withdrawals entered by year (7.6), QCDs (7.5), cash events
   (5.4) and the SPIA (5.3). State brackets, IRA contributions, step changes,
-  temporary expenses and the itemized deduction come later; a scenario that uses
-  one is refused with a message, never half shown.
+  temporary expenses and the itemized deduction come in milestone 9. A scenario
+  the editor cannot show exactly opens read-only: Results, Detail and Compare
+  work; Setup, Roth conversions and Conversion sweep show why it cannot be
+  edited, and every edit is refused. It is never half shown.
   - Scheduled withdrawals: a table of the two schedules per IRA and Roth and the
     one per inherited IRA (amount, yearly change, start and end age). A schedule
     is a row with any of amount, start or end age filled; the first of an
@@ -1144,6 +1146,12 @@ proof of concept used by its author.
    when set: SPIA, QCDs, asset sales and expenditures, the alternative SS
    block, a second state, future federal rate changes, base-case withdrawal
    adjustments, and benefits already started.
+9. Editor coverage for imports: fields for IRA and Roth contributions,
+   expense steps, temporary expenses, state brackets and the itemized
+   deduction, as general as the engine (one row of each is RPM's case), and
+   RPM's account layout (a second IRA or Roth per person, a separate
+   conversion account) so that an imported workbook can be edited. See
+   [docs/research/editor.md](research/editor.md).
 
 ## 13. Open questions
 

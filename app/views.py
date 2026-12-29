@@ -333,7 +333,8 @@ def conv_summary(s: Scenario) -> str:
     c = s.conversions
     if not c:
         return "No conversions are planned."
-    who = f"Person {int(c.source[1])}'s" if len(s.people) > 1 else "Your"
+    owner = next(a.owner for a in s.accounts if a.name == c.source)
+    who = f"Person {owner + 1}'s" if len(s.people) > 1 else "Your"
     parts = []
     if c.entered:
         total = sum((a for _, a in c.entered), ZERO)
