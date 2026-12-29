@@ -37,6 +37,15 @@ def test_library_first_run_seeds_the_example_and_shows_the_notice(c):
     assert "Before you start" not in c.get("/").text
 
 
+def test_present_value_names_its_rate_and_the_chart_names_its_dollars(opened):
+    html = opened.get(f"/s/{NAME}/results").text
+    assert "present value at 3% a year" in html and ", in present value at 3% a year." in html
+    assert "Plan minus baseline, today&#x27;s dollars" in html
+    opened.post(f"/s/{NAME}/dollars", data={"mode": "nominal"})
+    html = opened.get(f"/s/{NAME}/results").text
+    assert "nominal dollars" in html and "present value at" not in html and "Plan minus baseline, nominal dollars" in html
+
+
 @pytest.mark.parametrize("tab", ["setup", "conversions", "detail", "results", "compare"])
 def test_every_tab_renders_with_the_summary_strip(opened, tab):
     r = opened.get(f"/s/{NAME}/{tab}")

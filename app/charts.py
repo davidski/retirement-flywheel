@@ -270,8 +270,15 @@ def _cols(ages, years, **named):
     return headers, rows
 
 
-def balance(ages, years, plan, base, marks, base_label="Baseline: the same plan with no conversions") -> Chart:
+def _last(f, v, text):
+    """A direct label for a series' final value, just right of its end point."""
+    return f'<text x="{f.x(f.n - 1) + 8:.1f}" y="{f.y(v) + 4:.1f}" class="ch-dl">{escape(text)}</text>'
+
+
+def balance(ages, years, plan, base, marks, base_label="Baseline: the same plan with no conversions", unit="") -> Chart:
+    """`unit` names the dollars (today's or nominal) in the difference panel's title, which also labels its final value."""
     diff = [a - b for a, b in zip(plan, base)]
+    last = ("+" if diff[-1] > 0 else "") + money(diff[-1])
     top = max(0, *plan, *base) * 1.04 or 1  # zero stays in range: the area closes at 0
 
     def main(f):
@@ -285,11 +292,17 @@ def balance(ages, years, plan, base, marks, base_label="Baseline: the same plan 
     d_hi, d_lo = max(max(diff), 0), min(min(diff), 0)
     panels = [
         Panel(min(0, *plan, *base) * 1.04, top, main, 230, "Portfolio balance"),
-        Panel(d_lo * 1.1, d_hi * 1.1 or -d_lo * 0.1 or 1, lambda f: _signed(f, diff), 110, "Plan minus baseline"),
+        Panel(
+            d_lo * 1.1,
+            d_hi * 1.1 or -d_lo * 0.1 or 1,
+            lambda f: _signed(f, diff) + _last(f, diff[-1], last),
+            110,
+            f"Plan minus baseline, {unit}" if unit else "Plan minus baseline",
+        ),
     ]
     label = f"Portfolio balance, plan against baseline, ages {ages[0]} to {ages[-1]}, and the difference beneath. Data table below."
     h, r = _cols(ages, years, **{"Plan": (money, plan), "Baseline": (money, base), "Plan minus baseline": (money, diff)})
-    return Chart(_svg(ages, years, panels, label, marks=marks), label, [("k-plan", "Plan"), ("k-base", base_label)], h, r)
+    return Chart(_svg(ages, years, panels, label, marks=marks, rm=_rm([last])), label, [("k-plan", "Plan"), ("k-base", base_label)], h, r)
 
 
 def stacked(ages, years, series: dict[str, list[float]]) -> Chart:

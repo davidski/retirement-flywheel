@@ -1049,9 +1049,12 @@ proof of concept used by its author.
   scenario by accident.
 - **Dollars**: views default to today's dollars (deflated by the living-expense
   inflation rate, as in 9.2), with a nominal toggle remembered per scenario, shown
-  only on Results, Year detail and Compare. The engine stays nominal. Dollar
-  inputs show thousands separators (added by script on blur, removed before
-  anything is sent).
+  only on Results, Year detail and Compare. The engine stays nominal. Figures that
+  are present value (9.2) say so with the discount rate: the summary strip, the
+  Results headline and the sweep; the plan-minus-baseline panel under the balance
+  chart is plain dollars in the chosen setting, not discounted, says which in its
+  title, and labels its final value. Dollar inputs show thousands separators (added
+  by script on blur, removed before anything is sent).
 - **First run**: a notice (not financial or tax advice; data stays on this
   computer; where it is stored). Also in the footer and on the library screen.
 - **Examples**: one synthetic example scenario ships with the app.

@@ -37,6 +37,12 @@ def test_balance_starts_at_zero_fills_to_zero_and_adds_a_difference_panel():
     assert ch.rows[0][-1] == "−$10k"  # plan minus baseline, year 1
 
 
+def test_balance_difference_panel_names_its_dollars_and_labels_the_final_value():
+    plan, base = [1.60e6, 1.62e6, 1.65e6, 1.70e6, 1.72e6, 1.75e6], [1.61e6, 1.63e6, 1.64e6, 1.66e6, 1.70e6, 1.65e6]
+    ch = charts.balance(AGES, YEARS, plan, base, [], unit="today's dollars")
+    assert "Plan minus baseline, today&#x27;s dollars" in ch.svg and ">+$100k</text>" in ch.svg
+
+
 def test_balance_below_zero_gets_a_zero_rule():
     ch = charts.balance(AGES, YEARS, [5e4, 2e4, -3e4, -6e4, -9e4, -1e5], [5e4] * 6, [])
     assert "−$100k" in ytick_labels(ch.svg) and 'class="ch-zero"' in ch.svg
