@@ -770,7 +770,7 @@ from their state's instructions. The editor helps by putting the inputs in
 the order those instructions use, and by saying which year the figures
 should come from (the plan's start year).
 
-**Inputs.** The Spending and state tax section gets a **State tax** subsection:
+**Inputs.** The Taxes section gets a **State tax** subsection:
 
 - **Method:** None, Flat rate, or Brackets. Existing scenarios open as Flat
   rate (state rate > 0) or None (0); their results do not change.
@@ -1069,7 +1069,7 @@ proof of concept used by its author.
   import an RPM workbook (milestone 8), data folder shown; a new scenario starts
   blank unless the example is chosen), and per scenario a tab bar: **Setup** (the whole page given to
   inputs, grouped by spec section, field-level validation messages; sections in
-  order of use: Plan, Household, Accounts and balances, Spending, Income, Social
+  order of use: Plan, Household, Accounts and balances, Taxes, Spending, Income, Social
   Security, then Health insurance, Inherited IRAs, Scheduled withdrawals, QCDs,
   Annuity (SPIA), Roth conversions, Comparison and Returns and allocation,
   collapsed with a one-line summary of their values,
