@@ -27,7 +27,7 @@
       {% else %}{{ r.conversion|money }}{% endif %}
     </td>
     <td class="l">
-      <svg class="bar" viewBox="0 0 300 16" role="img" aria-label="{{ r.ordinary|money }} other ordinary taxable income and a {{ r.conversion|money }} conversion{% if r.over %}, past the 32% bracket{% endif %}">
+      <svg class="bar" viewBox="0 0 300 16" role="img" aria-label="{{ r.ordinary|money }} other ordinary taxable income and {{ r.taxable_conversion|money }} of the {{ r.conversion|money }} conversion taxable{% if r.over %}, past the 32% bracket{% endif %}">
         <rect x="0" y="0" width="300" height="16" class="bar-bg"/>
         <rect x="0" y="0" width="{{ (r.bar_other * 300)|round(1) }}" height="16" class="bar-other"/>
         <rect x="{{ (r.bar_other * 300)|round(1) }}" y="0" width="{{ (r.bar_conv * 300)|round(1) }}" height="16" class="bar-conv"/>

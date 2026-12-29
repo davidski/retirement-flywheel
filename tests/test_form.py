@@ -147,3 +147,70 @@ def test_conversion_rows_place_the_conversion_in_the_brackets():
     assert row["source"] == b.cmp.plan.rows[0].end["P1 IRA"]
     none = views.conversion_rows(s, form.build(values(conv_mode="none")).cmp.plan.rows)
     assert none[0]["conversion"] == 0 and none[0]["room"] is not None
+
+
+def test_conversion_bar_draws_only_the_taxable_part():
+    """One year, 2026, a 300,000 conversion under the standard deduction: ordinary taxable income is less than the conversion."""
+    b = form.build(
+        values(
+            start_year="2026",
+            years="1",
+            conv_2026="300000",
+            conv_mode="entered",
+            people="1",
+            pension1_amount="0",
+            ssp1_pia="0",
+            p1_birth="1962",
+            p1_death="",
+            auto="0",
+        )
+    )
+    assert not b.errors, b.errors
+    r = b.cmp.plan.rows[0]
+    row = views.conversion_rows(b.scenario, b.cmp.plan.rows)[0]
+    ot = r.tax.ordinary_taxable
+    assert 0 < ot < 300000 and row["conversion"] == 300000
+    assert row["taxable_conversion"] == ot and row["ordinary"] == 0
+    dom = views.brackets(b.scenario, 2026, False)[4][0]
+    assert abs(row["bar_conv"] - float(min(ot, dom) / dom)) < 1e-9 and row["bar_other"] == 0
+
+
+def test_results_table_rounds_deflated_figures_to_round_to():
+    for round_to in ("100", "1000"):
+        b = form.build(values(round_to=round_to))
+        s = b.scenario
+        dol = views.Dollars(False, s.inflation)
+        plan, base = views.figs(s, b.cmp.plan.rows, dol), views.figs(s, b.cmp.baseline.rows, dol)
+        for which in views.column_sets(s):
+            t = views.year_table(s, plan, base, which)
+            for row in t.rows:
+                for i, c in enumerate(row):
+                    if i in t.right and "%" not in c:
+                        assert int(c.replace("−", "-").replace(",", "")) % int(round_to) == 0, (which, c)
+    assert "39,024" not in str(views.year_table(s, plan, base, "overview").rows)
+
+
+def test_mark_labels_cross_no_rule_and_overlap_no_label():
+    from app.charts import Frame
+
+    ages = list(range(65, 95))
+    f = Frame(ages, [2027 + i for i in range(30)], 0, 1)
+    sets = [
+        [(67, "Person 1 claims Social Security"), (69, "Person 2 claims Social Security"), (75, "First RMD")],
+        [
+            (66, "Person 1 claims Social Security"),
+            (67, "Person 2 claims Social Security"),
+            (68, "First RMD"),
+            (69, "Person 1 dies"),
+            (93, "Person 2 dies"),
+        ],
+    ]
+    for marks in sets:
+        placed = f.layout(marks)
+        assert len(placed) == len(marks)
+        spans = [((x - 6 - 6.6 * len(lab), x - 6) if left else (x + 6, x + 6 + 6.6 * len(lab))) for x, lab, _, left in placed]
+        for i, (_, _, row, _) in enumerate(placed):
+            for j, (xk, _, rk, _) in enumerate(placed):
+                if i != j:
+                    assert not (spans[i][0] <= xk <= spans[i][1] and rk <= row), (marks, i, j)  # a rule runs through label i
+                    assert not (rk == row and spans[i][0] < spans[j][1] and spans[j][0] < spans[i][1]), (marks, i, j)

@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from app import charts
 from app.form import _year_data
-from engine import Scenario, YearRow
+from engine import Scenario, YearRow, rnd
 
 D = Decimal
 ZERO = D(0)
@@ -95,12 +95,12 @@ def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
     return out
 
 
-def _cell(kind, x):
+def _cell(kind, x, unit=D(1)):
     if kind == "text":
         return str(x)
     if kind == "pct":
         return f"{x * 100:.1f}%"
-    x = round(x)
+    x = round(rnd(x, unit))  # deflated amounts show to Round_To, as the engine's own figures are
     return "0" if x == 0 else f"{x:,}".replace("-", "−")
 
 
@@ -165,7 +165,7 @@ def year_table(s: Scenario, plan: list[dict], base: list[dict], which: str) -> T
     rows = []
     for p, b in zip(plan, base):
         p = {**p, "vs": p["end"] - b["end"]}
-        rows.append([_cell(kind, p["acct_end"][k.split(":")[1]] if k.startswith("acct_end:") else p[k]) for k, _, kind in cols])
+        rows.append([_cell(kind, p["acct_end"][k.split(":")[1]] if k.startswith("acct_end:") else p[k], s.round_to) for k, _, kind in cols])
     return Table([h for _, h, _ in cols], rows, {i for i, (_, _, kind) in enumerate(cols) if kind != "text"})
 
 
@@ -284,13 +284,14 @@ def conversion_rows(s: Scenario, rows: list[YearRow]) -> list[dict]:
         top_rate = br[k][1]
         room = br[k + 1][0] - ot if k + 1 < len(br) else None
         dom = br[4][0]  # bar runs from 0 to where the 32% bracket starts
-        conv = r.conversion
-        other = max(ot - conv, ZERO)
+        conv = min(r.conversion, ot)  # the deduction shelters part of a conversion; only the rest sits in the brackets
+        other = ot - conv
         out.append(
             {
                 "year": r.year,
                 "age": r.age,
-                "conversion": conv,
+                "conversion": r.conversion,
+                "taxable_conversion": conv,
                 "rate": top_rate,
                 "room": room,
                 "agi": r.tax.agi,

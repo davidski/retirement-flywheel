@@ -82,18 +82,37 @@ class Frame:
         out.append(f'<text x="{W - self.r}" y="{H - 2}" text-anchor="end" class="ch-ax">Age of person 1, and year</text>')
         return "".join(out)
 
-    def marks(self, marks):
-        """Vertical rules with labels (SS claiming, first RMD, deaths); labels step down so they do not overlap."""
-        out, used = [], []
-        for age, label in marks:
+    def layout(self, marks):
+        """Place each mark's label to the right of its rule (to the left near the edge), on the first row where it
+        crosses no other rule and overlaps no other label. A rule starts at its label's row, so a label only has to
+        avoid rules that are already running at its row. -> [(x, label, row, left)]"""
+        placed = []
+        for age, label in sorted(marks):
             i = next((k for k, a in enumerate(self.ages) if a == age), None)
             if i is None:
                 continue
-            row = next(r for r in range(6) if all(abs(self.x(i) - x) > 9 * len(lab) + 14 or r != rr for x, lab, rr in used))
-            used.append((self.x(i), label, row))
+            x, w = self.x(i), 6.6 * len(label)
+            left = x + 6 + w > W - self.r
+            span = (x - 6 - w, x - 6) if left else (x + 6, x + 6 + w)
+            for row in range(12):
+                if all(
+                    not (span[0] - 2 <= xk <= span[1] + 2 and rk <= row)  # rule k runs through this label
+                    and not (sk[0] - 2 <= x <= sk[1] + 2 and row <= rk)  # this rule runs through label k
+                    and not (rk == row and span[0] < sk[1] + 4 and sk[0] < span[1] + 4)  # labels overlap
+                    for xk, _, rk, sk in placed
+                ):
+                    break
+            placed.append((x, label, row, span))
+        return [(x, label, row, span[1] < x) for x, label, row, span in placed]
+
+    def marks(self, marks):
+        """Vertical rules with labels (SS claiming, first RMD, deaths)."""
+        out = []
+        for x, label, row, left in self.layout(marks):
+            y = T + row * 15
             out.append(
-                f'<line x1="{self.x(i):.1f}" x2="{self.x(i):.1f}" y1="{T}" y2="{H - B}" class="ch-mark"/>'
-                f'<text x="{self.x(i) + 6:.1f}" y="{T + 12 + row * 15}" class="ch-ml">{escape(label)}</text>'
+                f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{y}" y2="{H - B}" class="ch-mark"/>'
+                f'<text x="{x + (-6 if left else 6):.1f}" y="{y + 12}"{' text-anchor="end"' if left else ""} class="ch-ml">{escape(label)}</text>'
             )
         return "".join(out)
 
