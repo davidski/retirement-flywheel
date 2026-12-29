@@ -74,8 +74,8 @@
   @media (max-width: 720px) { .top { gap: 10px; padding: 8px 14px; } main, .strip, .foot, .notice { padding-left: 14px; padding-right: 14px; } .ctl { margin-left: 0; } }
   fieldset { border: 0; border-top: 2px solid var(--color-ink); padding: 8px 0 0; margin: 0; min-width: 0; }
   legend { font-weight: 700; padding: 0 10px 0 0; }
-  .fld { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; column-gap: 12px; align-items: center; padding: 3px 0 0; }
-  .fld .inp { display: flex; align-items: center; gap: 4px; }
+  .fld { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; column-gap: 12px; align-items: center; padding: 3px 0 0; }
+  .fld .inp { display: grid; grid-template-columns: minmax(0, 1fr) 1ch; align-items: center; column-gap: 4px; }  /* every row keeps the unit column, so right edges line up */
   .fld .inp select { width: 100%; max-width: 100%; }
   th[scope=colgroup] { text-align: center; }
   .fld .unit { color: var(--color-mute); width: 1ch; }
