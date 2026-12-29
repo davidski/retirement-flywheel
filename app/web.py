@@ -37,7 +37,7 @@ TABS = (
 )
 EXAMPLE = "Example couple"
 CSP = (
-    "default-src 'self'; style-src 'self' https://fonts.bunny.net; font-src https://fonts.bunny.net; "
+    "default-src 'self'; style-src 'self'; font-src 'self'; "
     "img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 )
 

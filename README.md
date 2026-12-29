@@ -82,7 +82,8 @@ Scenarios are JSON files in `$XDG_DATA_HOME/flywheel/scenarios`, by default
 `FLYWHEEL_SCENARIOS`.
 
 The server listens on 127.0.0.1 only. Your scenarios never leave your
-computer. The only outside request is for the typeface, from Bunny Fonts.
+computer, and the app makes no outside requests: its typeface, Atkinson
+Hyperlegible Next (SIL Open Font License), is bundled.
 
 ## Updating
 

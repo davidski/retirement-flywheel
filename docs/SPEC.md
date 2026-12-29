@@ -988,9 +988,9 @@ proof of concept used by its author.
 - **Stack**: Starlette with Jinja2 templates; htmx vendored in the repo; Tailwind
   CSS built by the pinned standalone CLI (`just setup` fetches it once, `just css`
   builds), with the built CSS committed; charts are server-rendered SVG.
-- **Network**: the only external request is fonts from Bunny Fonts
-  (fonts.bunny.net), with a system font fallback. Everything else is served
-  locally.
+- **Network**: no external requests. The typeface (Atkinson Hyperlegible
+  Next, SIL OFL 1.1, licence in `app/static/fonts/OFL.txt`) is bundled, with a
+  system font fallback.
 - **Screens**: a scenario library (list, create, duplicate, rename, delete, data
   folder shown), and per scenario a tab bar: **Setup** (the whole page given to
   inputs, grouped by spec section, field-level validation messages; sections in
