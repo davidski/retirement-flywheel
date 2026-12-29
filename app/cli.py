@@ -13,12 +13,31 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="flywheel", description="Retirement Flywheel, a local retirement planning model: a tribute to RPM.")
     ap.add_argument("--port", type=int, default=8765, help="port on 127.0.0.1 (default 8765)")
     ap.add_argument("--no-browser", action="store_true", help="do not open a browser window")
+    ap.add_argument(
+        "--import", dest="book", nargs=2, metavar=("WORKBOOK", "NAME"), help="import an RPM v26/v27 workbook as scenario NAME, then exit"
+    )
     args = ap.parse_args(argv)
+    if args.book:
+        return import_book(*args.book)
     url = f"http://127.0.0.1:{args.port}/"
     if not args.no_browser:
         threading.Timer(1.0, webbrowser.open, [url]).start()  # ponytail: a fixed delay, not a wait for the socket
     print(f"Retirement Flywheel at {url} (Ctrl-C to stop)")
     uvicorn.run(create_app(), host="127.0.0.1", port=args.port, log_level="warning")
+
+
+def import_book(path, name):
+    from app import rpm, store
+
+    try:
+        scenario, settings, flags = rpm.read(path)
+        out = store.save(name, scenario, settings)
+    except (ValueError, RuntimeError, OSError) as e:
+        raise SystemExit(f"import failed: {e}") from None
+    print(f"saved {out}")
+    for f in flags:
+        print(f"  not imported: {f}")
+    return 0
 
 
 if __name__ == "__main__":

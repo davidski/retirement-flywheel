@@ -1,0 +1,296 @@
+"""RPM v26/v27 workbook import (SPEC 12, milestone 8): Setup inputs -> a scenario, plus what could not be mapped.
+
+`scenario(cell, ...)` is pure (a cell getter in, a scenario out); `read(path)` opens the workbook with the
+optional openpyxl extra (`uv sync --extra rpm`) and keeps nothing from it but the scenario. Cell map: RPM v27,
+the inverse of the milestone 6 case writer; v26 is read with the same map and flagged.
+Ages in RPM are all "Your" age (person 1), so every schedule here is keyed to person 0.
+"""
+
+import re
+from dataclasses import replace
+from decimal import Decimal as D
+
+from engine import (
+    Account,
+    Allocation,
+    ClassReturns,
+    Expense,
+    IncomeStream,
+    Inherited,
+    MedicareConfig,
+    Mix,
+    Person,
+    Scenario,
+    SSBenefit,
+    StateRules,
+    Withdrawal,
+)
+from engine.compare import Settings
+from engine.conversions import Contribution, Conversions, Schedule
+from engine.tax import year_data
+
+HOSTS = ("taxable", "ira1", "ira2", "roth1", "roth2", "conv")  # rows 81-86 / 91-96 / 104-109, in order
+ENTERED = range(344, 384)  # entered conversions (C) and conversion-account withdrawals (D), plan years 1-40
+
+
+def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tuple[Scenario, Settings, list[str]]:
+    """Build the scenario from Setup cells. `cell("E39")` returns the cell's value (None when blank)."""
+    flags = []
+
+    def num(ref) -> D:
+        v = cell(ref)
+        if v in (None, ""):
+            return D(0)
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise ValueError(f"Setup!{ref}: expected a number, got {v!r}")
+        return D(str(v))
+
+    def age(ref) -> int | None:
+        v = num(ref)
+        return int(v) if v else None
+
+    def yes(ref) -> bool:
+        return str(cell(ref) or "").strip().lower() == "y"
+
+    def flag(on, what):
+        if on:
+            flags.append(what)
+
+    if version != "27":
+        flags.append(f"RPM v{version}: read with the v27 cell map; check every input against the workbook")
+    start, years, age0 = age("E39"), age("E40"), age("E41")
+    if not (start and years and age0):
+        raise ValueError("Setup!E39:E41: first year, years to forecast and your age are required")
+    b0 = start - age0
+    yr = lambda a: None if a is None else b0 + a
+    two = age("E42") is not None
+    if two != (str(cell("E262") or "").strip().lower() == "m"):
+        flags.append("Setup!E262: filing status disagrees with the spouse age; followed the spouse age")
+    flag(age("F41") and age("F42"), "Setup!F41:F42: both end ages set (RPM error F43); kept both")
+
+    # RMD start ages: keep RPM's only where it differs from the birth-year table
+    table = year_data(start)["rmd"]["start_age_by_birth_year"]
+    births = [b0] + ([start - age("E42")] if two else [])
+    owner = {
+        "ira1": 1 if two and str(cell("F46")).strip().lower() == "s" else 0,
+        "ira2": 1 if two and str(cell("F47")).strip().lower() == "s" else 0,
+    }
+    rmd = [None] * len(births)
+    for name, r in (("ira1", 46), ("ira2", 47)):
+        a, o = age(f"E{r}"), owner[name]
+        if a and a != max(x for by, x in table if by <= births[o]):
+            if rmd[o] not in (None, a):
+                flags.append(f"Setup!E{r}: two RMD start ages for one person; kept {rmd[o]}")
+            rmd[o] = rmd[o] or a
+    people = tuple(Person(b, rmd_start_age=rmd[i], death_age=age(f"F{41 + i}")) for i, b in enumerate(births))
+
+    # allocation and returns
+    method, mode = str(cell("E76") or "a").strip().lower(), str(cell("E77") or "o").strip().lower()
+    growth, exempt = num("E273"), num("E274")
+    net = growth - exempt
+    qualified = num("E277") / net if net else D(0)
+    undistributed = 1 - num("E276") / net if net else D(0)
+    has_change = age("E102") is not None
+    if method == "c":
+
+        def mixes(first):
+            return {
+                n: Mix(num(f"E{first + k}"), num(f"F{first + k}"), num(f"G{first + k}") if n == "taxable" else D(0))
+                for k, n in enumerate(HOSTS)
+            }
+
+        allocation = Allocation(
+            method="c",
+            mode=mode,
+            returns=ClassReturns(num("G81"), num("G82"), num("G83"), num("G84")),
+            mixes=mixes(91),
+            target=num("E99") if mode != "o" else None,
+            change_age=age("E102"),
+            mixes_after=mixes(104) if has_change else None,
+            target_after=num("E112") if has_change and mode != "o" else None,
+            undistributed_share=undistributed,
+        )
+    else:
+        flag(method != "a", f"Setup!E76: unknown return method {method!r}; used account rates (a)")
+        flag(has_change, "Setup!E102: an allocation change age applies only to method c; ignored")
+        te = exempt / growth if growth else D(0)
+        allocation = Allocation(method="a", tax_exempt_share=te, undistributed_share=undistributed) if te or undistributed else None
+
+    # accounts
+    def flows(rows):
+        out = []
+        for r in rows:
+            if amt := num(f"E{r}"):
+                out.append(Withdrawal(amt, num(f"F{r}"), age(f"G{r}") or 0, age(f"H{r}")))
+        return tuple(out)
+
+    def contribution(r):
+        amt = num(f"E{r}")
+        return Contribution(amt, num(f"F{r}"), age(f"G{r}") or 0, age(f"H{r}")) if amt else None
+
+    convert = yes("E28")
+    rates = {n: num(f"E{81 + k}") for k, n in enumerate(HOSTS)}
+    specs = (  # name, kind, balance cell, withdrawal rows, contribution row
+        ("ira1", "ira", "E65", (205, 206), 199),
+        ("ira2", "ira", "E66", (208,), 200),
+        ("roth1", "roth", "E67", (211, 212), 201),
+        ("roth2", "roth", "E68", (213,), None),
+    )
+    accounts = []
+    for name, kind, bal, wrows, crow in specs:
+        w, c = flows(wrows), crow and contribution(crow)
+        if num(bal) or w or c:
+            o = owner.get(name, 1 if name == "roth2" and two else 0)
+            flag(o and (w or c), f"{name}: RPM schedules use your age; the spouse-owned account's schedule is kept as is")
+            accounts.append(Account(name, kind, num(bal), rates[name], owner=o, withdrawals=w, contribution=c or None))
+    flag(num("E69"), "Setup!E69: RPM ignores a Roth Conversion opening balance (V30); ignored")
+    if convert:
+        accounts.append(Account("conv", "roth", D(0), rates["conv"]))
+    sched = schedule or Inherited.__dataclass_fields__["schedule"].default
+    for n, col, row in ((1, "E", 48), (2, "F", 49)):
+        if yes(f"{col}241") and num(f"{col}243"):
+            rule = "ten_year" if str(cell(f"{col}245")).strip().lower() == "t" else "stretch"
+            inh = Inherited(yr(age(f"{col}244")) or start, rule, age(f"E{row}"), sched)
+            accounts.append(Account(f"inh{n}", "ira", num(f"{col}243"), rates[f"ira{n}"], inherited=inh))
+    flag(num("E70"), "Setup!E70: inherited IRA start balance is not read; enter inherited IRAs in the events section (E241:F245)")
+    if allocation and allocation.method == "c":  # RPM: inherited IRA n follows IRA n's mix
+        keep = {a.name for a in accounts} | {"taxable"}
+        pick = lambda m: {**{n: x for n, x in m.items() if n in keep}, **{f"inh{i}": m[f"ira{i}"] for i in (1, 2) if f"inh{i}" in keep}}
+        allocation = replace(allocation, mixes=pick(allocation.mixes), mixes_after=allocation.mixes_after and pick(allocation.mixes_after))
+
+    # Social Security
+    fra_table = year_data(start)["household"]["social_security"]["fra_months_by_birth_year"]
+    ss = []
+    for i, r in enumerate((127, 128)[: len(people)]):
+        if pia := num(f"E{r}"):
+            fra = age(f"F{r}")
+            default = max(m for by, m in fra_table if by <= people[i].birth_year)
+            ss.append(
+                SSBenefit(
+                    i,
+                    pia=pia,
+                    claim_age=age(f"G{r}") or 67,
+                    fra_months=None if fra is None or fra * 12 == default else fra * 12,
+                    first_months=age(f"J{r}") or 12,
+                    cola=num("E129"),
+                    extra=num(f"E{r + 5}"),
+                    extra_start=age(f"G{r + 5}") or 0,
+                    extra_end=age(f"H{r + 5}"),
+                )
+            )
+    flag(yes("E130"), "Setup!E130: benefits already started; enter the current benefit (SSBenefit.current) by hand")
+    flag(yes("E29"), "Setup!E29: the alternative SS benefits (rows 138-144) are not imported")
+
+    # income streams
+    incomes = tuple(
+        IncomeStream(kind, num(f"E{r}"), num(f"F{r}"), age(f"G{r}") or 0, age(f"H{r}"), 0)
+        for kind, r in (("pension", 119), ("pension", 120), ("other", 121), ("other", 122))
+        if num(f"E{r}")
+    )
+
+    # state tax (current state)
+    if str(cell("E281") or "percent").strip().lower().startswith("b"):
+        rows = [r for r in (299, 300, 301) if num(f"E{r}")]
+        lows = [D(0)] + [num(f"F{r}") for r in rows[:-1]]
+        state = dict(brackets=tuple(zip(lows, (num(f"E{r}") for r in rows))))
+    else:
+        state = dict(flat_rate=num("E283"), flat_base="agi" if str(cell("E292") or "a").strip().lower() == "a" else "taxable")
+    include = (("ss", D(1) if yes("E286") else D(0)), ("pension1", num("E287")), ("exempt_interest", num("E289")), ("ira", num("E290")))
+    states = (
+        StateRules(
+            "State",
+            **state,
+            deduction="itemized" if str(cell("E295") or "s").strip().lower() == "i" else "standard",
+            standard_deduction=num("E296"),
+            exemption=num("E297"),
+            escalation=num("E291"),
+            include=tuple((k, v) for k, v in include if v != (D(0) if k == "exempt_interest" else D(1))),
+        ),
+    )
+    flag(age("H283"), "Setup!H283: the move to a second state (column G) is not imported")
+
+    # Roth conversions
+    conversions = None
+    if convert:
+        withdrawals = tuple((start + k, num(f"D{r}")) for k, r in enumerate(ENTERED) if num(f"D{r}"))
+        if str(cell("E329") or "e").strip().lower() == "c":
+            sc = Schedule(num("E332"), num("E333"), age("E334") or 0, age("E335"))
+            conversions = Conversions("ira1", "conv", schedule=sc, withdrawals=withdrawals)
+        else:
+            entered = tuple((start + k, num(f"C{r}")) for k, r in enumerate(ENTERED) if num(f"C{r}"))
+            conversions = Conversions("ira1", "conv", entered=entered, withdrawals=withdrawals)
+        flag(num("F332"), "Setup!F332:F335: calculated conversion-account withdrawals are not imported")
+
+    # Medicare: RPM always works out IRMAA; E185 says whether it is a living expense
+    medicare = MedicareConfig(prior_magi=(num("E182"), num("F182")), part_d=num("E181") > 0, irmaa_in_expenses=yes("E185"))
+
+    # features with no import yet
+    flag(num("E150"), "Setup!E150: the SPIA is not imported")
+    flag(yes("D249"), "Setup!D249: QCDs are not imported")
+    flag(any(yes(f"{c}241") for c in "GHIJ"), "Setup!G241:J241: asset sales and expenditures are not imported")
+    flag(yes("E33"), "Setup!E33: future federal rate changes are not imported")
+    flag(any(num(f"E{r}") for r in (216, 217, 221, 222, 224)), "Setup!E216:E224: base-case withdrawal adjustments are not imported")
+
+    temp = num("E177")
+    s = Scenario(
+        start_year=start,
+        years=years,
+        people=people,
+        accounts=tuple(accounts),
+        taxable_balance=num("E64"),
+        taxable_return=rates["taxable"],
+        qualified_share=qualified,
+        living_expenses=num("E173"),
+        inflation=num("F173"),
+        steps=((age("G173"), num("H173")),) if age("G173") and num("H173") else (),
+        temporary_expenses=(Expense(temp, yr(age("F177")) or start, yr(age("G177")) or start + years - 1),) if temp else (),
+        auto_withdrawals=yes("I30"),
+        taxable_minimum=num("I29"),
+        round_to=num("I28") or D(100),
+        federal_index=D(str(federal_index)) if federal_index is not None else D(0),
+        exclude_taxes=yes("E32"),
+        parity=True,  # reproduce RPM's quirks; turn off to use the engine's own rules
+        single_year=age("E264"),  # a year, despite the helper's name
+        ss=tuple(ss),
+        ss_cut=(num("E134"), age("F134")) if num("E134") and age("F134") else None,
+        ss_tax_ends=age("E135"),
+        incomes=incomes,
+        states=states,
+        conversions=conversions,
+        medicare=medicare,
+        itemized=num("E267"),
+        itemized_change=num("E268"),
+        itemized_end_year=yr(age("E269")) if num("E267") else None,
+        allocation=allocation,
+    )
+    return s, Settings(discount_rate=num("I31") or Settings().discount_rate), flags
+
+
+def read(path) -> tuple[Scenario, Settings, list[str]]:
+    """Read an RPM v26/v27 workbook (.xlsm/.xlsx). Needs the `rpm` extra (openpyxl)."""
+    try:
+        import openpyxl
+    except ImportError:
+        raise RuntimeError("RPM import needs openpyxl: uv sync --extra rpm") from None
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True, keep_links=False)
+    try:
+        if "Setup" not in wb.sheetnames:
+            raise ValueError(f"{path}: no Setup sheet; not an RPM workbook")
+        m = re.search(r"Version\s+(\d+)", str(wb["Readme"]["E1"].value or "")) if "Readme" in wb.sheetnames else None
+        if not m or m[1] not in ("26", "27"):
+            raise ValueError(f"{path}: not an RPM v26 or v27 workbook (Readme!E1)")
+        setup = wb["Setup"]
+        grid = {c.coordinate: c.value for row in setup.iter_rows(max_row=ENTERED[-1], max_col=10) for c in row if hasattr(c, "coordinate")}
+        tt = wb["Tax Tables"] if "Tax Tables" in wb.sheetnames else None
+        index = tt["D10"].value if tt else None
+        sched = (
+            tuple(D(str(setup[f"O{r}"].value)) for r in range(241, 251))
+            if all(isinstance(setup[f"O{r}"].value, (int, float)) for r in range(241, 251))
+            else None
+        )
+    finally:
+        wb.close()
+    s, settings, flags = scenario(grid.get, m[1], index, sched)
+    if index is None:
+        flags.append("Tax Tables!D10: federal indexing rate not found; set to 0")
+    return s, settings, flags

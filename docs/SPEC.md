@@ -1138,7 +1138,12 @@ proof of concept used by its author.
    premium-tax-credit estimate, heirs' tax projected under the 10-year rule.
 8. RPM workbook import: read the Setup inputs of an RPM v26/v27 workbook into a
    scenario (optional `openpyxl` extra), flag anything it cannot map, and keep
-   nothing from the workbook but the scenario.
+   nothing from the workbook but the scenario. Done: `app/rpm.py`,
+   `flywheel --import WORKBOOK NAME`. v27 cell map (v26 read with it and
+   flagged); the imported scenario has `parity` on. Not imported, and flagged
+   when set: SPIA, QCDs, asset sales and expenditures, the alternative SS
+   block, a second state, future federal rate changes, base-case withdrawal
+   adjustments, and benefits already started.
 
 ## 13. Open questions
 
