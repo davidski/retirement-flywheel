@@ -110,6 +110,7 @@ def create_app(folder=None) -> App:
         QCD_OPTIONS=tuple((slug, label) for slug, _, label in form.QCD_SOURCES),
         EVENT_SLOTS=form.EVENT_SLOTS,
         ROWS=form.rows,
+        REMOVABLE=form.removable,
         MAX_ROWS=form.MAX_ROWS,
         STREAM_LABELS=form.STREAM_LABELS,
         ACCOUNT_SLOTS=form.ACCOUNT_SLOTS,

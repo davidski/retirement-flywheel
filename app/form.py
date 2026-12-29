@@ -377,6 +377,12 @@ def remove_row(v: dict[str, str], pre: str, i: int) -> bool:
     return True
 
 
+def removable(v: dict[str, str], pre: str, i: int) -> bool:
+    """Whether Remove would change row `i`: a row past the starting rows goes; otherwise only when it or a later row has a value."""
+    n = rows(v, pre)
+    return n > ROWS[pre][1] or any(v.get(f"{pre}{j}_{f}") for j in range(i, n + 1) for f in ROWS[pre][0] if (j, f) != (1, "lo"))
+
+
 def accepts(key: str) -> bool:
     m = ROW_KEY.fullmatch(key)
     return (
