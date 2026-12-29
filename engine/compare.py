@@ -137,7 +137,7 @@ def derive_baseline(plan: Scenario) -> Scenario:
     return replace(
         plan,
         accounts=accounts,
-        conversions=c and replace(c, entered=(), schedule=None),
+        conversions=c and replace(c, entered=(), schedule=None, fill=None),
         ss=plan.ss if plan.ss_baseline is None else plan.ss_baseline,
         ss_baseline=None,
         ss_case="primary",

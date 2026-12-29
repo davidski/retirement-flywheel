@@ -6,7 +6,8 @@ Pure helpers: engine/core.py calls them from the year loop and keeps the account
 from dataclasses import dataclass
 from decimal import Decimal
 
-from .tax import DATA_DIR, rnd
+from .medicare import medicare_table, poverty_guideline, tier_of
+from .tax import DATA_DIR, rnd, year_data
 
 D = Decimal
 
@@ -31,6 +32,38 @@ class Contribution(Schedule):
     """IRA or Roth contribution (SPEC 7.1). Paid from taxable; a traditional one is deducted."""
 
 
+FILL_KINDS = ("bracket", "irmaa", "aca", "agi")
+FILL_CAP = D(10) ** 15  # a trial no account can reach: the conversion is then all the IRA can convert
+
+
+@dataclass(frozen=True)
+class Fill:
+    """Fill-to-target conversions (SPEC 7.6.1): each year in the age range, convert the most that keeps a
+    measure at or under its target. `value` is the target level: bracket = the ordinary rate (0.22), irmaa =
+    the tier (0-4), aca = a multiple of the poverty guideline (4 = 400%), agi = the amount in plan year 1
+    (grown by `change` a year; 0 = not indexed). Ages are the source IRA owner's."""
+
+    kind: str
+    value: Decimal
+    start_age: int = 0
+    end_age: int | None = None  # last age; None = horizon
+    change: Decimal = D(0)  # agi only
+
+    def __post_init__(self):
+        ok = (
+            self.kind in FILL_KINDS
+            and self.value >= 0
+            and (self.kind != "bracket" or 0 < self.value < 1)
+            and (self.kind != "irmaa" or self.value in range(5))
+            and (self.kind != "aca" or self.value > 0)
+            and self.start_age >= 0
+            and (self.end_age is None or self.end_age >= self.start_age)
+            and self.change > -1
+        )
+        if not ok:
+            raise ValueError(f"invalid fill: {self}")
+
+
 @dataclass(frozen=True)
 class Conversions:
     """Roth conversions from a traditional IRA to the conversion account (SPEC 7.6).
@@ -43,6 +76,7 @@ class Conversions:
     entered: tuple[tuple[int, Decimal], ...] = ()
     schedule: Schedule | None = None
     withdrawals: tuple[tuple[int, Decimal], ...] = ()
+    fill: Fill | None = None  # plan only; a floor under the entered or calculated amount (SPEC 7.6.1)
 
 
 @dataclass(frozen=True)
@@ -78,11 +112,20 @@ def scenario_ok(s) -> bool:
                 and accts[c.source].owner == accts[c.target].owner
                 and accts[c.target].contribution is None
                 and not (c.entered and c.schedule)
+                and (c.fill is None or fill_ok_for(s, c.fill))
                 and pairs(c.entered)
                 and pairs(c.withdrawals)
             )
         )
     )
+
+
+def fill_ok_for(s, f: Fill) -> bool:
+    """IRMAA and ACA targets need the Medicare inputs (foreign income); a bracket rate must be one with a top."""
+    if f.kind in ("irmaa", "aca"):
+        return s.medicare is not None
+    brackets = year_data(s.start_year, s.federal_index, s.round_to)["federal"]["brackets"]["single"]
+    return f.kind != "bracket" or f.value in [rate for _, rate in brackets[:-1]]
 
 
 def next_amount(sch: Schedule, age: int, prev: Decimal | None, r) -> Decimal | None:
@@ -103,9 +146,10 @@ def contribution(a, age: int, last: dict, r) -> Decimal:
     return amt
 
 
-def convert(c: Conversions | None, name: str, year: int, age: int, left: Decimal, last: dict, r, warns) -> Decimal:
+def convert(c: Conversions | None, name: str, year: int, age: int, left: Decimal, last: dict, r, warns, floor=D(0)) -> Decimal:
     """SPEC 7.6: the conversion out of IRA `name`, capped at `left` (balance + contributions - RMD -
-    scheduled withdrawal 1). The calculated amount grows from the uncapped prior amount."""
+    scheduled withdrawal 1). The calculated amount grows from the uncapped prior amount. `floor` is the
+    fill-to-target trial (7.6.1): the conversion is the larger of it and the entered or calculated amount."""
     if c is None or name != c.source:
         return D(0)
     if c.entered:
@@ -117,12 +161,55 @@ def convert(c: Conversions | None, name: str, year: int, age: int, left: Decimal
             last[name, -2] = want
     else:
         want = None
-    if not want:
+    if not (want or floor):
         return D(0)
-    take = min(want, max(D(0), left))
+    want = want or D(0)
+    take = min(max(want, floor), max(D(0), left))
     if take < want:
         warns.append(f"{year}: conversion from {name} capped at {take} (wanted {want})")
     return take
+
+
+def fill_active(f: Fill, age: int) -> bool:
+    return age >= f.start_age and (f.end_age is None or age <= f.end_age)
+
+
+def fill_check(s, f: Fill, d: dict, year: int, mfj: bool, tax, magi: Decimal, aca_magi: Decimal) -> tuple[bool, Decimal, Decimal]:
+    """SPEC 7.6.1: (target met, measure, limit) for the year's settled figures. `magi` is Medicare MAGI (6.1),
+    `aca_magi` the ACA MAGI (6.2); the filing status, tables and guideline are the year's own."""
+    st = "mfj" if mfj else "single"
+    if f.kind == "bracket":  # ordinary taxable income up to the top of the bracket with this rate
+        br = d["federal"]["brackets"][st]
+        limit = next(hi for (_, rate), (hi, _) in zip(br, br[1:]) if rate == f.value)
+        return tax.ordinary_taxable <= limit, tax.ordinary_taxable, limit
+    if f.kind == "irmaa":  # Medicare MAGI that stays in tier `value` or below (CMS: equal stays below; the top tier starts at its own)
+        t = medicare_table(year, s.inflation)
+        limit = (t.mfj if mfj else t.single)[int(f.value)]
+        return tier_of(t.mfj if mfj else t.single, magi) <= f.value, magi, limit
+    if f.kind == "aca":
+        limit = f.value * poverty_guideline(year, 2 if mfj else 1, s.federal_index)
+        return aca_magi <= limit, aca_magi, limit
+    limit = rnd(f.value * (1 + f.change) ** (year - s.start_year), s.round_to)
+    return tax.agi <= limit, tax.agi, limit
+
+
+def fill_search(step: Decimal):
+    """SPEC 7.6.1 search. Yields the conversion floor to run the year with and is sent (target met,
+    conversion made); it ends when the trial just run is the answer, with value "over" (target exceeded
+    with no fill), "capped" (met at all the IRA can convert) or "ok" (the largest multiple of `step` that
+    meets it, found by bisection; the next multiple does not)."""
+    ok, lo = yield D(0)
+    if not ok:
+        return "over"
+    ok, hi = yield FILL_CAP
+    if ok:
+        return "capped"
+    while hi - lo > step:
+        mid = lo + (hi - lo) // (2 * step) * step
+        ok, _ = yield mid
+        lo, hi = (mid, hi) if ok else (lo, mid)
+    yield lo
+    return "ok"
 
 
 def entered_withdrawal(c: Conversions | None, name: str, year: int, left: Decimal, r, warns) -> Decimal:

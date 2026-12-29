@@ -25,7 +25,7 @@ from engine import (
     Withdrawal,
 )
 from engine.compare import Settings
-from engine.conversions import Contribution, Conversions, Qcd, Schedule
+from engine.conversions import Contribution, Conversions, Fill, Qcd, Schedule
 from engine.core import Expense
 from engine.serialize import dumps, from_data, loads, to_data
 
@@ -132,7 +132,7 @@ SINK = Scenario(
 )
 SINK2 = dataclasses.replace(  # the other conversion form, a stretch inherited IRA, a taxable-funded SPIA
     SINK,
-    conversions=Conversions("ira1", "conv", schedule=Schedule(D(5000), D("0.1"), 65, 75)),
+    conversions=Conversions("ira1", "conv", schedule=Schedule(D(5000), D("0.1"), 65, 75), fill=Fill("agi", D(90000), 66, 74, D("0.02"))),
     accounts=SINK.accounts[:4] + (dataclasses.replace(SINK.accounts[4], inherited=Inherited(2024, "stretch", 65)),) + SINK.accounts[5:],
     spia=Spia(D(20000), "taxable", 70, 71, D(1500), exclusion_ratio=D("0.3")),
 )
