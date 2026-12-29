@@ -1,10 +1,10 @@
-# RPMng specification
+# Retirement Flywheel specification
 
 Status: draft 0.2, 2026-12-28.
 
 ## 1. Purpose
 
-RPMng projects a US household's finances year by year from the current year to
+Retirement Flywheel projects a US household's finances year by year from the current year to
 a chosen horizon (up to 40 years). It answers "what happens if" questions about
 retirement decisions, chiefly:
 
@@ -20,8 +20,8 @@ is no Monte Carlo and no automatic optimizer in v1.
 
 ## 2. Relationship to RPM
 
-RPMng is derived from RPM (Retiree Portfolio Model) v27, with the author's
-permission. RPM is the reference for behavior: where this spec is silent, RPMng
+Retirement Flywheel is derived from RPM (Retiree Portfolio Model) v27, with the author's
+permission. RPM is the reference for behavior: where this spec is silent, Retirement Flywheel
 does what RPM v27 does. Rules are restated here in plain language and
 implemented as code from public sources (IRS, SSA, CMS, state revenue
 departments).
@@ -31,7 +31,7 @@ household's data. Only synthetic example households and pass/fail results may
 enter this repository.
 
 **Quirk policy.** Where RPM v27 differs from law or first principles (a
-"quirk"), RPMng's default follows law and first principles. A quirk is
+"quirk"), Retirement Flywheel's default follows law and first principles. A quirk is
 reproduced only if it changes results within the parity scope below. It then
 sits behind the engine's `parity` switch (off by default), with a test. Every
 other quirk is fixed and listed as a documented divergence. Section 14 lists
@@ -515,7 +515,7 @@ Per person:
   They can draw the year's conversion, never its earnings. Tax on conversions
   is paid from the taxable account (3.1).
 - Optional **fill-to-target** conversions: convert up to the top of a chosen
-  federal bracket. This is new in RPMng and runs after the RPM-parity milestone.
+  federal bracket. This is new in Retirement Flywheel and runs after the RPM-parity milestone.
 
 ### 7.7 Automatic withdrawals
 
@@ -598,7 +598,7 @@ Federal, per year:
 - Up to two states; the user can enter a move to the second state in a given
   year (the second state applies from that year on). Each state uses either a
   flat percentage (of state AGI or of state taxable income) or up to N brackets
-  per filing status. RPMng bundles no state rules: every figure is an input.
+  per filing status. Retirement Flywheel bundles no state rules: every figure is an input.
 - State AGI = federal AGI with a per-state inclusion fraction for: taxable
   Social Security (0 or 100% of the federal taxable amount), each pension and
   other-income stream, IRA distributions and conversions net of QCDs, LTCG,
@@ -767,8 +767,8 @@ Updating to a new year is a data change, not a code change.
 Audience: an open-source successor to RPM for Bogleheads users; for now a
 proof of concept used by its author.
 
-- **Run**: `uv run rpmng` from a clone, or
-  `uvx --from git+https://github.com/<owner>/RPMng rpmng`. Not published to
+- **Run**: `uv run flywheel` from a clone, or
+  `uvx --from git+https://github.com/<owner>/retirement-flywheel flywheel`. Not published to
   PyPI. A `[project.scripts]` entry point starts uvicorn on 127.0.0.1 only,
   port 8765 by default (`--port`), and opens the browser (`--no-browser`).
 - **Stack**: Starlette with Jinja2 templates; htmx vendored in the repo; Tailwind
@@ -845,7 +845,6 @@ proof of concept used by its author.
 
 - Scope of state tax: generic brackets only, or bundled rules for selected
   states? (Built so far: generic only.)
-- Project name before any public release (RPMng for now).
 - Whether to replace the one-year heirs' estimate with a full 10-year-rule
   projection after parity.
 
@@ -904,7 +903,7 @@ circularity decision (8.3) requires. Each has a test.
 
 ### 14b. Documented divergences
 
-RPMng follows law or first principles; RPM does otherwise.
+Retirement Flywheel follows law or first principles; RPM does otherwise.
 
 Couples and deaths:
 
@@ -916,7 +915,7 @@ Couples and deaths:
   notional age; one method cell drives both IRAs; the IRA 2 beneficiary row
   lacks the start-age test. [conv R19, Q8, Q9]
 - **V3.** Joint Life is a manual one-age-gap table in RPM, and turning it on
-  breaks the inherited stretch lookup. RPMng applies it automatically.
+  breaks the inherited stretch lookup. Retirement Flywheel applies it automatically.
   [conv R18, Q10]
 - **V4.** RPM's spousal benefit replaces the own benefit instead of adding the
   excess. [ss S5]
@@ -950,11 +949,11 @@ Taxes:
 - **V16.** RPM's NIIT state-tax allocation uses a fixed $10,000 SALT cap.
   [tax Q-T19]
 - **V17.** RPM's extra-exemptions input multiplies the married standard
-  deduction. Not modeled in RPMng. [tax Q-T15]
+  deduction. Not modeled in Retirement Flywheel. [tax Q-T15]
 - **V18.** RPM's average rate is 0 whenever ordinary taxable income is 0; its
   marginal rate skips a bracket whose rounded tax is 0. [tax R12, Q-T14;
   outputs C10]
-- **V19.** RPM has one state bracket table for both filing statuses. RPMng
+- **V19.** RPM has one state bracket table for both filing statuses. Retirement Flywheel
   allows one per status; entering the same table matches RPM. [tax Q-T16]
 
 Social Security and income:
@@ -998,7 +997,7 @@ Earnings and outputs:
   IRAs), in every mode. From year 2, its taxable zero-earnings test looks at
   last year's start balance. [loop R8, Q2, Q13; conv Q16; rebal R19, R21, Q10]
 - **V33.** RPM shows taxes, RMDs and the heirs' benefit as baseline minus plan
-  and the rest as plan minus baseline. RPMng uses plan minus baseline
+  and the rest as plan minus baseline. Retirement Flywheel uses plan minus baseline
   throughout (heirs' benefit keeps its section 9.3 sign). [outputs C4]
 - **V34.** RPM credits IRA- and Roth-funded SPIA payments back to the funding
   account (the IRA ones also taxed), pays income when the purchase was
@@ -1006,29 +1005,29 @@ Earnings and outputs:
   [medicare E1, E2, E4; loop Q9]
 - **V35.** (Was Q3.) RPM's heirs' calculation taxes the baseline's Roth
   conversion account, but that account is always 0 in RPM's baseline, so it
-  never fires. RPMng taxes no Roth balance. [outputs R20, C5]
+  never fires. Retirement Flywheel taxes no Roth balance. [outputs R20, C5]
 - **V36.** RPM's entered LTCG for a sale is also added as cash; events fire
   after the person's death. [medicare E6, E7]
 - **V37.** RPM ignores a tax-exempt share in IRAs and Roths (that slice earns
   nothing), and under method `a` takes tax-exempt earnings from the class mix.
   [medicare F3, F5]
-- **V38.** RPM rounds end balances to whole dollars. RPMng does not (matters
+- **V38.** RPM rounds end balances to whole dollars. Retirement Flywheel does not (matters
   only for `Round_To` below $1). [loop R2]
 - **V39.** RPM's base-only withdrawal adjustment can carry its own growth rate,
   and the baseline's IRA 1 availability drops year-1 contributions.
   [loop Q7, Q8]
 - **V40.** RPM's rebalancing gives Roth 2 its full desired stock even when the
   target is used up. [rebal Q3]
-- **V41.** In mode `o` RPM rounds each account's blended rate to 0.1%; RPMng
+- **V41.** In mode `o` RPM rounds each account's blended rate to 0.1%; Retirement Flywheel
   uses exact rates in every mode. [rebal Q7; medicare R29]
 - **V42.** RPM silently uses class returns when method `a` is combined with
-  rebalancing. RPMng rejects that combination. [rebal R8, Q8]
+  rebalancing. Retirement Flywheel rejects that combination. [rebal R8, Q8]
 - **V43.** RPM does not limit the conversion account's stock outflow to the
   stock it holds. [rebal R16, Q12]
 
 ### 14c. Known RPM v27 data differences
 
-Not reproduced: RPMng uses the figures in `data/`. The parity check loads RPM's
+Not reproduced: Retirement Flywheel uses the figures in `data/`. The parity check loads RPM's
 figures instead.
 
 - **D1.** RPM v27's single-filer brackets for its first year (2027) are the 2026
@@ -1042,6 +1041,6 @@ figures instead.
   spousal similar), not exact fractions. Only FRA 66 and 67 exist. [ss R2, S3]
 - **D4.** RPM uses its IRMAA table (labelled 2026) unindexed for its first plan
   year. [medicare R9]
-- **D5.** RPM projects every federal figure from one first-year set; RPMng uses
+- **D5.** RPM projects every federal figure from one first-year set; Retirement Flywheel uses
   each published year's file and indexes only after the last one. For parity,
   load RPM's first-year set as the only data year. [tax R1]

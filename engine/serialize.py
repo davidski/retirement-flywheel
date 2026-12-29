@@ -124,7 +124,7 @@ def loads(text: str) -> tuple[Scenario, Settings]:
     except (json.JSONDecodeError, RecursionError) as e:
         raise ValueError(f"not valid JSON: {e}") from None
     if not isinstance(doc, dict) or doc.get("format") != FORMAT:
-        raise ValueError("not an RPMng scenario file")
+        raise ValueError("not a Retirement Flywheel scenario file")
     if doc.get("version") != VERSION:
         raise ValueError(f"unsupported scenario file version: {doc.get('version')!r}")
     if doc.keys() - {"format", "version", "scenario", "settings"} or "scenario" not in doc:

@@ -260,7 +260,7 @@ Timing summary: balances at start of year; cash flows and events earn for half t
 - **C3. Base premium is not modeled and Part B input is mostly decorative.** The user's living expenses must already include Part B/D. Setup E180 does not feed the surcharge. The table's base Part B figure differs from E180.
 - **C4. IRMAA indexing uses the living-expense inflation rate** and rounds each year on the rounded prior value (thresholds to 0.1, surcharges to whole dollars); the real thresholds follow CPI-U with their own rounding. Not copied for parity.
 - **C5. Whole-year enrollment in the year of the 65th birthday** (no proration). Law starts Medicare the month of the birthday. Same age-reached convention as the spec, so consistent with section 3 of SPEC.
-- **C6. ACA is a flag, not a credit.** SPEC section 6 lists "ACA premium tax credit for pre-Medicare years (optional)". RPM only counts qualifying years. Deciding whether RPMng should estimate a dollar credit is a scope question, not parity.
+- **C6. ACA is a flag, not a credit.** SPEC section 6 lists "ACA premium tax credit for pre-Medicare years (optional)". RPM only counts qualifying years. Deciding whether Retirement Flywheel should estimate a dollar credit is a scope question, not parity.
 - **C7. ACA flag counts the dead.** "You" row 91 relies on TT row 29, which reads 0 after your end age, so the age test passes (0 is not over 64). In the shipped example the flag turns on again in years after "you" die (2051, 2055, 2056) just from MAGI being in band. Not law-correct.
 - **C8. ACA thresholds ignore the survivor's single status** ("you" follows the Setup input; "spouse" always married). The guideline figures are older than the model's first year and are grown by the tax-factor rate.
 - **E1. IRA-funded SPIA income is taxed and also stays in the IRA.** It is in AGI, and it is added to the IRA 1 balance, from which later withdrawals/RMDs are taxed again. Roth-funded income is added back to the Roth and so is not spendable either. Real-world: payments are distributions you can spend. Probably a simplification; flag.
@@ -282,12 +282,12 @@ Timing summary: balances at start of year; cash flows and events earn for half t
 
 ## 5. Open questions
 
-1. Exactly what the 25.1 "spouse check" fix was meant to achieve. Is the permanent zero for one enrollee (single filer, survivor) intentional? Needs the author or the Bogleheads thread. For RPMng: reproduce C1 behind a `parity` switch, or implement the law (survivor charged, single thresholds, lookback joint MAGI)?
+1. Exactly what the 25.1 "spouse check" fix was meant to achieve. Is the permanent zero for one enrollee (single filer, survivor) intentional? Needs the author or the Bogleheads thread. For Retirement Flywheel: reproduce C1 behind a `parity` switch, or implement the law (survivor charged, single thresholds, lookback joint MAGI)?
 2. Meaning of Setup E182 vs F182 (which is the older year)? I inferred E182 = year N-2 for plan year 1 and F182 = N-1 for plan year 2 by position.
 3. Is the Part D add-on meant to be switched by E181 > 0 only? I read it that way.
 4. Does a user enter asset-sale cash net or gross, and should Details row 206 LTCG be additional cash? (E6)
-5. Should RPMng estimate a dollar ACA credit (new feature) or keep RPM's eligibility-year count?
+5. Should Retirement Flywheel estimate a dollar ACA credit (new feature) or keep RPM's eligibility-year count?
 6. Rebalancing flows: confirm the stock-fill order I read from the `Rebal-*_T-R` and `_R-T` sheets with a worked example. I read formulas for year 1 only; I did not trace multi-year paths or the Base copies line by line (they share the structure).
 7. AA_* sheets: I treated them as report-only because no Det/Base/Rebal formula reads them. Confirm no macro (VBA) uses them.
 8. VBA macros in the .xlsm were not inspected (only cell formulas), so macro-driven copy/clear behavior (default allocations, example loaders) is unknown.
-9. Whether the Setup input of the **model's end age (F41/H41)** should end the SPIA payout in RPMng (E3).
+9. Whether the Setup input of the **model's end age (F41/H41)** should end the SPIA payout in Retirement Flywheel (E3).

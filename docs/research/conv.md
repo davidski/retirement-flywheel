@@ -8,7 +8,7 @@ I traced the formulas in column F (first year) and column G (second year). I spo
 
 ### A. Global conventions
 
-1. **Everything rounds to the nearest `Round_To`** (Setup I28, shipped 100). Rounding is applied to each line item and to each year's opening balance (Details rows 8-18). Conversion amounts, RMDs, contributions and withdrawals are rounded. Each balance is rounded again when carried to the next year, so rounding compounds. RPMng parity needs the same rounding at the same points.
+1. **Everything rounds to the nearest `Round_To`** (Setup I28, shipped 100). Rounding is applied to each line item and to each year's opening balance (Details rows 8-18). Conversion amounts, RMDs, contributions and withdrawals are rounded. Each balance is rounded again when carried to the next year, so rounding compounds. Retirement Flywheel parity needs the same rounding at the same points.
 2. **Account balances roll forward in rows 9, 10, 12, 13, 15, 16 and 18 (opening) and 262-272 (closing).**
    - Opening balance of year N is the closing balance of year N-1, rounded.
    - Year 1 opens with the Setup balances: E65 IRA 1, E66 IRA 2, E67 Roth 1, E68 Roth 2.
@@ -210,12 +210,12 @@ I traced the formulas in column F (first year) and column G (second year). I spo
 
 ## Open questions
 
-1. SECURE 2.0 start age by birth year: RPM has none (typed). RPMng should derive 73 / 75 from the birth year per the Spec. Is a typed override still wanted for parity?
-2. Joint Life table: RPM requires manual data. Should RPMng compute Table II exactly from both ages and apply it automatically only when the spouse is the sole beneficiary and more than ten years younger? The Spec says so; the parity test would differ from RPM in that case.
-3. Owner change on death: should RPMng follow the Spec ("survivor's age") or reproduce RPM's notional-deceased-age behavior behind a `parity` switch? Recommend the second, plus a test.
+1. SECURE 2.0 start age by birth year: RPM has none (typed). Retirement Flywheel should derive 73 / 75 from the birth year per the Spec. Is a typed override still wanted for parity?
+2. Joint Life table: RPM requires manual data. Should Retirement Flywheel compute Table II exactly from both ages and apply it automatically only when the spouse is the sole beneficiary and more than ten years younger? The Spec says so; the parity test would differ from RPM in that case.
+3. Owner change on death: should Retirement Flywheel follow the Spec ("survivor's age") or reproduce RPM's notional-deceased-age behavior behind a `parity` switch? Recommend the second, plus a test.
 4. Contributions: deductible or not? The Spec says deductible; RPM never deducts. Pick one and note it as a parity switch.
-5. Inherited-IRA arrival year: should RPMng reproduce "no RMD or earnings in the arrival year" or follow law (balance at start of year, deadline arrival + 10)?
+5. Inherited-IRA arrival year: should Retirement Flywheel reproduce "no RMD or earnings in the arrival year" or follow law (balance at start of year, deadline arrival + 10)?
 6. Quirk 1 (dead E69 input), quirk 5 (entered withdrawal cap) and quirk 9 (copy-paste rows) look like real bugs; confirm whether to reproduce, or fix and document as divergences.
-7. QCD source: RPM treats it as funding-check only. Does RPMng want the source IRA reduced (law) while keeping RPM parity behind a switch?
-8. Conversions after the IRA 1 owner dies: RPM keeps converting; should RPMng stop or move the account to the survivor?
+7. QCD source: RPM treats it as funding-check only. Does Retirement Flywheel want the source IRA reduced (law) while keeping RPM parity behind a switch?
+8. Conversions after the IRA 1 owner dies: RPM keeps converting; should Retirement Flywheel stop or move the account to the survivor?
 9. Roth 5-year rule, penalty and IRA basis are not modeled; Spec already lists these as out of scope.

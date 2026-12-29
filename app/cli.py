@@ -1,4 +1,4 @@
-"""`rpmng`: serve the web app on 127.0.0.1 only and open it in the browser."""
+"""`flywheel`: serve the web app on 127.0.0.1 only and open it in the browser."""
 
 import argparse
 import threading
@@ -10,14 +10,14 @@ from app.web import create_app
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="rpmng", description="RPMng, a local retirement planning model.")
+    ap = argparse.ArgumentParser(prog="flywheel", description="Retirement Flywheel, a local retirement planning model: a tribute to RPM.")
     ap.add_argument("--port", type=int, default=8765, help="port on 127.0.0.1 (default 8765)")
     ap.add_argument("--no-browser", action="store_true", help="do not open a browser window")
     args = ap.parse_args(argv)
     url = f"http://127.0.0.1:{args.port}/"
     if not args.no_browser:
         threading.Timer(1.0, webbrowser.open, [url]).start()  # ponytail: a fixed delay, not a wait for the socket
-    print(f"RPMng at {url} (Ctrl-C to stop)")
+    print(f"Retirement Flywheel at {url} (Ctrl-C to stop)")
     uvicorn.run(create_app(), host="127.0.0.1", port=args.port, log_level="warning")
 
 

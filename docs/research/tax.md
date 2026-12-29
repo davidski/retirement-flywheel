@@ -167,7 +167,7 @@ Timing: all taxes are for the calendar plan year and paid within it; no estimate
 
 1. SPEC Q1 versus this report (Q-T1/T2): which exact configuration produced the married-deduction-after-death result in the oracle? I could not open the oracle.
 2. Is the OBBB deduction expected to end after 2028 (law) or follow RPM's positional window (2029 for First_Year 2027)? SPEC section 8 says 2025-2028; RPM gives one more year (Q-T3). Decide whether this is a "known data difference" (like D1) or a quirk.
-3. Should RPMng keep the "first-year inputs plus escalation" model (rule 1, reference data per year in SPEC section 10 instead)? RPM index of ordinary brackets uses a chained, rounded value; RPMng should say how it indexes after the last published year (chained rounded vs closed-form), since parity depends on it.
+3. Should Retirement Flywheel keep the "first-year inputs plus escalation" model (rule 1, reference data per year in SPEC section 10 instead)? RPM index of ordinary brackets uses a chained, rounded value; Retirement Flywheel should say how it indexes after the last published year (chained rounded vs closed-form), since parity depends on it.
 4. State move: by age (RPM) or by year (SPEC)? Per-state vs global method (rule 20)?
 5. Does the SPEC want itemized-vs-standard to be "larger of" (law) or "itemized if entered" (RPM, Q-T4)?
 6. State escalation applies to the second state from year 1 (rule 23); confirm this is intended parity.

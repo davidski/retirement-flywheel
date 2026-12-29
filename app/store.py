@@ -13,7 +13,12 @@ MAX_BYTES = 1 << 20
 
 
 def default_dir() -> Path:
-    return Path(os.environ.get("RPMNG_SCENARIOS") or Path.home() / ".rpmng" / "scenarios")
+    """$FLYWHEEL_SCENARIOS, else ~/.flywheel/scenarios; the pre-rename names still work when only they exist."""
+    env = os.environ.get("FLYWHEEL_SCENARIOS") or os.environ.get("RPMNG_SCENARIOS")
+    if env:
+        return Path(env)
+    new, old = Path.home() / ".flywheel" / "scenarios", Path.home() / ".rpmng" / "scenarios"
+    return old if old.is_dir() and not new.exists() else new
 
 
 def _path(name: str, folder) -> Path:

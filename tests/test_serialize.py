@@ -210,8 +210,8 @@ def doc(**over):
     "text, msg",
     [
         ("not json", "not valid JSON"),
-        ("[1]", "not an RPMng"),
-        ('{"format": "other", "version": 1, "scenario": {}}', "not an RPMng"),
+        ("[1]", "not a Retirement Flywheel"),
+        ('{"format": "other", "version": 1, "scenario": {}}', "not a Retirement Flywheel"),
         (doc().replace('"version": 1', '"version": 2'), "version"),
         (doc(taxable_balance=250000), "taxable_balance: expected a decimal string"),  # a JSON number is never exact
         (doc(taxable_balance="1e999"), "out of range"),
@@ -351,3 +351,18 @@ def test_store_refuses_a_scenario_too_large_to_load(tmp_path):
     with pytest.raises(ValueError, match="cannot save"):
         store.save("big", huge, folder=tmp_path)
     assert path.read_text() == before and [p.name for p in tmp_path.iterdir()] == ["big.json"]
+
+
+def test_default_dir_prefers_new_name_and_falls_back_to_old(tmp_path, monkeypatch):
+    from app.store import default_dir
+
+    monkeypatch.delenv("FLYWHEEL_SCENARIOS", raising=False)
+    monkeypatch.delenv("RPMNG_SCENARIOS", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert default_dir() == tmp_path / ".flywheel" / "scenarios"
+    (tmp_path / ".rpmng" / "scenarios").mkdir(parents=True)
+    assert default_dir() == tmp_path / ".rpmng" / "scenarios"
+    (tmp_path / ".flywheel" / "scenarios").mkdir(parents=True)
+    assert default_dir() == tmp_path / ".flywheel" / "scenarios"
+    monkeypatch.setenv("FLYWHEEL_SCENARIOS", str(tmp_path / "x"))
+    assert default_dir() == tmp_path / "x"

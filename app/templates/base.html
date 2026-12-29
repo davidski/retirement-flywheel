@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "selfRequestsOnly": true}'>
-<title>{% block title %}RPMng{% endblock %}</title>
+<title>{% block title %}Retirement Flywheel{% endblock %}</title>
 <link rel="stylesheet" href="https://fonts.bunny.net/css?family=atkinson-hyperlegible-next:400,500,700">
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/htmx.min.js" defer></script>
@@ -12,13 +12,13 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-  <h1><a href="/">RPMng</a></h1>
+  <h1><a href="/">Retirement Flywheel</a> <span class="tagline">a tribute to RPM</span></h1>
   {% block header %}{% endblock %}
 </header>
 {% block strip %}{% endblock %}
 {% if show_notice %}
 <section class="notice" aria-label="Before you start">
-  <p>RPMng is a projection, not financial or tax advice. Your scenarios stay on this computer, in <code>{{ folder }}</code>; nothing is sent anywhere. The only outside request this page makes is for its typeface, from Bunny Fonts.</p>
+  <p>Retirement Flywheel is a projection, not financial or tax advice. Your scenarios stay on this computer, in <code>{{ folder }}</code>; nothing is sent anywhere. The only outside request this page makes is for its typeface, from Bunny Fonts.</p>
   <form method="post" action="/dismiss"><button>Got it</button></form>
 </section>
 {% endif %}

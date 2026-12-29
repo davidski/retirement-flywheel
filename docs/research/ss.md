@@ -163,7 +163,7 @@ Notes: the values are the workbook's example data, not hard defaults. Fixed cons
 
 ## Open questions
 1. Should the survivor rule cover a deceased who had not yet claimed (S10)? RPM v27 pays it as if they had lived.
-2. Does RPMng add a pension survivor percentage and an earned-income input? The spec lists them (section 5), but RPM v27 has neither (only four generic streams). That would be new behavior, not parity.
+2. Does Retirement Flywheel add a pension survivor percentage and an earned-income input? The spec lists them (section 5), but RPM v27 has neither (only four generic streams). That would be new behavior, not parity.
 3. S5 and S6 only matter with Automatic spousal = y. Reproduce behind a parity switch, or fix?
 4. Is the alternative-SS comparison best kept as "alternative replaces default in the plan case, Base keeps default", or replaced by a general scenario compare (spec section 9)?
 5. Spousal and alternative paths are read from formulas only. The cached example has Auto spousal = n and alternative SS = n, so the cached spousal rows exist but are not used by the plan.

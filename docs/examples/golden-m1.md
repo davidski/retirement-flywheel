@@ -48,7 +48,7 @@ against it.
 ## RPM v27 parity check
 
 RPM v27 with these inputs (private oracle copy) gives $3,300 federal tax.
-RPMng reproduces it with:
+Retirement Flywheel reproduces it with:
 
 - `Round_To` = 100 (SPEC sec. 3.2);
 - the `parity` switch on, which here means quirk P11: no senior-deduction
@@ -75,7 +75,7 @@ RPMng reproduces it with:
 | NIIT | MAGI below 200,000 | 0 |
 | **Federal tax** | 2,500 + 800 | **3,300** |
 
-For reference, RPMng's defaults (`Round_To` = 100, `parity` off,
+For reference, Retirement Flywheel's defaults (`Round_To` = 100, `parity` off,
 `data/2027.toml`) give $3,400: deduction 24,352 rounds to 24,400, ordinary
 taxable 23,800, ordinary tax 1,300 + 1,300, LTCG tax 5,350 × 15% = 802.50,
 rounded to 800.

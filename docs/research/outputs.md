@@ -1,4 +1,4 @@
-# RPM v27 behavior: outputs and scenario comparison (RPMng milestone 4)
+# RPM v27 behavior: outputs and scenario comparison (Retirement Flywheel milestone 4)
 
 Source: `Retiree Portfolio Model v27.0.xlsm`, read-only. Sheets used: Setup, Details (the "Full"/plan case), Base (the baseline case), Results, Summary, AA Summary, Tax Tables (only for the Base/Full split). I also read the workbook's VBA module names and the copy macros, but only to see what they paste. The cached values in the file come from the shipped example (30 years, 2027 to 2056). In that example Include_Roth and SS_Comparison are both "n", so Details equals Base and every difference reads zero. The stored columns in Setup rows 504-522 hold an earlier run with Roth conversions on, and I use them to check signs.
 
@@ -196,11 +196,11 @@ Cell references are `Sheet!Cell`. Column F is the first plan year, F..AS are 40 
 
 ## Open questions
 
-1. SPEC section 9 says the summary shows "ending portfolio (nominal and present value)". In RPM the PV of the ending portfolio is on Setup rows 64-71, uses Inflation, and exists only for the plan. Which should RPMng follow (the Discount_Rate NPV used for flows, or inflation)? Should the baseline also get a PV?
-2. Which definition of "lifetime after-tax income" does RPMng want: RPM's (growth + SS + pensions − tax) or something spendable (e.g. withdrawals + income − tax)? See C3.
+1. SPEC section 9 says the summary shows "ending portfolio (nominal and present value)". In RPM the PV of the ending portfolio is on Setup rows 64-71, uses Inflation, and exists only for the plan. Which should Retirement Flywheel follow (the Discount_Rate NPV used for flows, or inflation)? Should the baseline also get a PV?
+2. Which definition of "lifetime after-tax income" does Retirement Flywheel want: RPM's (growth + SS + pensions − tax) or something spendable (e.g. withdrawals + income − tax)? See C3.
 3. RPM computes the PV rows with NPV timing (first year discounted one period). SPEC doesn't state a timing convention. Pick end-of-year (RPM) or beginning/mid-year and document it.
-4. Should RPMng keep the heirs' tax rate and RMD divisor as scenario inputs (SPEC does) or default them from the beneficiary's age? RPM types both on the Results sheet, outside Setup.
-5. Should RPMng reproduce the base-case IRA-withdrawal adjustment (Setup E221, E222, E224)? SPEC section 9 defines baseline as "no conversions, default claiming ages" with no such adjustment.
+4. Should Retirement Flywheel keep the heirs' tax rate and RMD divisor as scenario inputs (SPEC does) or default them from the beneficiary's age? RPM types both on the Results sheet, outside Setup.
+5. Should Retirement Flywheel reproduce the base-case IRA-withdrawal adjustment (Setup E221, E222, E224)? SPEC section 9 defines baseline as "no conversions, default claiming ages" with no such adjustment.
 6. C7: should Tax_Rates_Alt apply to both scenarios as in RPM, or only to the plan? SPEC doesn't mention alternate-rate toggles; the sunset schedule in SPEC section 8 would apply to both.
 7. Whether the Results-sheet "Base" reconciliation bug (C8) should be reproduced. It does not affect any engine number; recommend not reproducing it.
 8. I did not check the SS first-year-months, SPIA, QCD or RMD-table details beyond how they feed the outputs. Those belong to other topics.

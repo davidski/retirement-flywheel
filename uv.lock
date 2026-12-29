@@ -268,7 +268,7 @@ wheels = [
 ]
 
 [[package]]
-name = "rpmng"
+name = "retirement-flywheel"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

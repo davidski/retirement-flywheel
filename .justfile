@@ -1,15 +1,22 @@
 tailwind := "v4.3.5"
 tailwind_sha := "f3f4f5d1727e2b693b8f1c9a1492b5dd87008c86ea286bee1589cb458e6235fc"  # macOS arm64; other platforms: update both
 
+# List the recipes
+default:
+    @just --list
+
+# Run the test suite
 test:
     uv run pytest
 
+# Check lint and formatting with ruff
 lint:
     uv run ruff check .
     uv run ruff format --check .
 
+# Start the web app (flywheel --port N --no-browser)
 run *args:
-    uv run rpmng {{args}}
+    uv run flywheel {{args}}
 
 # Fetch the pinned standalone Tailwind CLI into .tools/ (once). Linux and Intel macOS: change the asset name and sha.
 setup:
