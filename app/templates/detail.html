@@ -53,6 +53,15 @@
         {% if det.irmaa_tier is not none %}<tr><th scope="row">Medicare IRMAA tier</th><td>{{ det.irmaa_tier }}</td></tr>{% endif %}
       </tbody>
     </table>
+    {% if det.aca %}
+    <table class="second">
+      <caption>ACA premium tax credit</caption>
+      <thead><tr><th scope="col">Line</th><th scope="col">{{ yr }}</th></tr></thead>
+      <tbody>
+        {% for a, x in det.aca %}<tr><th scope="row">{{ a }}</th><td>{{ x|money }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
   </section>
 </div>
 {% endif %}

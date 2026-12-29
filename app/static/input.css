@@ -155,6 +155,7 @@
   .setup:has(#f-people option[value="1"]:checked) .only-two,
   .setup:has(#f-people option[value="1"]:checked) select:not(#f-people) option[value="2"],
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
+  .setup:has(#f-aca:not(:checked)) .when-aca,
   .setup:has(#f-base_premiums:not(:checked)) .when-base,
   .setup:has(#f-heirs_pattern option[value=even]:checked) .when-rmd { display: none; }
   .setup:has(#f-people option[value="1"]:checked) .only-two-col { visibility: collapse; }
@@ -195,7 +196,21 @@
   .bar-conv { fill: var(--color-plan); }
   .bar-tick { stroke: var(--color-ink); stroke-width: 1; }
   .over { margin-left: 6px; color: var(--color-bad); font-size: .9rem; }
-  .modes { display: flex; gap: 10px; margin-bottom: 12px; }
+  .modes { display: flex; margin-bottom: 12px; }  /* a segmented control: the pressed segment is the mode in use */
+  .modes button { border-radius: 0; margin-left: -1px; }
+  .modes form:first-child button { border-radius: 3px 0 0 3px; margin-left: 0; }
+  .modes form:last-child button { border-radius: 0 3px 3px 0; }
+  .modes button[aria-pressed=true] { background: var(--color-ink); color: var(--color-paper); }
+  .bar-aca { stroke: var(--color-bad); stroke-width: 2; stroke-dasharray: 3 2; }
+  .sw-aca { width: 3px; height: 14px; background: var(--color-bad); }
+  .copts { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 0 44px; margin-bottom: 14px; max-width: 64rem; }
+  .fillbox { border-top: 2px solid var(--color-ink); padding-top: 6px; }
+  .convform:has(#f-fill:not(:checked)) .when-fill,
+  .convform:not(:has(#f-fill_kind option[value=bracket]:checked)) .k-bracket,
+  .convform:not(:has(#f-fill_kind option[value=irmaa]:checked)) .k-irmaa,
+  .convform:not(:has(#f-fill_kind option[value=aca]:checked)) .k-aca,
+  .convform:not(:has(#f-fill_kind option[value=agi]:checked)) .k-agi { display: none; }
+  .conv-sum { margin: 4px 0 2px; max-width: 46ch; }
   .key { display: flex; flex-wrap: wrap; gap: 4px 22px; list-style: none; padding: 0; margin: 4px 0 10px; font-size: .93rem; color: var(--color-mute); }
   .sw { display: inline-block; width: 14px; height: 11px; margin-right: 7px; vertical-align: middle; }
   .sw-other { background: var(--color-other); } .sw-conv { background: var(--color-plan); }

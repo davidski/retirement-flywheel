@@ -331,7 +331,7 @@ def cashflow(ages, years, parts: dict[str, list[float]], out: dict[str, list[flo
         return body + _end_labels(f, labels)
 
     panel = Panel(min(*bottom, *spend, 0) * 1.04, max(*top, *spend, 0) * 1.04 or 1, draw)
-    label = f"Money in by source against living expenses and taxes, ages {ages[0]} to {ages[-1]}. Data table below."
+    label = f"Money in by source against expenses and taxes, ages {ages[0]} to {ages[-1]}. Data table below."
     h, r = _cols(
         ages,
         years,
@@ -342,7 +342,7 @@ def cashflow(ages, years, parts: dict[str, list[float]], out: dict[str, list[flo
     return Chart(
         _svg(ages, years, [panel], label, bars=True, rm=rm),
         label,
-        [(f"f{j % 6}", k) for j, k in enumerate(parts)] + [("k-spend", "Living expenses and taxes")],
+        [(f"f{j % 6}", k) for j, k in enumerate(parts)] + [("k-spend", "Expenses and taxes")],
         h,
         r,
     )

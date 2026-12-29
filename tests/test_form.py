@@ -38,6 +38,14 @@ def test_defaults_build_and_round_trip_exactly():
         dict(heirs_pattern="rmd", heirs_age="43", heirs_discount="1.5"),
         dict(heirs_pattern="even", heirs_age="70", heirs_discount="-1"),
         dict(heirs_discount="0"),
+        dict(fill="1"),
+        dict(fill="1", conv_mode="none", fill_bracket="12", fill_from="60", fill_to=""),
+        dict(fill="1", fill_kind="irmaa", fill_irmaa="2", conv_mode="schedule"),
+        dict(fill="1", fill_kind="aca", fill_aca="250", fill_from="55", fill_to="64", conv_mode="none"),
+        dict(fill="1", fill_kind="agi", fill_agi="123000", fill_change="2.5"),
+        dict(aca="1"),
+        dict(aca="1", people="1", aca_bench1="7200", aca_growth="0", aca_expenses="0"),
+        dict(aca="1", aca_bench2="0", aca_growth="-1.5"),
         dict(magi_2="250000", magi_1="180000", part_d="1", base_premiums="1", part_d_premium="35", irmaa_in_expenses="0"),
     ],
 )
@@ -355,3 +363,70 @@ def test_prior_magi_sets_first_year_irmaa():
     high = project(form.build(values(magi_2="400000")).scenario).rows[0]
     assert high.medicare.irmaa > low.medicare.irmaa == 0
     assert form.build(values(magi_1="lots")).errors["magi_1"]
+
+
+def test_fill_fields_build_the_engine_fill():
+    f = form.build(
+        values(fill="1", fill_kind="agi", fill_agi="123000", fill_change="2.5", fill_from="60", fill_to="70")
+    ).scenario.conversions.fill
+    assert (f.kind, f.value, f.change, f.start_age, f.end_age) == ("agi", D(123000), D("0.025"), 60, 70)
+    f = form.build(values(fill="1", fill_kind="aca", fill_aca="250", fill_to="")).scenario.conversions.fill
+    assert (f.kind, f.value, f.end_age) == ("aca", D("2.5"), None)
+    c = form.build(values(fill="1", conv_mode="none")).scenario.conversions
+    assert c.fill.kind == "bracket" and c.fill.value == D("0.22") and c.entered == () and c.schedule is None  # fill alone
+    c = form.build(values(fill="1", conv_mode="schedule")).scenario.conversions
+    assert c.schedule and c.fill  # the schedule is the floor
+    c = form.build(values(fill="1")).scenario.conversions
+    assert c.entered and c.fill
+    assert form.build(values(fill="0", fill_kind="aca")).scenario.conversions.fill is None
+
+
+def test_fill_fields_that_do_not_apply_are_not_checked():
+    b = form.build(values(fill="1", fill_kind="bracket", fill_agi="abc", fill_aca="x", fill_change="y"))
+    assert not b.errors and b.cmp
+    assert not form.build(values(fill="0", fill_from="abc", fill_aca="x")).errors  # off: nothing is read
+    assert "fill_agi" in form.build(values(fill="1", fill_kind="agi", fill_agi="abc")).errors
+    assert "fill_aca" in form.build(values(fill="1", fill_kind="aca", medicare="1", fill_aca="0")).errors
+
+
+def test_fill_messages_name_the_field():
+    assert form.build(values(fill="1", fill_from="70", fill_to="65")).errors == {"fill_to": "Ends before it starts"}
+    for kind in ("irmaa", "aca"):
+        assert "fill_kind" in form.build(values(fill="1", fill_kind=kind, medicare="0")).errors
+        assert not form.build(values(fill="1", fill_kind=kind, medicare="1")).errors
+    assert "conv_owner" in form.build(values(people="1", conv_owner="2", fill="1", conv_mode="none")).errors
+    assert form.clean("fill_kind", "other") == "bracket" and form.clean("fill_bracket", "37") == "22" and form.clean("fill", "yes") == "0"
+    assert form.is_conv_key("fill_to") and form.is_conv_key("conv_2030") and form.is_conv_key("conv_amount") and not form.is_conv_key("aca")
+
+
+def test_a_fill_that_the_engine_runs_changes_the_conversions():
+    off = form.build(values()).scenario
+    on = form.build(values(fill="1", conv_mode="none", fill_from="65", fill_to="66")).cmp.plan.rows
+    assert sum(r.conversion for r in on) > 0 and sum(r.conversion for r in form.build(values(conv_mode="none")).cmp.plan.rows) == 0
+    assert off.conversions.fill is None
+
+
+def test_aca_fields_build_the_engine_config():
+    m = form.build(values(aca="1", aca_bench1="8000", aca_bench2="6000", aca_growth="4.5", aca_expenses="0")).scenario.medicare
+    assert (m.aca.benchmark, m.aca.growth, m.aca.in_expenses) == ((D(8000), D(6000)), D("0.045"), False)
+    assert form.build(values(aca="1", people="1")).scenario.medicare.aca.benchmark == (D(9000),)  # person 2's field is unused
+    assert form.build(values()).scenario.medicare.aca is None
+    assert form.build(values(aca="0", aca_bench1="abc")).errors == {}  # off: nothing is read
+
+
+def test_aca_needs_the_medicare_model_and_numbers():
+    assert "aca" in form.build(values(aca="1", medicare="0")).errors
+    assert form.build(values(aca="1", aca_growth="x")).errors.keys() == {"aca_growth"}
+    assert "aca_bench1" in form.build(values(aca="1", aca_bench1="")).errors
+
+
+def test_a_scenario_with_entered_aca_amounts_is_refused_not_misread():
+    import dataclasses
+
+    from engine import AcaConfig
+
+    b = form.build(values(aca="1"))
+    aca = AcaConfig(b.scenario.medicare.aca.benchmark, entered=((2030, 0, D(1)),))
+    s = dataclasses.replace(b.scenario, medicare=dataclasses.replace(b.scenario.medicare, aca=aca))
+    with pytest.raises(ValueError):
+        form.values_of(s, b.settings)
