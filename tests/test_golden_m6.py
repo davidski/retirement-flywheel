@@ -4,10 +4,9 @@ Expected values are RPM's results for the same inputs, stored per field and year
 plan, "A/base" the baseline with no conversions and default SS; case C has no baseline). A field passes when the engine
 is within 100 (Round_To) in every year outside its KNOWN ranges. KNOWN lists every divergence from RPM explicitly, by
 case, field and year range, with its id; those years are skipped (see test_known_divergence), never tolerated silently.
-Ids: R7 (RPM sizes automatic withdrawals in one pass), R8 (RPM does not deduct IRA contributions)
-and R9 (RPM's IRA earnings average leaves out automatic withdrawals) are known differences; R10 (RPM keeps a survivor's
-larger Social Security benefit on the deceased's row) moves no total. Cases A and T (A with t-r rebalancing) match RPM
-in every field and year. A KNOWN range in which the engine matches in every year fails test_known_divergence: delete it.
+Id: R10 (RPM keeps a survivor's larger Social Security benefit on the deceased's row) moves no total. Cases A, C
+and T (A with t-r rebalancing) match RPM in every field and year; B matches except R10, the only KNOWN entry left.
+A KNOWN range in which the engine matches in every year fails test_known_divergence: delete it.
 
 The engine is fed RPM's own data figures rather than its per-year files: one first-year set indexed from year 1 at the
 federal indexing rate, 2026 single brackets with 2027 married brackets, deduction and thresholds, the married standard
@@ -142,34 +141,12 @@ FIELDS = {
 # ---- known divergences: (case/projection, field, first year, last year, id) -----------------------------------------
 # Years in a range are skipped, so a range can be wider than the years that actually differ; at least one must.
 
-C_IDS = "R7/R8/R9"  # case C: R8 from 2026, then R9 and R7 (2027-2029); the later years are the knock-on in balances
 KNOWN = (
     # B: after person 2 dies RPM leaves the survivor's benefit on person 2's row; SS total and everything taxed are equal
     ("B/plan", "SS, person 1", 2043, 2053, "R10"),
     ("B/plan", "SS, person 2", 2043, 2053, "R10"),
     ("B/base", "SS, person 1", 2043, 2053, "R10"),
     ("B/base", "SS, person 2", 2043, 2053, "R10"),
-    # C, plan
-    ("C/plan", "start taxable", 2027, 2050, C_IDS),
-    ("C/plan", "start IRA 1", 2028, 2028, C_IDS),
-    ("C/plan", "start IRA 2", 2029, 2051, C_IDS),
-    ("C/plan", "start total", 2027, 2051, C_IDS),
-    ("C/plan", "earnings IRA 1", 2027, 2028, C_IDS),
-    ("C/plan", "earnings IRA 2", 2028, 2051, C_IDS),
-    ("C/plan", "RMD, owners", 2036, 2051, C_IDS),
-    ("C/plan", "automatic withdrawals", 2027, 2029, C_IDS),
-    ("C/plan", "AGI", 2026, 2051, C_IDS),
-    ("C/plan", "ordinary taxable income", 2026, 2051, C_IDS),
-    ("C/plan", "ordinary tax", 2026, 2029, C_IDS),
-    ("C/plan", "federal tax", 2026, 2029, C_IDS),
-    ("C/plan", "state AGI", 2026, 2051, C_IDS),
-    ("C/plan", "state taxable income", 2026, 2051, C_IDS),
-    ("C/plan", "state tax", 2026, 2028, C_IDS),
-    ("C/plan", "MAGI (Medicare)", 2026, 2051, C_IDS),
-    ("C/plan", "end taxable", 2026, 2051, C_IDS),
-    ("C/plan", "end IRA 1", 2027, 2027, C_IDS),
-    ("C/plan", "end IRA 2", 2028, 2051, C_IDS),
-    ("C/plan", "end total", 2026, 2051, C_IDS),
 )
 assert all(f in FIELDS and k in EXPECTED for k, f, *_ in KNOWN)
 

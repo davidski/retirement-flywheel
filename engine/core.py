@@ -245,9 +245,12 @@ class Projection:
     warnings: list[str]
 
 
-def _earnings(rate, start, end_before, r):
-    """SPEC 4.1: rate x average of start and end-before-earnings; nothing if that end is <= 0."""
-    return D(0) if end_before <= 0 else r(rate * (start + end_before) / 2)
+def _earnings(rate, start, end_before, r, prev_start=None):
+    """SPEC 4.1: rate x average of start and end-before-earnings; nothing if that end is <= 0.
+    `prev_start` (parity, P16): last year's start balance; the zero test then also needs it to be 0."""
+    if end_before <= 0 and (prev_start is None or prev_start == 0):
+        return D(0)
+    return r(rate * (start + end_before) / 2)
 
 
 def _account_earnings(rate, start, avail, take, cap, r):
@@ -294,7 +297,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         **{n: "inherited" if a.inherited else "conversion" if n == conv_acct else a.kind for n, a in accts.items()},
     }  # the 4.3 rebalancing orders
     last_amount: dict[tuple[str, int], Decimal] = {}  # uncapped scheduled amount, by (account, index)
-    living, prior_tax = None, D(0)
+    living, prior_tax, prev_taxable = None, D(0), None  # prev_taxable: last year's taxable start (P16)
     h = Household(s, data_for)
     med = Medicare(s.medicare, s.inflation, s.federal_index, s.round_to, s.start_year, s.parity) if s.medicare else None
     spia = SpiaState(s.spia, s.spia.kind(s.accounts), r) if s.spia else None
@@ -417,22 +420,37 @@ def project(s: Scenario, data_for=None) -> Projection:
             + ev.net
             - taxable_buy
         )  # taxable, before W/earnings/tax
-        caps = {nm: _drain_cap(rate[nm], bal[nm], avail[nm], r) for nm in order}
+        if s.parity:  # P16: the average leaves out automatic withdrawals, inherited scheduled ones and Roth SPIA purchases
+            avg = {
+                nm: avail[nm] + (sched[nm] if a.inherited else buy.get(nm, D(0)) if a.kind == "roth" else D(0)) for nm, a in accts.items()
+            }
+            earn0 = {nm: _earnings(rate[nm], bal[nm], avg[nm], r) for nm in accts}
+            caps = {nm: max(D(0), avail[nm] + earn0[nm]) for nm in order}  # drained to 0, its earnings fixed (7.7)
+        else:
+            caps = {nm: _drain_cap(rate[nm], bal[nm], avail[nm], r) for nm in order}
         capacity = sum(caps.values())
 
-        def settle(W, addback=D(0)):  # addback: P13's sizing pass leaves IRA contributions out of the taxable average
+        def settle(W, addback=D(0), sizing=False):  # addback: P13's sizing pass leaves IRA contributions out of the taxable average
             take, left = {}, W
             for name in order:
                 take[name] = min(left, caps[name])
                 left -= take[name]
-            earn_t = _earnings(rate["taxable"], taxable, cash + W - left + addback, r)
-            earn = {
-                name: _account_earnings(rate[name], bal[name], avail[name], take.get(name, D(0)), caps.get(name, D(0)), r)
-                for name, a in accts.items()
-            }
+            lag = prev_taxable if s.parity and not sizing else None  # P16: from year 2 the zero test needs last year's start 0
+            earn_t = _earnings(rate["taxable"], taxable, cash + W - left + addback, r, lag)
+            earn = (
+                earn0
+                if s.parity
+                else {
+                    name: _account_earnings(rate[name], bal[name], avail[name], take.get(name, D(0)), caps.get(name, D(0)), r)
+                    for name, a in accts.items()
+                }
+            )
             te, undist = D(0), D(0)
             if al:  # SPEC 4.3 rebalancing replaces the rate-based earnings; 4.4 split
-                end_b = {"taxable": cash + W - left + addback, **{nm: avail[nm] - take.get(nm, D(0)) for nm in accts}}
+                end_b = {
+                    "taxable": cash + W - left + addback,
+                    **{nm: avg[nm] if s.parity else avail[nm] - take.get(nm, D(0)) for nm in accts},
+                }
                 keep = {nm for nm in accts if take.get(nm, D(0)) > 0 and take[nm] >= caps[nm]}  # drained: 7.7
                 start_b = {"taxable": taxable, **bal}
                 for nm in (nm for nm in accts if arrive[nm]):  # an inherited IRA arriving this year (7.4)
@@ -451,7 +469,9 @@ def project(s: Scenario, data_for=None) -> Projection:
                 te, undist, qd, interest = al.split(income, te, s.qualified_share, r)
             dist = sum((taxed_rmd[nm] + sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
             dist += conv_total + sum(qcd_tax.values())  # IRA distributions and conversions, net of excluded QCDs (8.2)
-            ira = dist - sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))  # IRA contributions deducted
+            ira = dist - (  # IRA contributions deducted; parity V21/P15: never
+                D(0) if s.parity else sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))
+            )
             ordinary = ira + interest + hy.ordinary + sp.taxable
             ltcg = qd + ev.ltcg
             hy.ss_taxable = h.taxable_ss(hy, ordinary + ltcg + te)  # SPEC 8 step 2: provisional income
@@ -484,7 +504,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         W, iters, out = D(0), 0, None
         out = settle(W)
         if s.auto_withdrawals and s.parity:  # P13: one pass, earnings without W and without IRA contributions
-            need = s.taxable_minimum - (cash + settle(D(0), sum(contrib.values()))[2] - prior_tax)
+            need = s.taxable_minimum - (cash + settle(D(0), sum(contrib.values()), sizing=True)[2] - prior_tax)
             W, iters = r(min(max(D(0), need), capacity)), 1
             out = settle(W)
         elif s.auto_withdrawals:
@@ -545,6 +565,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 {"taxable": cash + paid_auto - taxable, **{nm: avail[nm] - take.get(nm, D(0)) - bal[nm] for nm in accts}},
             )
         )
+        prev_taxable = taxable
         taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
 
     return Projection(rows, warns)
