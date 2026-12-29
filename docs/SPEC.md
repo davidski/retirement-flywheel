@@ -1250,8 +1250,10 @@ proof of concept used by its author.
      amounts may be negative, one row per year, kept in the order entered, with
      Add row; and the year federal tax on Social Security is 0% (blank:
      never).
-   - Still read-only: a state's AGI adjustments (no import sets them) and
-     lists past 40 rows. The import does not
+   - Still read-only: the single-filing year (imported from E264), the
+     withdrawal order, the Social Security baseline, base withdrawal
+     adjustments, a state's AGI adjustments (no import sets them), and lists
+     past 40 rows. The import does not
      reproduce V11 (RPM reads the first state's deduction choice for the
      second): the second state keeps its own.
 
