@@ -659,11 +659,12 @@ SECTIONS = (
     "plan",
     "household",
     "accounts",
-    "spending",
-    "state",  # these seven sit inside Spending, collapsed, and not in the index
+    "taxes",
+    "state",  # these three sit inside Taxes, collapsed, and not in the index
     "shares",
     "m_shares",
-    "steps",
+    "spending",
+    "steps",  # these four sit inside Spending, likewise
     "temps",
     "adjs",
     "events",
@@ -687,7 +688,7 @@ def test_setup_sections_follow_use_and_the_index_matches_them(opened):
     assert re.findall(r'<details[^>]* id="s-(\w+)"', html) == list(SECTIONS)
     main = [
         s for s in SECTIONS[: SECTIONS.index("ss") + 1] if s not in ("state", "shares", "m_shares", "steps", "temps", "adjs", "events")
-    ]  # the everyday sections (the rest sit inside Spending), then one link to the rest
+    ]  # the everyday sections (the rest sit inside Taxes or Spending), then one link to the rest
     assert re.findall(r'<a href="#s-(\w+)"', html) == [*main, "more"]
     assert 'id="s-more"' in html and html.index('id="s-more"') < html.index('id="s-health"')
     opens = dict(re.findall(r'<details([^>]*) id="s-(\w+)"', html)[i][::-1] for i in range(len(SECTIONS)))
@@ -695,6 +696,7 @@ def test_setup_sections_follow_use_and_the_index_matches_them(opened):
         "plan",
         "household",
         "accounts",
+        "taxes",
         "spending",
         "income",
         "ss",

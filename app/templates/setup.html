@@ -67,7 +67,7 @@
 <p class="sub">Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%). To plan for a couple, set People to Two. An amount or rate of 0 means none; a blank age or year means none or no limit.</p>
 <p id="conv-errors" class="problem-line" role="status">{% if conv_errors %}Some Roth conversion inputs need fixing; open the Roth conversions tab.{% endif %}</p>
 <nav class="sindex" aria-label="Jump to a section of Setup">
-  <a href="#s-plan">Plan</a><a href="#s-household">Household</a><a href="#s-accounts">Accounts</a><a href="#s-spending">Spending</a><a href="#s-income">Income</a><a href="#s-ss">Social Security</a><span class="sep" aria-hidden="true"></span><a href="#s-more">More settings</a>
+  <a href="#s-plan">Plan</a><a href="#s-household">Household</a><a href="#s-accounts">Accounts</a><a href="#s-taxes">Taxes</a><a href="#s-spending">Spending</a><a href="#s-income">Income</a><a href="#s-ss">Social Security</a><span class="sep" aria-hidden="true"></span><a href="#s-more">More settings</a>
 </nav>
 <form id="setup" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace" class="setup">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="setup">
@@ -76,7 +76,6 @@
 <details open class="sect" id="s-plan"><summary><span>Plan</span></summary><fieldset><legend class="sr-only">Plan</legend>
   {{ fld("start_year", "Start year") }}{{ fld("years", "Years", ph="1 to 40") }}{{ sel("round_to", "Round to", ((("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")) if v.round_to in ("1", "10", "100", "1000") else ((v.round_to, "$" ~ v.round_to), ("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")))) }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
-  {{ chk("exclude_taxes", "Exclude income taxes", "Federal, capital gains, NIIT and state tax are all 0.") }}
 </fieldset></details>
 
 <details open class="sect" id="s-household"><summary><span>Household</span></summary><fieldset><legend class="sr-only">Household</legend>
@@ -107,10 +106,10 @@
   <p class="note">Any account can belong to either person. An account whose owner is not in the plan is left out.</p>
 </fieldset></details>
 
-<details open class="sect" id="s-spending"><summary><span>Spending and state tax</span></summary><fieldset><legend class="sr-only">Spending and state tax</legend>
-  {{ fld("living_expenses", "Living expenses", "$") }}{{ fld("inflation", "Inflation", "%") }}
+<details open class="sect" id="s-taxes"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>
+  {{ chk("exclude_taxes", "Exclude income taxes", "Federal, capital gains, NIIT and state tax are all 0.") }}
   {{ fld("fed_index", "Tax indexing", "%", ph="inflation") }}
-  <p class="note">Living expenses are for the first year. Tax indexing is the yearly rate that federal brackets and deductions grow by after the last year of reference data; blank follows inflation.</p>
+  <p class="note">The yearly rate that federal brackets and deductions grow by after the last year of reference data; blank follows inflation.</p>
   <h4>Itemized deduction</h4>
   {{ fld("itemized", "Itemized deduction", "$") }}{{ fld("itemized_change", "Yearly change", "%") }}{{ fld("itemized_end", "Last year", ph="none") }}
   <p class="note">First-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
@@ -121,6 +120,11 @@
     <p class="note">The year you move. The second state applies from then on, with its own method and figures below. Leave blank for no move.</p>
     <div class="when-move" id="s-state2">{{ statebox("m_", "2") }}</div>
   </fieldset></details>
+</fieldset></details>
+
+<details open class="sect" id="s-spending"><summary><span>Spending</span></summary><fieldset><legend class="sr-only">Spending</legend>
+  {{ fld("living_expenses", "Living expenses", "$") }}{{ fld("inflation", "Inflation", "%") }}
+  <p class="note">Living expenses are for the first year.</p>
   <details class="sect" id="s-steps"><summary><span>Expense steps</span><span class="sum" id="sum-steps">{{ sums.steps }}</span></summary><fieldset><legend class="sr-only">Expense steps</legend>
     <p class="note">A permanent change in living expenses in the year person 1 reaches the age: 10 means 10% more, -20 means 20% less. A row with no age or change is left out.</p>
     <div class="scroll"><table class="rows">
