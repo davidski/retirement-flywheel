@@ -8,7 +8,9 @@ const group = (t) => {
   const s = t.replace(/[,$\s]/g, "");
   return /^-?\d+(\.\d*)?$/.test(s) ? s.replace(/^(-?)(\d+)/, (_, sign, n) => sign + n.replace(/\B(?=(\d{3})+$)/g, ",")) : t;
 };
-document.querySelectorAll("input[data-money]").forEach((i) => (i.value = group(i.value)));
+const groupAll = () => document.querySelectorAll("input[data-money]").forEach((i) => { if (i !== document.activeElement) i.value = group(i.value); });
+groupAll();
+document.addEventListener("htmx:afterSettle", groupAll); // a swapped grid (Roth conversions) is formatted too, but not the cell being typed in
 document.addEventListener("focusout", (e) => {
   if (e.target.matches?.("input[data-money]")) e.target.value = group(e.target.value);
 });

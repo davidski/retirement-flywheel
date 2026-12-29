@@ -34,7 +34,7 @@ from engine.tax import year_data
 D = Decimal
 BIG = D(10) ** 12
 SLOTS = ("pension1", "pension2", "other1", "other2", "earned1", "earned2")  # SPEC 5.2: two pensions, two other, one earned each
-CONV_YEAR = re.compile(r"conv_\d{4}")
+CONV_YEAR = re.compile(r"(?:conv|cwd)_\d{4}")  # per-year grid cells: conversion and conversion-account withdrawal
 # The mix table's rows: input slug, engine account name, label. Only the taxable row has a tax-exempt cell (SPEC 4.2).
 MIX_ROWS = (
     ("tx", "taxable", "Taxable"),
@@ -558,7 +558,9 @@ def build(v: dict[str, str]) -> Built:
 
     conv = None
     mode, fill_on = v["conv_mode"], v["fill"] == "1"
-    if mode != "none" or fill_on:
+    years_in_plan = range(start or 2027, (start or 2027) + (years or 1))
+    wds = [(y, a) for y in years_in_plan if v.get(f"cwd_{y}", "").strip() and (a := p.dec(f"cwd_{y}")) is not None]  # withdrawals: any mode
+    if mode != "none" or fill_on or wds:
         o = int(v["conv_owner"])
         sched, entered = None, []
         if o > n:
@@ -571,13 +573,13 @@ def build(v: dict[str, str]) -> Built:
             if not p.err:
                 sched = Schedule(a, ch, f0, t0)
         elif mode == "entered":
-            for y in range(start or 2027, (start or 2027) + (years or 1)):
+            for y in years_in_plan:
                 a = p.dec(f"conv_{y}") if v.get(f"conv_{y}", "").strip() else None
                 if a:
                     entered.append((y, a))
         fill = _fill(p, v) if fill_on and o <= n else None
         if not p.err:
-            conv = Conversions(f"P{o} IRA", f"P{o} Roth", entered=tuple(entered), schedule=sched, fill=fill)
+            conv = Conversions(f"P{o} IRA", f"P{o} Roth", entered=tuple(entered), schedule=sched, withdrawals=tuple(wds), fill=fill)
 
     state = p.pct("state_rate", 0, 20)
     heirs_age = p.whole("heirs_age", 0, 120)
@@ -777,7 +779,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
     why = (
         "This scenario uses inputs the editor cannot show yet (state brackets, contributions, step changes, temporary expenses, "
-        "an itemized deduction, conversion-account withdrawals entered by year, or more QCD streams or cash events than it has rows)."
+        "an itemized deduction, or more QCD streams or cash events than it has rows)."
     )
     try:
         v = {k: x for k, x in DEFAULTS.items() if not CONV_YEAR.fullmatch(k)}
@@ -879,8 +881,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
                 v[{"bracket": "fill_bracket", "irmaa": "fill_irmaa", "aca": "fill_aca", "agi": "fill_agi"}[f.kind]] = txt(
                     f.value if f.kind in ("irmaa", "agi") else f.value * 100
                 )
-            if c.withdrawals:
-                raise ValueError(why)
+            v.update({f"cwd_{y}": txt(a) for y, a in c.withdrawals})
         b = build(v)
         if b.scenario != s or b.settings != st:
             raise ValueError(why)

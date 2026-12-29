@@ -500,7 +500,7 @@ def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened
     assert body.count(">Use this<") == 7 and "current plan" in body and ">best<" in body
     assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
     assert body.count("<tr") == 1 + 1 + 7  # header, the plan as it stands (entered amounts), 7 targets
-    assert body.count("Medicare tier") == 0 and "Medicare tier" in sweep(opened, irmaa="1").text
+    assert body.count("IRMAA tier") == 0 and "IRMAA tier" in sweep(opened, irmaa="1").text
 
 
 def test_sweep_offers_the_aca_limits_only_with_an_aca_block(opened):
@@ -515,7 +515,7 @@ def test_sweep_offers_the_aca_limits_only_with_an_aca_block(opened):
     edit(opened, medicare="0")  # the ACA estimate does not need the Medicare model
     assert (
         "Also try the ACA limits" in opened.get(f"/s/{NAME}/sweep").text
-        and "Also try the Medicare tiers" not in opened.get(f"/s/{NAME}/sweep").text
+        and "Also try the IRMAA tiers" not in opened.get(f"/s/{NAME}/sweep").text
     )
     assert "ACA income at 250%" in body(aca="1")
 
@@ -592,7 +592,7 @@ def test_brand_links_home_and_the_outside_links_are_in_the_footer(opened):
     assert '<h1><a href="/">Retirement Flywheel</a></h1>' in head and "All scenarios" not in html
     assert not re.findall(r'<a [^>]*href="https?:', head)  # no outside link above the footer
     assert '<span class="tagline">a tribute to RPM</span>' in head
-    assert "github.com" in foot and "bogleheads.org" in foot
+    assert 'href="https://github.com/davidski/retirement-flywheel"' in foot and "bogleheads.org" in foot
 
 
 def test_only_the_tab_row_is_pinned_and_the_strip_holds_deltas_only(opened):
@@ -603,6 +603,12 @@ def test_only_the_tab_row_is_pinned_and_the_strip_holds_deltas_only(opened):
     assert 'id="cases"' in html and "Roth conversions: By year · Social Security: Primary" in html
     css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
     assert "scroll-padding-top: calc(var(--tabs-h)" in css and "height: var(--tabs-h)" in css  # one height drives both
+
+
+def test_a_short_page_keeps_the_footer_at_the_bottom_of_the_viewport():
+    css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
+    body, main = re.search(r"\bbody \{([^}]*)\}", css).group(1), re.search(r"\bmain \{([^}]*)\}", css).group(1)
+    assert "display: flex" in body and "flex-direction: column" in body and "min-height: 100dvh" in body and "flex: 1" in main
 
 
 def test_save_state_is_a_clear_indicator(opened):
@@ -766,3 +772,94 @@ def test_a_year_with_these_features_still_adds_up_on_the_page(opened):
     for i in range(len(rows)):
         det = views.detail(s, rows, plan, i, dol)
         assert det["total_in"] - det["total_out"] == det["net"], i
+
+
+CWD_FIELDS = {"cwd_2028": "1000", "cwd_2030": "2500", "cwd_2031": "0"}
+
+
+def test_the_conversions_grid_has_a_withdraw_column_in_every_mode(opened):
+    for mode, fill in (("entered", "0"), ("schedule", "0"), ("none", "0"), ("none", "1"), ("entered", "1")):
+        edit(opened, conv_mode=mode, fill=fill)
+        html = opened.get(f"/s/{NAME}/conversions").text
+        assert "Withdraw<br>from P1 Roth" in html and 'name="cwd_2027"' in html, (mode, fill)
+        assert 'name="cwd_2027" value="" inputmode="decimal" spellcheck="false" data-money' in html
+    # no conversions at all (mode none, no fill, no withdrawals): the grid and its owner's balances still show
+    edit(opened, conv_mode="none", fill="0")
+    assert opened.app.drafts[EXAMPLE].built.scenario.conversions is None
+    assert 'name="cwd_2030"' in opened.get(f"/s/{NAME}/conversions").text
+
+
+def test_withdrawals_edit_per_year_and_survive_a_mode_switch(opened):
+    r = edit(opened, "conversions", **CWD_FIELDS)
+    assert r.status_code == 200 and 'name="cwd_2030"' in r.text and 'value="2500"' in r.text and "Unsaved changes" in r.text
+    assert opened.app.drafts[EXAMPLE].built.scenario.conversions.withdrawals == ((2028, 1000), (2030, 2500), (2031, 0))
+    opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "schedule"})
+    opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "entered"})
+    assert opened.app.drafts[EXAMPLE].values["cwd_2030"] == "2500"
+    assert edit(opened, "conversions", cwd_2030="abc").text.count("Enter a number") >= 1
+    assert "Withdrawal from P1 Roth in 2030" in opened.get(f"/s/{NAME}/conversions").text
+
+
+def test_a_withdrawal_over_the_conversion_account_shows_the_engine_warning(opened):
+    edit(opened, conv_mode="none", cwd_2028="900000000")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert '<li><a href="#conv-2028">2028: the withdrawal from P1 Roth is cut to what it holds after the conversion</a></li>' in html
+    assert "2028: scheduled withdrawal from P1 Roth capped" not in html  # no raw engine text here
+    assert "2028: scheduled withdrawal from P1 Roth capped" in opened.get(f"/s/{NAME}/results").text
+
+
+def test_withdrawals_show_in_year_detail_and_year_by_year(opened):
+    base = opened.get(f"/s/{NAME}/results?cols=overview").text
+    edit(opened, cwd_2030="4321")
+    assert opened.get(f"/s/{NAME}/results?cols=overview").text != base
+    page = opened.get(f"/s/{NAME}/detail?y=2030").text
+    row = re.search(r"cash flow</th>((?:<td>[^<]*</td>){5})", page).group(1)
+    assert re.findall(r"<td>([^<]*)</td>", row)[2].startswith("−")  # the conversion account (Roth, third) pays out, in real dollars
+
+
+def test_a_scenario_with_conversion_account_withdrawals_opens_and_saves_unchanged(opened):
+    edit(opened, **CWD_FIELDS)
+    opened.post(f"/s/{NAME}/save")
+    saved, st = store.load(EXAMPLE, folder=opened.app.folder)
+    assert saved.conversions.withdrawals == ((2028, 1000), (2030, 2500), (2031, 0))
+    opened.app.drafts.clear()
+    page = opened.get(f"/s/{NAME}/conversions")
+    assert page.status_code == 200 and 'name="cwd_2030" value="2500"' in page.text and "cannot show" not in page.text
+    assert opened.app.drafts[EXAMPLE].values["cwd_2030"] == "2500"
+    assert form.values_of(saved, st) == opened.app.drafts[EXAMPLE].values
+    assert "Saved" in edit(opened, cwd_2030="2500").text  # editing back to the saved value is clean
+
+
+def test_warned_rows_get_a_marker_a_tint_and_a_popover_with_the_figures(opened):
+    edit(opened, conv_mode="none", fill="1", fill_kind="agi", fill_agi="1000", cwd_2028="900000000")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert "2027-2036: AGI already above your AGI target before any conversion, so nothing extra is converted (10 years)" in html
+    assert (
+        'href="#conv-2027"' in html and '<tr id="conv-2027" class="warned">' in html and '<tr id="conv-2037">' in html
+    )  # 2037 is past the fill ages
+    assert 'class="wmark" popovertarget="warn-2027" aria-label="Warning for 2027: show details"' in html
+    pop = re.search(r'<div popover id="warn-2028" class="wpop" role="note">(.*?)</div>', html, re.S).group(1)
+    assert re.search(r"AGI is \$[\d,]+, above the \$1,000 limit \(your AGI target\) before any conversion", pop)
+    assert "$900,000,000 was set to withdraw from the P1 Roth, but it holds $" in pop  # two notes in one year's popover
+
+
+def test_a_clean_grid_has_no_warning_markers(opened):
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert 'class="wmark"' not in html and 'class="warns"' not in html and 'class="warned"' not in html
+
+
+def test_warning_styles_follow_the_palette_in_both_themes():
+    css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
+    assert "tr.warned" in css and ".wmark" in css and ".wpop" in css and "var(--color-bad)" in css.split(".wmark")[1].split("}")[0]
+
+
+def test_a_one_person_plan_never_shows_person_2_accounts_on_the_conversions_tab(opened):
+    edit(opened, people="1", conv_owner="2", conv_mode="none", fill="0")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert (
+        "Person 2" not in html and "P2 " not in html and "Withdraw<br>from P1 Roth" in html and "Person 1&#39;s IRA" in html
+    )  # silently person 1
+    assert "Person 2&#39;s IRA" in (edit(opened, people="2").text + opened.get(f"/s/{NAME}/conversions").text)  # two people: both offered
+    edit(opened, people="1", conv_owner="2", cwd_2030="5")  # a withdrawal needs the account: a message, and the choice stays visible to fix
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert "Person 2 is not in the plan" in html and "(not in the plan)" in html

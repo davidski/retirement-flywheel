@@ -301,9 +301,10 @@ def create_app(folder=None) -> App:
     def conv_ctx(ctx):
         """What the Roth conversions tab and its grid need."""
         if ctx["sh"]:
-            ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows)
+            ctx["owner"] = min(int(ctx["v"]["conv_owner"]), len(ctx["s"].people))  # a missing person's accounts are never shown
+            ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, ctx["owner"])
             ctx["mode"] = ctx["v"]["conv_mode"]
-            ctx["fill_warnings"] = [w for w in ctx["cmp"].plan.warnings if "fill" in w]
+            ctx["note_lines"], ctx["notes"] = views.conversion_notes(ctx["s"], ctx["cmp"].plan.warnings)
         return ctx
 
     async def conversions(request):
@@ -508,7 +509,7 @@ def create_app(folder=None) -> App:
         mode = f.get("mode")
         if mode in ("entered", "schedule", "none"):
             if mode == "entered" and d.values["conv_mode"] == "schedule" and d.shown:  # keep the calculated amounts as the start
-                for y in [k for k in d.values if form.CONV_YEAR.fullmatch(k)]:
+                for y in [k for k in d.values if form.CONV_YEAR.fullmatch(k) and k.startswith("conv_")]:  # the withdrawals stay
                     del d.values[y]
                 # the schedule alone: a fill's amounts would otherwise be saved as floors
                 alone = form.build({**d.values, "fill": "0"}).cmp if d.values["fill"] == "1" else d.shown.cmp

@@ -11,6 +11,7 @@ from .conversions import (
     Contribution,
     Conversions,
     Qcd,
+    Warn,
     contribution,
     convert,
     entered_withdrawal,
@@ -560,9 +561,13 @@ def project(s: Scenario, data_for=None) -> Projection:
                     floor = search.send((ok, conv_total, limit - measure))
                 except StopIteration as e:
                     if e.value == "over":
-                        warns.append(f"{year}: fill target already exceeded with no fill ({measure} over {limit})")
+                        data = dict(kind=cfg.fill.kind, level=cfg.fill.value, measure=measure, limit=limit)
+                        warns.append(
+                            Warn(f"{year}: fill target already exceeded with no fill ({measure} over {limit})", "fill_over", year, data)
+                        )
                     elif e.value == "capped" and conv_total:  # nothing to warn about once the IRA is empty
-                        warns.append(f"{year}: fill limited to {conv_total}, all the {cfg.source} can convert; the target has room left")
+                        text = f"{year}: fill limited to {conv_total}, all the {cfg.source} can convert; the target has room left"
+                        warns.append(Warn(text, "fill_capped", year, dict(converted=conv_total, source=cfg.source)))
                 else:
                     last_amount.clear()
                     last_amount.update(snap[0])

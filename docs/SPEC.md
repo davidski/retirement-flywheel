@@ -982,7 +982,7 @@ Audience: an open-source successor to RPM for Bogleheads users; for now a
 proof of concept used by its author.
 
 - **Run**: `uv run flywheel` from a clone, or
-  `uvx --from git+https://github.com/<owner>/retirement-flywheel flywheel`. Not published to
+  `uvx --from git+https://github.com/davidski/retirement-flywheel flywheel`. Not published to
   PyPI. A `[project.scripts]` entry point starts uvicorn on 127.0.0.1 only,
   port 8765 by default (`--port`), and opens the browser (`--no-browser`).
 - **Stack**: Starlette with Jinja2 templates; htmx vendored in the repo; Tailwind
@@ -1000,8 +1000,8 @@ proof of concept used by its author.
   collapsed with a one-line summary of their values,
   and RPM compatibility last, holding every parity option; a sticky one-line
   index links to the sections and opens a collapsed one; a collapsed section
-  with a message opens itself); **Roth conversions** (one editable amount per
-  year, and on each row where the ordinary taxable income and the conversion
+  with a message opens itself); **Roth conversions** (an editable conversion and
+  withdrawal amount per year, and on each row where the ordinary taxable income and the conversion
   fall in the federal brackets, the top rate, room left in that bracket, AGI and
   the source IRA and Roth year-end balances); **Year detail** (one year at a
   time: money in, money out and the net to the taxable account; each account's
@@ -1036,7 +1036,7 @@ proof of concept used by its author.
   insurance section holds the ACA estimate (6.2) under "Before 65", usable with
   the Medicare model off, and Medicare (6.1) under "From 65"; the ACA credit and net premium show as their own
   columns in Year by year and lines in Year detail. The Conversion sweep tab's
-  checkboxes add the Medicare tiers (with the Medicare model) and the ACA limits
+  checkboxes add the IRMAA tiers (with the Medicare model) and the ACA limits
   (with an ACA estimate). "Use this" sets the fill fields (on, kind, level, the
   swept ages; an AGI row keeps the plan's yearly change) and the
   amounts mode to none, so no set amounts act as a floor.
@@ -1044,15 +1044,29 @@ proof of concept used by its author.
   streams, inherited IRAs, both Social Security cases, returns and
   allocation (4.2 to 4.4: asset-class returns, a mix per account, rebalancing,
   the glide path and the taxable-earnings split), scheduled withdrawals (7.2),
-  QCDs (7.5), cash events (5.4) and the SPIA (5.3). State brackets, IRA
-  contributions, step changes, temporary expenses, the itemized deduction and
-  conversion-account withdrawals entered by year come later; a scenario that
-  uses one is refused with a message, never half shown.
+  conversion-account withdrawals entered by year (7.6), QCDs (7.5), cash events
+  (5.4) and the SPIA (5.3). State brackets, IRA contributions, step changes,
+  temporary expenses and the itemized deduction come later; a scenario that uses
+  one is refused with a message, never half shown.
   - Scheduled withdrawals: a table of the two schedules per IRA and Roth and the
     one per inherited IRA (amount, yearly change, start and end age). A schedule
     is a row with any of amount, start or end age filled; the first of an
     account's two is filled before the second, because the conversion falls
     between them. A $0 schedule is kept.
+  - Conversion-account withdrawals: a **Withdraw** column in the Roth
+    conversions tab's per-year grid, one amount per year beside that year's
+    conversion, in every mode (entered, calculated, none, with or without a fill;
+    with none of those, the account's opening balance is what they draw on). Blank
+    is no withdrawal; $0 is kept. A draw above what the account holds after the
+    year's conversion is capped, and the engine's warning shows above the grid and
+    in Results. Year detail shows the draw as a flow of the conversion account.
+  - Roth conversions warnings (9.4, 7.6): above the grid, one plain-language line
+    per run of consecutive years with the same warning (fill target already
+    exceeded, fill limited by the IRA, conversion capped, conversion-account
+    withdrawal capped), each linking to its first row. Each affected row has a
+    marker beside the year and a light tint; the marker opens a popover with
+    that year's figures and the measure and limit in words. The engine's
+    warning text is unchanged; the figures come from structured data on it.
   - QCDs: four stream rows (IRA, start age, amount, years) and each person's
     offset carried in.
   - Cash events: six rows inside Spending (age, person, cash in, cash out,

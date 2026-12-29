@@ -29,7 +29,7 @@
 <main id="main">{% block main %}{% endblock %}</main>
 <footer class="foot">
   <p>A projection, not financial or tax advice. Scenarios stay on this computer, in <code>{{ folder }}</code>.</p>
-  <p class="links"><a href="https://www.bogleheads.org/wiki/Retiree_Portfolio_Model" target="_blank" rel="noopener noreferrer">About RPM</a> · <a href="https://github.com/davidski" target="_blank" rel="noopener noreferrer">GitHub</a></p>
+  <p class="links"><a href="https://www.bogleheads.org/wiki/Retiree_Portfolio_Model" target="_blank" rel="noopener noreferrer">About RPM</a> · <a href="https://github.com/davidski/retirement-flywheel" target="_blank" rel="noopener noreferrer">GitHub</a></p>
   <form method="post" action="/theme" class="theme" aria-label="Appearance">
     <span>Appearance</span>
     {% for val, label in (("system", "System"), ("light", "Light"), ("dark", "Dark")) %}<button name="theme" value="{{ val }}"{% if theme|default('system') == val %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ label }}</button>{% endfor %}

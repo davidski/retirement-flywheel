@@ -128,7 +128,8 @@ def test_values_of_refuses_what_the_form_cannot_show(tmp_path):
         dataclasses.replace(s, qcds=tuple(Qcd("P1 IRA", 71, D(1), 1) for _ in range(form.QCD_SLOTS + 1))),
         dataclasses.replace(s, events=(Event(70, 0, label="x" * (form.LABEL_MAX + 1)),)),
         dataclasses.replace(s, spia=Spia(D(1000), "taxable", 70, 70, D(1), cola=D(2))),  # a 200% COLA is past the input's range
-        dataclasses.replace(s, conversions=Conversions("P1 IRA", "P1 Roth", withdrawals=((2030, D(5)),))),
+        dataclasses.replace(s, conversions=Conversions("P1 IRA", "P1 Roth", withdrawals=((2099, D(5)),))),  # a year outside the plan
+        dataclasses.replace(s, conversions=Conversions("P1 IRA", "P1 Roth", withdrawals=((2031, D(5)), (2030, D(5))))),  # out of order
         dataclasses.replace(s, incomes=(IncomeStream("pension", D(1), survivor=D("0.5")),) + s.incomes),
     ):
         with pytest.raises(ValueError):
@@ -614,3 +615,156 @@ def test_clean_keeps_labels_longer_than_other_values_and_snaps_the_new_choices()
         and form.clean("ev1_person", "3") == "1"
     )
     assert form.clean("spia", "yes") == "0" and form.accepts("ev6_label") and form.accepts("wd_inh2_1_end") and not form.accepts("ev7_age")
+
+
+CWD = {"cwd_2028": "1000", "cwd_2030": "2500.50", "cwd_2031": "0", "cwd_2029": "  "}  # several years, a zero and a blank
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        dict(conv_mode="entered"),
+        dict(conv_mode="schedule"),
+        dict(conv_mode="none"),
+        dict(conv_mode="none", fill="1"),
+        dict(conv_mode="entered", fill="1", fill_kind="irmaa", fill_irmaa="1"),
+        dict(conv_mode="schedule", fill="1", fill_kind="agi", fill_agi="90000"),
+        dict(conv_mode="entered", people="1", conv_owner="1"),
+    ],
+)
+def test_conversion_account_withdrawals_round_trip_in_every_mode(over):
+    b = form.build(values(**CWD, **over))
+    assert not b.errors and not b.problem, (b.errors, b.problem)
+    assert b.scenario.conversions.withdrawals == ((2028, D(1000)), (2030, D("2500.50")), (2031, D(0)))  # blank dropped, zero kept
+    v = form.values_of(b.scenario, b.settings)
+    assert v["cwd_2028"] == "1000" and v["cwd_2031"] == "0" and "cwd_2029" not in v
+    again = form.build(v)
+    assert (again.scenario, again.settings) == (b.scenario, b.settings)
+    assert form.values_of(again.scenario, again.settings) == v
+
+
+def test_withdrawals_alone_make_the_conversion_account_and_blank_ones_do_not():
+    assert form.build(values(conv_mode="none", cwd_2030="5")).scenario.conversions.withdrawals == ((2030, D(5)),)
+    assert form.build(values(conv_mode="none", cwd_2030="")).scenario.conversions is None
+    assert form.build(values(conv_mode="none", cwd_2030="5", conv_owner="2")).scenario.conversions.target == "P2 Roth"
+
+
+def test_a_bad_withdrawal_names_its_year():
+    for text in ("abc", "-5"):
+        b = form.build(values(cwd_2029=text))
+        assert "cwd_2029" in b.errors and b.cmp is None and form.is_conv_key("cwd_2029") and form.accepts("cwd_2029")
+
+
+def test_a_withdrawal_over_the_account_is_capped_with_the_engine_warning():
+    b = form.build(values(cwd_2028="9" + "0" * 9))
+    assert not b.errors
+    assert any(w.startswith("2028: scheduled withdrawal from P1 Roth capped at") for w in b.cmp.plan.warnings)
+
+
+def test_a_withdrawal_shows_in_year_by_year_and_as_a_flow_of_the_conversion_account():
+    plain, drawn = (form.build(values(**kw)) for kw in ({}, {"cwd_2030": "1000"}))
+    i = 3  # 2030
+    p, d = plain.cmp.plan.rows[i], drawn.cmp.plan.rows[i]
+    assert d.scheduled - p.scheduled == 1000 and d.flows["P1 Roth"] - p.flows["P1 Roth"] == -1000
+    s, rows = drawn.scenario, drawn.cmp.plan.rows
+    dol = views.Dollars(True, s.inflation)
+    det = views.detail(s, rows, views.figs(s, rows, dol), i, dol)
+    assert det["walk"]["Withdrawals, deposits and cash flow"]["P1 Roth"] == -1000  # the conversion is its own line
+    assert det["total_in"] - det["total_out"] == det["net"]
+
+
+def _notes(*ws, **conv):
+    from engine.conversions import Warn
+
+    s = form.build(values(**conv)).scenario
+    return views.conversion_notes(s, [Warn(f"{y}: {k}", k, y, d) for k, y, d in ws])
+
+
+def test_warnings_group_into_runs_of_consecutive_years_with_a_link_to_the_first_row():
+    over = lambda y: ("fill_over", y, dict(kind="aca", level=D(4), measure=D(105700), limit=D("90920.4")))
+    lines, by_year = _notes(over(2029), over(2030), over(2031), over(2034), conv_mode="none", fill="1", fill_kind="aca", fill_aca="400")
+    assert [(ln["year"], ln["text"]) for ln in lines] == [
+        (
+            2029,
+            "2029-2031: ACA income already above 400% of the poverty guideline before any conversion, so nothing extra is converted (3 years)",
+        ),
+        (2034, "2034: ACA income already above 400% of the poverty guideline before any conversion, so nothing extra is converted"),
+    ]
+    assert by_year[2030] == [
+        "ACA income is $105,700, above the $90,920 limit (400% of the poverty guideline) before any conversion, so nothing extra is converted this year."
+    ] and set(by_year) == {2029, 2030, 2031, 2034}
+
+
+@pytest.mark.parametrize(
+    "kind, level_key, level, measure, words",
+    [
+        ("bracket", "fill_bracket", "22", "Ordinary taxable income", "the top of the 22% bracket"),
+        ("irmaa", "fill_irmaa", "2", "MAGI for the IRMAA tier", "the top of IRMAA tier 2"),
+        ("irmaa", "fill_irmaa", "0", "MAGI for the IRMAA tier", "the IRMAA threshold with no surcharge"),
+        ("agi", "fill_agi", "90000", "AGI", "your AGI target"),
+    ],
+)
+def test_each_fill_kind_names_its_measure_and_limit(kind, level_key, level, measure, words):
+    lines, by_year = _notes(
+        ("fill_over", 2030, dict(kind=kind, level=D(level), measure=D(5000), limit=D(4000))),
+        conv_mode="none",
+        fill="1",
+        fill_kind=kind,
+        **{level_key: level},
+    )
+    assert lines[0]["text"] == f"2030: {measure} already above {words} before any conversion, so nothing extra is converted"
+    assert by_year[2030] == [
+        f"{measure} is $5,000, above the $4,000 limit ({words}) before any conversion, so nothing extra is converted this year."
+    ]
+
+
+def test_the_other_warnings_of_the_tab_and_only_those():
+    from engine.conversions import Warn
+
+    lines, by_year = _notes(
+        ("fill_capped", 2030, dict(converted=D(7000), source="P1 IRA")),
+        ("conv_cap", 2030, dict(account="P1 IRA", take=D(100), want=D(900))),
+        ("conv_cap", 2031, dict(account="P1 IRA", take=D(0), want=D(900))),
+        ("cwd_cap", 2031, dict(account="P1 Roth", take=D(50), want=D(60))),
+        conv_mode="none",
+    )
+    assert [ln["text"] for ln in lines] == [
+        "2030: the fill stopped at what the P1 IRA can convert, with room left under the target",
+        "2030-2031: the conversion is cut to what the P1 IRA holds (2 years)",
+        "2031: the withdrawal from P1 Roth is cut to what it holds after the conversion",
+    ]
+    assert by_year[2030][1] == "$900 was set to convert from the P1 IRA, but only $100 is available, so that is converted."
+    assert (
+        by_year[2031][1] == "$60 was set to withdraw from the P1 Roth, but it holds $50 after this year's conversion, so that is withdrawn."
+    )
+    other = Warn("2030: QCD from P1 IRA capped", "qcd_cap", 2030, {})  # kinds that belong elsewhere, and plain strings, are left out
+    assert views.conversion_notes(form.build(form.DEFAULTS).scenario, [other, "2030: taxable ends low"]) == ([], {})
+
+
+def test_engine_warnings_carry_their_data_and_keep_their_text():
+    b = form.build(values(cwd_2028="9" + "0" * 9, conv_mode="none", fill="1", fill_kind="agi", fill_agi="1000"))
+    ws = b.cmp.plan.warnings
+    cap = next(w for w in ws if getattr(w, "kind", "") == "cwd_cap")
+    assert (
+        cap.year == 2028
+        and cap.data["account"] == "P1 Roth"
+        and cap == f"2028: scheduled withdrawal from P1 Roth capped at {cap.data['take']} (wanted {cap.data['want']})"
+    )
+    over = [w for w in ws if getattr(w, "kind", "") == "fill_over"]
+    assert (
+        [w.year for w in over] == list(range(2027, 2037))
+        and over[0].data["kind"] == "agi"
+        and over[0].data["measure"] > over[0].data["limit"] == 1000
+    )
+    assert over[0] == f"2027: fill target already exceeded with no fill ({over[0].data['measure']} over 1000)"
+
+
+def test_a_missing_conversion_owner_is_an_error_only_when_conversions_or_withdrawals_exist():
+    quiet = form.build(values(people="1", conv_owner="2", conv_mode="none"))
+    assert not quiet.errors and quiet.scenario.conversions is None  # nothing to place: person 1 is used silently
+    for over in (dict(conv_mode="entered"), dict(cwd_2030="5"), dict(fill="1")):
+        assert (
+            form.build(values(people="1", conv_owner="2", **{"conv_mode": "none", **over})).errors.get("conv_owner")
+            == "Person 2 is not in the plan"
+        )
+    assert [r["source"] is not None for r in views.conversion_rows(quiet.scenario, quiet.cmp.plan.rows, 1)][0]
