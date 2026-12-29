@@ -1,0 +1,134 @@
+"""RPM workbook import (milestone 8). Every value is invented; workbooks are built here, never read from disk."""
+
+from decimal import Decimal as D
+
+import openpyxl
+import pytest
+
+from app import rpm
+from app.cli import main
+from app.store import load
+from engine import project
+
+# a synthetic couple on the v27 Setup map: method a, calculated conversions, one IRA 1 withdrawal
+CELLS = {
+    "E28": "y",
+    "I28": 100,
+    "I29": 0,
+    "I30": "n",
+    "I31": 0.04,
+    "E39": 2030,
+    "E40": 20,
+    "E41": 65,
+    "E42": 63,
+    "E262": "m",
+    "E46": 75,
+    "F46": "y",
+    "E47": 75,
+    "F47": "s",
+    "E64": 100000,
+    "E65": 400000,
+    "E66": 200000,
+    "E67": 50000,
+    "E76": "a",
+    "E81": 0.04,
+    "E82": 0.05,
+    "E83": 0.05,
+    "E84": 0.06,
+    "E86": 0.06,
+    "E119": 12000,
+    "F119": 0.01,
+    "G119": 65,
+    "E127": 24000,
+    "F127": 67,
+    "G127": 68,
+    "J127": 12,
+    "E128": 15000,
+    "F128": 67,
+    "G128": 67,
+    "E129": 0.02,
+    "E173": 70000,
+    "F173": 0.025,
+    "E185": "y",
+    "E205": 10000,
+    "F205": 0,
+    "G205": 70,
+    "H205": 72,
+    "E273": 10000,
+    "E276": 8000,
+    "E277": 3000,
+    "E281": "percent",
+    "E283": 0.03,
+    "E292": "t",
+    "E286": "n",
+    "E287": 1,
+    "E290": 1,
+    "E291": 0.02,
+    "E296": 2000,
+    "E329": "c",
+    "E332": 20000,
+    "E333": 0,
+    "E334": 65,
+    "E335": 72,
+}
+
+
+def test_cells_become_the_scenario():
+    s, settings, flags = rpm.scenario(CELLS.get, federal_index=0.03)
+    assert flags == []
+    assert [p.birth_year for p in s.people] == [1965, 1967]
+    assert {a.name: (a.balance, a.owner) for a in s.accounts} == {
+        "ira1": (400000, 0),
+        "ira2": (200000, 1),
+        "roth1": (50000, 0),
+        "conv": (0, 0),
+    }
+    ira1 = s.accounts[0]
+    assert (ira1.withdrawals[0].amount, ira1.withdrawals[0].start_age, ira1.withdrawals[0].end_age) == (10000, 70, 72)
+    sc = s.conversions.schedule
+    assert (s.conversions.source, sc.amount, sc.start_age, sc.end_age) == ("ira1", 20000, 65, 72)
+    assert s.qualified_share == D("0.3") and s.allocation.undistributed_share == D("0.2")
+    assert [(b.owner, b.pia, b.claim_age) for b in s.ss] == [(0, 24000, 68), (1, 15000, 67)]
+    st = s.states[0]
+    assert (st.flat_rate, st.flat_base, dict(st.include)) == (D("0.03"), "taxable", {"ss": 0})
+    assert s.medicare.irmaa_in_expenses and s.federal_index == D("0.03") and s.parity
+    assert settings.discount_rate == D("0.04")
+    assert len(project(s).rows) == 20
+
+
+def test_unmapped_inputs_are_flagged():
+    cells = {**CELLS, "E150": 50000, "D249": "y", "E29": "y", "H283": 70}
+    _, _, flags = rpm.scenario(cells.get, version="26")
+    cited = " ".join(flags)
+    for ref in ("v26", "E150", "D249", "E29", "H283"):
+        assert ref in cited
+
+
+def test_a_missing_first_year_is_refused():
+    with pytest.raises(ValueError, match="E39"):
+        rpm.scenario({**CELLS, "E39": None}.get)
+
+
+def book(path, version="Version 27.0 - Jan 1"):
+    wb = openpyxl.Workbook()
+    wb.active.title = "Readme"
+    wb["Readme"]["E1"] = version
+    setup = wb.create_sheet("Setup")
+    for ref, v in CELLS.items():
+        setup[ref] = v
+    wb.create_sheet("Tax Tables")["D10"] = 0.03
+    wb.save(path)
+    return path
+
+
+def test_cli_saves_the_imported_scenario(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("FLYWHEEL_SCENARIOS", str(tmp_path / "scenarios"))
+    assert main(["--import", str(book(tmp_path / "rpm.xlsx")), "Imported"]) == 0
+    want = rpm.scenario(CELLS.get, federal_index=0.03)[:2]
+    assert load("Imported") == want
+    assert "not imported" not in capsys.readouterr().out
+
+
+def test_a_workbook_that_is_not_rpm_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="v26 or v27"):
+        rpm.read(book(tmp_path / "other.xlsx", version="Version 25.0"))
