@@ -202,34 +202,34 @@ The workbook rounds almost every dollar line to the nearest `Round_To` (Setup I2
 
 ## 2. Inputs (Setup cell, shipped example value)
 
-| Item | Cell | Shipped value |
-|---|---|---|
-| Part B premium (per person/month) | E180 | 202.9 ("2026 rate") |
-| Part D premium | E181 | 0 |
-| MAGI two years before first plan year | E182 | blank (0) |
-| MAGI one year before first plan year | F182 | blank (0) |
-| Include IRMAA in expenses | E185 | y |
-| SPIA price / account / buy age | E150 / E151 / G150 | 100,000 / t / 79 |
-| SPIA start age / end age | G151 / G152 | 78 / blank |
-| SPIA income / COLA / exclusion ratio | I150 / I151 / I152 | 9,000 / 0 / 0.75 |
-| Event include y/n (6 events) | E241:J241 | all y |
-| Event cash | E242:J242 | 60,000; 40,000; 100,000; 400,000; 80,000; 20,000 |
-| Inherited IRA amount (inheritances 1, 2) | E243, F243 | 40,000; 60,000 |
-| Event age | E244:J244 | 77; 72; 86; 84; 74; 74 |
-| Stretch vs 10-year (inherited IRAs) | E245, F245 | s; t |
-| Inheritor (inheritance 1 / 2): y or s | F48 / F49 | y / s |
-| Return method (a/c) | E76 | c |
-| Rebalancing mode (o / t-r / r-t) | E77 | o |
-| Account returns (account method) | E81:E86 | 7%, 5.5%, 5%, 5%, 4.5%, 5% |
-| Class returns | G81:G84 | 7.5%, 4.5%, 3%, 1.5% |
-| Per-account class mix (stock, bond, tax-exempt) | E91:G96 | e.g. taxable 45% / 0 / 50% |
-| Portfolio target mix, before change | E99:G99 | 60% / 30% / 10% |
-| Allocation change age (your age) | E102 | 80 |
-| Per-account mix after change | E104:G109 | taxable 25% / 0 / 70% ... |
-| Portfolio target mix after change | E112:G112 | 30% / 45% / 20% |
-| Taxable growth, tax-exempt part, distributed, LTCG part | E273, E274, E276, E277 | 10,000; 2,000; 2,000; 1,000 |
-| Round results to | I28 | 100 |
-| Living-expense inflation (also indexes IRMAA) | F173 | 2% |
+| Item                                                    | Cell                   | Shipped value                                    |
+| ------------------------------------------------------- | ---------------------- | ------------------------------------------------ |
+| Part B premium (per person/month)                       | E180                   | 202.9 ("2026 rate")                              |
+| Part D premium                                          | E181                   | 0                                                |
+| MAGI two years before first plan year                   | E182                   | blank (0)                                        |
+| MAGI one year before first plan year                    | F182                   | blank (0)                                        |
+| Include IRMAA in expenses                               | E185                   | y                                                |
+| SPIA price / account / buy age                          | E150 / E151 / G150     | 100,000 / t / 79                                 |
+| SPIA start age / end age                                | G151 / G152            | 78 / blank                                       |
+| SPIA income / COLA / exclusion ratio                    | I150 / I151 / I152     | 9,000 / 0 / 0.75                                 |
+| Event include y/n (6 events)                            | E241:J241              | all y                                            |
+| Event cash                                              | E242:J242              | 60,000; 40,000; 100,000; 400,000; 80,000; 20,000 |
+| Inherited IRA amount (inheritances 1, 2)                | E243, F243             | 40,000; 60,000                                   |
+| Event age                                               | E244:J244              | 77; 72; 86; 84; 74; 74                           |
+| Stretch vs 10-year (inherited IRAs)                     | E245, F245             | s; t                                             |
+| Inheritor (inheritance 1 / 2): y or s                   | F48 / F49              | y / s                                            |
+| Return method (a/c)                                     | E76                    | c                                                |
+| Rebalancing mode (o / t-r / r-t)                        | E77                    | o                                                |
+| Account returns (account method)                        | E81:E86                | 7%, 5.5%, 5%, 5%, 4.5%, 5%                       |
+| Class returns                                           | G81:G84                | 7.5%, 4.5%, 3%, 1.5%                             |
+| Per-account class mix (stock, bond, tax-exempt)         | E91:G96                | e.g. taxable 45% / 0 / 50%                       |
+| Portfolio target mix, before change                     | E99:G99                | 60% / 30% / 10%                                  |
+| Allocation change age (your age)                        | E102                   | 80                                               |
+| Per-account mix after change                            | E104:G109              | taxable 25% / 0 / 70% ...                        |
+| Portfolio target mix after change                       | E112:G112              | 30% / 45% / 20%                                  |
+| Taxable growth, tax-exempt part, distributed, LTCG part | E273, E274, E276, E277 | 10,000; 2,000; 2,000; 1,000                      |
+| Round results to                                        | I28                    | 100                                              |
+| Living-expense inflation (also indexes IRMAA)           | F173                   | 2%                                               |
 
 Reference data that is **not** a Setup input: IRMAA thresholds and monthly tier premiums (TT C40:E51), ACA poverty guideline figures (TT E80:E81). Tax Tables D10 (3.2%) indexes the ACA guideline.
 
@@ -253,7 +253,7 @@ Timing summary: balances at start of year; cash flows and events earn for half t
 
 ## 4. Candidate quirks (RPM vs law / first principles)
 
-**C = Medicare/ACA, E = SPIA/events, F = allocation/earnings**
+Prefixes: C = Medicare/ACA, E = SPIA/events, F = allocation/earnings.
 
 - **C1. IRMAA is zero unless exactly two people are enrolled.** Single filers, a spouse not yet 65, and every year after a death get no surcharge at all, though the law keeps charging a survivor (at single-filer thresholds, with a lookback that may still be joint income, which is what the 2019 "pause" was for). SPEC section 6 says the tier is "held for two years" after a death. RPM v27 instead charges nothing. Needs a decision on parity vs correct.
 - **C2. Tier selector reads the exemptions count.** The joint/single test uses the personal-exemption figure (TT row 99). If the user adds extra exemptions (Setup AC262:AC264, shipped 0), a couple tests as 3 and falls to single thresholds; a single filer with one extra would use joint thresholds.

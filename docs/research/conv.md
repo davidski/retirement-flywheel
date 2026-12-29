@@ -139,33 +139,32 @@ I traced the formulas in column F (first year) and column G (second year). I spo
 29. **Timing and amount.** The first contribution is in the year Your age equals the start age. After that it is last year's rounded amount x (1 + change) while the year is within the end age (blank end = through the horizon). Amounts are not capped (no IRS limit, no catch-up, no earned-income or MAGI test).
 30. **Cash source is Taxable** (row 77 subtracts the contribution there). The contribution joins the IRA and earns half a year (it is inside the average). It is NOT deducted from AGI and it does NOT create basis, so later withdrawals are taxed in full. This is a different assumption from the Spec's "all contributions assumed deductible" (quirk 6; the Readme only says no non-deductible basis is tracked).
 
-
 ## Inputs (Setup cell, shipped value)
 
-| Input | Cell | Shipped | Notes |
-|---|---|---|---|
-| Include Roth conversions | E28 | `n` | `y` applies conversions in the plan case |
-| Conversion method | E329 | `e` | `e` entered, `c` calculated |
-| Conversion start amount / annual change / start age / end age | E332 / E333 / E334 / E335 | 15,000 / 9.5% / 62 / 70 | "Your age"; blank end = single year |
-| Withdrawals from conversion acct: amount / change / start / end | F332 / F333 / F334 / F335 | 10,000 / 50% / 75 / 76 | |
-| Entered conversion table | C344:C383 | 45k, 30k, 45k, 45k, 50k, 30k, 35k | row 344 = year 1 |
-| Entered conversion-account withdrawals | D344:D383 | 10k at row 357, 15k at row 358 | |
-| Conversion account beginning balance | E69 | 0 | ignored by the model |
-| Conversion account return | E86 (rate) / I86, J86 (used) | 5% / 6.3%, 5.3% | `Use_Class` decides which feeds I86 |
-| Rounding unit | I28 | 100 | global |
-| Taxable minimum / auto withdrawals | I29 / I30 | 10,000 / `n` | |
-| RMD start age IRA 1 / IRA 2 | E46 / E47 | 73 / 73 | typed |
-| RMD owner IRA 1 / IRA 2 | F46 / F47 | `y` / `s` | |
-| RMD method after death | G46 (G47 ignored) | `d` | `d` owner's table, `a` Single Life |
-| Table choice (Uniform vs Table II) | `'Tax Tables'!C314` | `d` | override table is `'Tax Tables'` E/F 317+ |
-| Your end age / Spouse end age | F41 / F42 | 85 / blank | blank = model end |
-| IRA 1 / IRA 2 / Roth 1 contributions | E199:H201 | 0 / 6,500 / 1,000 | |
-| IRA 1 ad-hoc withdrawals #1, #2 | E205:H206 | 40k, 10k | before / after conversion |
-| QCD switch / source / age / amount / years | D249 / E250 / E251 / E253 / E254 | `y` / `i2` / 74 / 15,000 / 5 (stream 2: `h2`, 75, 5,000, 5) | |
-| Inherited IRA include / amount / age / term | E241 / E243 / E244 / E245 (F = IRA 2) | `y` / 40k / 77 / `s` (F: `y`, 60k, 72, `t`) | |
-| Inheritor and RMD start age | F48 / F49 and E48 / E49 | `y`, `s` and 77, 72 | |
-| Ten-year schedule | O241:O250 | 10, 11, 12, 14, 17, 20, 25, 33, 50, 100% | |
-| Inherited ad-hoc withdrawals | E216:H217 | 4,000 (ages 77-79), 1,000 +10% (78-80) | |
+| Input                                                           | Cell                                  | Shipped                                                     | Notes                                     |
+| --------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------- | ----------------------------------------- |
+| Include Roth conversions                                        | E28                                   | `n`                                                         | `y` applies conversions in the plan case  |
+| Conversion method                                               | E329                                  | `e`                                                         | `e` entered, `c` calculated               |
+| Conversion start amount / annual change / start age / end age   | E332 / E333 / E334 / E335             | 15,000 / 9.5% / 62 / 70                                     | "Your age"; blank end = single year       |
+| Withdrawals from conversion acct: amount / change / start / end | F332 / F333 / F334 / F335             | 10,000 / 50% / 75 / 76                                      |                                           |
+| Entered conversion table                                        | C344:C383                             | 45k, 30k, 45k, 45k, 50k, 30k, 35k                           | row 344 = year 1                          |
+| Entered conversion-account withdrawals                          | D344:D383                             | 10k at row 357, 15k at row 358                              |                                           |
+| Conversion account beginning balance                            | E69                                   | 0                                                           | ignored by the model                      |
+| Conversion account return                                       | E86 (rate) / I86, J86 (used)          | 5% / 6.3%, 5.3%                                             | `Use_Class` decides which feeds I86       |
+| Rounding unit                                                   | I28                                   | 100                                                         | global                                    |
+| Taxable minimum / auto withdrawals                              | I29 / I30                             | 10,000 / `n`                                                |                                           |
+| RMD start age IRA 1 / IRA 2                                     | E46 / E47                             | 73 / 73                                                     | typed                                     |
+| RMD owner IRA 1 / IRA 2                                         | F46 / F47                             | `y` / `s`                                                   |                                           |
+| RMD method after death                                          | G46 (G47 ignored)                     | `d`                                                         | `d` owner's table, `a` Single Life        |
+| Table choice (Uniform vs Table II)                              | `'Tax Tables'!C314`                   | `d`                                                         | override table is `'Tax Tables'` E/F 317+ |
+| Your end age / Spouse end age                                   | F41 / F42                             | 85 / blank                                                  | blank = model end                         |
+| IRA 1 / IRA 2 / Roth 1 contributions                            | E199:H201                             | 0 / 6,500 / 1,000                                           |                                           |
+| IRA 1 ad-hoc withdrawals #1, #2                                 | E205:H206                             | 40k, 10k                                                    | before / after conversion                 |
+| QCD switch / source / age / amount / years                      | D249 / E250 / E251 / E253 / E254      | `y` / `i2` / 74 / 15,000 / 5 (stream 2: `h2`, 75, 5,000, 5) |                                           |
+| Inherited IRA include / amount / age / term                     | E241 / E243 / E244 / E245 (F = IRA 2) | `y` / 40k / 77 / `s` (F: `y`, 60k, 72, `t`)                 |                                           |
+| Inheritor and RMD start age                                     | F48 / F49 and E48 / E49               | `y`, `s` and 77, 72                                         |                                           |
+| Ten-year schedule                                               | O241:O250                             | 10, 11, 12, 14, 17, 20, 25, 33, 50, 100%                    |                                           |
+| Inherited ad-hoc withdrawals                                    | E216:H217                             | 4,000 (ages 77-79), 1,000 +10% (78-80)                      |                                           |
 
 ## Order of operations within a year (column G, from Details)
 
@@ -206,7 +205,6 @@ I traced the formulas in column F (first year) and column G (second year). I spo
 19. **Auto-withdrawals use last year's taxes and skip year-1 taxes** (row 334), so the Taxable account can end under its minimum.
 20. **Global $100 rounding** also compounds through balances (rule 1). This matches Spec Q4/Q5 style rounding but affects every line in this topic.
 21. **Include switch off still computes everything**, so cached Details values for rows 128-131 show conversion amounts that were not applied (row 133 = 0).
-
 
 ## Open questions
 

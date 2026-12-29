@@ -9,12 +9,12 @@ SPEC section 14 cites these as `<report> <item>`: R = rule, other IDs
 (Q, S, C, E, F, Q-T) = the report's candidate quirk. Mentions of SPEC sections
 and quirk IDs (Q1-Q5) inside the reports refer to SPEC draft 0.1.
 
-| Report | Topic |
-|---|---|
-| [loop](loop.md) | Year loop, circularity, withdrawals, expenses, end of plan |
-| [ss](ss.md) | Social Security, pensions, other income |
-| [tax](tax.md) | Federal indexing, deductions, filing switch, state tax |
-| [conv](conv.md) | Roth conversions, RMDs, QCDs, inherited IRAs, contributions |
-| [medicare](medicare.md) | IRMAA, ACA, SPIA, events, allocation, taxable split |
-| [outputs](outputs.md) | Outputs, baseline, PV, heirs, warnings |
-| [rebal](rebal.md) | Asset-class returns and rebalancing |
+| Report                  | Topic                                                       |
+| ----------------------- | ----------------------------------------------------------- |
+| [loop](loop.md)         | Year loop, circularity, withdrawals, expenses, end of plan  |
+| [ss](ss.md)             | Social Security, pensions, other income                     |
+| [tax](tax.md)           | Federal indexing, deductions, filing switch, state tax      |
+| [conv](conv.md)         | Roth conversions, RMDs, QCDs, inherited IRAs, contributions |
+| [medicare](medicare.md) | IRMAA, ACA, SPIA, events, allocation, taxable split         |
+| [outputs](outputs.md)   | Outputs, baseline, PV, heirs, warnings                      |
+| [rebal](rebal.md)       | Asset-class returns and rebalancing                         |

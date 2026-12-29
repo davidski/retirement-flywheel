@@ -8,6 +8,7 @@ Nothing was recalculated. Cached values quoted below are the ones stored in the 
 ## Rules
 
 ### A. Social Security benefit at claiming
+
 1. **What the user enters.** For each person: an annual benefit in today's dollars, an FRA of 66 or 67, a start (claiming) age, and months of benefit in the first year (Setup E127:J128).
    - The amount is the PIA, meaning the benefit at FRA in first-plan-year dollars. It is not the benefit at claiming.
    - Only FRA 66 and FRA 67 exist. Any value other than 66 uses the 67 factors. FRA months are not supported (Setup help M129:M131).
@@ -46,6 +47,7 @@ Nothing was recalculated. Cached values quoted below are the ones stored in the 
 10. **Spousal timing.** The spousal row starts at the recipient's own start age. The model does not check that the worker has claimed. Setup G136 flags an Auto spousal start age under 62 as an error.
 
 ### B. Death and survivor benefits (SS)
+
 11. **The smaller benefit stops, the larger continues.** Death ages are Setup F41 (You) and F42 (Spouse). Only one may be filled in (F43 error).
     - Each person has an end age (H127 for You, H128 for Spouse). It is "--", meaning no end, unless a death age is entered.
     - The two "benefit at claiming" amounts (I127 You, I128 Spouse) are compared. These are the starting benefit in the dollars of each person's own start year, with the spousal amount substituted if flagged (rule 9).
@@ -60,6 +62,7 @@ Nothing was recalculated. Cached values quoted below are the ones stored in the 
 14. **Filing-status switch.** The year after the first death is when taxes switch to single (Setup E263 is derived from the death ages; override at E264). That switch also changes the SS taxation thresholds (rule 18).
 
 ### C. Alternative SS comparison
+
 15. **How the comparison works.** "Use alternative SS benefits?" (E29, value n) swaps the Details plan (the "Full" case) to a second, independent set of SS inputs (Setup E138:J145).
     - Alternative inputs: PIA, start age, months, COLA, started flag, auto spousal, additional benefits, cut percent and year.
     - FRA cells F138/F139 are formulas that copy the default FRAs, so they cannot differ.
@@ -68,6 +71,7 @@ Nothing was recalculated. Cached values quoted below are the ones stored in the 
     - Alternative benefit rows are Details 44-48 and 55-59, with the same logic as rule 6 using the alternative inputs.
 
 ### D. Federal tax on Social Security
+
 16. **The calculation** follows the Pub. 915 / Form 1040 worksheet in Details rows 151-165 (same in Base).
     - Line 1 is total SS (row 61). Line 2 is half of it. Line 3 is the income before taxable SS (row 182) plus tax-exempt interest from the taxable account (row 170 is negative, and it is subtracted to add it back).
     - The worksheet's separate tax-exempt interest line is therefore folded into line 3. Line 5 is line 2 + line 3.
@@ -84,6 +88,7 @@ Nothing was recalculated. Cached values quoted below are the ones stored in the 
     - Only Pension 1 can be partly excluded from state tax (E287/G287, 0%-100%). Pension 2 and the two other-income lines are fully in state AGI (Details rows 219 and 221).
 
 ### E. Pensions and other income
+
 21. **Four streams.** Setup rows 119-122: Pension 1, Pension 2, Other income 1, Other income 2. Each has an annual amount, a yearly change, a start age and an end age, all in Your age (columns E, F, G, H).
     - The model treats all four identically, except for the state exclusion that exists for Pension 1 only (rule 20).
     - There is no earned-income input separate from "Other income". Setup M119 says wages and similar income go in these lines.
@@ -102,33 +107,34 @@ Nothing was recalculated. Cached values quoted below are the ones stored in the 
 
 ## Inputs (Setup cell, value in the file)
 
-| Input | Cell | In file |
-|---|---|---|
-| First plan year / years | E39 / E40 | 2027 / 30 |
-| Your age / Spouse age | E41 / E42 | 62 / 61 |
-| Your / Spouse death age | F41 / F42 | 85 / blank |
-| Round results to | I28 | 100 |
-| Use alternative SS | E29 | n |
-| PIA You / Spouse | E127 / E128 | 30,000 / 20,000 |
-| FRA You / Spouse | F127 / F128 | 66 / 66 |
-| Start age You / Spouse | G127 / G128 | 70 / 66 |
-| First-year months | J127 / J128 | 12 / 12 |
-| SS COLA | E129 | 2% |
-| Benefits have started | E130 | n |
-| Automatic spousal | E131 | n |
-| Additional benefits amount (You / Spouse), start, end | E132:H133 | blank |
-| Reduction of future benefits (percent, year) | E134, F134 | 17%, 2035 |
-| Year federal tax on SS is 0% | E135 | blank |
-| Alternative: PIA, FRA, start, months, COLA, started, auto spousal, cut | E138:J145 | 30,000 / 20,000; 66 / 66 (copies); 62 / 62; 12 / 12; 2%; n; n; 21% in 2033 |
-| Alternative additional benefit (You) | E143, G143, H143 | 5,000, ages 62-69 |
-| Pension 1 / 2, Other 1 / 2: amount, change, start, end | E119:H122 | 8,000, 3%, 50, blank / 2,000, 0%, 50, 85 / 10,000, 4%, 50, 70 / 15,000, 0%, 63, 63 |
-| State taxes SS (current, future) | E286, G286 | n, y |
-| Pension 1 state inclusion (current, future) | E287, G287 | 100%, 50% |
-| Override single-rate start year | E264 | blank |
+| Input                                                                  | Cell             | In file                                                                            |
+| ---------------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| First plan year / years                                                | E39 / E40        | 2027 / 30                                                                          |
+| Your age / Spouse age                                                  | E41 / E42        | 62 / 61                                                                            |
+| Your / Spouse death age                                                | F41 / F42        | 85 / blank                                                                         |
+| Round results to                                                       | I28              | 100                                                                                |
+| Use alternative SS                                                     | E29              | n                                                                                  |
+| PIA You / Spouse                                                       | E127 / E128      | 30,000 / 20,000                                                                    |
+| FRA You / Spouse                                                       | F127 / F128      | 66 / 66                                                                            |
+| Start age You / Spouse                                                 | G127 / G128      | 70 / 66                                                                            |
+| First-year months                                                      | J127 / J128      | 12 / 12                                                                            |
+| SS COLA                                                                | E129             | 2%                                                                                 |
+| Benefits have started                                                  | E130             | n                                                                                  |
+| Automatic spousal                                                      | E131             | n                                                                                  |
+| Additional benefits amount (You / Spouse), start, end                  | E132:H133        | blank                                                                              |
+| Reduction of future benefits (percent, year)                           | E134, F134       | 17%, 2035                                                                          |
+| Year federal tax on SS is 0%                                           | E135             | blank                                                                              |
+| Alternative: PIA, FRA, start, months, COLA, started, auto spousal, cut | E138:J145        | 30,000 / 20,000; 66 / 66 (copies); 62 / 62; 12 / 12; 2%; n; n; 21% in 2033         |
+| Alternative additional benefit (You)                                   | E143, G143, H143 | 5,000, ages 62-69                                                                  |
+| Pension 1 / 2, Other 1 / 2: amount, change, start, end                 | E119:H122        | 8,000, 3%, 50, blank / 2,000, 0%, 50, 85 / 10,000, 4%, 50, 70 / 15,000, 0%, 63, 63 |
+| State taxes SS (current, future)                                       | E286, G286       | n, y                                                                               |
+| Pension 1 state inclusion (current, future)                            | E287, G287       | 100%, 50%                                                                          |
+| Override single-rate start year                                        | E264             | blank                                                                              |
 
 Notes: the values are the workbook's example data, not hard defaults. Fixed constants: Tax Tables C20:D21 (32,000 / 25,000 base; 12,000 / 9,000 additional).
 
 ## Order of operations (per plan year)
+
 1. Ages are Your age (Details row 4, first year = E41) and Spouse age (row 5).
 2. SS rows come from inputs only, with no dependence on balances or taxes.
    - For each person: self benefit (row 39 / 50), spousal (40 / 51), "using" (41 / 52), additional (42 / 53), then the first-year months factor (43 / 54). Person totals are rows 49 and 60, and the total is row 61.
@@ -141,6 +147,7 @@ Notes: the values are the workbook's example data, not hard defaults. Fixed cons
 8. SS and other-income cash is inside the half-year average used for taxable-account earnings (row 319), so it earns half a year of return.
 
 ## Candidate quirks (RPM vs law / first principles)
+
 - **S1. Cut misses later starters.** The cut multiplies the running benefit in the cut year only. A benefit that starts after the cut year is never reduced. The cut is also not applied to the first plan year column or to "additional" benefits. Law: all benefits are cut.
 - **S2. FRA-67 dollar table is wrong but unused.** The displayed dollar table (Setup AC173:AE181 and AC200:AE208) applies the age factor on top of a value that is already reduced, at ages 62-65 with FRA 67. In the alternative block, the Spouse column also uses You's factor column (AD200:AD204), and AD204 uses a spousal factor. I found no formula that reads these dollar cells. The model reads the factor columns directly, so there is no effect on results.
 - **S3. Rounded factors.** The table uses .867 and .933 (and spousal .417 and .458) instead of 86.67% and 93.33%. The error is up to about 0.04%.
@@ -162,6 +169,7 @@ Notes: the values are the workbook's example data, not hard defaults. Fixed cons
 - **S19. Cross-topic: IRA contributions are not deducted.** Nothing in Details rows 151-184 subtracts traditional IRA contributions from AGI. The spec (section 4) says contributions are assumed deductible. In RPM they only reduce the taxable account (row 77) and add to the IRA. Only the user adjustment row 181 can offset them. Please confirm with whoever has the contributions topic.
 
 ## Open questions
+
 1. Should the survivor rule cover a deceased who had not yet claimed (S10)? RPM v27 pays it as if they had lived.
 2. Does Retirement Flywheel add a pension survivor percentage and an earned-income input? The spec lists them (section 5), but RPM v27 has neither (only four generic streams). That would be new behavior, not parity.
 3. S5 and S6 only matter with Automatic spousal = y. Reproduce behind a parity switch, or fix?
