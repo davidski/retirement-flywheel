@@ -1219,7 +1219,7 @@ proof of concept used by its author.
    block, future federal rate changes, and base-case withdrawal adjustments.
    Benefits already started (E130) import as the current benefit of each
    person whose start age is their first-year age, as RPM reads them.
-9. Editor coverage for imports, so that an imported workbook can be edited.
+9. Editor coverage for imports, so that an imported workbook can be edited. Done.
    See [docs/research/editor.md](research/editor.md).
    - Done: RPM's account layout. The editor has IRA 1, IRA 2, Roth 1 and Roth
      2, each owned by either person (a slot whose owner is not in the plan is
@@ -1268,10 +1268,11 @@ proof of concept used by its author.
      primary benefits with those claiming ages; all blank gives none. A started benefit
      ignores it. A baseline that differs from the primary benefits in anything but claiming
      ages still opens read-only.
-   - Still read-only: a state's AGI adjustments
-     (no import sets them). A list past 40 rows also opens read-only; it is a
-     limit, not planned work: a plan has at most 40 years and no import makes
-     a longer list. The import does not
+   - Done (2026-12-29). Known limits, not planned work: a scenario still opens
+     read-only with a state's AGI adjustments (no import sets them), a Social
+     Security baseline that differs from the plan in more than claiming ages,
+     or a list past 40 rows (a plan has at most 40 years and no import makes a
+     longer list). The import does not
      reproduce V11 (RPM reads the first state's deduction choice for the
      second): the second state keeps its own.
 
