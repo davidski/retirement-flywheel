@@ -471,7 +471,8 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             for kind, label in (("ira", "IRA"), ("roth", "Roth")):
                 a = acct[f"P{i} {label}"]
                 v[f"p{i}_{kind}"], v[f"p{i}_{kind}_return"] = txt(a.balance), pct(a.rate)
-        for k, a in enumerate((a for a in s.accounts if a.inherited), 1):
+        for a in (a for a in s.accounts if a.inherited):
+            k = int(a.name.removeprefix("Inherited "))  # the slot is in the name (build names slot k "Inherited k"), not the order
             v.update(
                 {
                     f"inh{k}_balance": txt(a.balance),

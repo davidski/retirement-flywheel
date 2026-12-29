@@ -250,6 +250,8 @@ c = lambda **kw: {**CLASS, **kw}
         GLIDE,
         g(rebal="r-t", people="1", inh1_balance="50000", mx_inh1_stocks="80", mx_inh1_bonds="10", m2_inh1_stocks="10"),
         g(rebal="o", stock_target_after=""),
+        c(inh2_balance="40000", mx_inh2_stocks="70", mx_inh2_bonds="20"),  # a lone second inherited IRA keeps its slot
+        dict(inh2_balance="40000", inh2_rate="6", inh2_owner="2", undist_share="10"),  # method a
         g(te_share="5"),  # kept under method c, though the engine ignores it
     ],
 )
@@ -313,3 +315,11 @@ def test_values_of_shows_allocation_but_not_a_second_set_without_a_change_age():
     with pytest.raises(ValueError, match="cannot show"):
         form.values_of(odd, form.build(form.DEFAULTS).settings)
     assert form.values_of(s, form.build(form.DEFAULTS).settings)["ret_method"] == "c"
+
+
+def test_a_lone_second_inherited_ira_keeps_its_slot():
+    b = form.build(values(**c(inh2_balance="40000", mx_inh2_stocks="70", mx_inh2_bonds="20")))
+    assert [a.name for a in b.scenario.accounts if a.inherited] == ["Inherited 2"]
+    v = form.values_of(b.scenario, b.settings)
+    assert v["inh2_balance"] == "40000" and v["inh1_balance"] == "0" and v["mx_inh2_stocks"] == "70"
+    assert b.scenario.allocation.mixes["Inherited 2"].bonds == D("0.2")
