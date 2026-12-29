@@ -8,6 +8,8 @@ one scheduled withdrawal live on the account. Parity quirk P4 is in `rmd` (year 
 from dataclasses import dataclass
 from decimal import Decimal
 
+from .warn import Warn
+
 D = Decimal
 DEFAULT_SCHEDULE = tuple(D(1) / (11 - k) for k in range(1, 11))  # 1/10, 1/9, ..., 1/1 of the year's start balance
 MAX_INHERITED = 2  # SPEC 7.4
@@ -67,11 +69,16 @@ def rmd(a, year: int, birth_year: int, bal: Decimal, d: dict, r, parity: bool) -
     return bal if factor < 1 else min(bal, r(bal / factor))
 
 
-def deadline_warnings(accounts, end: dict, year: int, start_year: int) -> list[str]:
+def deadline_warnings(accounts, end: dict, year: int, start_year: int) -> list[Warn]:
     """SPEC 9.4 missed RMD: a 10-year IRA still holding a balance after its deadline (end of
     `year inherited` + 10). Reported once, in the deadline year or the first plan year if later."""
     return [
-        f"{year}: inherited IRA {n} still holds {end[n]} after its 10-year deadline"
+        Warn(
+            f"{year}: inherited IRA {n} still holds {end[n]} after its 10-year deadline",
+            "inherited_deadline",
+            year,
+            dict(account=n, balance=end[n], deadline=a.inherited.year + 10),
+        )
         for n, a in accounts.items()
         if a.inherited and a.inherited.rule == "ten_year" and end[n] > 0 and year == max(a.inherited.year + 10, start_year)
     ]

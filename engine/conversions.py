@@ -8,21 +8,9 @@ from decimal import ROUND_CEILING, Decimal
 
 from .medicare import medicare_table, poverty_guideline, tier_of
 from .tax import DATA_DIR, rnd, year_data
+from .warn import Warn
 
 D = Decimal
-
-
-class Warn(str):
-    """A warning that is its own text and also says what happened: `kind`, `year` and `data` (Decimal figures, names), so a
-    view never parses the string. Equal to the plain string it replaces."""
-
-    def __new__(cls, text: str, kind: str, year: int, data: dict | None = None):
-        self = super().__new__(cls, text)
-        self.kind, self.year, self.data = kind, year, data or {}
-        return self
-
-    def __getnewargs__(self):  # copy and pickle
-        return str(self), self.kind, self.year, self.data
 
 
 @dataclass(frozen=True)
@@ -301,12 +289,14 @@ def qcd_amounts(qcds, owner: dict, ages: list, d: dict, year: int, index_rate: D
             continue
         want = r(q.amount)
         if age < d["conversions"]["qcd"]["eligible_age"]:
-            warns.append(f"{year}: QCD from {q.source} before the eligible age (owner is {age})")
+            text = f"{year}: QCD from {q.source} before the eligible age (owner is {age})"
+            warns.append(Warn(text, "qcd_early", year, dict(source=q.source, age=age, eligible=d["conversions"]["qcd"]["eligible_age"])))
             continue
         limit = qcd_limit(d, year, index_rate)
         got = max(D(0), min(want, limit - used.get(own, D(0)), bal[q.source] - out.get(q.source, D(0))))
         if got < want:
-            warns.append(f"{year}: QCD from {q.source} capped at {got} (wanted {want}; annual limit {limit})")
+            text = f"{year}: QCD from {q.source} capped at {got} (wanted {want}; annual limit {limit})"
+            warns.append(Warn(text, "qcd_cap", year, dict(source=q.source, take=got, want=want, limit=limit)))
         out[q.source] = out.get(q.source, D(0)) + got
         used[own] = used.get(own, D(0)) + got
     return out

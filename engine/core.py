@@ -11,7 +11,6 @@ from .conversions import (
     Contribution,
     Conversions,
     Qcd,
-    Warn,
     contribution,
     convert,
     entered_withdrawal,
@@ -30,6 +29,7 @@ from .income import IncomeStream, SSBenefit, valid_income
 from .medicare import Aca, AcaConfig, AcaYear, Medicare, MedicareConfig, MedicareYear, aca_magi, medicare_magi
 from .state import StateRules, state_schedule, state_tax, valid_states
 from .tax import Tax, federal_tax, rnd, year_data
+from .warn import Warn
 
 D = Decimal
 MAX_ITER, TOL = 50, D(1)  # automatic-withdrawal solve (SPEC 8.3)
@@ -394,7 +394,8 @@ def project(s: Scenario, data_for=None) -> Projection:
                     last_amount[name, i] = want  # grows from the uncapped amount (V28)
                     take = min(want, max(D(0), left))
                     if take < want:
-                        warns.append(f"{year}: scheduled withdrawal from {name} capped at {take} (wanted {want})")
+                        text = f"{year}: scheduled withdrawal from {name} capped at {take} (wanted {want})"
+                        warns.append(Warn(text, "wd_cap", year, dict(account=name, take=take, want=want)))
                     left, paid = left - take, paid + take
                 if cv is None:  # fewer than two schedules: the conversion follows them all
                     cv = convert(s.conversions, name, year, age, left, last_amount, r, warns, floor)
@@ -551,7 +552,8 @@ def project(s: Scenario, data_for=None) -> Projection:
                     if done:
                         break
                 else:
-                    warns.append(f"{year}: automatic withdrawal did not converge in {MAX_ITER} iterations")
+                    text = f"{year}: automatic withdrawal did not converge in {MAX_ITER} iterations"
+                    warns.append(Warn(text, "auto_nonconv", year, dict(iterations=MAX_ITER)))
             paid_auto, take, earn_t, earn, interest, qd, tax, te, undist, aca = out
             nontaxable_ss = sum(hy.ss, D(0)) - hy.ss_taxable  # ACA MAGI adds it (6.2)
             if search:
@@ -581,12 +583,14 @@ def project(s: Scenario, data_for=None) -> Projection:
         end = {"taxable": r(cash + paid_auto + earn_t - tax.total - paid(aca))}
         end.update({name: r(avail[name] - take.get(name, D(0)) + earn[name]) for name in accts})
         if s.auto_withdrawals and end["taxable"] < s.taxable_minimum - max(TOL, s.round_to):
-            warns.append(f"{year}: taxable ends at {end['taxable']}, below its minimum {s.taxable_minimum}")
+            text = f"{year}: taxable ends at {end['taxable']}, below its minimum {s.taxable_minimum}"
+            warns.append(Warn(text, "taxable_min", year, dict(end=end["taxable"], minimum=s.taxable_minimum)))
             idle = [nm for nm in accts if nm not in order and end[nm] > 0]
             if idle and not unlisted_warned:
                 unlisted_warned = True
-                warns.append(f"{year}: {', '.join(idle)} not in the withdrawal order, never drawn automatically")
-        warns += [f"{year}: {k} ended negative ({v})" for k, v in end.items() if v < 0]
+                text = f"{year}: {', '.join(idle)} not in the withdrawal order, never drawn automatically"
+                warns.append(Warn(text, "idle_accounts", year, dict(accounts=tuple(idle))))
+        warns += [Warn(f"{year}: {k} ended negative ({v})", "negative", year, dict(account=k, balance=v)) for k, v in end.items() if v < 0]
         warns += inh.deadline_warnings(accts, end, year, s.start_year)
         my = med.end(year, ages, hy.alive, 2 if hy.mfj else 1, iy, tax.agi, te, nontaxable_ss) if med else None
 
