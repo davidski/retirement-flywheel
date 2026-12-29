@@ -592,7 +592,7 @@ def test_brand_links_home_and_the_outside_links_are_in_the_footer(opened):
     assert '<h1><a href="/">Retirement Flywheel</a></h1>' in head and "All scenarios" not in html
     assert not re.findall(r'<a [^>]*href="https?:', head)  # no outside link above the footer
     assert '<span class="tagline">a tribute to RPM</span>' in head
-    assert "github.com" in foot and "bogleheads.org" in foot
+    assert 'href="https://github.com/davidski/retirement-flywheel"' in foot and "bogleheads.org" in foot
 
 
 def test_only_the_tab_row_is_pinned_and_the_strip_holds_deltas_only(opened):

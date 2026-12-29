@@ -982,7 +982,7 @@ Audience: an open-source successor to RPM for Bogleheads users; for now a
 proof of concept used by its author.
 
 - **Run**: `uv run flywheel` from a clone, or
-  `uvx --from git+https://github.com/<owner>/retirement-flywheel flywheel`. Not published to
+  `uvx --from git+https://github.com/davidski/retirement-flywheel flywheel`. Not published to
   PyPI. A `[project.scripts]` entry point starts uvicorn on 127.0.0.1 only,
   port 8765 by default (`--port`), and opens the browser (`--no-browser`).
 - **Stack**: Starlette with Jinja2 templates; htmx vendored in the repo; Tailwind
