@@ -364,7 +364,7 @@ def test_remainders_follow_the_typed_mix():
 def test_values_of_shows_allocation_but_not_a_second_set_without_a_change_age():
     s = form.build(values(**CLASS)).scenario
     odd = dataclasses.replace(s, allocation=dataclasses.replace(s.allocation, target_after=D("0.5")))
-    with pytest.raises(ValueError, match="cannot show"):
+    with pytest.raises(ValueError, match="does not show"):
         form.values_of(odd, form.build(form.DEFAULTS).settings)
     assert form.values_of(s, form.build(form.DEFAULTS).settings)["ret_method"] == "c"
 

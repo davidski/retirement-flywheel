@@ -873,7 +873,7 @@ def test_a_scenario_with_conversion_account_withdrawals_opens_and_saves_unchange
     assert saved.conversions.withdrawals == ((2028, 1000), (2030, 2500), (2031, 0))
     opened.app.drafts.clear()
     page = opened.get(f"/s/{NAME}/conversions")
-    assert page.status_code == 200 and 'name="cwd_2030" value="2500"' in page.text and "cannot show" not in page.text
+    assert page.status_code == 200 and 'name="cwd_2030" value="2500"' in page.text and "does not show" not in page.text
     assert opened.app.drafts[EXAMPLE].values["cwd_2030"] == "2500"
     assert form.values_of(saved, st) == opened.app.drafts[EXAMPLE].values
     assert "Saved" in edit(opened, cwd_2030="2500").text  # editing back to the saved value is clean
