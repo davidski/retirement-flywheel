@@ -984,7 +984,13 @@ proof of concept used by its author.
   locally.
 - **Screens**: a scenario library (list, create, duplicate, rename, delete, data
   folder shown), and per scenario a tab bar: **Setup** (the whole page given to
-  inputs, grouped by spec section, field-level validation messages); **Roth
+  inputs, grouped by spec section, field-level validation messages; sections in
+  order of use: Plan, Household, Accounts and balances, Spending, Income, Social
+  Security, then Health insurance, Inherited IRAs, Roth conversions, Comparison
+  and Returns and allocation, collapsed with a one-line summary of their values,
+  and RPM compatibility last, holding every parity option; a sticky one-line
+  index links to the sections and opens a collapsed one; a collapsed section
+  with a message opens itself); **Roth
   conversions** (one editable amount per year, and on each row where the
   ordinary taxable income and the conversion fall in the federal brackets, the
   top rate, room left in that bracket, AGI and the source IRA and Roth year-end
@@ -1002,8 +1008,10 @@ proof of concept used by its author.
   taxable, IRAs and Roths, with earnings, income, expenses, taxes,
   withdrawals, RMDs and conversions as arrows between them, for the whole plan
   or one year; later); **Compare** (plan vs its baseline, or any two
-  scenarios). A summary strip of plan-minus-baseline figures stays above every
-  tab. CSV export of the year table.
+  scenarios). Only the tab row is pinned. A summary strip of
+  plan-minus-baseline figures sits above each tab's content and scrolls with it;
+  the Roth conversions mode and the Social Security case, which are inputs, show
+  in the header beside the scenario name. CSV export of the year table.
 - **Social Security cases**: primary and alternate benefit sets (benefit,
   claiming age, cut and cut year per person), and a case selector: Primary,
   Alternate or None (no Social Security at all). As in RPM, the baseline always
@@ -1030,8 +1038,10 @@ proof of concept used by its author.
   (debounced ~300 ms); saving is explicit, so an edit never overwrites a saved
   scenario by accident.
 - **Dollars**: views default to today's dollars (deflated by the living-expense
-  inflation rate, as in 9.2), with a nominal toggle remembered per scenario. The
-  engine stays nominal.
+  inflation rate, as in 9.2), with a nominal toggle remembered per scenario, shown
+  only on Results, Year detail and Compare. The engine stays nominal. Dollar
+  inputs show thousands separators (added by script on blur, removed before
+  anything is sent).
 - **First run**: a notice (not financial or tax advice; data stays on this
   computer; where it is stored). Also in the footer and on the library screen.
 - **Examples**: one synthetic example scenario ships with the app.
