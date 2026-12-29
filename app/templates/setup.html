@@ -25,7 +25,7 @@
 </table></div>
 {% endmacro %}
 {% macro addrow(pre, what) %}{% if ROWS(v, pre) < MAX_ROWS %}<p><button type="button" hx-post="/s/{{ name|slug }}/addrow?add={{ pre }}" class="btn" aria-label="Add row: {{ what }}">Add row</button></p>{% endif %}{% endmacro %}
-{% macro rm(pre, i, what) %}<td><button type="button" hx-post="/s/{{ name|slug }}/removerow?remove={{ pre }}&amp;row={{ i }}" class="btn rm" aria-label="Remove {{ what }} {{ i }}" title="Remove">×</button></td>{% endmacro %}
+{% macro rm(pre, i, what) %}<td>{% if REMOVABLE(v, pre, i) %}<button type="button" hx-post="/s/{{ name|slug }}/removerow?remove={{ pre }}&amp;row={{ i }}" class="btn rm" aria-label="Remove {{ what }} {{ i }}" title="Remove">×</button>{% endif %}</td>{% endmacro %}
 {% macro brtable(pre, caption, where="") %}
 <div class="scroll"><table class="rows">
   <caption>{{ caption }}</caption>

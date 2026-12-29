@@ -420,15 +420,24 @@ def test_remove_row_moves_later_rows_up_and_never_goes_below_the_start():
     assert v["sb1_lo"] == "0"  # the first bracket still starts at 0
 
 
+def test_remove_is_offered_only_where_it_changes_the_table():
+    v = dict(form.DEFAULTS) | {f"step{i}_{f}": "" for i in range(1, 5) for f in ("age", "pct")} | {"step2_age": "75"}
+    assert [form.removable(v, "step", i) for i in range(1, 5)] == [True, True, False, False]  # rows 3 and 4 are blank to the end
+    form.add_row(v, "step")
+    assert form.removable(v, "step", 5)  # past the starting rows a row really goes
+    assert not form.removable(dict(form.DEFAULTS), "sb", 1)  # a blank bracket table: its fixed first bound does not count
+
+
 def test_the_remove_button_deletes_a_row_and_a_blank_one_leaves_a_clean_draft_clean(tmp_path):
     s, settings = imported()
     c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
     store.save("Imported", s, settings, folder=c.app.folder)
     page = c.get("/s/imported/setup").text
     assert (
-        'aria-label="Remove step 3"' in page
+        'aria-label="Remove step 1"' in page
         and "removerow?remove=temp&amp;row=1" in page
-        and 'aria-label="Remove AGI adjustment 2"' in page
+        and 'aria-label="Remove step 2"' not in page  # blank to the end: Remove would change nothing
+        and 'aria-label="Remove AGI adjustment 1"' not in page
     )
     c.post("/s/imported/addrow?add=step", data={})
     r = c.post("/s/imported/removerow?remove=step&row=5", data={})
