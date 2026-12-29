@@ -219,10 +219,10 @@ def test_rebalancing_puts_the_conversion_account_after_the_roths():
     assert (e["roth1"], e["conv"]) == (D(10000), D(4000))
 
 
-def test_inherited_ira_arriving_under_rebalancing_p4():
-    """Allocation x inherited (SPEC 7.4, P4): an IRA arriving at the end of 2027 earns nothing that year in
-    r-t; with parity it earns a full year as a start balance. 50/50 mixes and a 50% target place every
-    account at its desired stock, so each earns 7%: ira1 7% of 107,000, the arriving IRA 7% of 50,000."""
+def test_inherited_ira_arriving_under_rebalancing_earns_nothing_in_arrival_year():
+    """Allocation x inherited (SPEC 7.4): an IRA arriving at the end of 2027 earns nothing that year in
+    r-t and t-r, with or without parity (RPM Details discards the rebalancing figure). 50/50 mixes and a 50%
+    target place ira1 at its desired stock, so it earns 7% of 107,000."""
     mixes = {n: Mix(D("0.5"), D("0.5")) for n in ("taxable", "ira1", "inh")}
     s = Scenario(
         start_year=2026,
@@ -235,9 +235,11 @@ def test_inherited_ira_arriving_under_rebalancing_p4():
         qualified_share=D(0),
         allocation=_classes(mode="r-t", target=D("0.5"), mixes=mixes),
     )
-    for parity, inh_earn in ((False, D(0)), (True, D(3500))):
-        r = project(dataclasses.replace(s, parity=parity)).rows[1]
-        assert (r.earnings["ira1"], r.earnings["inh"], r.end["inh"]) == (D(7490), inh_earn, 50000 + inh_earn), parity
+    for mode in ("r-t", "t-r"):
+        for parity in (False, True):
+            al = dataclasses.replace(s.allocation, mode=mode)
+            r = project(dataclasses.replace(s, parity=parity, allocation=al)).rows[1]
+            assert (r.earnings["ira1"], r.earnings["inh"], r.end["inh"]) == (D(7490), D(0), D(50000)), (mode, parity)
 
 
 def test_scenario_rejects_floats_ints_and_bools_where_decimals_or_ints_belong():

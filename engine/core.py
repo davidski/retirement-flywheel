@@ -436,10 +436,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 keep = {nm for nm in accts if take.get(nm, D(0)) > 0 and take[nm] >= caps[nm]}  # drained: 7.7
                 start_b = {"taxable": taxable, **bal}
                 for nm in (nm for nm in accts if arrive[nm]):  # an inherited IRA arriving this year (7.4)
-                    if s.parity and al.mode != "o":
-                        start_b[nm] = arrive[nm]  # P4: it earns a full year, as if a start balance
-                    else:
-                        end_b[nm] = D(0)  # outside the portfolio until it arrives at year end: no earnings
+                    end_b[nm] = D(0)  # outside the portfolio until it arrives at year end: no earnings, in every mode
                 e, te = al.earnings(ages[0], start_b, end_b, kinds, s.parity, r, {"taxable": earn_t, **earn}, keep)
                 earn_t, earn = e["taxable"], {nm: e[nm] for nm in accts}
             income = max(D(0), earn_t)  # a loss lowers the balance but is not income
