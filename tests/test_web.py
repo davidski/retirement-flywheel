@@ -275,3 +275,16 @@ def test_an_asset_class_scenario_opens_edits_and_recalculates(opened):
     assert opened.app.drafts["By class"].built.cmp.plan.rows[-1].end != before
     assert opened.post("/s/By%20class/save").status_code == 200
     assert store.load("By class", folder=opened.app.folder)[0].allocation.returns.stocks == D("0.09")
+
+
+def test_template_classes_do_not_collide_with_tailwind_utilities():
+    """Tailwind generates a utility for any class name it sees (grid, sticky, inline...); utilities win over our rules."""
+    from pathlib import Path
+
+    css = Path("app/static/app.css").read_text()
+    utilities = set(re.findall(r"\.([a-z][a-z0-9-]*)\{", css[css.index("@layer utilities") :]))
+    used = set()
+    for f in Path("app/templates").glob("*.html"):
+        for cl in re.findall(r'class="([^"{]*)', f.read_text()):
+            used |= set(cl.split())
+    assert used & utilities <= {"sr-only"}

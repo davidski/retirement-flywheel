@@ -7,7 +7,7 @@
 {% set yr = det.year %}
 <div class="yr">
   {% if i > 0 %}<a class="btn" href="?y={{ years[i-1][0] }}" aria-label="Previous year, {{ years[i-1][0] }}">‹ {{ years[i-1][0] }}</a>{% endif %}
-  <form method="get" class="inline">
+  <form method="get" class="inrow">
     <label for="y">Year</label>
     <select id="y" name="y">{% for y, ages in years %}<option value="{{ y }}"{% if y == yr %} selected{% endif %}>{{ y }}, age{{ "s" if " and " in ages }} {{ ages }}</option>{% endfor %}</select>
     <button>Show</button>

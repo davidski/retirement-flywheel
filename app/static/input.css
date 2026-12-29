@@ -83,7 +83,7 @@
     .top .tabs { order: 10; flex-basis: 100%; margin: 0 -14px; }
     .top .tabs a { min-height: 40px; }
     .strip dl .case { margin-left: 0; border-left: 0; padding-left: 0; }
-    table.grid .bar { width: 220px; }
+    table.convs .bar { width: 220px; }
     .chart .ch-ax, .chart .ch-ml { font-size: 14px; } .chart .ch-ax2 { font-size: 13px; }  /* charts scale down with the page */
   }
   .acct3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 44px; align-items: start; }
@@ -105,7 +105,7 @@
   .grp { border-top: 1px solid var(--color-rule); margin-top: 6px; }
   .seg { display: flex; gap: 22px; margin: 6px 0 4px; }
   .seg label { display: flex; gap: 6px; align-items: center; }
-  .inline { display: inline-flex; gap: 8px; align-items: center; }
+  .inrow { display: inline-flex; gap: 8px; align-items: center; }
   .txt { width: 11rem; text-align: left !important; }
   .picker2 { margin-bottom: 12px; }
   /* Returns and allocation: the form's own state hides or dims what does not apply, with no script */
@@ -131,7 +131,7 @@
   .scroll { overflow-x: auto; }
   table.second { margin-top: 26px; }
   .cols th[scope=row] { min-width: 11rem; }
-  table.grid td input.amt, td input.amt { width: 7.5rem; }
+  table.convs td input.amt, td input.amt { width: 7.5rem; }
   table.lib { width: 100%; max-width: 70rem; margin-bottom: 20px; }
   table.lib td, table.lib th { text-align: left; }
   table.lib input { width: 11rem; }
