@@ -133,10 +133,10 @@ Results can still differ, because some differences have no switch.
 To turn it on, select **Reproduce RPM v27 quirks (parity mode)** in the Plan
 section of the Setup tab. The switch turns on every reproduced quirk at once.
 
-Review the [list of reproduced quirks](docs/SPEC.md#14a-reproduced-behind-parity)
+Review the [list of reproduced quirks](docs/SPEC.md#13a-reproduced-behind-parity)
 to decide whether you want each behavior. Differences that remain are listed
-under [documented divergences](docs/SPEC.md#14b-documented-divergences) and
-[RPM data differences](docs/SPEC.md#14c-known-rpm-v27-data-differences).
+under [documented divergences](docs/SPEC.md#13b-documented-divergences) and
+[RPM data differences](docs/SPEC.md#13c-known-rpm-v27-data-differences).
 
 ## Develop
 

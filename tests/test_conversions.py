@@ -168,7 +168,7 @@ def test_baseline_has_no_conversions():
 
 
 def test_parity_does_not_change_conversions():
-    # no 14a quirk applies to conversions, QCDs or contributions
+    # no 13a quirk applies to conversions, QCDs or contributions
     s = scen(
         (ira(spouse_birth_year=1966), CONV),
         conversions=Conversions("ira", "conv", entered=((2026, D(1000)),)),
