@@ -1,7 +1,7 @@
 # Retirement Flywheel
 
 > An open-source, locally hosted retirement cash-flow and tax projection model
-> for US retirees and pre-retirees. A tribute to RPM.
+> for US retirees and pre-retirees. A tribute to [RPM](https://www.bogleheads.org/wiki/Retiree_Portfolio_Model).
 
 Retirement Flywheel projects a household's finances year by year: balances,
 income, federal and state taxes, required minimum distributions (RMDs), Social
