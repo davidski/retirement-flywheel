@@ -5,4 +5,5 @@
 <div id="problem" hx-swap-oob="true">{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}</div>
 {% if tab == "setup" %}{% for k in keys %}<span hx-swap-oob="innerHTML:#err-{{ k }}">{% if errors[k] %}<span class="sr-only">Problem: </span>{{ errors[k] }}{% endif %}</span>
 {% endfor %}
-<span hx-swap-oob="innerHTML:#conv-errors">{% if conv_errors %}Some Roth conversion amounts need fixing; open the Roth conversions tab.{% endif %}</span>{% endif %}
+{% for k, x in rest.items() %}<span hx-swap-oob="innerHTML:#rest-{{ k }}">{{ x }}</span>
+{% endfor %}<span hx-swap-oob="innerHTML:#conv-errors">{% if conv_errors %}Some Roth conversion amounts need fixing; open the Roth conversions tab.{% endif %}</span>{% endif %}

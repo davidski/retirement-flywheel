@@ -105,6 +105,12 @@
   .inline { display: inline-flex; gap: 8px; align-items: center; }
   .txt { width: 11rem; text-align: left !important; }
   .picker2 { margin-bottom: 12px; }
+  /* Returns and allocation: the form's own state hides or dims what does not apply, with no script */
+  .setup:has(#f-ret_method option[value=a]:checked) .when-class,
+  .setup:has(#f-change_age:placeholder-shown) .when-glide,
+  .setup:has(#f-people option[value="1"]:checked) .only-two { display: none; }
+  .setup:has(#f-ret_method option[value=c]:checked) .when-acct { opacity: .55; }
+  .scroll.when-glide { margin-top: 22px; }
 
   /* tables */
   table { border-collapse: collapse; font-size: .95rem; }

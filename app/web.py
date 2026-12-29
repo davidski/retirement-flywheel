@@ -74,7 +74,7 @@ def shown(folder: Path) -> str:
 def create_app(folder=None) -> App:
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.filters.update(money=money, pct=lambda x: f"{x * 100:.0f}%", q=lambda s: quote(s, safe=""))
-    templates.env.globals.update(TABS=TABS, MAX_YEAR=2100)
+    templates.env.globals.update(TABS=TABS, MAX_YEAR=2100, MIX_ROWS=form.MIX_ROWS)
 
     def pick(request) -> Path:
         return Path(request.app.folder or store.default_dir())
@@ -123,6 +123,7 @@ def create_app(folder=None) -> App:
             name=name,
             tab=tab,
             v=d.values,
+            rest=form.remainders(d.values),
             errors=d.built.errors,
             problem=d.built.problem,
             sh=sh,

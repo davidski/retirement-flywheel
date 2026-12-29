@@ -1,8 +1,8 @@
 {% extends "scen.html" %}
-{% macro fld(key, label, unit="") %}
-<div class="fld">
+{% macro fld(key, label, unit="", cls="", ph="") %}
+<div class="fld{% if cls %} {{ cls }}{% endif %}">
   <label for="f-{{ key }}">{{ label }}</label>
-  <span class="inp"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}>{% if unit %}<span class="unit" aria-hidden="true">{{ unit }}</span>{% endif %}</span>
+  <span class="inp"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false"{% if ph %} placeholder="{{ ph }}"{% endif %} aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}>{% if unit %}<span class="unit" aria-hidden="true">{{ unit }}</span>{% endif %}</span>
   <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>
 </div>
 {% endmacro %}
@@ -23,6 +23,21 @@
 {% endmacro %}
 {% macro cell(key, label) %}
 <td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false" class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
+{% endmacro %}
+{% macro mixtable(pre, caption, cls="") %}
+<div class="scroll {{ cls }}"><table>
+  <caption>{{ caption }}</caption>
+  <thead><tr><th scope="col">Account</th><th scope="col">Stocks %</th><th scope="col">Bonds %</th><th scope="col">Tax-exempt bonds %</th><th scope="col">Money market % (the rest)</th></tr></thead>
+  <tbody>
+  {% for slug, name, label in MIX_ROWS %}
+  <tr{% if slug.startswith("p2") %} class="only-two"{% endif %}><th scope="row">{{ label }}</th>
+    {{ cell(pre ~ "_" ~ slug ~ "_stocks", "Stocks, " ~ label) }}{{ cell(pre ~ "_" ~ slug ~ "_bonds", "Bonds, " ~ label) }}
+    {% if slug == "tx" %}{{ cell(pre ~ "_tx_te", "Tax-exempt bonds, " ~ label) }}{% else %}<td><span aria-hidden="true">–</span><span class="sr-only">Tax-exempt bonds are allowed only in the taxable account</span></td>{% endif %}
+    <td id="rest-{{ pre }}_{{ slug }}">{{ rest[pre ~ "_" ~ slug] }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
 {% endmacro %}
 {% set PEOPLE = (("1", "Person 1"), ("2", "Person 2")) %}
 {% block tab %}
@@ -47,12 +62,12 @@
 </fieldset>
 
 <fieldset><legend>Accounts</legend>
-  {{ fld("taxable_balance", "Taxable balance", "$") }}{{ fld("taxable_return", "Taxable return", "%") }}
+  {{ fld("taxable_balance", "Taxable balance", "$") }}{{ fld("taxable_return", "Taxable return", "%", "when-acct") }}
   {{ fld("qualified_share", "Share of taxable earnings that is qualified", "%") }}{{ fld("taxable_minimum", "Taxable minimum for automatic withdrawals", "$") }}
-  {{ fld("p1_ira", "Person 1 IRA", "$") }}{{ fld("p1_ira_return", "Person 1 IRA return", "%") }}
-  {{ fld("p1_roth", "Person 1 Roth", "$") }}{{ fld("p1_roth_return", "Person 1 Roth return", "%") }}
-  {{ fld("p2_ira", "Person 2 IRA", "$") }}{{ fld("p2_ira_return", "Person 2 IRA return", "%") }}
-  {{ fld("p2_roth", "Person 2 Roth", "$") }}{{ fld("p2_roth_return", "Person 2 Roth return", "%") }}
+  {{ fld("p1_ira", "Person 1 IRA", "$") }}{{ fld("p1_ira_return", "Person 1 IRA return", "%", "when-acct") }}
+  {{ fld("p1_roth", "Person 1 Roth", "$") }}{{ fld("p1_roth_return", "Person 1 Roth return", "%", "when-acct") }}
+  {{ fld("p2_ira", "Person 2 IRA", "$") }}{{ fld("p2_ira_return", "Person 2 IRA return", "%", "when-acct") }}
+  {{ fld("p2_roth", "Person 2 Roth", "$") }}{{ fld("p2_roth_return", "Person 2 Roth return", "%", "when-acct") }}
 </fieldset>
 
 <fieldset><legend>Spending and state tax</legend>
@@ -66,7 +81,7 @@
   {% for k in (1, 2) %}
   <div class="grp"><h4>Inherited IRA {{ k }}</h4>
   {{ fld("inh%d_balance" % k, "Balance", "$") }}{{ sel("inh%d_owner" % k, "Owner", PEOPLE) }}
-  {{ fld("inh%d_rate" % k, "Return", "%") }}{{ fld("inh%d_year" % k, "Year inherited") }}
+  {{ fld("inh%d_rate" % k, "Return", "%", "when-acct") }}{{ fld("inh%d_year" % k, "Year inherited") }}
   {{ sel("inh%d_rule" % k, "Rule", (("ten_year", "Ten-year rule"), ("stretch", "Stretch (life expectancy)"))) }}</div>
   {% endfor %}
 </fieldset>
@@ -83,6 +98,35 @@
   {{ fld("discount_rate", "Real discount rate", "%") }}{{ fld("heirs_rate", "Heirs' tax rate", "%") }}{{ fld("heirs_divisor", "Heirs' RMD divisor") }}
 </fieldset>
 </div>
+<fieldset class="wide"><legend>Returns and allocation</legend>
+  <div class="cols">
+  <div>
+    {{ sel("ret_method", "Return method", (("a", "One return per account"), ("c", "By asset class"))) }}
+    <p class="note">One return per account uses the return typed for each account under Accounts. By asset class gives each account a mix of four classes and its return is the mix-weighted class return, used exactly.</p>
+    <div class="when-class">
+      <h4>Class returns</h4>
+      {{ fld("cr_stocks", "Stocks", "%") }}{{ fld("cr_bonds", "Bonds", "%") }}{{ fld("cr_te", "Tax-exempt bonds", "%") }}{{ fld("cr_mm", "Money market", "%") }}
+      <h4>Rebalancing</h4>
+      {{ sel("rebal", "Rebalancing", (("o", "Keep each mix"), ("t-r", "Taxable first"), ("r-t", "Roth first"))) }}
+      {{ fld("stock_target", "Portfolio stock target (needed to rebalance)", "%") }}
+      <h4>Glide path</h4>
+      {{ fld("change_age", "Change allocation at person 1's age", "", "", "none") }}
+      {{ fld("stock_target_after", "Portfolio stock target after the change", "%", "when-glide") }}
+      <p class="note when-glide">From that year each account uses the second mix. Class returns do not change.</p>
+    </div>
+    <h4>Taxable account earnings</h4>
+    {{ fld("te_share", "Tax-exempt share (one return per account only)", "%", "when-acct") }}
+    {{ fld("undist_share", "Never taxed (undistributed) share", "%") }}
+    <p class="note">The undistributed share of the non-tax-exempt earnings is never taxed. The qualified share is under Accounts. Both stay fixed for the whole plan.</p>
+  </div>
+  <div class="when-class">
+    {{ mixtable("mx", "Mix of each account") }}
+    {{ mixtable("m2", "Mix of each account from the change age", "when-glide") }}
+    <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account. Person 2 rows are used when People is 2, and an inherited IRA row when its balance is above 0.</p>
+  </div>
+  </div>
+</fieldset>
+
 <fieldset class="wide"><legend>Income</legend>
   <p class="note">Amounts are per year in first-year dollars and grow by the yearly change. Leave an amount at 0 to leave the stream out. Ages are the owner's; a blank start age means from the first year and a blank end age means to the end of the plan.</p>
   <table>

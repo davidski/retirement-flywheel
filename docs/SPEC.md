@@ -815,8 +815,10 @@ proof of concept used by its author.
   uses the primary set. The year-by-year conversion amounts are entered
   conversions (7.6); a calculated schedule stays available in Setup.
 - **Editor scope for the proof of concept**: the demo's inputs plus income
-  streams, inherited IRAs and both Social Security cases. Events, SPIA, QCDs,
-  rebalancing modes and state brackets come later.
+  streams, inherited IRAs, both Social Security cases, and returns and
+  allocation (4.2 to 4.4: asset-class returns, a mix per account, rebalancing,
+  the glide path and the taxable-earnings split). Events, SPIA, QCDs and state
+  brackets come later.
 - **Behaviour**: any input change recalculates and swaps in the results
   (debounced ~300 ms); saving is explicit, so an edit never overwrites a saved
   scenario by accident.
