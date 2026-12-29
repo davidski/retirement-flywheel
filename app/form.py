@@ -187,6 +187,18 @@ def _defaults() -> dict[str, str]:
 
 
 DEFAULTS = _defaults()
+EXAMPLE = {  # the shipped example: large IRAs and Social Security at 70, so ten years of conversions come out clearly ahead
+    **DEFAULTS,
+    "taxable_balance": "600000",
+    "p1_ira": "1600000",
+    "p2_ira": "800000",
+    "ssp1_age": "70",
+    "ssp2_age": "70",
+    "ssa1_age": "70",
+    "ssa2_age": "70",
+    "conv_amount": "100000",
+    **{f"conv_{y}": "100000" for y in range(2027, 2037)},
+}
 CHECKBOXES = (
     "auto",
     "parity",

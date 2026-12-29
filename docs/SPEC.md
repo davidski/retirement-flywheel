@@ -757,6 +757,70 @@ Federal, per year:
   paid from the taxable account like federal tax and is part of the tax that
   sizes automatic withdrawals (7.7, 8.3).
 
+#### 8.2.1 Progressive state tax in the editor (planned, not implemented)
+
+Status: specified 2026-12-29, not built. The engine already computes
+everything in 8.2; the Setup tab exposes only a flat rate on state AGI. This
+section specifies the editor that exposes the rest, so that a household in a
+graduated-rate state (for example California, New York or Oregon) can model it.
+It is the "state brackets" item of milestone 9.
+
+Decided: no bundled state rules (section 13). The user enters every figure
+from their state's instructions. The editor helps by putting the inputs in
+the order those instructions use, and by saying which year the figures
+should come from (the plan's start year).
+
+**Inputs.** The Spending and state tax section gets a **State tax** subsection:
+
+- **Method:** None, Flat rate, or Brackets. Existing scenarios open as Flat
+  rate (state rate > 0) or None (0); their results do not change.
+- **Flat rate:** the rate and its base, state AGI (today's only option, the
+  default) or state taxable income.
+- **Brackets:** a table of up to 12 rows, each a lower bound and a rate, with
+  the first bound fixed at 0. Single and married filing jointly have separate
+  tables. A **Same as single** checkbox, on by default, hides the joint table
+  (V19 behaviour: `brackets_mfj` is None).
+- **Deduction:** the state standard deduction per person, or the federal
+  itemized amount. **Exemption:** an amount per person.
+- **Escalation:** a yearly rate that indexes the deduction, exemption and
+  bracket bounds from plan year 2 (8.2). Blank means the plan's inflation;
+  0 freezes them.
+- **Income the state taxes:** one share per stream in `STREAMS`: Social
+  Security (Taxed or Not taxed), IRA distributions and conversions,
+  long-term capital gains, each pension and other-income stream, and the
+  taxable account's tax-exempt interest. Each share is 0 to 100%. The
+  default is 100%, except tax-exempt interest, which defaults to 0. Collapsed by default, with a one-line summary
+  of anything that differs from the default.
+- **Move:** an optional second state, with the same inputs and a move year
+  (`state_move_year`). The second state applies from that year on.
+
+**Validation.** The editor uses the engine's own `StateRules` checks:
+bracket bounds must rise, rates must be from 0 to 99.99%, and so on. It shows
+each error beside the field it concerns, never as a whole-form error. A
+bracket row with a blank bound and a blank rate is ignored. A row with one
+of the two filled in is an error.
+
+**Outputs.** The "Assumptions and sources" panel on Results names the method.
+For brackets it shows the top rate and the year-1 bound at which the top rate
+starts. The Year detail tab already shows state tax per year. For a plan with
+a move, the detail also names the state for each year.
+
+**Import.** An RPM workbook's state brackets, deduction, exemption, escalation
+and income shares map to these inputs. Milestone 9's "found by importing"
+list covers the same fields. This removes "a second state" from the import's
+not-imported list.
+
+**Tests.** A golden household in `docs/examples/golden-state.md` already
+exercises the bracketed engine. The tests that come with the editor:
+
+- a form round trip (values to scenario to values) for each method;
+- an existing flat-rate file opens unchanged and gives the same results;
+- a bracket table with bounds out of order shows an error on that row;
+- a move year before the start year shows an error on the move year.
+
+**Out of scope.** Local or city income tax, state AMT, credits, state
+treatment of IRMAA or ACA, and any built-in table of states.
+
 ### 8.3 Circularity
 
 Earnings exclude same-year taxes (4.1), so tax never feeds back into earnings.
@@ -1156,7 +1220,7 @@ proof of concept used by its author.
      same owner or a separate Conversion Roth. Files saved with the old
      per-person names (`P1 IRA` and so on) are renamed when loaded.
    - To do: fields for IRA and Roth contributions, expense steps, temporary
-     expenses, state brackets and the itemized deduction, as general as the
+     expenses, state brackets (specified in 8.2.1) and the itemized deduction, as general as the
      engine (one row of each is RPM's case).
    - To do, found by importing the milestone 6 cases: the state's base
      (state AGI or taxable income), deduction, exemption, escalation and
