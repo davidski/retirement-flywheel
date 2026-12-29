@@ -48,21 +48,21 @@
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="setup">
 
 <div class="narrow">
-<fieldset><legend>Plan</legend>
+<details open class="sect"><summary><span>Plan</span></summary><fieldset><legend class="sr-only">Plan</legend>
   {{ fld("start_year", "Start year") }}{{ fld("years", "Years (1 to 40)") }}{{ fld("round_to", "Round to", "$") }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
   {{ chk("auto", "Withdraw automatically to keep the taxable account at its minimum") }}
   {{ chk("exclude_taxes", "Exclude income taxes (federal, capital gains, NIIT and state are all 0)") }}
   {{ chk("parity", "Reproduce RPM quirk P11 (no senior-deduction phase-out)") }}
-</fieldset>
+</fieldset></details>
 
-<fieldset><legend>Household</legend>
+<details open class="sect"><summary><span>Household</span></summary><fieldset><legend class="sr-only">Household</legend>
   {{ fld("p1_birth", "Person 1 birth year") }}{{ fld("p1_death", "Person 1 death age (blank for none)") }}
   {{ fld("p2_birth", "Person 2 birth year") }}{{ fld("p2_death", "Person 2 death age (blank for none)") }}
-</fieldset>
+</fieldset></details>
 
 
-<fieldset><legend>Spending, Medicare and state tax</legend>
+<details open class="sect"><summary><span>Spending, Medicare and state tax</span></summary><fieldset><legend class="sr-only">Spending, Medicare and state tax</legend>
   {{ fld("living_expenses", "Living expenses, first year", "$") }}{{ fld("inflation", "Inflation", "%") }}
   {{ fld("state_rate", "State income tax, flat share of AGI (0 for none)", "%") }}
   <h4>Medicare</h4>
@@ -76,9 +76,9 @@
   {{ chk("base_premiums", "Show base Part B and D premiums as their own expense (off: they are inside living expenses)") }}
   {{ fld("part_d_premium", "Part D plan premium, per person per month", "$", "when-base") }}
   </div>
-</fieldset>
+</fieldset></details>
 
-<fieldset><legend>Inherited IRAs</legend>
+<details open class="sect"><summary><span>Inherited IRAs</span></summary><fieldset><legend class="sr-only">Inherited IRAs</legend>
   <p class="note">A balance of 0 leaves the slot empty. Up to two. RMDs follow the ten-year rule or the stretch table.</p>
   {% for k in (1, 2) %}
   <div class="grp"><h4>Inherited IRA {{ k }}</h4>
@@ -86,21 +86,21 @@
   {{ fld("inh%d_rate" % k, "Return", "%", "when-acct") }}{{ fld("inh%d_year" % k, "Year inherited") }}
   {{ sel("inh%d_rule" % k, "Rule", (("ten_year", "Ten-year rule"), ("stretch", "Stretch (life expectancy)"))) }}</div>
   {% endfor %}
-</fieldset>
+</fieldset></details>
 
-<fieldset><legend>Roth conversions</legend>
+<details open class="sect"><summary><span>Roth conversions</span></summary><fieldset><legend class="sr-only">Roth conversions</legend>
   {{ sel("conv_mode", "How conversions are set", (("entered", "Entered by year (Roth conversions tab)"), ("schedule", "Calculated schedule"), ("none", "None"))) }}
   {{ sel("conv_owner", "Convert from", (("1", "Person 1's IRA to their Roth"), ("2", "Person 2's IRA to their Roth"))) }}
   <p class="note">Calculated schedule, used when it is selected above:</p>
   {{ fld("conv_amount", "First amount", "$") }}{{ fld("conv_change", "Yearly change", "%") }}
   {{ fld("conv_from", "From age") }}{{ fld("conv_to", "To age (blank for the end of the plan)") }}
-</fieldset>
+</fieldset></details>
 
-<fieldset><legend>Comparison with the baseline</legend>
+<details open class="sect"><summary><span>Comparison with the baseline</span></summary><fieldset><legend class="sr-only">Comparison with the baseline</legend>
   {{ fld("discount_rate", "Real discount rate", "%") }}{{ fld("heirs_rate", "Heirs' tax rate", "%") }}{{ fld("heirs_divisor", "Heirs' RMD divisor") }}
-</fieldset>
+</fieldset></details>
 </div>
-<fieldset class="wide"><legend>Accounts, returns and allocation</legend>
+<details open class="sect wide"><summary><span>Accounts, returns and allocation</span></summary><fieldset><legend class="sr-only">Accounts, returns and allocation</legend>
   <div class="acct3">
   <div>
     <h4>Starting balances</h4>
@@ -136,9 +136,9 @@
     <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account. Person 2 rows are used when People is 2, and an inherited IRA row when its balance is above 0.</p>
   </div>
   </div>
-</fieldset>
+</fieldset></details>
 
-<fieldset class="wide"><legend>Income</legend>
+<details open class="sect wide"><summary><span>Income</span></summary><fieldset><legend class="sr-only">Income</legend>
   <p class="note">Amounts are per year in first-year dollars and grow by the yearly change. Leave an amount at 0 to leave the stream out. Ages are the owner's; a blank start age means from the first year and a blank end age means to the end of the plan.</p>
   <table>
     <caption class="sr-only">Pensions, other income and earned income</caption>
@@ -152,9 +152,9 @@
     {% endfor %}
     </tbody>
   </table>
-</fieldset>
+</fieldset></details>
 
-<fieldset class="wide"><legend>Social Security</legend>
+<details open class="sect wide"><summary><span>Social Security</span></summary><fieldset><legend class="sr-only">Social Security</legend>
   <div class="seg" role="radiogroup" aria-label="Social Security case for the plan">
     {% for val, text in (("primary", "Primary"), ("alternate", "Alternate"), ("none", "None")) %}
     <label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="radio" name="ss_case" value="{{ val }}"{% if v.ss_case == val %} checked{% endif %}> {{ text }}</label>
@@ -180,7 +180,7 @@
   </table>
   {{ chk("ss_spousal", "Add spousal top-ups (needs both benefits entered)") }}
   <p class="note">Benefits grow by the inflation rate above until claiming.</p>
-</fieldset>
+</fieldset></details>
 
 </form>
 {% endblock %}

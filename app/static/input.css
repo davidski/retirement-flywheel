@@ -102,7 +102,7 @@
 
   /* forms */
   .setup .narrow { columns: 3 22rem; column-gap: 44px; }
-  .setup fieldset { break-inside: avoid; margin-bottom: 22px; }
+  .setup .sect { display: inline-block; width: 100%; break-inside: avoid; margin-bottom: 22px; }
   .setup .wide { margin: 14px 0 22px; }
   /* Under 1560 px: brand, scenario and controls on one row, the tabs on a second row; the strip flows left. */
   @media (max-width: 1559px) {
@@ -126,6 +126,12 @@
   @media (max-width: 720px) { .top { gap: 10px; padding: 8px 14px; } main, .strip, .foot, .notice { padding-left: 14px; padding-right: 14px; } .ctl { margin-left: 0; } }
   fieldset { border: 0; border-top: 2px solid var(--color-ink); padding: 8px 0 0; margin: 0; min-width: 0; }
   legend { font-weight: 700; padding: 0 10px 0 0; }
+  .sect > summary { cursor: pointer; font-weight: 700; list-style: none; background: linear-gradient(var(--color-ink) 0 0) 0 50% / 100% 2px no-repeat; }  /* title inline with the rule, as legends were */
+  .sect > summary::-webkit-details-marker { display: none; }
+  .sect > summary span { background: var(--color-paper); padding-right: 10px; }
+  .sect > summary span::before { content: "▶"; display: inline-block; width: 1.4em; font-size: .75em; }  /* the native marker's glyphs */
+  .sect[open] > summary span::before { content: "▼"; }
+  .sect > fieldset { border-top: 0; padding-top: 0; }
   .fld { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; column-gap: 12px; align-items: center; padding: 3px 0 0; }
   .fld .inp { display: grid; grid-template-columns: minmax(0, 1fr) 1ch; align-items: center; column-gap: 4px; }  /* every row keeps the unit column, so right edges line up */
   .fld .inp select { width: 100%; max-width: 100%; }
