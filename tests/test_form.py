@@ -6,7 +6,8 @@ from decimal import Decimal as D
 import pytest
 
 from app import form, views
-from engine import Event, IncomeStream
+from engine import Event, IncomeStream, Spia
+from engine.conversions import Conversions, Qcd
 
 
 def values(**kw):
@@ -121,8 +122,13 @@ def test_values_of_refuses_what_the_form_cannot_show(tmp_path):
     b = form.build(form.DEFAULTS)
     s = b.scenario
     for odd in (
-        dataclasses.replace(s, events=(Event(70, 0, D(5)),)),
         dataclasses.replace(s, itemized=D(1000)),
+        dataclasses.replace(s, steps=((70, D("0.1")),)),
+        dataclasses.replace(s, events=tuple(Event(60 + i) for i in range(form.EVENT_SLOTS + 1))),  # more than the rows
+        dataclasses.replace(s, qcds=tuple(Qcd("P1 IRA", 71, D(1), 1) for _ in range(form.QCD_SLOTS + 1))),
+        dataclasses.replace(s, events=(Event(70, 0, label="x" * (form.LABEL_MAX + 1)),)),
+        dataclasses.replace(s, spia=Spia(D(1000), "taxable", 70, 70, D(1), cola=D(2))),  # a 200% COLA is past the input's range
+        dataclasses.replace(s, conversions=Conversions("P1 IRA", "P1 Roth", withdrawals=((2030, D(5)),))),
         dataclasses.replace(s, incomes=(IncomeStream("pension", D(1), survivor=D("0.5")),) + s.incomes),
     ):
         with pytest.raises(ValueError):
@@ -158,7 +164,13 @@ def test_views_summary_and_charts_cover_every_year():
 
 def test_year_detail_columns_add_up_and_net_is_the_taxable_change():
     """SPEC 11.1: per account, start + flows + earnings - tax = end; money in minus out = the taxable account's change."""
-    for over in ({}, dict(conv_mode="none", auto="0"), dict(people="1", inh1_balance="80000"), dict(ss_case="alternate")):
+    features = (
+        {**WD, **QCD, **EVENTS, **SPIA},
+        dict(qcd1_amount="60000", qcd1_start="71", qcd1_years="9", p1_qcd_offset="3000", ev1_age="66", ev1_out="9000"),  # QCDs past the RMD
+        dict(spia="1", spia_funding="ira", spia_purchase_age="66", spia_start_age="66"),
+        dict(spia="1", spia_funding="roth", spia_annuitant="2", conv_mode="none"),
+    )
+    for over in ({}, dict(conv_mode="none", auto="0"), dict(people="1", inh1_balance="80000"), dict(ss_case="alternate"), *features):
         b = form.build(values(**over))
         s, rows = b.scenario, b.cmp.plan.rows
         dol = views.Dollars(True, s.inflation)
@@ -432,3 +444,170 @@ def test_a_scenario_with_entered_aca_amounts_is_refused_not_misread():
     s = dataclasses.replace(b.scenario, aca=AcaConfig(b.scenario.aca.benchmark, entered=((2030, 0, D(1)),)))
     with pytest.raises(ValueError):
         form.values_of(s, b.settings)
+
+
+# --- scheduled withdrawals, QCDs, cash events and the SPIA -----------------------------------------------------
+
+WD = dict(wd_p1_ira_1_amount="12000", wd_p1_ira_2_amount="500", wd_p1_ira_2_start="70", wd_p1_ira_2_end="80", wd_p1_ira_2_change="-2.5")
+QCD = dict(qcd1_amount="5000", qcd1_start="71", qcd1_years="3", qcd2_source="p2_ira", qcd2_amount="1", qcd2_start="72", qcd2_years="1")
+EVENTS = dict(ev1_age="70", ev1_in="50000", ev1_label="Gift", ev2_age="75", ev2_person="2", ev2_out="20000", ev2_ltcg="3000")
+SPIA = dict(spia="1", spia_exclusion="30", spia_end_age="90", spia_cola="2", spia_survivor="50")
+
+
+def full_rows():
+    """Every slot of every kind in use."""
+    v = {}
+    for slug, _, _, count in form.WD_ROWS:
+        for i in range(1, count + 1):
+            v.update({f"wd_{slug}_{i}_amount": f"{i}00{len(slug)}", f"wd_{slug}_{i}_change": "1.5", f"wd_{slug}_{i}_start": f"{60 + i}"})
+    for i in range(1, form.QCD_SLOTS + 1):
+        v.update(
+            {
+                f"qcd{i}_source": ("p1_ira", "p2_ira", "inh1", "inh2")[i - 1],
+                f"qcd{i}_start": "71",
+                f"qcd{i}_amount": "100",
+                f"qcd{i}_years": "2",
+            }
+        )
+    for i in range(1, form.EVENT_SLOTS + 1):
+        v.update(
+            {
+                f"ev{i}_age": str(60 + i),
+                f"ev{i}_person": str(1 + i % 2),
+                f"ev{i}_in": "1",
+                f"ev{i}_out": "2",
+                f"ev{i}_ltcg": "3",
+                f"ev{i}_label": f"e{i}",
+            }
+        )
+    return dict(v, inh1_balance="40000", inh2_balance="30000", inh2_owner="2", inh2_year="2025")
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        WD,
+        QCD,
+        EVENTS,
+        SPIA,
+        {**WD, **QCD, **EVENTS, **SPIA},
+        full_rows(),
+        dict(wd_p1_roth_1_amount="0"),  # a $0 schedule is still a schedule
+        dict(wd_p1_ira_1_amount="0", wd_p1_ira_2_amount="9"),  # slot 2 after a placeholder slot 1
+        dict(wd_p2_roth_1_amount="7000", wd_p2_roth_1_start="0", wd_p2_roth_1_end="0"),  # ends at its start
+        dict(inh1_balance="50000", wd_inh1_1_amount="9000", wd_inh1_1_end="99"),
+        dict(qcd1_source="inh2", qcd1_amount="0", qcd1_start="0", qcd1_years="100", inh2_balance="9000"),
+        dict(p1_qcd_offset="2500.5", p2_qcd_offset="100"),
+        dict(people="1", p1_qcd_offset="12", **EVENTS | {"ev2_person": "1"}),
+        dict(ev1_age="0"),  # an event with only an age
+        dict(ev1_label="Roof, 2030 (≈ $9k) — 100%", ev1_age="65"),  # punctuation and non-ASCII
+        dict(ev1_label="y" * form.LABEL_MAX, ev1_age="65"),
+        dict(ev3_in="999999999999", ev3_age="120"),
+        dict(spia="1", spia_funding="ira", spia_annuitant="2"),
+        dict(spia="1", spia_funding="roth", spia_annuitant="1", spia_survivor="100", spia_cola="-50"),
+        dict(spia="1", spia_purchase_age="50", spia_start_age="50", spia_income="0", spia_end_age="50"),  # owned before the plan, $0 income
+        dict(spia="1", people="1", spia_exclusion="100", spia_cola="100"),
+        dict(spia="0", spia_price="1234"),  # off: the seeds are not part of the plan, so they reset on reopening
+    ],
+)
+def test_round_trip_of_withdrawals_qcds_events_and_the_spia(over):
+    b = form.build(values(**over))
+    assert not b.errors and not b.problem, (b.errors, b.problem)
+    v = form.values_of(b.scenario, b.settings)
+    again = form.build(v)
+    assert (again.scenario, again.settings) == (b.scenario, b.settings)
+    assert form.values_of(again.scenario, again.settings) == v  # and the values are stable
+
+
+def test_withdrawals_build_in_slot_order_per_account():
+    s = form.build(values(**WD, inh1_balance="1", wd_inh1_1_amount="5", wd_p2_ira_1_amount="9")).scenario
+    acct = {a.name: a.withdrawals for a in s.accounts}
+    assert [(w.amount, w.change, w.start_age, w.end_age) for w in acct["P1 IRA"]] == [(12000, 0, 0, None), (500, D("-0.025"), 70, 80)]
+    assert [w.amount for w in acct["P2 IRA"]] == [9] and [w.amount for w in acct["Inherited 1"]] == [5] and acct["P1 Roth"] == ()
+    assert (
+        form.build(values()).scenario.qcds == ()
+        and form.build(values()).scenario.spia is None
+        and form.build(values()).scenario.events == ()
+    )
+
+
+def test_qcds_events_and_spia_build_the_engine_objects():
+    s = form.build(values(**QCD, **EVENTS, **SPIA, p2_qcd_offset="40")).scenario
+    assert s.qcds == (Qcd("P1 IRA", 71, D(5000), 3), Qcd("P2 IRA", 72, D(1), 1))
+    assert s.events == (Event(70, 0, D(50000), D(0), D(0), "Gift"), Event(75, 1, D(0), D(20000), D(3000), ""))
+    assert s.spia == Spia(D(200000), "taxable", 70, 70, D(14000), 90, D("0.02"), D("0.3"), 0, D("0.5"))
+    assert [p.qcd_offset for p in s.people] == [0, 40]
+    ira = form.build(values(spia="1", spia_funding="ira", spia_annuitant="2", spia_exclusion="junk")).scenario.spia  # not read: IRA-funded
+    assert (ira.funding, ira.annuitant, ira.exclusion_ratio) == ("P2 IRA", 1, 0)
+
+
+def test_the_example_projects_the_effects_of_each_feature():
+    base = form.build(values()).cmp.plan.rows
+    on = form.build(values(**{**WD, **QCD, **EVENTS, **SPIA})).cmp.plan.rows
+    assert sum(r.scheduled for r in on) > sum(r.scheduled for r in base)
+    assert sum(r.qcd for r in on) > 0 and sum(r.spia.payment for r in on) > 0
+    assert [r.events.cash_in for r in on if r.events and r.events.cash_in] == [50000]
+    assert all(r.qcd_rmd <= min(r.rmd, r.qcd) for r in on)
+
+
+@pytest.mark.parametrize(
+    "over, key, msg",
+    [
+        (dict(wd_p1_ira_1_amount="x"), "wd_p1_ira_1_amount", "Enter a number"),
+        (dict(wd_p1_ira_1_start="65"), "wd_p1_ira_1_amount", "Enter a number"),  # a start age with no amount
+        (dict(wd_p1_ira_1_amount="-1"), "wd_p1_ira_1_amount", "at least 0"),
+        (dict(wd_p1_ira_1_amount="1", wd_p1_ira_1_change="-60"), "wd_p1_ira_1_change", "from -50 to 50"),
+        (dict(wd_p1_ira_1_amount="1", wd_p1_ira_1_start="70", wd_p1_ira_1_end="60"), "wd_p1_ira_1_end", "Ends before it starts"),
+        (dict(wd_p1_ira_1_amount="1", wd_p1_ira_1_start="6.5"), "wd_p1_ira_1_start", "whole number"),
+        (dict(wd_p1_ira_2_amount="1"), "wd_p1_ira_2_amount", "first withdrawal before the second"),
+        (dict(wd_inh1_1_amount="1"), "wd_inh1_1_amount", "no balance"),
+        (dict(qcd1_amount="100"), "qcd1_start", "Enter a number"),
+        (dict(qcd1_amount="100", qcd1_start="71", qcd1_years="0"), "qcd1_years", "from 1 to 100"),
+        (dict(qcd1_amount="100", qcd1_start="71", qcd1_years="2", qcd1_source="inh1"), "qcd1_source", "no balance"),
+        (
+            dict(qcd1_amount="100", qcd1_start="71", qcd1_years="2", qcd1_source="p2_ira", people="1"),
+            "qcd1_source",
+            "Person 2 is not in the plan",
+        ),
+        (dict(p1_qcd_offset="-1"), "p1_qcd_offset", "at least 0"),
+        (dict(ev1_in="5"), "ev1_age", "Enter a number"),  # amounts with no age
+        (dict(ev1_label="memo"), "ev1_age", "Enter a number"),
+        (dict(ev1_age="70", ev1_out="x"), "ev1_out", "Enter a number"),
+        (dict(ev1_age="70", ev1_in="-5"), "ev1_in", "at least 0"),
+        (dict(ev1_age="121"), "ev1_age", "from 0 to 120"),
+        (dict(ev1_age="70", ev1_person="2", people="1"), "ev1_person", "Person 2 is not in the plan"),
+        (dict(ev1_age="70", ev1_label="z" * (form.LABEL_MAX + 1)), "ev1_label", "characters or fewer"),
+        (dict(spia="1", spia_price="0"), "spia_price", "above 0"),
+        (dict(spia="1", spia_price=""), "spia_price", "Enter a number"),
+        (dict(spia="1", spia_purchase_age="72"), "spia_start_age", "before the purchase age"),
+        (dict(spia="1", spia_end_age="60"), "spia_end_age", "Ends before it starts"),
+        (dict(spia="1", spia_cola="-51"), "spia_cola", "from -50 to 100"),
+        (dict(spia="1", spia_exclusion="101"), "spia_exclusion", "from 0 to 100"),
+        (dict(spia="1", spia_survivor="150"), "spia_survivor", "from 0 to 100"),
+        (dict(spia="1", spia_annuitant="2", people="1"), "spia_annuitant", "Person 2 is not in the plan"),
+    ],
+)
+def test_messages_name_the_field(over, key, msg):
+    b = form.build(values(**over))
+    assert msg in b.errors.get(key, ""), b.errors
+    assert b.cmp is None
+
+
+def test_fields_that_are_hidden_or_off_are_not_read():
+    assert form.build(values(spia="0", spia_price="x", spia_start_age="y", spia_income="")).errors == {}  # annuity off
+    assert form.build(values(spia="1", spia_funding="roth", spia_exclusion="x")).errors == {}  # exclusion is taxable-funded only
+    assert "spia_exclusion" in form.build(values(spia="1", spia_funding="taxable", spia_exclusion="x")).errors
+    assert (
+        form.build(values(people="1", wd_p2_ira_1_amount="x", wd_p2_roth_2_end="x", p2_qcd_offset="x")).errors == {}
+    )  # person 2's rows are hidden
+    assert form.build(values(qcd1_source="p1_ira", qcd1_years="", qcd2_amount="", ev1_in="0", ev1_label="  ")).errors == {}  # empty rows
+
+
+def test_clean_keeps_labels_longer_than_other_values_and_snaps_the_new_choices():
+    assert len(form.clean("ev1_label", "a" * 200)) == form.LABEL_MAX and len(form.clean("ev1_in", "1" * 200)) == 40
+    assert (
+        form.clean("spia_funding", "gold") == "taxable"
+        and form.clean("qcd1_source", "x") == "p1_ira"
+        and form.clean("ev1_person", "3") == "1"
+    )
+    assert form.clean("spia", "yes") == "0" and form.accepts("ev6_label") and form.accepts("wd_inh2_1_end") and not form.accepts("ev7_age")

@@ -995,8 +995,9 @@ proof of concept used by its author.
   folder shown), and per scenario a tab bar: **Setup** (the whole page given to
   inputs, grouped by spec section, field-level validation messages; sections in
   order of use: Plan, Household, Accounts and balances, Spending, Income, Social
-  Security, then Health insurance, Inherited IRAs, Roth conversions, Comparison
-  and Returns and allocation, collapsed with a one-line summary of their values,
+  Security, then Health insurance, Inherited IRAs, Scheduled withdrawals, QCDs,
+  Annuity (SPIA), Roth conversions, Comparison and Returns and allocation,
+  collapsed with a one-line summary of their values,
   and RPM compatibility last, holding every parity option; a sticky one-line
   index links to the sections and opens a collapsed one; a collapsed section
   with a message opens itself); **Roth conversions** (one editable amount per
@@ -1040,10 +1041,32 @@ proof of concept used by its author.
   swept ages; an AGI row keeps the plan's yearly change) and the
   amounts mode to none, so no set amounts act as a floor.
 - **Editor scope for the proof of concept**: the demo's inputs plus income
-  streams, inherited IRAs, both Social Security cases, and returns and
+  streams, inherited IRAs, both Social Security cases, returns and
   allocation (4.2 to 4.4: asset-class returns, a mix per account, rebalancing,
-  the glide path and the taxable-earnings split). Events, SPIA, QCDs and state
-  brackets come later.
+  the glide path and the taxable-earnings split), scheduled withdrawals (7.2),
+  QCDs (7.5), cash events (5.4) and the SPIA (5.3). State brackets, IRA
+  contributions, step changes, temporary expenses, the itemized deduction and
+  conversion-account withdrawals entered by year come later; a scenario that
+  uses one is refused with a message, never half shown.
+  - Scheduled withdrawals: a table of the two schedules per IRA and Roth and the
+    one per inherited IRA (amount, yearly change, start and end age). A schedule
+    is a row with any of amount, start or end age filled; the first of an
+    account's two is filled before the second, because the conversion falls
+    between them. A $0 schedule is kept.
+  - QCDs: four stream rows (IRA, start age, amount, years) and each person's
+    offset carried in.
+  - Cash events: six rows inside Spending (age, person, cash in, cash out,
+    capital gain, label of up to 120 characters); a row with an age, label or
+    amount is an event.
+  - SPIA: one annuity, with its fields read only while it is on; the exclusion
+    ratio only for a taxable-funded one.
+  - A scenario with more QCD streams or events than the rows is refused.
+  - Where they show: Year detail lists the annuity payments, cash events, the
+    RMDs paid as QCDs and the annuity purchase from the taxable account in the
+    money lines, and the QCDs, annuity income and capital gains in the tax
+    return; Year by year's Income set gains QCD, annuity and cash-event
+    columns, and the income chart the annuity payments, when the plan has
+    them.
 - **Behaviour**: any input change recalculates and swaps in the results
   (debounced ~300 ms); saving is explicit, so an edit never overwrites a saved
   scenario by accident.

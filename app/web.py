@@ -95,6 +95,10 @@ def create_app(folder=None) -> App:
         CSS_V=int((HERE / "static" / "app.css").stat().st_mtime),
         MAX_YEAR=2100,
         MIX_ROWS=form.MIX_ROWS,
+        WD_ROWS=form.WD_ROWS,
+        QCD_SLOTS=form.QCD_SLOTS,
+        QCD_OPTIONS=tuple((slug, label) for slug, _, label in form.QCD_SOURCES),
+        EVENT_SLOTS=form.EVENT_SLOTS,
     )
 
     def pick(request) -> Path:

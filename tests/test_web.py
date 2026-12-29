@@ -183,14 +183,12 @@ def test_unknown_and_unopenable_scenarios(opened):
     assert opened.get("/s/..%2Fx/setup").status_code == 404
     (opened.app.folder / "Odd.json").write_text("{}")
     assert opened.get("/s/odd/setup").status_code == 422
-    # a valid file the form cannot show (an event) is refused, never half shown
+    # a valid file the form cannot show (an itemized deduction) is refused, never half shown
     from dataclasses import replace
 
-    from engine import Event
-
     s, st = store.load(EXAMPLE, folder=opened.app.folder)
-    store.save("Events", replace(s, events=(Event(70, 0, D(5000)),)), st, folder=opened.app.folder)
-    r = opened.get("/s/events/setup")
+    store.save("Itemized", replace(s, itemized=D(5000)), st, folder=opened.app.folder)
+    r = opened.get("/s/itemized/setup")
     assert r.status_code == 422 and "cannot be opened here" in r.text
 
 
@@ -617,10 +615,14 @@ SECTIONS = (
     "household",
     "accounts",
     "spending",
+    "events",  # inside Spending, collapsed, and not in the index
     "income",
     "ss",
     "health",
     "inherited",
+    "withdrawals",
+    "qcds",
+    "spia",
     "conversions",
     "comparison",
     "returns",
@@ -631,9 +633,16 @@ SECTIONS = (
 def test_setup_sections_follow_use_and_the_index_matches_them(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     assert re.findall(r'<details[^>]* id="s-(\w+)"', html) == list(SECTIONS)
-    assert re.findall(r'<a href="#s-(\w+)"', html) == list(SECTIONS)
+    assert re.findall(r'<a href="#s-(\w+)"', html) == [s for s in SECTIONS if s != "events"]
     opens = dict(re.findall(r'<details([^>]*) id="s-(\w+)"', html)[i][::-1] for i in range(len(SECTIONS)))
-    assert [k for k, a in opens.items() if "open" in a] == list(SECTIONS[:6])  # the technical ones start collapsed
+    assert [k for k, a in opens.items() if "open" in a] == [
+        "plan",
+        "household",
+        "accounts",
+        "spending",
+        "income",
+        "ss",
+    ]  # the rest start collapsed
     assert '<span class="sum" id="sum-health">ACA off, Medicare on</span>' in html and "none</span>" in html
 
 
@@ -660,3 +669,98 @@ def test_dollar_inputs_are_marked_for_thousands_separators_and_commas_parse(open
     assert grouped == plain
     edit(opened, taxable_balance="900,000")
     assert not opened.app.drafts[EXAMPLE].built.errors
+
+
+# --- scheduled withdrawals, QCDs, cash events and the annuity ----------------------------------------------------
+
+FEATURES = dict(
+    wd_p1_ira_1_amount="12000",
+    wd_p1_ira_2_amount="500",
+    wd_p1_ira_2_start="70",
+    qcd1_amount="5000",
+    qcd1_start="71",
+    qcd1_years="3",
+    p1_qcd_offset="1500",
+    ev1_age="70",
+    ev1_in="50000",
+    ev1_label="Gift",
+    ev2_age="75",
+    ev2_out="20000",
+    ev2_ltcg="3000",
+    spia="1",
+    spia_exclusion="30",
+)
+
+
+def test_setup_has_inputs_and_one_line_summaries_for_the_four_features(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    for key in ("wd_p1_ira_1_amount", "wd_inh2_1_end", "qcd4_years", "p2_qcd_offset", "ev6_label", "ev1_person", "spia", "spia_exclusion"):
+        assert f'name="{key}"' in html and f'id="err-{key}"' in html, key
+    assert 'name="wd_inh1_2_amount"' not in html  # one schedule per inherited IRA
+    for sec in ("withdrawals", "qcds", "events", "spia"):
+        assert f'id="sum-{sec}">none<' in html
+    for money in ("wd_p1_ira_1_amount", "qcd1_amount", "p1_qcd_offset", "ev1_in", "spia_price", "spia_income"):
+        assert re.search(rf'name="{money}"[^>]*data-money', html), money
+    assert (
+        re.search(r'<details class="sect[^"]*" id="s-(withdrawals|qcds|spia)">', html)
+        and "<details open" not in html.split('id="s-spia"')[0][-60:]
+    )
+    assert 'href="#s-withdrawals"' in html and 'href="#s-spia"' in html
+
+
+def test_a_scenario_using_the_four_features_opens_edits_saves_and_reopens_unchanged(opened):
+    r = edit(opened, **FEATURES)
+    assert r.status_code == 200 and "Unsaved changes" in r.text
+    assert 'innerHTML:#sum-withdrawals">2 schedules<' in r.text and 'innerHTML:#sum-qcds">1 stream<' in r.text
+    assert 'innerHTML:#sum-events">2 events<' in r.text and "$200,000 buys $14,000 a year from age 70" in r.text
+    opened.post(f"/s/{NAME}/save")
+    saved, st = store.load(EXAMPLE, folder=opened.app.folder)
+    assert (len(saved.events), len(saved.qcds), saved.spia is not None) == (2, 1, True)
+    opened.app.drafts.clear()
+    page = opened.get(f"/s/{NAME}/setup")
+    assert page.status_code == 200 and 'name="ev1_label" value="Gift"' in page.text and 'name="p1_qcd_offset" value="1500"' in page.text
+    assert form.values_of(saved, st)["spia_exclusion"] == "30"
+    store.save("Copy", saved, st, folder=opened.app.folder)  # a scenario saved by anything else opens too
+    assert opened.get("/s/copy/setup").status_code == 200
+
+
+def test_messages_for_the_four_features_show_beside_their_fields(opened):
+    r = edit(opened, wd_p1_ira_2_amount="5", ev1_in="5", qcd1_amount="9", spia="1", spia_price="0")
+    for key in ("wd_p1_ira_2_amount", "ev1_age", "qcd1_start", "spia_price"):
+        assert f'innerHTML:#err-{key}"><span class="sr-only">Problem: </span>' in r.text, key
+    assert "Fix the inputs" not in r.text and "last inputs that worked" in opened.get(f"/s/{NAME}/results").text
+    assert (
+        "spia_exclusion" not in form.build({**form.DEFAULTS, "spia": "1", "spia_funding": "roth", "spia_exclusion": "x"}).errors
+    )  # hidden: not read
+
+
+def test_the_effects_show_in_year_detail_and_year_by_year(opened):
+    base = opened.get(f"/s/{NAME}/detail?y=2033").text
+    for line in ("QCD", "Annuity", "Cash events"):
+        assert line not in base
+    edit(opened, **FEATURES)
+    page = opened.get(f"/s/{NAME}/detail?y=2032").text  # person 1 is 70
+    assert "Annuity payments (SPIA)" in page and "Cash events, cash in" in page and "Long-term capital gain" not in page
+    page = opened.get(f"/s/{NAME}/detail?y=2037").text  # age 75
+    assert (
+        "Cash events, cash out" in page and "Long-term capital gain from cash events" in page and "Taxable part of annuity payments" in page
+    )
+    page = opened.get(f"/s/{NAME}/detail?y=2033").text
+    assert "QCDs paid to charity" in page and "RMDs paid to charity as QCDs" not in page  # no RMD yet at 71
+    edit(opened, qcd1_start="75")
+    assert "RMDs paid to charity as QCDs" in opened.get(f"/s/{NAME}/detail?y=2037").text
+    table = opened.get(f"/s/{NAME}/results?cols=income").text
+    assert "QCDs to charity" in table and "Annuity payments" in table and "Cash events, net" in table
+    assert "Annuity payments" in opened.get(f"/s/{NAME}/results?chart=cashflow").text
+    assert "Annuity payments" not in opened.get(f"/s/{NAME}/results?chart=wrate").text
+
+
+def test_a_year_with_these_features_still_adds_up_on_the_page(opened):
+    edit(opened, **FEATURES)
+    d = opened.app.drafts[EXAMPLE].built
+    s, rows = d.scenario, d.cmp.plan.rows
+    dol = views.Dollars(True, s.inflation)
+    plan = views.figs(s, rows, dol)
+    for i in range(len(rows)):
+        det = views.detail(s, rows, plan, i, dol)
+        assert det["total_in"] - det["total_out"] == det["net"], i
