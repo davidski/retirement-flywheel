@@ -101,6 +101,9 @@ def _defaults() -> dict[str, str]:
         "discount_rate": "3",
         "heirs_rate": "20",
         "heirs_divisor": "14.8",
+        "heirs_pattern": "even",
+        "heirs_discount": "",
+        "heirs_age": "50",
     }
     for k in (1, 2):
         v.update({f"inh{k}_balance": "0", f"inh{k}_owner": "1", f"inh{k}_rate": "5", f"inh{k}_year": "2024", f"inh{k}_rule": "ten_year"})
@@ -139,6 +142,7 @@ CHOICES = {
     "ss_case": ("primary", "alternate", "none"),
     "conv_mode": ("entered", "schedule", "none"),
     "conv_owner": ("1", "2"),
+    "heirs_pattern": ("even", "rmd"),
     "inh1_owner": ("1", "2"),
     "inh2_owner": ("1", "2"),
     "inh1_rule": ("ten_year", "stretch"),
@@ -369,10 +373,16 @@ def build(v: dict[str, str]) -> Built:
             conv = Conversions(f"P{o} IRA", f"P{o} Roth", entered=tuple(entered))
 
     state = p.pct("state_rate", 0, 20)
+    heirs_age = p.whole("heirs_age", 0, 120)
+    if v["heirs_pattern"] != "rmd":  # the age is hidden then, so a bad one must not block the plan
+        p.err.pop("heirs_age", None)
     st = Settings(
         discount_rate=p.pct("discount_rate") or D(0),
         heirs_rate=p.pct("heirs_rate", 0, 100) or D(0),
         heirs_divisor=p.dec("heirs_divisor", D("0.1"), D(100)) or D("14.8"),
+        heirs_pattern=v["heirs_pattern"],
+        heirs_discount=p.pct("heirs_discount", -50, 100, blank_ok=True),
+        heirs_age=50 if heirs_age is None else heirs_age,
     )
     plain = dict(
         taxable_balance=p.dec("taxable_balance"),
@@ -509,6 +519,9 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             discount_rate=pct(st.discount_rate),
             heirs_rate=pct(st.heirs_rate),
             heirs_divisor=txt(st.heirs_divisor),
+            heirs_pattern=st.heirs_pattern,
+            heirs_discount="" if st.heirs_discount is None else pct(st.heirs_discount),
+            heirs_age=str(st.heirs_age),
         )
         if len(s.people) == 1:
             v.update(PERSON2)

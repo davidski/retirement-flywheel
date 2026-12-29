@@ -35,6 +35,9 @@ def test_defaults_build_and_round_trip_exactly():
         dict(state_rate="0", medicare="0", parity="1"),
         dict(ssp_cut="10", ssp_cut_year="2031"),
         dict(p2_death="", discount_rate="2.5", heirs_divisor="15"),
+        dict(heirs_pattern="rmd", heirs_age="43", heirs_discount="1.5"),
+        dict(heirs_pattern="even", heirs_age="70", heirs_discount="-1"),
+        dict(heirs_discount="0"),
         dict(magi_2="250000", magi_1="180000", part_d="1", base_premiums="1", part_d_premium="35", irmaa_in_expenses="0"),
     ],
 )
@@ -44,6 +47,21 @@ def test_round_trip_variants(over):
     back = form.values_of(b.scenario, b.settings)
     again = form.build(back)
     assert (again.scenario, again.settings) == (b.scenario, b.settings)
+
+
+def test_heirs_settings_defaults_and_values():
+    st = form.build(values()).settings
+    assert (st.heirs_pattern, st.heirs_discount, st.heirs_age) == ("even", None, 50)  # blank discount = the scenario's inflation
+    st = form.build(values(heirs_pattern="rmd", heirs_age="44", heirs_discount="1.5")).settings
+    assert (st.heirs_pattern, st.heirs_discount, st.heirs_age) == ("rmd", D("0.015"), 44)
+    assert form.values_of(*(lambda b: (b.scenario, b.settings))(form.build(values(heirs_discount=""))))["heirs_discount"] == ""
+    assert form.clean("heirs_pattern", "fast") == "even"  # a choice snaps to its options
+
+
+def test_heirs_age_is_ignored_unless_the_rmd_pattern_is_chosen():
+    b = form.build(values(heirs_pattern="even", heirs_age="abc"))
+    assert not b.errors and b.settings.heirs_age == 50
+    assert "heirs_age" in form.build(values(heirs_pattern="rmd", heirs_age="abc")).errors
 
 
 def test_lenient_numbers():
@@ -74,6 +92,10 @@ def test_lenient_numbers():
         (dict(conv_owner="2", people="1"), "conv_owner"),
         (dict(inh1_balance="1", inh1_year="1900"), "inh1_year"),
         (dict(heirs_divisor="0"), "heirs_divisor"),
+        (dict(heirs_pattern="rmd", heirs_age="121"), "heirs_age"),
+        (dict(heirs_pattern="rmd", heirs_age="4.5"), "heirs_age"),
+        (dict(heirs_discount="x"), "heirs_discount"),
+        (dict(heirs_discount="-60"), "heirs_discount"),
         (dict(round_to="0"), "round_to"),
     ],
 )

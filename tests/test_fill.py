@@ -7,6 +7,7 @@ import pytest
 
 from engine import Account, IncomeStream, MedicareConfig, Person, Scenario, SSBenefit, Withdrawal, derive_baseline, project
 from engine.conversions import Contribution, Conversions, Fill, Schedule, fill_search
+from engine.medicare import AcaConfig
 from engine.serialize import dumps, loads
 
 STEP = D(100)
@@ -232,3 +233,24 @@ def test_search_handles_kinks_and_a_deduction_zone():
 def test_search_trial_counts_stay_small_on_a_straight_measure():
     assert run_search(lambda c: c - 74600)[2] <= 5
     assert run_search(lambda c: D("1.06") * c - 126745)[2] <= 8
+
+
+def test_aca_target_and_credit_share_magi_and_guideline():
+    """Fill to 400%: the credit still applies there and is lost one step higher (6.2); the net premium, paid from
+    taxable, is part of every trial (here through automatic withdrawals)."""
+    med = MedicareConfig(aca=AcaConfig((D(9000),), in_expenses=True))
+    s = scen(Fill("aca", D(4)), born=1965, medicare=med, auto_withdrawals=True, taxable_balance=D(5000), taxable_minimum=D(5000))
+    r = project(s).rows[0]
+    limit = D(4) * D(15650)
+    assert (
+        r.automatic > 0 and r.medicare.magi <= limit and r.aca.credit > 0
+    )  # automatic withdrawals add IRA income: the fill is below 62,600
+    over = project(dataclasses.replace(s, conversions=Conversions("ira", "conv", entered=((2026, r.conversion + STEP),)))).rows[0]
+    assert over.medicare.magi > limit and over.aca.credit == 0
+
+
+def test_no_cap_warning_when_the_ira_is_empty():
+    s = scen(Fill("agi", D(80000)), ira=30000, years=2)
+    assert [w for w in project(s).warnings if "fill limited" in w] == [
+        "2026: fill limited to 30000, all the ira can convert; the target has room left"
+    ]

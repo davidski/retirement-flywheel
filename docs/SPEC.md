@@ -92,7 +92,8 @@ Each year, for each scenario, in this order:
    step 6 earnings average (4.1), so steps 6 to 8 are solved together; the
    listed order is only the order of presentation.
 8. Federal and state tax on the year's income.
-9. Tax is paid from the taxable account in the same year. End balances.
+9. Tax is paid from the taxable account in the same year, and so is the net ACA
+   premium when it counts as an expense (6.2). End balances.
 10. The year's Medicare MAGI is stored for the IRMAA test two years later.
 
 All income, withdrawals, RMDs and event cash land in the taxable account.
@@ -118,7 +119,8 @@ Rounded to `Round_To`:
   SPIA payment;
 - contributions, scheduled and automatic withdrawals, RMDs, conversions, QCDs;
 - living expenses (after inflation, step change and IRMAA, before temporary
-  expenses); the IRMAA surcharge; Medicare MAGI; the SPIA exclusion;
+  expenses); the IRMAA surcharge; Medicare MAGI; the SPIA exclusion; each
+  person's ACA benchmark premium and the expected contribution (6.2);
 - in the Social Security worksheet: half of benefits, and the final taxable
   amounts;
 - the total deduction; the tax in each ordinary bracket; LTCG tax at 15% (not
@@ -360,6 +362,7 @@ Per person:
   standard Part B premium from reference data, indexed after the last data year
   to $0.10, plus an input monthly Part D premium in plan-year-1 dollars).
 - Option: exclude income taxes (all federal and state tax set to 0).
+- Option: the net ACA premium after the premium tax credit (6.2).
 
 ### 6.1 IRMAA
 
@@ -396,8 +399,49 @@ Per person:
 - Guideline from reference data: the one in force for that year's marketplace
   coverage (the prior year's HHS figure); indexed after the last data year by
   the federal indexing rate, to the nearest $10.
-- v1 reports eligible years only (as RPM). A dollar premium-tax-credit
-  estimate is post-parity (section 12, milestone 7).
+- The flags are RPM's. They report eligible years only.
+
+**Premium tax credit estimate** (milestone 7, beyond RPM; off unless the
+Medicare inputs carry an ACA block, so it changes no existing result). Inputs:
+
+- A benchmark premium per person: the annual premium of that person's
+  second-lowest-cost silver plan in plan year 1, a yearly escalation rate, and
+  optional entered amounts for single (year, person) pairs. An entered amount
+  replaces that year's figure, and later years grow from it; each figure is
+  rounded (3.2). 0 for a person means no marketplace coverage (employer plan,
+  already on Medicare).
+- Option (default off): the net premium is a living expense.
+
+Per year, the covered people are those aged 64 or under and alive. Medicare
+age is a whole-year approximation: the year a person reaches 65 has no
+credit, as the flag (and IRMAA, 6.1) treat it, so someone turning 65 mid-year
+loses the part-year credit. The year's benchmark is the covered people's sum.
+
+- Poverty line, household size and ACA MAGI are the flag's (above). The
+  income ratio is ACA MAGI ÷ the guideline.
+- Eligible: the ratio is at least 100% and at most 400% (IRC 36B(c)(1)(A); the
+  flag's strict inequalities differ at the exact edge only). Above 400% the
+  credit is 0, all at once (the cliff); so is a benchmark of 0.
+- Applicable percentage: from the Section 36B(b)(3)(A)(i) table in the year's
+  reference data. Each tier has an initial and a final percentage; within a
+  tier the percentage rises in a straight line from initial at the tier's
+  lower bound to final at the next tier's lower bound. Form 8962's rounding of
+  the income ratio to a whole percent is not modeled.
+- Expected contribution = applicable percentage × ACA MAGI, rounded (3.2).
+  Credit = benchmark − contribution, not below 0. Net premium = benchmark −
+  credit: the household buys the benchmark plan, and takes the whole credit as
+  it falls due (no advance payments, no repayment cap). For another plan, scale
+  the benchmark input; the credit then shifts with it.
+- The year uses the table and guideline of the year's data file. After the
+  last data year the table is held at the last year's figures, not indexed
+  (8.1): the table moves with premium growth against income growth, which this
+  model has no input for. A change of law is a data change (10).
+- With the option on, the net premium is paid from the taxable account like
+  tax: it is not in the year's earnings average (4.1), and counts in the
+  shortfall that sizes automatic withdrawals (7.7, 8.3). Off, it is reported
+  only. Both the credit and the net premium are reported either way.
+- Reported: per year, the benchmark, credit and net premium; in the summary,
+  lifetime credit and lifetime net premium.
 
 ## 7. Withdrawals, contributions and conversions
 
@@ -549,7 +593,10 @@ gives exactly the same results as before.
   3. `aca`: the level is a multiple of the poverty guideline (4 = 400%). ACA MAGI
      (6.2, including non-taxable Social Security) is at or under the level times
      the year's guideline for the household size. The age rule of 6.2 is not
-     tested: set the age range instead.
+     tested: set the age range instead. The MAGI and the guideline are the ones
+     the flags and the premium tax credit use (6.2), so at exactly 400% the
+     credit still applies and one more step loses it. With the credit's net
+     premium as a living expense, it is part of the trial (8.3).
   4. `agi`: the level is an AGI in plan year 1 dollars. AGI (8 step 3) is at or
      under it. A yearly change (default 0, so not indexed: a fixed nominal
      figure) grows it, each year's figure rounded to `Round_To` directly from
@@ -566,7 +613,8 @@ gives exactly the same results as before.
      added one dollar to the measure. Taxable Social Security, the senior
      deduction phase-out and tax-bracket kinks make the measure rise faster, so
      this usually overshoots; if the IRA cannot convert that much the cap is the
-     answer when the target holds there (warning, 9.4);
+     answer when the target holds there (warning, 9.4, unless the IRA has
+     nothing left to convert);
   3. then secant steps on the measure, each hit followed by one more multiple of
      the grid (a straight stretch ends there), and plain bisection after six
      steps; typically 5 to 10 trials, never more than about 40.
@@ -665,7 +713,8 @@ Federal, per year:
   ordinary bracket tops, LTCG thresholds, the ACA poverty guideline, the QCD
   limit (the last data year's limit compounded, to the nearest $1,000).
 - Not indexed: Social Security thresholds, NIIT thresholds and rate, the OBBBA
-  amount, RMD and life-expectancy tables.
+  amount, RMD and life-expectancy tables, the ACA applicable-percentage table
+  (held at the last data year's, 6.2).
 - IRMAA tiers use the living-expense inflation rate (6.1). State figures use
   their own rate (8.2).
 - A rate of 0 freezes every indexed federal figure. Rounding: 3.2.
@@ -708,7 +757,8 @@ Earnings exclude same-year taxes (4.1), so tax never feeds back into earnings.
 The only loop is automatic withdrawals (7.7): they are sized to cover the
 year's shortfall, which includes the year's tax and the taxable account's
 earnings, both of which depend on the withdrawals. The solve covers earnings
-as well as tax: each trial withdrawal is evaluated for earnings, tax and
+as well as tax, and the net ACA premium (6.2, a function of AGI) when it counts as
+an expense: each trial withdrawal is evaluated for earnings, tax, premium and
 shortfall together.
 
 - Default: solve each year exactly by fixed-point iteration on the withdrawal
@@ -722,7 +772,9 @@ shortfall together.
   trial conversion runs the whole year, this solve included, so the target holds
   after the loop settles.
 - `parity`: size the shortfall with the prior year's total tax, 0 in year 1
-  (P1). The taxable account may then end below its minimum.
+  (P1). The taxable account may then end below its minimum. The net ACA premium is
+  not an RPM figure: it is always the year's own, at the automatic withdrawal being
+  tried (in P13's single pass, at none).
 
 Not modeled in v1: AMT, deduction phase-outs other than the OBBBA 65+
 deduction's, credits, early-withdrawal
@@ -773,7 +825,8 @@ Per year, per scenario:
   Security; inheritances and sales; expenditures, SPIA purchases and QCDs;
   living expenses; taxes. Transfers between accounts are not changes.
 - Income by source; AGI, Medicare MAGI, taxable income; federal (ordinary,
-  LTCG, NIIT) and state tax; IRMAA surcharge and tier; ACA flags.
+  LTCG, NIIT) and state tax; IRMAA surcharge and tier; ACA flags; ACA benchmark premium, premium tax
+  credit and net premium (6.2).
 - Average federal rate = federal tax ÷ taxable income (0 if none). Marginal
   rate = rate of the highest ordinary bracket with income.
 - After-tax income = earnings of all accounts + Social Security + SPIA
@@ -786,9 +839,10 @@ Per year, per scenario:
 
 Summary: ending portfolio (nominal and present value), lifetime taxes (federal
 including NIIT, state, total; present value of the total), lifetime IRMAA
-surcharges (reported next to taxes, not in them), lifetime after-tax income
+surcharges (reported next to taxes, not in them), lifetime ACA premium tax
+credit and net premium (only with the ACA inputs, 6.2), lifetime after-tax income
 (nominal and present value), lifetime RMDs from the owners' IRAs (inherited
-IRAs separate), the heirs' tax benefit, and the number of years the plan's
+IRAs separate), the heirs' tax benefit (9.3), and the number of years the plan's
 portfolio ends above and below the baseline's. Each is shown for both cases and
 as plan minus baseline. Lifetime figures are plain sums of the yearly figures.
 
@@ -801,21 +855,36 @@ output setting (default 3%), shared by both cases, and saved with the scenario.
 
 ### 9.3 Heirs' tax benefit
 
-One year of heirs' tax, for the year after the plan ends, computed for baseline
-and plan; the benefit is baseline tax minus plan tax. Inputs: a flat heirs' tax
-rate (default 20%) and an RMD divisor (default 14.8). For each account's
-end-of-final-year balance:
+The heirs' tax is projected under the 10-year rule for baseline and plan; the
+benefit is baseline tax minus plan tax.
 
-- Taxable: balance x taxable return x (1 - LTCG share) x rate.
-- Traditional IRAs (both people, plus inherited IRAs): balance / divisor x rate.
-- Roth and the Roth conversion account: no tax.
+1. Every traditional IRA (both people's) and inherited IRA is drawn by the
+   heirs over the 10 years after the plan ends, starting from its
+   end-of-final-year balance (a negative balance counts as 0).
+2. Each account grows at its own heirs' return: the "heirs' return" inputs, one
+   per account, defaulting to the account's rate in the final plan year. The 4.1
+   average applies: with start balance B and draw W, earnings = return ×
+   (B + B − W) / 2, none if B − W is 0 or less.
+3. Draw-down pattern (output setting):
+   - `even` (default): in year k of 10, balance / (11 − k), so year 10 empties
+     the account.
+   - `rmd`: the annual minimum as in 7.4's stretch: the balance divided by the
+     Single Life factor (reference data) at the heirs' age in the first year
+     after the plan (output setting, default 50), less 1 for each later year (a
+     factor below 1 draws the whole balance); then the whole balance in year 10.
+4. Each year's tax is the flat heirs' rate (default 20%) on that year's draws.
+5. The 10 years of tax are discounted to the end of the plan, year k by
+   (1 + d)^k, where d is an output setting (default: the scenario's inflation
+   rate), and summed: one rounding of the sum, as for present value (9.2).
+6. The taxable account gets a basis step-up at death: no heirs' tax. Roth and
+   the conversion account: none.
 
-Returns here are separate "heirs' return" inputs, one per account, defaulting
-to each account's rate in the final plan year; only the taxable account's feeds a
-tax. The LTCG share is the scenario's qualified share. All traditional and
-inherited IRAs are one pool (one rounded RMD, as in RPM). A negative balance
-counts as 0. The rate, divisor and returns are output settings shared by both
-cases. Each step is rounded (3.2).
+The rate, pattern, heirs' age, discount rate and returns are output settings
+shared by both cases. The "RMD divisor" setting (default 14.8) belongs only to
+the one-year estimate of P17 and is unused otherwise; it stays so that saved
+scenarios keep loading. Settings added in milestone 7 default when a saved
+scenario lacks them. Each draw, each account's earnings and each year's tax is
+rounded (3.2).
 
 ### 9.4 Warnings
 
@@ -841,7 +910,7 @@ Security breakeven. Scenario save, clone and diff replace them.
 Tax brackets, deductions, IRMAA tiers, RMD and life-expectancy tables (Uniform
 Lifetime, Joint Life, Single Life), Social Security bend points and claiming
 factors, NIIT and Social Security thresholds, OBBBA amounts, the SALT cap, QCD
-limits and the ACA poverty guideline live in versioned data files
+limits, the ACA poverty guideline and applicable-percentage table live in versioned data files
 (`data/<year>.toml`), one per tax year. Each value cites its source URL.
 Updating to a new year is a data change, not a code change.
 
@@ -931,17 +1000,20 @@ proof of concept used by its author.
 5. Web app proof of concept (11.1).
 6. Parity check with existing models on synthetic households (private oracle).
 7. Beyond parity: fill-to-target conversions (7.6.1), conversion sweeps, an ACA
-   premium-tax-credit estimate.
+   premium-tax-credit estimate, heirs' tax projected under the 10-year rule.
 8. RPM workbook import: read the Setup inputs of an RPM v26/v27 workbook into a
    scenario (optional `openpyxl` extra), flag anything it cannot map, and keep
    nothing from the workbook but the scenario.
 
 ## 13. Open questions
 
-- Scope of state tax: generic brackets only, or bundled rules for selected
-  states? (Built so far: generic only.)
-- Whether to replace the one-year heirs' estimate with a full 10-year-rule
-  projection after parity.
+Decided (2026-12-29):
+
+- State tax stays generic: flat percentage or up to N brackets (8.2), no
+  bundled rules for particular states.
+- The one-year heirs' estimate is replaced after parity by a full projection
+  under the 10-year rule (milestone 7, done: 9.3). The one-year estimate stays
+  behind `parity` (P17).
 
 ## 14. RPM v27 quirks and differences
 
@@ -955,7 +1027,8 @@ rounding rule (3.2) replaces Q4 and Q5.
 ### 14a. Reproduced behind `parity`
 
 Each changes results within the parity scope (section 2), except P1, which the
-circularity decision (8.3) requires. Each has a test.
+circularity decision (8.3) requires, and P17, which keeps the RPM figure.
+Each has a test.
 
 - **P1. Automatic-withdrawal tax lag.** The shortfall uses the prior year's
   total tax, 0 in year 1; the taxable account can end below its minimum. No
@@ -1027,6 +1100,12 @@ circularity decision (8.3) requires. Each has a test.
   Rebalancing modes: the accounts' flows in 4.3 drop the same items; the taxable
   zero test is not changed there. Not reproduced: the SPIA payment credited back
   to an IRA or Roth (V34). [loop R8, Q2, Q13; conv Q16; rebal R19, R21, Q10]
+- **P17. Heirs' tax is one year.** The heirs' tax (9.3) is RPM's one-year
+  estimate for the year after the plan: the taxable account's earnings at the
+  taxable heirs' return, less the qualified share, times the heirs' rate; and
+  the traditional and inherited IRAs as one pool, balance / the RMD divisor
+  (default 14.8), times the heirs' rate; Roth and the conversion account
+  untaxed. Each step is rounded (3.2). Without parity: the 10-year projection.
 
 ### 14b. Documented divergences
 

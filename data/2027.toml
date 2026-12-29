@@ -165,3 +165,12 @@ part_d = [15.40, 39.70, 64.00, 88.30, 96.40]
 # Federal Register 2026-00755 (Jan 15 2026); https://www.govinfo.gov/content/pkg/FR-2026-01-15/pdf/2026-00755.pdf
 # https://aspe.hhs.gov/topics/poverty-economic-mobility/poverty-guidelines
 poverty_guideline = { 1 = 15960, 2 = 21640 }
+# Applicable percentage table, IRC 36B(b)(3)(A)(i): Rev. Proc. 2026-26, section 3.01 (IRB 2026-31, July 27 2026).
+# https://www.irs.gov/pub/irs-irbs/irb26-31.pdf
+# Percent of the poverty line at which each tier starts: under 133, 133-150, 150-200, 200-250, 250-300, 300-400.
+# The last tier ends at `aca_cliff` (inclusive); above it there is no credit. Within a tier the percentage rises
+# in a straight line from initial to final (the next tier's initial).
+aca_tier_from = [0, 133, 150, 200, 250, 300]
+aca_initial = [2.15, 3.23, 4.30, 6.78, 8.66, 10.22]
+aca_final = [2.15, 4.30, 6.78, 8.66, 10.22, 10.22]
+aca_cliff = 400

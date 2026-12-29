@@ -312,3 +312,10 @@ def test_appearance_switch_overrides_the_system_setting(opened):
     assert 'data-theme="system"' in opened.get("/").text
     r = opened.post("/theme", data={"theme": "light"}, headers={"referer": "http://evil.example/x"}, follow_redirects=False)
     assert r.headers["location"] == "/x"  # only the path is kept
+
+
+def test_setup_has_the_heirs_settings(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    for key in ("heirs_rate", "heirs_divisor", "heirs_pattern", "heirs_age", "heirs_discount"):
+        assert f'name="{key}"' in html
+    assert 'option value="rmd"' in html and 'class="fld when-rmd"' in html

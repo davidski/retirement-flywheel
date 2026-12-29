@@ -9,6 +9,7 @@ import pytest
 
 from app import store
 from engine import (
+    AcaConfig,
     Account,
     Allocation,
     ClassReturns,
@@ -106,7 +107,9 @@ SINK = Scenario(
     state_move_year=2032,
     conversions=Conversions("ira1", "conv", entered=((2026, D("1000.5")), (2027, D(2000))), withdrawals=((2030, D(500)),)),
     qcds=(Qcd("ira1", 71, D(1000), 3),),
-    medicare=MedicareConfig((D(1), D(2)), True, D(30), True, False, ((2030, D(100)),)),
+    medicare=MedicareConfig(
+        (D(1), D(2)), True, D(30), True, False, ((2030, D(100)),), AcaConfig((D(9000), D(0)), D("0.05"), ((2030, 0, D(11000)),), True)
+    ),
     spia=Spia(D(20000), "ira2", 70, 71, D(1500), 90, D("0.02"), D(0), 1, D("0.5")),
     events=(Event(70, 1, D(5000), D(1000), D(200), "gift"), Event(75)),
     itemized=D(30000),
@@ -136,7 +139,15 @@ SINK2 = dataclasses.replace(  # the other conversion form, a stretch inherited I
     accounts=SINK.accounts[:4] + (dataclasses.replace(SINK.accounts[4], inherited=Inherited(2024, "stretch", 65)),) + SINK.accounts[5:],
     spia=Spia(D(20000), "taxable", 70, 71, D(1500), exclusion_ratio=D("0.3")),
 )
-SETTINGS = Settings(D("0.025"), D("0.22"), D("16.5"), (("taxable", D("0.04")), ("ira1", D("0.05"))))
+SETTINGS = Settings(
+    D("0.025"),
+    D("0.22"),
+    D("16.5"),
+    (("taxable", D("0.04")), ("ira1", D("0.05"))),
+    heirs_pattern="rmd",
+    heirs_discount=D("0.015"),
+    heirs_age=45,
+)
 
 
 def classes(t, out):
@@ -246,6 +257,15 @@ def test_load_defaults_and_settings_are_optional():
     d["extra"] = 1
     with pytest.raises(ValueError, match="exactly"):
         loads(json.dumps(d))
+
+
+def test_old_settings_without_the_heirs_projection_fields_load_with_defaults():
+    """Files saved before milestone 7 carry only the four original settings; the rest default (SPEC 9.3)."""
+    d = json.loads(dumps(SINK, SETTINGS))
+    d["settings"] = {"discount_rate": "0.025", "heirs_rate": "0.22", "heirs_divisor": "16.5", "heirs_returns": [["taxable", "0.04"]]}
+    _, settings = loads(json.dumps(d))
+    assert settings == Settings(D("0.025"), D("0.22"), D("16.5"), (("taxable", D("0.04")),))
+    assert (settings.heirs_pattern, settings.heirs_discount, settings.heirs_age) == ("even", None, 50)
 
 
 def test_dump_rejects_nonfinite():

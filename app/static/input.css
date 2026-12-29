@@ -155,7 +155,8 @@
   .setup:has(#f-people option[value="1"]:checked) .only-two,
   .setup:has(#f-people option[value="1"]:checked) select:not(#f-people) option[value="2"],
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
-  .setup:has(#f-base_premiums:not(:checked)) .when-base { display: none; }
+  .setup:has(#f-base_premiums:not(:checked)) .when-base,
+  .setup:has(#f-heirs_pattern option[value=even]:checked) .when-rmd { display: none; }
   .setup:has(#f-people option[value="1"]:checked) .only-two-col { visibility: collapse; }
   .setup:has(#f-ret_method option[value=c]:checked) .when-acct { opacity: .55; }
   .scroll.when-glide { margin-top: 22px; }
