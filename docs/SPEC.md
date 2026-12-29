@@ -514,8 +514,68 @@ Per person:
   change, start and end age; if the balance is short, the balance is taken).
   They can draw the year's conversion, never its earnings. Tax on conversions
   is paid from the taxable account (3.1).
-- Optional **fill-to-target** conversions: convert up to the top of a chosen
-  federal bracket. This is new in Retirement Flywheel and runs after the RPM-parity milestone.
+- Optional **fill-to-target** conversions: 7.6.1. New in Retirement Flywheel
+  (milestone 7); a scenario without one is unchanged.
+
+#### 7.6.1 Fill-to-target conversions
+
+Each year in an age range, convert the most that keeps one chosen measure at or
+under its target. Plan only: the baseline has none (9.1). Not part of RPM
+parity; the `parity` switch changes nothing here, and a scenario without a fill
+gives exactly the same results as before.
+
+- **Setting** (`Conversions.fill`): a target kind and a level (below), and the
+  source IRA owner's first and last age (as a calculated series, 7.6; blank end
+  age = to the horizon, start default = the first plan year). One kind per
+  scenario.
+- **With entered or calculated conversions**: they are a floor. The year's
+  conversion is the larger of the entered or calculated amount and the fill
+  amount; a fill never lowers one. A calculated series keeps growing from its own
+  uncapped amounts, not from what the fill converted.
+- **Amount**: the largest conversion, a multiple of `Round_To` (so rounded
+  down), for which the target holds in the year's settled figures. It is at
+  most what 7.6 lets the IRA convert (the cap) and never negative.
+- **Targets**, each judged on the conversion year's own figures, filing status
+  and tables (all indexed as in 8.1 and 6.1):
+  1. `bracket`: the level is an ordinary rate (0.22). Ordinary taxable income
+     (8 step 4) is at or under the top of the bracket with that rate: the lower
+     bound of the next bracket. The top rate has no top and is refused.
+  2. `irmaa`: the level is a tier from 0 (no surcharge) to 4. Medicare MAGI (6.1)
+     stays in that tier or below: at or under the tier's threshold, and under
+     the top tier's own start (6.1). The surcharge itself is charged two years
+     later against that year's tables and filing status, so a change of status
+     or of indexing in between can move the tier actually charged.
+  3. `aca`: the level is a multiple of the poverty guideline (4 = 400%). ACA MAGI
+     (6.2, including non-taxable Social Security) is at or under the level times
+     the year's guideline for the household size. The age rule of 6.2 is not
+     tested: set the age range instead.
+  4. `agi`: the level is an AGI in plan year 1 dollars. AGI (8 step 3) is at or
+     under it. A yearly change (default 0, so not indexed: a fixed nominal
+     figure) grows it, each year's figure rounded to `Round_To` directly from
+     the year-1 amount.
+  `irmaa` and `aca` need the scenario's Medicare inputs (6.1).
+- **Solving**: a conversion changes taxable Social Security (8 step 2), state
+  tax, the tax paid, and with automatic withdrawals the withdrawals, the
+  taxable account's earnings and so the interest income (8.3: conversion, tax,
+  withdrawal, earnings, income, conversion). So the year is evaluated in whole
+  trials, each with its own 8.3 solve inside, never from a formula:
+  1. with no fill (entered or calculated amount only). If the target fails
+     here, convert nothing more and warn (9.4);
+  2. with the most the IRA can convert. If the target holds, that is the
+     answer, with a warning that the cap binds (9.4);
+  3. otherwise bisection on multiples of `Round_To` between the two, ending
+     when the next multiple fails. About log2(cap / `Round_To`) trials plus one
+     final run (about 30 with exact cents).
+  Tolerance: none beyond `Round_To`. The answer meets the target and the next
+  multiple does not. A trial leaves no trace: warnings and the year-to-year
+  schedule state (7.1, 7.2, 7.5) are put back before each one.
+- **Limits**: the search assumes the measure does not fall as the conversion
+  rises. It can, rarely: with automatic withdrawals draining the source IRA
+  first, a bigger conversion leaves less to draw and moves withdrawals to a
+  tax-free account. The result still meets the target and the next multiple
+  fails, but a larger one might also meet it.
+- Not modeled: a combined target (the lower of two measures), per-year
+  targets, and a fill from more than one source IRA.
 
 ### 7.7 Automatic withdrawals
 
@@ -651,6 +711,9 @@ shortfall together.
   rounding can make the trial amounts alternate between two values, which also
   ends as a non-convergence warning after 50 iterations.
   Never depend on spreadsheet-style iterative calculation.
+- A fill-to-target conversion (7.6.1) is an outer search around the year: each
+  trial conversion runs the whole year, this solve included, so the target holds
+  after the loop settles.
 - `parity`: size the shortfall with the prior year's total tax, 0 in year 1
   (P1). The taxable account may then end below its minimum.
 
@@ -673,8 +736,8 @@ show the folder with `~` for the home directory.
 
 The baseline is the plan with:
 
-- no Roth conversions (its conversion account keeps its opening balance and
-  its withdrawals);
+- no Roth conversions, entered, calculated or fill-to-target (its conversion
+  account keeps its opening balance and its withdrawals);
 - any plan-only Social Security override removed (default claiming ages): the
   plan scenario's optional default benefits replace its benefits in the
   baseline;
@@ -755,6 +818,8 @@ cases. Each step is rounded (3.2).
   the larger of $1 and `Round_To`), and an unlisted account holding a balance
   then (7.7).
 - An entered conversion or scheduled withdrawal capped by the available balance.
+- A fill-to-target conversion (7.6.1) whose target is already exceeded with no
+  fill, or that stops at what the IRA can convert while the target has room.
 - SPIA purchase skipped (price above the funding account's start balance).
 - QCD before the eligible age or above the annual limit.
 - Missed RMD: a 10-year inherited IRA with a balance after its deadline (other
@@ -858,7 +923,7 @@ proof of concept used by its author.
 4. Scenario compare and summary metrics.
 5. Web app proof of concept (11.1).
 6. Parity check with existing models on synthetic households (private oracle).
-7. Beyond parity: fill-to-bracket conversions, conversion sweeps, an ACA
+7. Beyond parity: fill-to-target conversions (7.6.1), conversion sweeps, an ACA
    premium-tax-credit estimate.
 8. RPM workbook import: read the Setup inputs of an RPM v26/v27 workbook into a
    scenario (optional `openpyxl` extra), flag anything it cannot map, and keep
