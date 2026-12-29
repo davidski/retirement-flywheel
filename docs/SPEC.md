@@ -963,7 +963,17 @@ proof of concept used by its author.
   claiming age, cut and cut year per person), and a case selector: Primary,
   Alternate or None (no Social Security at all). As in RPM, the baseline always
   uses the primary set. The year-by-year conversion amounts are entered
-  conversions (7.6); a calculated schedule stays available in Setup.
+  conversions (7.6). The Roth conversions tab owns all conversion inputs: the
+  mode (entered, calculated schedule, none), the converting person, the
+  calculated schedule's fields and the fill-to-target settings (7.6.1: kind,
+  a control fitted to the kind, ages, and for AGI a yearly change). With a
+  fill, entered or calculated amounts are its floor and the converted amount is
+  shown read-only beside them. Setup's Roth conversions section only
+  summarises the setting and links to the tab. With the ACA estimate on, the
+  bars mark where ACA income reaches 100% and 400% of the poverty guideline.
+  Setup's Health insurance section holds the ACA estimate (6.2) under "Before
+  65" and Medicare (6.1) under "From 65"; the ACA credit and net premium show
+  as their own columns in Year by year and lines in Year detail.
 - **Editor scope for the proof of concept**: the demo's inputs plus income
   streams, inherited IRAs, both Social Security cases, and returns and
   allocation (4.2 to 4.4: asset-class returns, a mix per account, rebalancing,
