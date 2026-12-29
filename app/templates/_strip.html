@@ -1,6 +1,6 @@
 <div id="strip" class="strip"{% if oob %} hx-swap-oob="true"{% endif %}>
 {% if strip %}
-  <p class="lead">Plan minus baseline{{ ", nominal dollars" if nominal else ", present value at " ~ pv_rate ~ " a year" }}</p>
+  <p class="lead">Plan minus baseline{{ ", nominal dollars" if nominal else ", present value at " ~ pv_rate ~ " a year" }} <span class="def">(baseline: this plan without conversions{% if s.ss_case != "primary" %}, on the primary benefits{% endif %})</span></p>
   <dl>
   {% for it in strip %}<div><dt>{{ it.label }}</dt><dd{% if it.bad %} class="bad"{% endif %}>{{ it.value }}</dd></div>{% endfor %}
   {% if s.exclude_taxes %}<div><dt>Income taxes</dt><dd class="bad">Excluded</dd></div>{% endif %}

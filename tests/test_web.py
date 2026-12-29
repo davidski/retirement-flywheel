@@ -921,3 +921,24 @@ def test_new_blank_scenario_has_no_money(opened):
     s, _ = store.load("Blank", folder=opened.app.folder)
     assert s.living_expenses == 0
     assert opened.get("/s/blank/setup").status_code == 200
+
+
+def test_the_shipped_example_is_clearly_ahead_of_its_baseline():
+    b = form.build(form.EXAMPLE)
+    d = b.cmp.diff
+    assert d.ending_pv > 0 and d.taxes_pv < 0 and d.after_tax_income_pv > 0 and b.cmp.heirs_benefit > 0
+
+
+def test_the_strip_says_what_the_baseline_is(opened):
+    strip = re.search(r'<div id="strip".*?</p>', opened.get(f"/s/{NAME}/setup").text, re.S).group(0)
+    assert "baseline: this plan without conversions" in strip and "primary benefits" not in strip
+    strip = re.search(r'<div id="strip".*?</p>', edit(opened, ss_case="alternate").text, re.S).group(0)
+    assert "on the primary benefits" in strip
+
+
+def test_results_name_their_assumptions_and_sources(opened):
+    html = opened.get(f"/s/{NAME}/results").text
+    assert 'href="#assumptions"' in html and 'id="assumptions"' in html
+    panel = re.search(r'id="assumptions".*?</section>', html, re.S).group(0)
+    assert "2026 to 2027 data files" in panel and "Years after 2027 are projected" in panel
+    assert "flat 4% of state AGI" in panel and "parity mode" not in panel.split("RPM v27 quirks:")[1][:40]

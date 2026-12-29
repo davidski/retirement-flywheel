@@ -29,6 +29,7 @@ from starlette.templating import Jinja2Templates
 from app import form, notes, rpm, store, views
 from engine import compare, project, sweep
 from engine.conversions import Conversions
+from engine.tax import DATA_DIR
 
 HERE = Path(__file__).parent
 MAX_BODY = 64_000
@@ -101,6 +102,7 @@ def create_app(folder=None) -> App:
         TABS=TABS,
         CSS_V=int((HERE / "static" / "app.css").stat().st_mtime),
         MAX_YEAR=2100,
+        DATA_YEARS=sorted(int(p.stem) for p in DATA_DIR.glob("*.toml")),
         MIX_ROWS=form.MIX_ROWS,
         WD_ROWS=form.WD_ROWS,
         QCD_SLOTS=form.QCD_SLOTS,
@@ -115,7 +117,7 @@ def create_app(folder=None) -> App:
         """The example ships on the first visit: an empty folder before the notice is dismissed."""
         d = pick(request)
         if not store.names(d) and request.cookies.get("flywheel_notice") != "1":
-            vals = dict(form.DEFAULTS)
+            vals = dict(form.EXAMPLE)
             b = form.build(vals)
             store.save(EXAMPLE, b.scenario, b.settings, folder=d)
 
@@ -276,7 +278,7 @@ def create_app(folder=None) -> App:
             if src and src != "*example":
                 s, st = store.load(src, folder=pick(request))
             else:
-                b = form.build(form.DEFAULTS if src == "*example" else form.BLANK)
+                b = form.build(form.EXAMPLE if src == "*example" else form.BLANK)
                 s, st = b.scenario, b.settings
             store.save(name, s, st, folder=pick(request))
         except (ValueError, OSError) as e:

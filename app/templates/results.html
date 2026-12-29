@@ -6,7 +6,7 @@
 <p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to see results.</p>
 {% else %}
 <h2 class="lede">{{ lede }}</h2>
-<p class="sub">{{ s.start_year }} to {{ s.start_year + cmp.plan.rows|length - 1 }}, {{ dol.label|lower }}. {% if nominal %}Amounts are what the engine computes, with no adjustment for inflation.{% else %}Each year's amount is divided by inflation since the first plan year ({{ (s.inflation * 100)|round(1) }}% a year). The headline and the strip above are present value, discounted a further {{ pv_rate }} a year, so they differ from the chart's final difference.{% endif %}</p>
+<p class="sub">{{ s.start_year }} to {{ s.start_year + cmp.plan.rows|length - 1 }}, {{ dol.label|lower }}. {% if nominal %}Amounts are what the engine computes, with no adjustment for inflation.{% else %}Each year's amount is divided by inflation since the first plan year ({{ "%g"|format(s.inflation * 100) }}% a year). The headline and the strip above are present value, discounted a further {{ pv_rate }} a year, so they differ from the chart's final difference.{% endif %} <a href="#assumptions">Assumptions and sources</a></p>
 <nav aria-label="Chart" class="picker">
   {% for k, label in charts.items() %}<a href="?chart={{ k }}&amp;cols={{ cols }}"{% if k == chart_key %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
@@ -35,6 +35,16 @@
     <thead><tr>{% for h in table.headers %}<th scope="col"{% if loop.index0 in table.right %} class="n"{% endif %}>{{ h }}</th>{% endfor %}</tr></thead>
     <tbody>{% for row in table.rows %}{% set yr = table.years[loop.index0] %}{% set ns = notes.get(yr) %}<tr id="yr-{{ yr }}"{% if ns %} class="warned"{% endif %}>{% for c in row %}{% if loop.first %}<th scope="row">{{ c }}{% if ns %} {{ marker(yr, ns) }}{% endif %}</th>{% else %}<td{% if loop.index0 in table.right %} class="n"{% endif %}>{{ c }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>
+</section>
+<section id="assumptions" aria-labelledby="h-assume"><h3 id="h-assume">Assumptions and sources</h3>
+  <ul class="note">
+    <li>Federal tax figures come from the {{ DATA_YEARS|first }}{% if DATA_YEARS|length > 1 %} to {{ DATA_YEARS|last }}{% endif %} data files, where each value cites its IRS, SSA or CMS source. {% if s.start_year + cmp.plan.rows|length - 1 > DATA_YEARS|last %}Years after {{ DATA_YEARS|last }} are projected: brackets and deductions grow {{ "%g"|format(s.federal_index * 100) }}% a year; some thresholds, such as those for Social Security and NIIT, are not indexed.{% endif %}</li>
+    <li>State tax: {% if not s.states %}none.{% elif s.states|length == 1 and s.states[0].flat_rate is not none %}a flat {{ "%g"|format(s.states[0].flat_rate * 100) }}% of {{ "state AGI" if s.states[0].flat_base == "agi" else "state taxable income" }}, with no state-specific rules.{% else %}your own rules for {{ s.states|map(attribute="name")|join(" then ") }}.{% endif %}</li>
+    <li>Returns and inflation are fixed: the plan is deterministic, with no market variability. Inflation is {{ "%g"|format(s.inflation * 100) }}% a year.</li>
+    <li>Present value uses a {{ pv_rate }} real discount rate. Heirs' tax assumes a {{ "%g"|format(sh.settings.heirs_rate * 100) }}% rate on the traditional IRAs they inherit{% if not s.parity %}, drawn down over 10 years{% endif %}.</li>
+    <li>RPM v27 quirks: {{ "reproduced (parity mode is on)" if s.parity else "not reproduced; results follow tax law" }}.</li>
+  </ul>
+  <p class="note">The full rules are in <code>docs/SPEC.md</code>, including how this app differs from RPM (section 14). The tax figures and their sources are in the <code>data/</code> folder. Both are on GitHub, linked at the bottom of the page.</p>
 </section>
 {% endif %}
 {% endblock %}

@@ -112,6 +112,7 @@
   .strip dl { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 0; }
   .strip dl div { display: flex; gap: 8px; align-items: baseline; }
   .strip .lead { margin: 0; font-weight: 700; }
+  .strip .def { color: var(--color-mute); font-weight: 400; font-size: .93rem; }
   .strip dt { color: var(--color-mute); font-size: .93rem; }
   .strip dd { margin: 0; font-weight: 700; }
   .strip .bad, td.bad { color: var(--color-bad); }
