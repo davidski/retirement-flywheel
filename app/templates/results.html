@@ -47,7 +47,7 @@
     <li>Present value uses a {{ pv_rate }} real discount rate. Heirs' tax assumes a {{ "%g"|format(sh.settings.heirs_rate * 100) }}% rate on the traditional IRAs they inherit{% if not s.parity %}, drawn down over 10 years{% endif %}.</li>
     <li>RPM v27 quirks: {{ "reproduced (parity mode is on)" if s.parity else "not reproduced; results follow tax law" }}.</li>
   </ul>
-  <p class="note">The full rules are in <code>docs/SPEC.md</code>, including how this app differs from RPM (section 14). The tax figures and their sources are in the <code>data/</code> folder. Both are on GitHub, linked at the bottom of the page.</p>
+  <p class="note">The full rules are in <code>docs/SPEC.md</code>, including how this app differs from RPM (section 13). The tax figures and their sources are in the <code>data/</code> folder. Both are on GitHub, linked at the bottom of the page.</p>
 </section>
 {% endif %}
 {% endblock %}

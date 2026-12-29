@@ -34,7 +34,7 @@ enter this repository.
 "quirk"), Retirement Flywheel's default follows law and first principles. A quirk is
 reproduced only if it changes results within the parity scope below. It then
 sits behind the engine's `parity` switch (off by default), with a test. Every
-other quirk is fixed and listed as a documented divergence. Section 14 lists
+other quirk is fixed and listed as a documented divergence. Section 13 lists
 both, plus differences in RPM's built-in data. The research behind them is in
 [docs/research/](research/README.md).
 
@@ -401,7 +401,7 @@ Per person:
   the federal indexing rate, to the nearest $10.
 - The flags are RPM's. They report eligible years only.
 
-**Premium tax credit estimate** (milestone 7, beyond RPM; off unless the
+**Premium tax credit estimate** (beyond RPM; off unless the
 scenario carries an ACA block, `Scenario.aca`, so it changes no existing
 result). It needs no Medicare inputs: ACA MAGI is Medicare MAGI (6.1) plus
 non-taxable Social Security whether or not the Medicare model is on, and the
@@ -564,8 +564,8 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
   change, start and end age; if the balance is short, the balance is taken).
   They can draw the year's conversion, never its earnings. Tax on conversions
   is paid from the taxable account (3.1).
-- Optional **fill-to-target** conversions: 7.6.1. New in Retirement Flywheel
-  (milestone 7); a scenario without one is unchanged.
+- Optional **fill-to-target** conversions: 7.6.1. New in Retirement Flywheel;
+  a scenario without one is unchanged.
 
 #### 7.6.1 Fill-to-target conversions
 
@@ -759,13 +759,12 @@ Federal, per year:
 
 #### 8.2.1 Progressive state tax in the editor
 
-Status: specified 2026-12-29. Built in milestone 9. The engine already
+The engine already
 computes everything in 8.2.
 This section specifies the editor that exposes it, so that a household in a
 graduated-rate state (for example California, New York or Oregon) can model it.
-It is the "state brackets" item of milestone 9.
 
-Decided: no bundled state rules (section 13). The user enters every figure
+Decided: no bundled state rules (section 12). The user enters every figure
 from their state's instructions. The editor helps by putting the inputs in
 the order those instructions use, and by saying which year the figures
 should come from (the plan's start year).
@@ -809,9 +808,7 @@ starts. The Year detail tab already shows state tax per year. For a plan with
 a move, the detail also names the state for each year.
 
 **Import.** An RPM workbook's state brackets, deduction, exemption, escalation
-and income shares map to these inputs. Milestone 9's "found by importing"
-list covers the same fields. This removes "a second state" from the import's
-not-imported list.
+and income shares map to these inputs, and its second state too (11.2).
 
 **Tests.** A golden household in `docs/examples/golden-state.md` already
 exercises the bracketed engine. The tests that come with the editor:
@@ -955,7 +952,7 @@ benefit is baseline tax minus plan tax.
 The rate, pattern, heirs' age, discount rate and returns are output settings
 shared by both cases. The "RMD divisor" setting (default 14.8) belongs only to
 the one-year estimate of P17 and is unused otherwise; it stays so that saved
-scenarios keep loading. Settings added in milestone 7 default when a saved
+scenarios keep loading. Settings added later default when a saved
 scenario lacks them. Each draw, each account's earnings and each year's tax is
 rounded (3.2).
 
@@ -987,7 +984,7 @@ Security breakeven. Scenario save, clone and diff replace them.
 
 ### 9.5 Conversion sweep
 
-Milestone 7, beyond RPM. Runs the plan once per fill target (7.6.1) and sets each
+Beyond RPM. Runs the plan once per fill target (7.6.1) and sets each
 run against the baseline (9.1), to see which target does best on a chosen
 measure. A sweep changes nothing in the scenario.
 
@@ -1045,12 +1042,12 @@ Updating to a new year is a data change, not a code change.
 - `engine/`: pure Python library. Input: a scenario (validated with dataclasses
   or Pydantic). Output: a per-year table. No I/O except reading the reference
   data in `data/<year>.toml`; no web code.
-- `app/`: local web app (milestone 5), a proof of concept for now. See 11.1.
+- `app/`: local web app, a proof of concept for now. See 11.1.
 - Scenarios are stored as JSON files in a user folder.
 - Tests: hand-checked unit tests per rule (for example a known Pub. 915
   worksheet), plus golden tests on synthetic households.
 
-### 11.1 Web app (milestone 5)
+### 11.1 Web app
 
 Audience: an open-source successor to RPM for Bogleheads users; for now a
 proof of concept used by its author.
@@ -1066,7 +1063,7 @@ proof of concept used by its author.
   Next, SIL OFL 1.1, licence in `app/static/fonts/OFL.txt`) is bundled, with a
   system font fallback.
 - **Screens**: a scenario library (list, open, create, duplicate, rename, delete,
-  import an RPM workbook (milestone 8), data folder shown; a new scenario starts
+  import an RPM workbook (11.2), data folder shown; a new scenario starts
   blank unless the example is chosen), and per scenario a tab bar: **Setup** (the whole page given to
   inputs, grouped by spec section, field-level validation messages; sections in
   order of use: Plan, Household, Accounts and balances, Taxes, Spending, Income, Social
@@ -1124,7 +1121,7 @@ proof of concept used by its author.
   the glide path and the taxable-earnings split), scheduled withdrawals (7.2),
   conversion-account withdrawals entered by year (7.6), QCDs (7.5), cash events
   (5.4) and the SPIA (5.3). State brackets, IRA contributions, step changes,
-  temporary expenses and the itemized deduction (milestone 9), a second state, each person's Social Security COLA, FRA, extra benefit and current benefit, one-off expense and AGI adjustments, and the year federal tax on Social Security ends have fields too. Expense steps, temporary expenses, bracket rows and each adjustment table start with
+  temporary expenses and the itemized deduction, a second state, each person's Social Security COLA, FRA, extra benefit and current benefit, one-off expense and AGI adjustments, and the year federal tax on Social Security ends have fields too. Expense steps, temporary expenses, bracket rows and each adjustment table start with
   4, 4, 12 and 2 rows; Add row gives one more (a button that posts the current fields to `/s/<name>/addrow` and sends the page to the new row), up to 40; each row has a Remove button (the same post to `/s/<name>/removerow`) that deletes it and moves the later rows up, and a table at its starting rows clears the last row instead. Withdraw automatically sits with the taxable balance, and Taxable minimum shows only while it is on. A scenario
   the editor cannot show exactly opens read-only: Results, Detail and Compare
   work; Setup, Roth conversions and Conversion sweep show why it cannot be
@@ -1197,96 +1194,48 @@ proof of concept used by its author.
   portfolio balance with its plan-minus-baseline panel). Area, stacked and bar
   charts start the y-axis at 0, and negative values are drawn below a zero rule,
   never clamped; line charts need not start at 0.
+  - Editor coverage. IRA 1, IRA 2, Roth 1 and Roth 2 can each belong to either
+    person; a slot whose owner is not in the plan is left out. Conversions pick a
+    source IRA and a target, a Roth of the same owner or a separate Conversion
+    Roth. Files saved with the old per-person names (`P1 IRA` and so on) are
+    renamed when loaded. A blank Social Security COLA, federal indexing rate or
+    state escalation follows inflation. The automatic-withdrawal order (7.7) is a
+    "Choose the withdrawal order" box under Taxable minimum with one select per
+    possible account, in drawing order; a blank select leaves the account out.
+    Scheduled withdrawals have a "Baseline adjustment" column (9.1), one optional
+    amount per withdrawal of IRA 1 and IRA 2. Social Security has a "Baseline
+    claiming age" row (9.1), one optional age per person, blank for the plan's.
+  - Still opens read-only, as known limits: a state's AGI adjustments (no import
+    sets them), a Social Security baseline that differs from the plan in more than
+    claiming ages, and a list past 40 rows (a plan has at most 40 years and no
+    import makes a longer list).
 
-## 12. Milestones
+### 11.2 RPM workbook import
 
-1. One-year engine: single person, taxable + IRA, federal tax and RMD. Golden
-   test against a hand-worked example.
-2. Couples, Roth accounts, Social Security, state tax, multi-year projection,
-   circularity loop.
-3. Conversions, IRMAA, QCDs, inherited IRAs, events, SPIA, allocation.
-4. Scenario compare and summary metrics.
-5. Web app proof of concept (11.1).
-6. Parity check with existing models on synthetic households (private oracle).
-7. Beyond parity: fill-to-target conversions (7.6.1), conversion sweeps, an ACA
-   premium-tax-credit estimate, heirs' tax projected under the 10-year rule.
-8. RPM workbook import: read the Setup inputs of an RPM v26/v27 workbook into a
-   scenario (optional `openpyxl` extra), flag anything it cannot map, and keep
-   nothing from the workbook but the scenario. Done: `app/rpm.py`,
-   `flywheel --import WORKBOOK NAME`, or the library's import form. v27 cell map (v26 read with it and
-   flagged); the imported scenario has `parity` on. Not imported, and flagged
-   when set: SPIA, QCDs, asset sales and expenditures, the alternative SS
-   block, future federal rate changes, and base-case withdrawal adjustments.
-   Benefits already started (E130) import as the current benefit of each
-   person whose start age is their first-year age, as RPM reads them.
-9. Editor coverage for imports, so that an imported workbook can be edited. Done.
-   See [docs/research/editor.md](research/editor.md).
-   - Done: RPM's account layout. The editor has IRA 1, IRA 2, Roth 1 and Roth
-     2, each owned by either person (a slot whose owner is not in the plan is
-     left out), and conversions pick a source IRA and a target: a Roth of the
-     same owner or a separate Conversion Roth. Files saved with the old
-     per-person names (`P1 IRA` and so on) are renamed when loaded.
-   - Done: fields for IRA and Roth contributions (one per account), expense
-     steps (4 rows), temporary expenses (4 rows, by year), state brackets
-     (8.2.1: 12 rows, a joint table), and the itemized deduction (amount,
-     yearly change, last year).
-   - Done, found by importing the milestone 6 cases: the state's base (state
-     AGI or taxable income), deduction, exemption, escalation and income
-     shares; a Social Security COLA apart from inflation, and first-year
-     months; the federal indexing rate; an inherited IRA's first RMD age and
-     10-year schedule. A blank COLA, indexing rate or escalation follows
-     inflation. An RPM import round-trips through the editor unchanged.
-   - Done: the second state and its move year (8.2.1; the import reads RPM's
-     second state, column G, and the move age H283 as a year, at least the
-     start year); the Results panel names the state method and Year detail the
-     state of each year when the plan moves; per-person Social Security COLA
-     (blank follows inflation), FRA in months (blank: from the birth year) and
-     extra benefit (amount, from and to age); Add row on expense steps,
-     temporary expenses and bracket tables (up to 40 rows each), so a longer
-     list no longer opens read-only. The single Social Security COLA input is
-     gone; each person has their own.
-   - Done: benefits already started (`current`, one amount per person and
-     set, blank for none: the claiming age and first-year months are then
-     ignored); one-off expense and AGI adjustments as (year, amount) tables,
-     amounts may be negative, one row per year, kept in the order entered, with
-     Add row; and the year federal tax on Social Security is 0% (blank:
-     never).
-   - Done: the year the survivor files single (E264; blank: the year after the
-     first death).
-   - Done: the automatic-withdrawal order (7.7): a "Choose the withdrawal order" box under
-     Taxable minimum (shown with Withdraw automatically) and one select per possible account,
-     in drawing order; a blank select leaves the account out, a repeat or an account not in the
-     plan is refused. A custom or partial order no longer opens read-only; unticked keeps the
-     default order.
-   - Done: base withdrawal adjustments (9.1): a "Baseline adjustment" column in
-     Scheduled withdrawals, one optional amount (may be negative) per withdrawal of
-     IRA 1 and IRA 2, blank for none. A withdrawal the IRA does not have is refused
-     on the field; the other accounts have no such column. They no longer open
-     read-only.
-   - Done: the Social Security baseline (9.1): a "Baseline claiming age" row in Social
-     Security, one optional age (62-70) per person, blank for the plan's. Any set gives the
-     primary benefits with those claiming ages; all blank gives none. A started benefit
-     ignores it. A baseline that differs from the primary benefits in anything but claiming
-     ages still opens read-only.
-   - Done (2026-12-29). Known limits, not planned work: a scenario still opens
-     read-only with a state's AGI adjustments (no import sets them), a Social
-     Security baseline that differs from the plan in more than claiming ages,
-     or a list past 40 rows (a plan has at most 40 years and no import makes a
-     longer list). The import does not
-     reproduce V11 (RPM reads the first state's deduction choice for the
-     second): the second state keeps its own.
+Reads the Setup inputs of an RPM v26/v27 workbook into a scenario (optional
+`openpyxl` extra), flags anything it cannot map, and keeps nothing from the
+workbook but the scenario: `app/rpm.py`, `flywheel --import WORKBOOK NAME`, or
+the library's import form. It uses the v27 cell map (v26 is read with it and
+flagged); the imported scenario has `parity` on, and it round-trips through the
+editor unchanged. Not imported, and flagged when set: SPIA, QCDs, asset sales
+and expenditures, the alternative SS block, future federal rate changes, and
+base-case withdrawal adjustments. Benefits already started (E130) import as the
+current benefit of each person whose start age is their first-year age, as RPM
+reads them. The second state is read from column G and the move age H283 as a
+year, at least the start year. The import does not reproduce V11 (RPM reads the
+first state's deduction choice for the second): the second state keeps its own.
 
-## 13. Open questions
+## 12. Open questions
 
 Decided (2026-12-29):
 
 - State tax stays generic: flat percentage or up to N brackets (8.2), no
   bundled rules for particular states.
 - The one-year heirs' estimate is replaced after parity by a full projection
-  under the 10-year rule (milestone 7, done: 9.3). The one-year estimate stays
+  under the 10-year rule (9.3). The one-year estimate stays
   behind `parity` (P17).
 
-## 14. RPM v27 quirks and differences
+## 13. RPM v27 quirks and differences
 
 References such as [loop R5] cite a report in
 [docs/research/](research/README.md) (`loop`, `ss`, `tax`, `conv`,
@@ -1295,7 +1244,7 @@ report's candidate quirks. Former IDs: Q1 is now V1. V14 merged into V44. Q2 sta
 married 65+ addition is indexed like the single one. Q3 is now V35. The
 rounding rule (3.2) replaces Q4 and Q5.
 
-### 14a. Reproduced behind `parity`
+### 13a. Reproduced behind `parity`
 
 Each changes results within the parity scope (section 2), except P1, which the
 circularity decision (8.3) requires, and P17, which keeps the RPM figure.
@@ -1378,7 +1327,7 @@ Each has a test.
   (default 14.8), times the heirs' rate; Roth and the conversion account
   untaxed. Each step is rounded (3.2). Without parity: the 10-year projection.
 
-### 14b. Documented divergences
+### 13b. Documented divergences
 
 Retirement Flywheel follows law or first principles; RPM does otherwise.
 
@@ -1507,7 +1456,7 @@ Earnings and outputs:
   LTCG tax and NIIT stay. Retirement Flywheel excludes every income tax (8,
   item 7). [tax R14, R24, Q-T10; loop Q10]
 
-### 14c. Known RPM v27 data differences
+### 13c. Known RPM v27 data differences
 
 Not reproduced: Retirement Flywheel uses the figures in `data/`. The parity check loads RPM's
 figures instead.

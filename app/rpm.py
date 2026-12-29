@@ -1,4 +1,4 @@
-"""RPM v26/v27 workbook import (SPEC 12, milestone 8): Setup inputs -> a scenario, plus what could not be mapped.
+"""RPM v26/v27 workbook import (SPEC 11.2): Setup inputs -> a scenario, plus what could not be mapped.
 
 `scenario(cell, ...)` is pure (a cell getter in, a scenario out); `read(path)` opens the workbook with
 openpyxl and keeps nothing from it but the scenario. Cell map: RPM v27,
