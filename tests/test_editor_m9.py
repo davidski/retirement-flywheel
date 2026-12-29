@@ -442,3 +442,99 @@ def test_add_row_buttons_name_their_table_and_go_at_the_limit(tmp_path):
     for _ in range(form.MAX_ROWS):
         c.post("/s/imported/addrow?add=step", data={})
     assert 'addrow?add=step"' not in c.get("/s/imported/setup").text
+
+
+# ---- benefits already started, one-off adjustments and the year the tax on Social Security ends ------------------------
+
+
+def test_a_social_security_benefit_already_started_round_trips_per_person_and_set():
+    over = dict(ssp1_current="30000", ssp2_pia="0", ssp2_current="0", ssa1_current="18000.5", ssa1_months="6")
+    b = form.build(form.DEFAULTS | over)
+    assert not b.errors and not b.problem, (b.errors, b.problem)
+    p1, p2 = b.scenario.ss
+    assert (p1.current, p2.current, p2.pia, b.scenario.ss_alt[0].current, b.scenario.ss_alt[1].current) == (30000, 0, 0, D("18000.5"), None)
+    v = form.values_of(b.scenario, b.settings)
+    assert (v["ssp1_current"], v["ssp2_current"], v["ssa1_current"], v["ssa2_current"]) == ("30000", "0", "18000.5", "")
+    again = form.build(v)
+    assert (again.scenario, again.settings) == (b.scenario, b.settings) and form.values_of(again.scenario, again.settings) == v
+    assert loads(dumps(b.scenario, b.settings)) == (b.scenario, b.settings)
+    assert b.cmp.plan_summary is not None
+
+
+def test_a_started_benefit_needs_no_claiming_age_check_or_pia_and_a_bad_one_names_its_input():
+    late = dict(p1_birth="1950", ssp1_age="62", ssp1_pia="0", ssp1_current="24000", ssa1_pia="0")  # past 62 in the first year, no pia
+    assert not form.build(form.DEFAULTS | late).errors
+    assert "ssp1_age" in form.build(form.DEFAULTS | late | dict(ssp1_current="", ssp1_pia="1000")).errors  # not started: the age is checked
+    assert "ssp1_current" in form.build(form.DEFAULTS | dict(ssp1_current="-1")).errors
+    assert "ssp1_current" in form.build(form.DEFAULTS | dict(ssp1_current="x")).errors
+    assert not form.build(form.DEFAULTS | dict(ssp1_pia="0", ssp1_current="1000", ssp1_extra="500")).errors  # the extra needs a benefit
+
+
+def test_one_off_adjustments_round_trip_with_negative_amounts_in_the_order_entered():
+    over = dict(xadj1_year="2030", xadj1_amount="-2,500", xadj2_year="2028", xadj2_amount="1234.5", aadj1_year="2029", aadj1_amount="-900")
+    b = form.build(form.DEFAULTS | over)
+    assert not b.errors and not b.problem, (b.errors, b.problem)
+    assert b.scenario.expense_adjustments == ((2030, D(-2500)), (2028, D("1234.5"))) and b.scenario.agi_adjustments == ((2029, D(-900)),)
+    v = form.values_of(b.scenario, b.settings)
+    assert (v["xadj1_amount"], v["xadj2_year"], v["aadj1_amount"], v["aadj2_year"]) == ("-2500", "2028", "-900", "")
+    again = form.build(v)
+    assert (again.scenario, again.settings) == (b.scenario, b.settings) and form.values_of(again.scenario, again.settings) == v
+    assert loads(dumps(b.scenario, b.settings)) == (b.scenario, b.settings)
+    assert b.scenario.expense_adjustments and b.cmp.plan_summary != form.build(form.DEFAULTS).cmp.plan_summary  # and they reach the engine
+
+
+@pytest.mark.parametrize(
+    "over,key",
+    [
+        (dict(xadj1_year="2030"), "xadj1_amount"),
+        (dict(aadj1_amount="5"), "aadj1_year"),
+        (dict(xadj1_year="2030", xadj1_amount="1", xadj2_year="2030", xadj2_amount="2"), "xadj2_year"),
+        (dict(aadj1_year="2030.5", aadj1_amount="1"), "aadj1_year"),
+        (dict(xadj1_year="2030", xadj1_amount="lots"), "xadj1_amount"),
+    ],
+)
+def test_one_off_adjustments_name_the_input_that_is_wrong(over, key):
+    assert key in form.build(form.DEFAULTS | over).errors
+    assert not form.build(
+        form.DEFAULTS | dict(xadj1_year="2030", xadj1_amount="1", aadj1_year="2030", aadj1_amount="1")
+    ).errors  # one per list
+
+
+def test_adjustment_tables_grow_by_add_row_and_longer_lists_stay_editable():
+    v = dict(form.DEFAULTS)
+    assert form.add_row(v, "xadj") == "xadj3_year" and form.rows(v, "xadj") == 3 and form.rows(v, "aadj") == form.ADJ_SLOTS
+    assert form.accepts("aadj40_amount") and not form.accepts("aadj41_amount") and not form.accepts("xadj1_age")
+    base = form.build(form.DEFAULTS)
+    s = replace(base.scenario, agi_adjustments=tuple((2027 + i, D(-i)) for i in range(5)))
+    v = form.values_of(s, base.settings)
+    assert form.rows(v, "aadj") == 5 and form.build(v).scenario == s
+
+
+def test_the_year_federal_tax_on_social_security_ends_round_trips_and_older_files_open_unchanged():
+    b = form.build(form.DEFAULTS | dict(ss_tax_ends="2040"))
+    assert not b.errors and b.scenario.ss_tax_ends == 2040
+    v = form.values_of(b.scenario, b.settings)
+    assert v["ss_tax_ends"] == "2040" and form.build(v).scenario == b.scenario
+    assert form.build(form.DEFAULTS).scenario.ss_tax_ends is None  # blank: never
+    assert "ss_tax_ends" in form.build(form.DEFAULTS | dict(ss_tax_ends="soon")).errors
+    old = form.build(form.DEFAULTS)  # a file saved before these fields: none of them set
+    assert form.values_of(old.scenario, old.settings) == form.DEFAULTS
+
+
+def test_an_import_with_the_tax_end_year_round_trips_and_the_editor_shows_the_new_fields(tmp_path):
+    s, settings, _ = rpm.scenario((RICH | {"E135": 2040}).get, federal_index=0.032, schedule=SCHEDULE)
+    assert s.ss_tax_ends == 2040
+    v = form.values_of(s, settings)
+    b = form.build(v)
+    assert (b.scenario, b.settings) == (s, settings) and form.values_of(b.scenario, b.settings) == v
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    store.save("Imported", s, settings, folder=c.app.folder)
+    page = c.get("/s/imported/setup").text
+    assert "can't be edited here yet" not in page and re.search(r'name="ss_tax_ends" value="2040"', page)
+    for key in ("xadj1_year", "xadj2_amount", "aadj1_year", "ssp1_current", "ssa2_current"):
+        assert f'name="{key}"' in page, key
+    assert 'hx-post="/s/imported/addrow?add=xadj"' in page and 'hx-post="/s/imported/addrow?add=aadj"' in page
+    c.post("/s/imported/edit", data={"_tab": "setup", "xadj1_year": "2031", "xadj1_amount": "-500", "ssp1_current": "21000"})
+    assert c.post("/s/imported/save").status_code in (200, 303)
+    saved = store.load("Imported", folder=c.app.folder)[0]
+    assert saved.expense_adjustments == ((2031, D(-500)),) and saved.ss[0].current == 21000 and saved.ss_tax_ends == 2040

@@ -6,7 +6,7 @@ from decimal import Decimal as D
 import pytest
 
 from app import form, views
-from engine import Event, Expense, IncomeStream, Spia, SSBenefit, StateRules
+from engine import Event, Expense, IncomeStream, Spia, StateRules
 from engine.conversions import Conversions, Qcd
 
 
@@ -129,9 +129,8 @@ def test_values_of_refuses_what_the_form_cannot_show(tmp_path):
         ),  # more than the rows
         dataclasses.replace(s, temporary_expenses=tuple(Expense(D(1), 2030, 2031) for _ in range(form.MAX_ROWS + 1))),
         dataclasses.replace(s, states=(StateRules("State", brackets=tuple((D(i), D("0.01")) for i in range(form.MAX_ROWS + 1))),)),
-        dataclasses.replace(s, ss=(SSBenefit(0, D(30000), current=D(2000)),)),  # benefits already started: an input the form lacks
-        dataclasses.replace(s, expense_adjustments=((2027, D(500)),)),
-        dataclasses.replace(s, agi_adjustments=((2027, D(-500)),)),
+        dataclasses.replace(s, expense_adjustments=tuple((2000 + i, D(1)) for i in range(form.MAX_ROWS + 1))),  # more than the rows
+        dataclasses.replace(s, states=(StateRules("State", flat_rate=D("0.04"), agi_adjustments=((2027, D(5)),)),)),  # no input for these
         dataclasses.replace(s, events=tuple(Event(60 + i) for i in range(form.EVENT_SLOTS + 1))),  # more than the rows
         dataclasses.replace(s, qcds=tuple(Qcd("IRA 1", 71, D(1), 1) for _ in range(form.QCD_SLOTS + 1))),
         dataclasses.replace(s, events=(Event(70, 0, label="x" * (form.LABEL_MAX + 1)),)),
