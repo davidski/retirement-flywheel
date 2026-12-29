@@ -194,7 +194,7 @@ def test_new_fields_build_the_engine_inputs():
 
 def test_a_bracket_row_with_bounds_out_of_order_shows_the_error_on_that_row():
     b = form.build(form.DEFAULTS | dict(state_method="brackets", sb1_rate="2", sb2_lo="30000", sb2_rate="4", sb3_lo="20000", sb3_rate="6"))
-    assert b.errors == {"sb3_lo": "Must be above the row before"}
+    assert b.errors == {"sb3_lo": "Must be above the previous row"}
 
 
 def test_a_bracket_row_with_one_field_filled_is_an_error_and_an_empty_row_is_ignored():
@@ -318,7 +318,7 @@ def test_the_move_year_and_second_state_are_checked_where_they_are_entered():
         m_sb3_lo="20000",
         m_sb3_rate="6",
     )
-    assert form.build(form.DEFAULTS | bad).errors == {"m_sb3_lo": "Must be above the row before"}
+    assert form.build(form.DEFAULTS | bad).errors == {"m_sb3_lo": "Must be above the previous row"}
     assert not form.build(form.DEFAULTS | bad | dict(state_move_year="")).errors  # no move: the second state is hidden and not read
     assert form.build(form.DEFAULTS).scenario.states[0].name == "State" and form.build(form.DEFAULTS).scenario.state_move_year is None
 

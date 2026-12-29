@@ -480,7 +480,7 @@ def _mix(p: _Parse, pre: str, slug: str) -> Mix | None:
     if s is None or b is None or te is None:
         return None
     if s + b + te > 1:
-        return p._fail(k + "stocks", "Stocks, bonds and tax-exempt bonds add up to more than 100%")
+        return p._fail(k + "stocks", "Stocks, bonds, and tax-exempt bonds add up to more than 100%")
     return Mix(s, b, te)
 
 
@@ -741,7 +741,7 @@ def _brackets(p: _Parse, v: dict[str, str], pre: str) -> tuple[tuple[Decimal, De
         rate = p.pct(k + "rate", 0, D("99.99"))
         lo = D(0) if i == 1 else p.dec(k + "lo")
         if lo is not None and out and lo <= out[-1][0]:
-            p._fail(k + "lo", "Must be above the row before")
+            p._fail(k + "lo", "Must be above the previous row")
         if lo is not None and rate is not None:
             out.append((lo, rate))
     return tuple(out)
@@ -1068,7 +1068,7 @@ def build(v: dict[str, str]) -> Built:
     except FileNotFoundError:
         return Built(errors={"start_year": f"No reference data for {start}"})
     except (ValueError, ArithmeticError, KeyError, IndexError):
-        return Built(problem="The engine rejected this combination of inputs. Check ages, claiming ages and the conversion owner.")
+        return Built(problem="The engine rejected this combination of inputs. Check ages, claiming ages, and the conversion owner.")
 
 
 def txt(d: Decimal) -> str:
