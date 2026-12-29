@@ -1,4 +1,4 @@
-# RPM v27 — multi-year loop, circularity, withdrawals, expenses, end of plan
+# RPM v27: multi-year loop, circularity, withdrawals, expenses, end of plan
 
 Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (plan), Base (baseline), Setup, Results, Tax Tables (only where referenced), Rebal-* (only to see how they plug in). All row/cell references are to **Details** unless I say "Base". Columns F..AS are plan years 1..40 (F = first year). Row 4 = "Your" age, row 5 = Spouse age (blank string when single), row 7 = calendar year. Values quoted ("year 1 earnings is 9,400") come from the cached example household in the workbook, not from my own run.
 
@@ -6,9 +6,9 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 
 ### A. Calendar, flags and rounding
 
-1. Year 1 is `First_Year` (Setup E39); `Total_Years` (E40) is 1-40. Row 278 is a 1/0 "year is in the forecast" flag (year − first year ≤ Total_Years − 1). Start balances, contributions, expenses and several other rows are multiplied by this flag. Every column after the last plan year therefore starts at zero. Nothing is liquidated at the end (see rule 35).
-2. Almost every dollar line is rounded to `Round_To` (Setup I28, example/recommended 100) with "round half up to a multiple". This covers each year's start balance, earnings, withdrawals, RMDs, expenses and each tax bracket. A few rows round to whole dollars (rows 262-273 end balances, row 19). The next year's start balance (row 8-18) is re-rounded to `Round_To`, so rounding is cumulative and path-dependent. A $1 rounding option is allowed. Tax-bracket rounding is capped at $100 (Setup H28 note).
-3. Everything is annual, nominal, "Your"-age driven. Age ranges for contributions, withdrawals, conversions, temporary expenses and events are all in **Your** age. Only the inheritance event and RMD ownership can use Spouse age.
+1. Year 1 is `First_Year` (Setup E39); `Total_Years` (E40) is 1-40. Row 278 is a 1/0 "year is in the forecast" flag (year − first year ≤ Total_Years − 1). Start balances, contributions, expenses, and several other rows are multiplied by this flag. Every column after the last plan year therefore starts at zero. Nothing is liquidated at the end (see rule 35).
+2. Almost every dollar line is rounded to `Round_To` (Setup I28, example/recommended 100) with "round half up to a multiple". This covers each year's start balance, earnings, withdrawals, RMDs, expenses, and each tax bracket. A few rows round to whole dollars (rows 262-273 end balances, row 19). The next year's start balance (row 8-18) is re-rounded to `Round_To`, so rounding is cumulative and path-dependent. A $1 rounding option is allowed. Tax-bracket rounding is capped at $100 (Setup H28 note).
+3. Everything is annual, nominal, "Your"-age driven. Age ranges for contributions, withdrawals, conversions, temporary expenses, and events are all in **Your** age. Only the inheritance event and RMD ownership can use Spouse age.
 
 ### B. Year flow: one acyclic pass
 
@@ -24,7 +24,7 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
    3. Income and expenses: SS, pensions/other income, expenses (rows 141-144).
    4. Earnings on each account (rows 28-38), from start balance and "end before earnings".
    5. Automatic withdrawals (if on). This uses rows 319-335 and the prior-year tax.
-   6. AGI, deductions and taxes (rows 150-241, 280-305, Tax Tables).
+   6. AGI, deductions, and taxes (rows 150-241, 280-305, Tax Tables).
    7. End balances: taxable end = start + net funds (row 148); other accounts roll forward by their own rows (262-272).
    Row 273 is the total. A check cell (D273) flags an error if start total + net yearly change ≠ end total.
 
@@ -75,8 +75,8 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 ### G. Income into the loop
 
 32. SS, pensions, other income, SPIA income (taxable account) go to the taxable account in the year received (rows 61, 62, 70). SPIA income from IRA 1 or Roth 1 is *credited back to that IRA/Roth*, not paid out as cash (rows 63, 64, row 263/269 include them); it is still taxed in AGI for IRA SPIA (row 173) and not for Roth.
-33. **RMDs** (rows 92-102): RMD for year t = start-of-year balance (row 9/10) ÷ distribution period from the Tax Tables uniform lifetime table (default) for the owner's age that year, starting at `IRA_RMD_Age` (Setup E46/E47, example 73). The full RMD is deposited in the taxable account in the same year. After the owner's end age the surviving spouse is the beneficiary and uses her/his age (rows 563/564, default table or single-life "alternative"; method in Setup G46/G47). Year 1 has no beneficiary term. RMD is skipped from year 2 if last year's start + withdrawals + RMD was ≤ 0. A QCD reduces the *taxable* RMD income (row 179) and is paid out of the taxable account (row 137 is negative cash).
-34. Inheritance (IRA) arrives at the **end** of the year of the inheritance age and starts earning/RMD in the next year, except when the inheritance age is the first plan year (then it is a start balance, rows 12-13 and 105-106). Cash inheritance, asset sale, special expenditure and SPIA purchase from taxable hit row 85 and are half-year-weighted in taxable earnings.
+33. **RMDs** (rows 92-102): RMD for year t = start-of-year balance (row 9/10) ÷ distribution period from the Tax Tables uniform lifetime table (default) for the owner's age that year, starting at `IRA_RMD_Age` (Setup E46/E47, example 73). The full RMD is deposited in the taxable account in the same year. After the owner's end age the surviving spouse is the beneficiary and uses their age (rows 563/564, default table or single-life "alternative"; method in Setup G46/G47). Year 1 has no beneficiary term. RMD is skipped from year 2 if last year's start + withdrawals + RMD was ≤ 0. A QCD reduces the *taxable* RMD income (row 179) and is paid out of the taxable account (row 137 is negative cash).
+34. Inheritance (IRA) arrives at the **end** of the year of the inheritance age and starts earning/RMD in the next year, except when the inheritance age is the first plan year (then it is a start balance, rows 12-13 and 105-106). Cash inheritance, asset sale, special expenditure, and SPIA purchase from taxable hit row 85 and are half-year-weighted in taxable earnings.
 
 ### H. End of plan and present value
 
@@ -95,9 +95,9 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
     - IRA 1 and IRA 2 manual withdrawals (rows 88, 89, 99) in Base use the "optional base case withdrawals" (Setup rows 221-224): base amount = compare amount + base adjustment, own start/end/escalation cells (G/H/F 221-224). Details uses rows 205-206, 208 only. Intent (Setup D219): reduce withdrawals that Details needs only to pay conversion tax. Default adjustments are 0.
     - Base reads contributions (87, 98), user expense adjustment (143), user income (181), LTCG (206), state income (225), excluded foreign income (283), NIIT adjustment (301) straight from Details, so user entries on Details apply to both.
     - IRMAA row 286 uses a separate Tax Tables block (rows 75/78) because Base has its own MAGI.
-    - The taxable earnings, tax, auto-withdrawal logic and rounding are otherwise identical, and Base uses its own prior-year tax for the auto lag (Base G334).
+    - The taxable earnings, tax, auto-withdrawal logic, and rounding are otherwise identical, and Base uses its own prior-year tax for the auto lag (Base G334).
     - Rebalancing earnings in Base are read from `Rebal-Base_*` rather than `Rebal-Details_*`.
-39. "Base" is therefore **not** "everything off". It still has expenses, taxes, RMDs, manual withdrawals, SPIA, events and QCDs. Base is "no conversions + default SS + base withdrawal adjustments". (Setup E21 "Portfolios difference" = quick-start check vs Base should be 0 when both options are "n".)
+39. "Base" is therefore **not** "everything off". It still has expenses, taxes, RMDs, manual withdrawals, SPIA, events, and QCDs. Base is "no conversions + default SS + base withdrawal adjustments". (Setup E21 "Portfolios difference" = quick-start check vs Base should be 0 when both options are "n".)
 40. Setup flags: `Include_Roth` (E28) and `Use alternative SS` (E29) both "n" make Details = Base.
 
 ## Inputs (Setup cells; example values are the workbook's sample, not defaults unless stated)
@@ -163,11 +163,11 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 9. **IRA SPIA income is credited back into the IRA** (row 63 in row 9/263) *and* taxed as income in AGI (row 173), but never paid out as cash. The sheet comment calls this "income treated like an RMD", but no cash arrives to fund the tax. Roth SPIA income is credited to Roth with no tax.
 10. **`Exclude_Taxes` leaves some taxes in**: it zeroes ordinary-bracket taxes (rows 194-200, 606-612) and state tax (rows 234-236, 239). The LTCG tax (rows 208-210, worksheet rows 600-605) and NIIT (row 303) do not reference the switch. I did not recompute with the switch on, so "LTCG and NIIT still charged" is inferred from formulas.
 11. **Calculated-method Roth conversions with a blank end age run for one year only** (row 130: "age ≤ end age" is false when end is blank), while the Setup comment (D335) and the availability test (row 345) say blank means "to the model end". Only matters if a user leaves the end age blank.
-12. **PV mismatch**: the "Current Dollars" column on Setup (G64:G71) discounts at the *expense inflation rate*, whereas every Results "DCF" uses the *PV discount rate*. They are two different "present values" and both sit in the output. Which one Retirement Flywheel calls "present value" in SPEC §3 (user-set real discount rate) matches only the Results DCF.
+12. **PV mismatch**: the "Current Dollars" column on Setup (G64:G71) discounts at the *expense inflation rate*, whereas every Results "DCF" uses the *PV discount rate*. They are two different "present values" and both sit in the output. Retirement Flywheel's "present value" in SPEC §3 (user-set real discount rate) matches only the Results DCF.
 13. **Inherited-IRA earnings only see the RMD**: manual inherited withdrawals and auto withdrawals are not in the earnings average, so an inherited IRA with a big manual withdrawal earns a full year on money already gone.
 14. **Rounding is cumulative** (rule 2). Contributions and withdrawals grow from the *rounded* prior-year amount, so the series drifts from the exact geometric growth by up to Round_To/2 per year. A reimplementation that grows the unrounded amount will differ by small amounts in later years.
 15. **Expense step change is keyed on age, not year**, even though the name says "Expense_Chg_Year". A person entering a calendar year (e.g. 2045) would never trigger it.
-16. **RMD guard looks at a stale composite** (row 562 G: skip if *last year's* start + manual withdrawals + RMD ≤ 0). It ignores last year's conversions, auto withdrawals and earnings. If an IRA was emptied only by conversions/auto, this guard does not trip, but the zero start balance gives a zero RMD anyway. Low impact.
+16. **RMD guard looks at a stale composite** (row 562 G: skip if *last year's* start + manual withdrawals + RMD ≤ 0). It ignores last year's conversions, auto withdrawals, and earnings. If an IRA was emptied only by conversions/auto, this guard does not trip, but the zero start balance gives a zero RMD anyway. Low impact.
 
 ## Open questions
 
@@ -177,7 +177,7 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 4. **Heirs / ending-balance treatment** (`Heir_benefit`, Results L199) is not traced here. SPEC §9 describes it. I only confirm that the plan-end balance passed to it is the final-year end balance (rule 35).
 5. **Tax Tables RMD lookup extent**: later columns look up rows 317-396 but year-1 uses rows 317-377. Whether the table has entries between 377 and 396 (ages past ~120?) was not checked. Probably irrelevant.
 6. **Whether Spouse-owned IRA 2 is allowed a non-"d" RMD method and Roth 2 gets any auto-withdrawal in other versions** — in v27 it does not (rule 21). No evidence that this is intended.
-7. **Zero-start-year edge cases** for the "first year with start age earlier than first plan age" behavior in withdrawals (Quirk 5/6) were derived from formula reading only, not from a perturbed run. I did not run a recalculation, since I may only read the file; cached values were used for the numeric spot-checks listed under the "Taxable year-1 earnings, year-2 expenses, tax lag" examples above.
+7. **Zero-start-year edge cases** for the "first year with start age earlier than first plan age" behavior in withdrawals (Quirk 5/6) were derived from formula reading only, not from a perturbed run. I did not run a recalculation, since I may only read the file; cached values were used for the numeric spot-checks listed under "Worked spot checks from cached values" below.
 
 ## Worked spot checks from cached values (example household)
 

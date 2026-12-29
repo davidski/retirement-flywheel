@@ -49,10 +49,10 @@ taxable like an IRA distribution; the whole QCD still goes to charity (no cash t
 | 2028 |                                                   0 + 0 |      0 |            0 |        0 |            0 |
 
 *Revision (milestone 3 integration).* This example first excluded the whole QCD. A confirmed review finding
-added the offset above, so the 2026 and 2027 income, tax and taxable balances changed (2028 changes only in the
-taxable balance it carries). Balances of the IRA, Roth and conversion account are unchanged: the taxable account
+added the offset above, so the 2026 and 2027 income, tax, and taxable balances changed (2028 changes only in the
+taxable balance it carries). Balances of the IRA, Roth, and conversion account are unchanged: the taxable account
 earns 0%, so nothing else depends on it. The spouse is more than 10 years younger
-(gaps 13), so Table II applies (IRS Pub. 590-B Table II; 26 CFR 1.401(a)(9)-9(d)).
+(13 years), so Table II applies (IRS Pub. 590-B Table II; 26 CFR 1.401(a)(9)-9(d)).
 
 ## 2026 (age 73)
 

@@ -23,7 +23,7 @@ Nothing was recalculated. Cached values quoted below are the ones stored in the 
 4. **Benefits already started.** If "Benefits have started" = y (E130) and a person's start age equals their current age, the entered amount is used as is. No COLA exponent and no factor are applied.
    - The check is per person. A not-yet-started person still gets the normal calculation.
    - The error text (B129) only fires if neither person's start age equals their age.
-5. **Additional benefits** (Setup E132:H133, "for benefits not in model"). Optional extra stream per person with an amount, start age and end age.
+5. **Additional benefits** (Setup E132:H133, "for benefits not in model"). Optional extra stream per person with an amount, start age, and end age.
    - The amount is in today's dollars and is COLA'd to the start age, with no early/late factor (AG135/AH135).
    - It pays from the start age through the end age inclusive, then stops. The end age is in that person's own age scale (Details rows 42 and 53).
    - It has no survivor logic and is not touched by the across-the-board cut.
@@ -64,7 +64,7 @@ Nothing was recalculated. Cached values quoted below are the ones stored in the 
 ### C. Alternative SS comparison
 
 15. **How the comparison works.** "Use alternative SS benefits?" (E29, value n) swaps the Details plan (the "Full" case) to a second, independent set of SS inputs (Setup E138:J145).
-    - Alternative inputs: PIA, start age, months, COLA, started flag, auto spousal, additional benefits, cut percent and year.
+    - Alternative inputs: PIA, start age, months, COLA, started flag, auto spousal, additional benefits, cut percent, and year.
     - FRA cells F138/F139 are formulas that copy the default FRAs, so they cannot differ.
     - Base always uses the default benefits (Base rows 49 and 60 point at the default totals). Details rows 49 and 60 switch to the alternative when E29 = y. So the comparison is "Base = default SS, Full = alternative SS", alongside the Roth conversion switch (E28).
     - Death ages and the "federal tax on SS ends" year (E146 simply shows E135) are shared with the default.
@@ -77,7 +77,7 @@ Nothing was recalculated. Cached values quoted below are the ones stored in the 
     - The worksheet's separate tax-exempt interest line is therefore folded into line 3. Line 5 is line 2 + line 3.
     - Line 8 is the base amount (32,000 married, 25,000 single). Line 10 is the additional amount (12,000 married, 9,000 single).
     - Then the standard worksheet: the 50% tier is capped at half of the lesser of (line 5 - base) and the additional amount. The 85% tier applies to the excess. The result is capped at 85% of total SS.
-    - Rounding: lines 2, 15, 17 and 18 are rounded to I28. The others are not.
+    - Rounding: lines 2, 15, 17, and 18 are rounded to I28. The others are not.
     - Check from the file: in 2032 SS is 22,100, line 3 is 72,800, line 5 is 83,900, and the taxable amount is 18,800 (the 85% cap).
 17. **Thresholds are not indexed.** Base and additional amounts are constants at Tax Tables C20:D21. Rows 155 and 157 refer to those fixed cells, so they never escalate. This matches the law.
 18. **Married vs single thresholds.** The married thresholds apply while Filing status = m and the year is before the single-rate start year (or there is no start year). Otherwise the single thresholds apply. Years past the plan horizon get a zero base amount (row 278 flag).
@@ -89,7 +89,7 @@ Nothing was recalculated. Cached values quoted below are the ones stored in the 
 
 ### E. Pensions and other income
 
-21. **Four streams.** Setup rows 119-122: Pension 1, Pension 2, Other income 1, Other income 2. Each has an annual amount, a yearly change, a start age and an end age, all in Your age (columns E, F, G, H).
+21. **Four streams.** Setup rows 119-122: Pension 1, Pension 2, Other income 1, Other income 2. Each has an annual amount, a yearly change, a start age, and an end age, all in Your age (columns E, F, G, H).
     - The model treats all four identically, except for the state exclusion that exists for Pension 1 only (rule 20).
     - There is no earned-income input separate from "Other income". Setup M119 says wages and similar income go in these lines.
 22. **Start and amount.** In the start year the stream pays exactly the entered amount, with no escalation from today to the start age. If the start age is at or before Your current age, the stream pays the entered amount in the first plan year.
@@ -140,9 +140,9 @@ Notes: the values are the workbook's example data, not hard defaults. Fixed cons
    - For each person: self benefit (row 39 / 50), spousal (40 / 51), "using" (41 / 52), additional (42 / 53), then the first-year months factor (43 / 54). Person totals are rows 49 and 60, and the total is row 61.
    - Within a year: previous value x COLA (if still within the end age and the previous value was positive), plus a newly starting amount, then the cut multiplier, then rounding.
 3. Pensions and other income (rows 66-70) also come from inputs only.
-4. Income before taxable SS (row 182) is built from taxable-account earnings (which depend on balances, so on circular taxes), SPIA, other income, IRA flows, QCDs, conversions and user adjustments.
+4. Income before taxable SS (row 182) is built from taxable-account earnings (which depend on balances, so on circular taxes), SPIA, other income, IRA flows, QCDs, conversions, and user adjustments.
 5. The Pub. 915 worksheet (rows 151-165) uses rows 61 and 182 and the filing status. Taxable SS is zeroed from the "tax ends" year (row 183). AGI is row 182 + row 183.
-6. Deductions, ordinary brackets, LTCG and NIIT follow (other topics). State tax uses rows 219-226.
+6. Deductions, ordinary brackets, LTCG, and NIIT follow (other topics). State tax uses rows 219-226.
 7. Cash: SS, SPIA and other income go into the taxable account (row 139), net of living expenses and income taxes.
 8. SS and other-income cash is inside the half-year average used for taxable-account earnings (row 319), so it earns half a year of return.
 

@@ -1,4 +1,4 @@
-# Golden example: state tax, a move and two escalating states (2026-2028)
+# Golden example: state tax, a move, and two escalating states (2026-2028)
 
 Synthetic household; test `tests/test_golden_state.py`. Single retiree born 1953 (age 73 in 2026), a
 traditional IRA and a taxable account, no automatic withdrawals. `Round_To` = $100, `parity` off.

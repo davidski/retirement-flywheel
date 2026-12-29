@@ -10,7 +10,7 @@ rounded value.
 It covers: an RMD, expenses with inflation, a temporary expense, a growing
 scheduled Roth withdrawal, earnings on the average balance (SPEC sec. 4.1),
 the senior-deduction phase-out, indexing after the last data year, and an
-automatic withdrawal whose fixed-point solve (SPEC sec. 8.3) takes 1, 4 and 6
+automatic withdrawal whose fixed-point solve (SPEC sec. 8.3) takes 1, 4, and 6
 passes.
 
 ## Inputs
