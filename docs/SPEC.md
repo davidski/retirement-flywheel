@@ -987,6 +987,11 @@ proof of concept used by its author.
   given the full width; the Results tab's full-width horizon chart with an age
   ruler marking SS claiming, first RMD and deaths, and the Roth conversions
   tab's per-year bracket bars, are the signature elements.
+- **Chart rules**: no dual-axis charts; to compare two scales, stack aligned
+  single-axis panels that share the year axis (the taxes chart, and the
+  portfolio balance with its plan-minus-baseline panel). Area, stacked and bar
+  charts start the y-axis at 0, and negative values are drawn below a zero rule,
+  never clamped; line charts need not start at 0.
 - `app/demo.py` is removed when milestone 5 merges.
 
 ## 12. Milestones

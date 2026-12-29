@@ -1,11 +1,16 @@
 """Server-rendered SVG charts (SPEC 11.1). Each returns a Chart: the SVG, a legend and a data table that says the
-same thing in text. Styling is by class (app/static/input.css); the figures are floats already in the view's dollars."""
+same thing in text. Styling is by class (app/static/input.css); the figures are floats already in the view's dollars.
+
+Two rules (SPEC 11.1): one y-axis per panel (to compare two scales, stack aligned panels that share the year axis, see
+`_svg`), and area, stacked and bar charts start at zero. Negative values are drawn below a zero rule, never clamped."""
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from html import escape
 
-W, H, L, R, T, B = 1180, 330, 78, 24, 26, 52
+W, L, R, T, B, GAP = 1180, 78, 24, 26, 52, 40
+PANEL = 252  # a single panel's height
 
 
 @dataclass
@@ -15,6 +20,18 @@ class Chart:
     key: list[tuple[str, str]]  # (css class of the swatch, text)
     headers: list[str]
     rows: list[list[str]]
+
+
+@dataclass
+class Panel:
+    """One single-axis panel: its y range, height, title and a function drawing the data into a Frame."""
+
+    lo: float
+    hi: float
+    draw: Callable[["Frame"], str]
+    h: int = PANEL
+    title: str = ""
+    fmt: Callable[[float], str] = None  # defaults to money
 
 
 def money(x: float, short=True) -> str:
@@ -42,44 +59,53 @@ def ticks(lo: float, hi: float, n: int = 5) -> list[float]:
 
 
 class Frame:
-    def __init__(self, ages, years, lo, hi, right=None, fmt=money):
-        self.ages, self.years, self.n, self.fmt = ages, years, len(ages), fmt
+    """One panel's coordinates: x from the year index, y from the panel's range. `rm` is the right margin (wider when
+    series are labelled at their right ends)."""
+
+    def __init__(self, ages, years, lo, hi, fmt=money, top=T, h=PANEL, rm=R):
+        self.ages, self.years, self.n, self.fmt = ages, years, len(ages), fmt or money
         self.ticks = ticks(lo, hi)
         self.lo, self.hi = self.ticks[0], self.ticks[-1]
-        self.right = right  # (max, formatter) for a second axis in percent
-        self.r = R + (44 if right else 0)
+        self.top, self.bot, self.rm = top, top + h, rm
 
     def x(self, i):
-        return L + (W - L - self.r) * i / max(self.n - 1, 1)
+        return L + (W - L - self.rm) * i / max(self.n - 1, 1)
 
     def xb(self, i):  # bar centre
-        return L + (W - L - self.r) * (i + 0.5) / self.n
+        return L + (W - L - self.rm) * (i + 0.5) / self.n
+
+    def xe(self, i):  # left edge of year i's cell (i = n: the right edge)
+        return L + (W - L - self.rm) * i / self.n
 
     def y(self, v):
-        return T + (H - T - B) * (self.hi - v) / ((self.hi - self.lo) or 1)
+        return self.top + (self.bot - self.top) * (self.hi - v) / ((self.hi - self.lo) or 1)
 
-    def yr(self, v):
-        return T + (H - T - B) * (1 - v / self.right)
-
-    def frame(self, bars=False):
-        out = [
-            f'<line x1="{L}" x2="{W - self.r}" y1="{self.y(t):.1f}" y2="{self.y(t):.1f}" class="ch-grid"/>'
+    def grid(self):
+        return "".join(
+            f'<line x1="{L}" x2="{W - self.rm}" y1="{self.y(t):.1f}" y2="{self.y(t):.1f}" class="ch-grid"/>'
             f'<text x="{L - 8}" y="{self.y(t) + 4:.1f}" text-anchor="end" class="ch-ax">{self.fmt(t)}</text>'
             for t in self.ticks
-        ]
-        if self.right:
-            for k in range(0, 6):
-                v = self.right * k / 5
-                out.append(f'<text x="{W - self.r + 8}" y="{self.yr(v) + 4:.1f}" class="ch-ax">{v * 100:.0f}%</text>')
+        )
+
+    def zero(self):
+        """The zero rule, drawn over the data when the panel runs below zero."""
+        return (
+            f'<line x1="{L}" x2="{W - self.rm}" y1="{self.y(0):.1f}" y2="{self.y(0):.1f}" class="ch-zero"/>'
+            if self.lo < 0 < self.hi
+            else ""
+        )
+
+    def xaxis(self, bars=False):
+        out = []
         for i in range(self.n):
             if self.ages[i] % 5 == 0 or (self.n <= 12):
                 xx = self.xb(i) if bars else self.x(i)
                 out.append(
-                    f'<line x1="{xx:.1f}" x2="{xx:.1f}" y1="{H - B}" y2="{H - B + 5}" class="ch-tick"/>'
-                    f'<text x="{xx:.1f}" y="{H - B + 19}" text-anchor="middle" class="ch-ax">{self.ages[i]}</text>'
-                    f'<text x="{xx:.1f}" y="{H - B + 33}" text-anchor="middle" class="ch-ax2">{self.years[i]}</text>'
+                    f'<line x1="{xx:.1f}" x2="{xx:.1f}" y1="{self.bot}" y2="{self.bot + 5}" class="ch-tick"/>'
+                    f'<text x="{xx:.1f}" y="{self.bot + 19}" text-anchor="middle" class="ch-ax">{self.ages[i]}</text>'
+                    f'<text x="{xx:.1f}" y="{self.bot + 33}" text-anchor="middle" class="ch-ax2">{self.years[i]}</text>'
                 )
-        out.append(f'<text x="{W - self.r}" y="{H - 2}" text-anchor="end" class="ch-ax">Age of person 1, and year</text>')
+        out.append(f'<text x="{W - self.rm}" y="{self.bot + B - 2}" text-anchor="end" class="ch-ax">Age of person 1, and year</text>')
         return "".join(out)
 
     def layout(self, marks):
@@ -92,7 +118,7 @@ class Frame:
             if i is None:
                 continue
             x, w = self.x(i), 6.6 * len(label)
-            left = x + 6 + w > W - self.r
+            left = x + 6 + w > W - self.rm
             span = (x - 6 - w, x - 6) if left else (x + 6, x + 6 + w)
             for row in range(12):
                 if all(
@@ -109,93 +135,212 @@ class Frame:
         """Vertical rules with labels (SS claiming, first RMD, deaths)."""
         out = []
         for x, label, row, left in self.layout(marks):
-            y = T + row * 15
+            y = self.top + row * 15
             out.append(
-                f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{y}" y2="{H - B}" class="ch-mark"/>'
+                f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{y}" y2="{self.bot}" class="ch-mark"/>'
                 f'<text x="{x + (-6 if left else 6):.1f}" y="{y + 12}"{' text-anchor="end"' if left else ""} class="ch-ml">{escape(label)}</text>'
             )
         return "".join(out)
 
 
-def _svg(f, body, label):
-    return f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="{escape(label)}" class="chart">{f.frame(body[1])}{body[0]}</svg>'
+def _svg(ages, years, panels: list[Panel], label, bars=False, rm=R, marks=()):
+    """The shared panel helper: panels stacked top to bottom on one x scale, each with its own single y-axis, titled on
+    its left; the year axis is printed once, under the last panel. Age marks run through the first panel."""
+    top, body, f = T, [], None
+    for k, p in enumerate(panels):
+        f = Frame(ages, years, p.lo, p.hi, p.fmt, top, p.h, rm)
+        body += [f.grid(), p.draw(f), f.zero(), f.marks(marks) if k == 0 else ""]
+        if p.title:
+            body.append(f'<text x="{L}" y="{top - 10}" class="ch-pt">{escape(p.title)}</text>')
+        top += p.h + GAP
+    height = f.bot + B
+    return f'<svg viewBox="0 0 {W} {height}" role="img" aria-label="{escape(label)}" class="chart">{"".join(body)}{f.xaxis(bars)}</svg>'
 
 
-def _line(f, vals, cls, right=False):
-    yy = f.yr if right else f.y
-    return f'<polyline points="{" ".join(f"{f.x(i):.1f},{yy(v):.1f}" for i, v in enumerate(vals))}" class="{cls}"/>'
+def _line(f, vals, cls):
+    return f'<polyline points="{" ".join(f"{f.x(i):.1f},{f.y(v):.1f}" for i, v in enumerate(vals))}" class="{cls}"/>'
 
 
-def _cols(f, **named):
+def _step(f, vals, cls):
+    """Annual values as a step line across each year's cell (rates change at year boundaries)."""
+    pts = " ".join(f"{f.xe(i):.1f},{f.y(v):.1f} {f.xe(i + 1):.1f},{f.y(v):.1f}" for i, v in enumerate(vals))
+    return f'<polyline points="{pts}" class="{cls}"/>'
+
+
+def _signed(f, vals, uid="ch"):
+    """Area and line from the zero rule: plan colour above zero, unfavourable colour below (two clips of one shape)."""
+    z, pts = f.y(0), " ".join(f"{f.x(i):.1f},{f.y(v):.1f}" for i, v in enumerate(vals))
+    area = f"{f.x(0):.1f},{z:.1f} {pts} {f.x(f.n - 1):.1f},{z:.1f}"
+    w = W - L - f.rm
+    out = [
+        f'<clipPath id="{uid}-pos"><rect x="{L}" y="{f.top}" width="{w}" height="{z - f.top:.1f}"/></clipPath>'
+        f'<clipPath id="{uid}-neg"><rect x="{L}" y="{z:.1f}" width="{w}" height="{f.bot - z:.1f}"/></clipPath>'
+    ]
+    for sign, fill, line in (("pos", "ch-area-pos", "ch-plan"), ("neg", "ch-area-neg", "ch-bad")):
+        out.append(
+            f'<g clip-path="url(#{uid}-{sign})"><polygon points="{area}" class="{fill}"/><polyline points="{pts}" class="{line}"/></g>'
+        )
+    return "".join(out)
+
+
+def _bands(series: list[list[float]]):
+    """Stack series in order: positives upward from zero, negatives downward. Returns, per series, value lists
+    (pos_lo, pos_hi, neg_lo, neg_hi), and the top and bottom of the whole stack."""
+    n = len(series[0])
+    pb, nb, out = [0.0] * n, [0.0] * n, []
+    for vals in series:
+        phi = [pb[i] + max(vals[i], 0) for i in range(n)]
+        nlo = [nb[i] + min(vals[i], 0) for i in range(n)]
+        out.append((pb, phi, nlo, nb))
+        pb, nb = phi, nlo
+    return out, pb, nb
+
+
+def _poly(f, upper, lower, cls):
+    pts = (
+        " ".join(f"{f.x(i):.1f},{f.y(upper[i]):.1f}" for i in range(f.n))
+        + " "
+        + " ".join(f"{f.x(i):.1f},{f.y(lower[i]):.1f}" for i in reversed(range(f.n)))
+    )
+    return f'<polygon points="{pts}" class="{cls} ch-stack"/>'
+
+
+def _bars(f, upper, lower, cls, bw):
+    return "".join(
+        f'<rect x="{f.xb(i) - bw / 2:.1f}" y="{f.y(upper[i]):.1f}" width="{bw:.1f}" height="{f.y(lower[i]) - f.y(upper[i]):.1f}" class="{cls}"/>'
+        for i in range(f.n)
+        if upper[i] > lower[i]
+    )
+
+
+def _clip(text, n=24):
+    return text if len(text) <= n else text[: n - 1] + "…"
+
+
+def _rm(texts):
+    """Right margin wide enough for labels set at the right end of the series."""
+    return max(R, int(34 + 6.4 * max((len(_clip(t)) for t in texts), default=0)))
+
+
+def _spread(ys, gap, lo, hi):
+    """Push label rows apart to at least `gap`, keeping them in [lo, hi]."""
+    order, out, prev = sorted(range(len(ys)), key=ys.__getitem__), list(ys), lo - gap
+    for i in order:
+        out[i] = max(out[i], prev + gap)
+        prev = out[i]
+    nxt = hi + gap
+    for i in reversed(order):
+        out[i] = min(out[i], nxt - gap)
+        nxt = out[i]
+    return out
+
+
+def _end_labels(f, items):
+    """Direct labels at the right end of each series: [(y, text, swatch class)]. Replaces reading colour off a legend."""
+    if not items:
+        return ""
+    ys = _spread([y for y, _, _ in items], 15, f.top + 6, f.bot - 2)
+    x = W - f.rm + 8
+    return "".join(
+        (
+            f'<rect x="{x}" y="{y - 8:.1f}" width="10" height="10" class="{cls}"/>'
+            if cls.startswith("f")
+            else f'<line x1="{x}" x2="{x + 10}" y1="{y - 3:.1f}" y2="{y - 3:.1f}" class="{cls}"/>'
+        )
+        + f'<text x="{x + 15}" y="{y + 1:.1f}" class="ch-dl">{escape(_clip(text))}</text>'
+        for y, (_, text, cls) in zip(ys, items)
+    )
+
+
+def _band_labels(f, names, bands):
+    """A label at the middle of each series' band in the last year (none if the band is empty there)."""
+    items = []
+    for j, (name, (plo, phi, nlo, nhi)) in enumerate(zip(names, bands)):
+        for lo, hi in ((plo[-1], phi[-1]), (nlo[-1], nhi[-1])):
+            if hi > lo:
+                items.append((f.y((lo + hi) / 2), name, f"f{j % 6}"))
+    return _end_labels(f, items)
+
+
+def _cols(ages, years, **named):
     """Table of named series: {header: (formatter, values)}."""
     headers = ["Age", "Year", *named]
-    rows = [[str(f.ages[i]), str(f.years[i]), *[fmt(v[i]) for fmt, v in named.values()]] for i in range(f.n)]
+    rows = [[str(ages[i]), str(years[i]), *[fmt(v[i]) for fmt, v in named.values()]] for i in range(len(ages))]
     return headers, rows
 
 
 def balance(ages, years, plan, base, marks, base_label="Baseline: the same plan with no conversions") -> Chart:
-    lo = min(plan + base)
-    f = Frame(ages, years, lo if lo < 0 else lo * 0.85, max(plan + base) * 1.04)
-    area = (
-        f"{f.x(0):.1f},{f.y(f.lo):.1f} "
-        + " ".join(f"{f.x(i):.1f},{f.y(v):.1f}" for i, v in enumerate(plan))
-        + f" {f.x(f.n - 1):.1f},{f.y(f.lo):.1f}"
-    )
-    body = f'<polygon points="{area}" class="ch-area"/>' + _line(f, base, "ch-base") + _line(f, plan, "ch-plan") + f.marks(marks)
-    label = f"Portfolio balance, plan against baseline, ages {ages[0]} to {ages[-1]}. Data table below."
-    h, r = _cols(
-        f,
-        **{
-            "Plan": (money, plan),
-            "Baseline": (money, base),
-            "Plan minus baseline": (lambda x: money(x), [a - b for a, b in zip(plan, base)]),
-        },
-    )
-    return Chart(_svg(f, (body, False), label), label, [("k-plan", "Plan"), ("k-base", base_label)], h, r)
+    diff = [a - b for a, b in zip(plan, base)]
+    top = max(plan + base) * 1.04 or 1
+
+    def main(f):
+        area = (
+            f"{f.x(0):.1f},{f.y(0):.1f} "
+            + " ".join(f"{f.x(i):.1f},{f.y(v):.1f}" for i, v in enumerate(plan))
+            + f" {f.x(f.n - 1):.1f},{f.y(0):.1f}"
+        )
+        return f'<polygon points="{area}" class="ch-area"/>' + _line(f, base, "ch-base") + _line(f, plan, "ch-plan")
+
+    d_hi, d_lo = max(max(diff), 0), min(min(diff), 0)
+    panels = [
+        Panel(min(0, *plan, *base) * 1.04, top, main, 230, "Portfolio balance"),
+        Panel(d_lo * 1.1, d_hi * 1.1 or -d_lo * 0.1 or 1, lambda f: _signed(f, diff), 110, "Plan minus baseline"),
+    ]
+    label = f"Portfolio balance, plan against baseline, ages {ages[0]} to {ages[-1]}, and the difference beneath. Data table below."
+    h, r = _cols(ages, years, **{"Plan": (money, plan), "Baseline": (money, base), "Plan minus baseline": (money, diff)})
+    return Chart(_svg(ages, years, panels, label, marks=marks), label, [("k-plan", "Plan"), ("k-base", base_label)], h, r)
 
 
 def stacked(ages, years, series: dict[str, list[float]]) -> Chart:
     names = list(series)
-    tot = [sum(max(series[k][i], 0) for k in names) for i in range(len(ages))]
-    f = Frame(ages, years, 0, max(tot) * 1.04 or 1)
-    below, body = [0.0] * len(ages), []
-    for j, k in enumerate(names):
-        top = [below[i] + max(series[k][i], 0) for i in range(len(ages))]
-        pts = (
-            " ".join(f"{f.x(i):.1f},{f.y(top[i]):.1f}" for i in range(len(ages)))
-            + " "
-            + " ".join(f"{f.x(i):.1f},{f.y(below[i]):.1f}" for i in reversed(range(len(ages))))
-        )
-        body.append(f'<polygon points="{pts}" class="f{j % 6} ch-stack"/>')
-        below = top
+    bands, top, bottom = _bands(list(series.values()))
+    rm = _rm(names)
+
+    def draw(f):
+        out = []
+        for j, (plo, phi, nlo, nhi) in enumerate(bands):
+            if any(v > 0 for v in series[names[j]]):
+                out.append(_poly(f, phi, plo, f"f{j % 6}"))
+            if any(v < 0 for v in series[names[j]]):
+                out.append(_poly(f, nhi, nlo, f"f{j % 6}"))
+        return "".join(out) + _band_labels(f, names, bands)
+
+    panel = Panel(min(bottom) * 1.04, max(top) * 1.04 or 1, draw)
     label = f"Balance of each account, stacked, ages {ages[0]} to {ages[-1]}. Data table below."
-    h, r = _cols(f, **{k: (money, v) for k, v in series.items()}, Total=(money, tot))
-    return Chart(_svg(f, ("".join(body), False), label), label, [(f"f{j % 6}", k) for j, k in enumerate(names)], h, r)
+    tot = [sum(series[k][i] for k in names) for i in range(len(ages))]
+    h, r = _cols(ages, years, **{k: (money, v) for k, v in series.items()}, Total=(money, tot))
+    return Chart(_svg(ages, years, [panel], label, rm=rm), label, [(f"f{j % 6}", k) for j, k in enumerate(names)], h, r)
 
 
 def cashflow(ages, years, parts: dict[str, list[float]], out: dict[str, list[float]]) -> Chart:
     """Bars: money in by source. Line: living expenses and taxes together (what the household has to cover)."""
-    n = len(ages)
-    tot = [sum(max(p[i], 0) for p in parts.values()) for i in range(n)]
+    n, names = len(ages), list(parts)
     spend = [sum(o[i] for o in out.values()) for i in range(n)]
-    f = Frame(ages, years, 0, max(tot + spend) * 1.04 or 1)
-    bw = (W - L - f.r) / n * 0.72
-    below, body = [0.0] * n, []
-    for j, vals in enumerate(parts.values()):
-        for i in range(n):
-            v = max(vals[i], 0)
-            if v:
-                body.append(
-                    f'<rect x="{f.xb(i) - bw / 2:.1f}" y="{f.y(below[i] + v):.1f}" width="{bw:.1f}" height="{f.y(below[i]) - f.y(below[i] + v):.1f}" class="f{j % 6}"/>'
-                )
-            below[i] += v
-    body.append('<polyline points="' + " ".join(f"{f.xb(i):.1f},{f.y(v):.1f}" for i, v in enumerate(spend)) + '" class="ch-spend"/>')
+    bands, top, bottom = _bands(list(parts.values()))
+    rm = _rm([*names, "Expenses and taxes"])
+
+    def draw(f):
+        bw = (W - L - f.rm) / n * 0.72
+        body = "".join(
+            _bars(f, phi, plo, f"f{j % 6}", bw) + _bars(f, nhi, nlo, f"f{j % 6}", bw) for j, (plo, phi, nlo, nhi) in enumerate(bands)
+        )
+        body += '<polyline points="' + " ".join(f"{f.xb(i):.1f},{f.y(v):.1f}" for i, v in enumerate(spend)) + '" class="ch-spend"/>'
+        labels = [(f.y(spend[-1]), "Expenses and taxes", "ch-spend")]
+        for j, (plo, phi, nlo, nhi) in enumerate(bands):
+            labels += [(f.y((lo + hi) / 2), names[j], f"f{j % 6}") for lo, hi in ((plo[-1], phi[-1]), (nlo[-1], nhi[-1])) if hi > lo]
+        return body + _end_labels(f, labels)
+
+    panel = Panel(min(*bottom, *spend, 0) * 1.04, max(*top, *spend, 0) * 1.04 or 1, draw)
     label = f"Money in by source against living expenses and taxes, ages {ages[0]} to {ages[-1]}. Data table below."
     h, r = _cols(
-        f, **{k: (money, v) for k, v in parts.items()}, **{k: (money, v) for k, v in out.items()}, **{"Expenses and taxes": (money, spend)}
+        ages,
+        years,
+        **{k: (money, v) for k, v in parts.items()},
+        **{k: (money, v) for k, v in out.items()},
+        **{"Expenses and taxes": (money, spend)},
     )
     return Chart(
-        _svg(f, ("".join(body), True), label),
+        _svg(ages, years, [panel], label, bars=True, rm=rm),
         label,
         [(f"f{j % 6}", k) for j, k in enumerate(parts)] + [("k-spend", "Living expenses and taxes")],
         h,
@@ -204,25 +349,30 @@ def cashflow(ages, years, parts: dict[str, list[float]], out: dict[str, list[flo
 
 
 def taxes(ages, years, federal: list[float], state: list[float], avg: list[float], marg: list[float]) -> Chart:
+    """Two aligned panels on the year axis: tax paid in dollars above, federal rates in percent below."""
     n = len(ages)
-    top = max(max(marg + avg), 0.05)
-    rmax = math.ceil(top * 20) / 20  # next 5%
-    f = Frame(ages, years, 0, max(a + b for a, b in zip(federal, state)) * 1.08 or 1, right=rmax)
-    bw = (W - L - f.r) / n * 0.72
-    body = []
-    for i in range(n):
-        for k, (v, cls) in enumerate(((federal[i], "f0"), (state[i], "f1"))):
-            base = federal[i] if k else 0
-            if v > 0:
-                body.append(
-                    f'<rect x="{f.xb(i) - bw / 2:.1f}" y="{f.y(base + v):.1f}" width="{bw:.1f}" height="{f.y(base) - f.y(base + v):.1f}" class="{cls}"/>'
-                )
-    for vals, cls in ((marg, "ch-marg"), (avg, "ch-avg")):
-        body.append('<polyline points="' + " ".join(f"{f.xb(i):.1f},{f.yr(v):.1f}" for i, v in enumerate(vals)) + f'" class="{cls}"/>')
+    bands, top, bottom = _bands([federal, state])
     pc = lambda x: f"{x * 100:.1f}%"
-    label = f"Federal and state tax with average and marginal federal rates, ages {ages[0]} to {ages[-1]}. Data table below."
+    rm = _rm(["Marginal 100.0%"])
+
+    def dollars(f):
+        bw = (W - L - f.rm) / n * 0.72
+        body = "".join(_bars(f, phi, plo, f"f{j}", bw) + _bars(f, nhi, nlo, f"f{j}", bw) for j, (plo, phi, nlo, nhi) in enumerate(bands))
+        return body + _band_labels(f, ["Federal tax", "State tax"], bands)
+
+    def rates(f):
+        lab = [(f.y(marg[-1]), f"Marginal {pc(marg[-1])}", "ch-marg"), (f.y(avg[-1]), f"Average {pc(avg[-1])}", "ch-avg")]
+        return _step(f, avg, "ch-avg") + _step(f, marg, "ch-marg") + _end_labels(f, lab)
+
+    rmax = math.ceil(max(*marg, *avg, 0.05) * 20) / 20  # next 5%
+    panels = [
+        Panel(min(bottom) * 1.08, max(top) * 1.08 or 1, dollars, 210, "Tax paid"),
+        Panel(min(0, *marg, *avg), rmax, rates, 110, "Federal rates", fmt=lambda x: f"{x * 100:.0f}%"),
+    ]
+    label = f"Federal and state tax paid, with average and marginal federal rates beneath, ages {ages[0]} to {ages[-1]}. Data table below."
     h, r = _cols(
-        f,
+        ages,
+        years,
         **{
             "Federal tax": (money, federal),
             "State tax": (money, state),
@@ -231,9 +381,9 @@ def taxes(ages, years, federal: list[float], state: list[float], avg: list[float
         },
     )
     return Chart(
-        _svg(f, ("".join(body), True), label),
+        _svg(ages, years, panels, label, bars=True, rm=rm),
         label,
-        [("f0", "Federal tax"), ("f1", "State tax"), ("k-marg", "Marginal rate (right axis)"), ("k-avg", "Average rate (right axis)")],
+        [("f0", "Federal tax"), ("f1", "State tax"), ("k-marg", "Marginal federal rate"), ("k-avg", "Average federal rate")],
         h,
         r,
     )
@@ -241,8 +391,9 @@ def taxes(ages, years, federal: list[float], state: list[float], avg: list[float
 
 def rate(ages, years, plan: list[float], base: list[float]) -> Chart:
     pc = lambda x: f"{x * 100:.0f}%" if abs(x * 100 - round(x * 100)) < 1e-9 or x == 0 else f"{x * 100:.1f}%"
-    f = Frame(ages, years, min(0, *plan, *base), max(plan + base + [0.01]) * 1.1, fmt=pc)
-    body = _line(f, base, "ch-base") + _line(f, plan, "ch-plan")
+    panel = Panel(
+        min(0, *plan, *base), max(plan + base + [0.01]) * 1.1, lambda f: _line(f, base, "ch-base") + _line(f, plan, "ch-plan"), fmt=pc
+    )
     label = f"Withdrawal rate, plan against baseline, ages {ages[0]} to {ages[-1]}. Data table below."
-    h, r = _cols(f, **{"Plan": (lambda x: f"{x * 100:.1f}%", plan), "Baseline": (lambda x: f"{x * 100:.1f}%", base)})
-    return Chart(_svg(f, (body, False), label), label, [("k-plan", "Plan"), ("k-base", "Baseline")], h, r)
+    h, r = _cols(ages, years, **{"Plan": (lambda x: f"{x * 100:.1f}%", plan), "Baseline": (lambda x: f"{x * 100:.1f}%", base)})
+    return Chart(_svg(ages, years, [panel], label), label, [("k-plan", "Plan"), ("k-base", "Baseline")], h, r)
