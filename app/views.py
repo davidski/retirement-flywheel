@@ -552,6 +552,7 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
     ctb = sum(used(*(f"ctb_{slug}_{f}" for f in ("amount", "start", "end"))) for slug, _, _ in form.ACCOUNT_SLOTS)
     steps = sum(used(f"step{i}_age", f"step{i}_pct") for i in range(1, form.rows(v, "step") + 1))
     temps = sum(used(*(f"temp{i}_{f}" for f in ("amount", "start", "end"))) for i in range(1, form.rows(v, "temp") + 1))
+    adjs = sum(used(f"{pre}{i}_year", f"{pre}{i}_amount") for pre in ("xadj", "aadj") for i in range(1, form.rows(v, pre) + 1))
     share = lambda odd: f"{odd} differ{'s' * (odd == 1)} from federal" if odd else "as in federal AGI"
     odd = lambda m: sum(v[f"{m}state_inc_{s}"] != x for s, x in form.SHARE_DEFAULT.items())
     state = {
@@ -565,6 +566,7 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
         "contributions": plural(ctb, "account"),
         "steps": plural(steps, "step"),
         "temps": plural(temps, "expense"),
+        "adjs": plural(adjs, "adjustment"),
         "state": state,
         "shares": share(odd("")),
         "m_shares": share(odd("m_")),

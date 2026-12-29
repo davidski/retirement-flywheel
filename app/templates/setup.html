@@ -132,6 +132,17 @@
     </table></div>
     {{ addrow("temp", "Temporary expenses") }}
   </fieldset></details>
+  <details class="sect" id="s-adjs"><summary><span>One-off adjustments</span><span class="sum" id="sum-adjs">{{ sums.adjs }}</span></summary><fieldset><legend class="sr-only">One-off adjustments</legend>
+    <p class="note">An amount for one year, in that year's dollars, one row a year; negative amounts allowed. An expense adjustment adds to that year's expenses only. An AGI adjustment adds to that year's ordinary income without being cash. A row with no year or amount is left out.</p>
+    {% for pre, caption, what in (("xadj", "Expense adjustments", "Expense"), ("aadj", "AGI adjustments", "AGI")) %}
+    <div class="scroll"><table>
+      <caption>{{ caption }}</caption>
+      <thead><tr><th scope="col">Row</th><th scope="col">Year</th><th scope="col">Amount</th></tr></thead>
+      <tbody>{% for i in range(1, ROWS(v, pre) + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("%s%d_year" % (pre, i), "Year of %s adjustment %d" % (what|lower, i)) }}{{ cell("%s%d_amount" % (pre, i), "Amount of %s adjustment %d" % (what|lower, i), money=True) }}</tr>{% endfor %}</tbody>
+    </table></div>
+    {{ addrow(pre, caption) }}
+    {% endfor %}
+  </fieldset></details>
   <details class="sect" id="s-events"><summary><span>Cash events</span><span class="sum" id="sum-events">{{ sums.events }}</span></summary><fieldset><legend class="sr-only">Cash events</legend>
     <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label or amounts is left out.</p>
     {% for i in range(1, EVENT_SLOTS + 1) %}
@@ -178,7 +189,7 @@
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Benefit, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), money=True) }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Claiming age</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i)) }}{% endfor %}{% endfor %}</tr>
-      {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Full retirement age, months", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False)) %}
+      {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Full retirement age, months", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False), ("current", "Current benefit per year, already started", True)) %}
       <tr><th scope="row">{{ label }}</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money) }}{% endfor %}{% endfor %}</tr>
       {% endfor %}
@@ -189,7 +200,9 @@
     </tbody>
   </table>
   {{ chk("ss_spousal", "Add spousal top-ups", "Needs both benefits entered.") }}
-  <p class="note">Benefits are per year, 0 for none, and grow by the person's cost-of-living adjustment (blank: the inflation rate) until claiming. First-year months are the months paid in the first benefit year, 12 for a full year. Full retirement age is in months, 804 for 67; blank takes it from the birth year. The extra benefit is paid outside the model's rules, in today's dollars, from the age in "from" (blank: now) to the age in "to" (blank: the end of the plan), and grows by the same adjustment. A cut of 0 means none.</p>
+  <p class="note">Benefits are per year, 0 for none, and grow by the person's cost-of-living adjustment (blank: the inflation rate) until claiming. First-year months are the months paid in the first benefit year, 12 for a full year. Full retirement age is in months, 804 for 67; blank takes it from the birth year. The extra benefit is paid outside the model's rules, in today's dollars, from the age in "from" (blank: now) to the age in "to" (blank: the end of the plan), and grows by the same adjustment. A cut of 0 means none. A current benefit is one already being paid: the yearly amount today, grown by the cost-of-living adjustment, paid for a full first year; the claiming age and first-year months are then ignored, and the benefit at full retirement age is needed only for spousal top-ups. Leave it blank for a benefit not yet started.</p>
+  {{ fld("ss_tax_ends", "Year federal tax on Social Security is 0%", ph="never") }}
+  <p class="note">From this year on, no Social Security is taxed federally. Blank means never.</p>
 </fieldset></details>
 
 <div class="tech" id="s-more">

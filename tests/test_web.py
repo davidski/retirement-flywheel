@@ -10,6 +10,7 @@ from starlette.testclient import TestClient
 
 from app import form, store, views
 from app.web import EXAMPLE, create_app
+from engine import StateRules
 
 NAME = store.slug(EXAMPLE)
 
@@ -213,11 +214,12 @@ def test_unknown_and_unopenable_scenarios(opened):
     assert opened.get("/s/..%2Fx/setup").status_code == 404
     (opened.app.folder / "Odd.json").write_text("{}")
     assert opened.get("/s/odd/setup").status_code == 422
-    # a valid file the form cannot show (a one-off AGI adjustment) opens read-only: results yes, edits no
+    # a valid file the form cannot show (a state AGI adjustment) opens read-only: results yes, edits no
     from dataclasses import replace
 
     s, st = store.load(EXAMPLE, folder=opened.app.folder)
-    store.save("Adjusted", replace(s, agi_adjustments=((2027, D(5000)),)), st, folder=opened.app.folder)
+    odd = StateRules("State", flat_rate=D("0.04"), agi_adjustments=((2027, D(5000)),))
+    store.save("Adjusted", replace(s, states=(odd,)), st, folder=opened.app.folder)
     r = opened.get("/s/adjusted/setup")
     assert r.status_code == 200 and "can't be edited here yet" in r.text and "/s/adjusted/save" not in r.text
     assert opened.get("/s/adjusted/results").status_code == 200
@@ -658,11 +660,12 @@ SECTIONS = (
     "household",
     "accounts",
     "spending",
-    "state",  # these six sit inside Spending, collapsed, and not in the index
+    "state",  # these seven sit inside Spending, collapsed, and not in the index
     "shares",
     "m_shares",
     "steps",
     "temps",
+    "adjs",
     "events",
     "income",
     "ss",
@@ -683,7 +686,7 @@ def test_setup_sections_follow_use_and_the_index_matches_them(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     assert re.findall(r'<details[^>]* id="s-(\w+)"', html) == list(SECTIONS)
     main = [
-        s for s in SECTIONS[: SECTIONS.index("ss") + 1] if s not in ("state", "shares", "m_shares", "steps", "temps", "events")
+        s for s in SECTIONS[: SECTIONS.index("ss") + 1] if s not in ("state", "shares", "m_shares", "steps", "temps", "adjs", "events")
     ]  # the everyday sections (the rest sit inside Spending), then one link to the rest
     assert re.findall(r'<a href="#s-(\w+)"', html) == [*main, "more"]
     assert 'id="s-more"' in html and html.index('id="s-more"') < html.index('id="s-health"')

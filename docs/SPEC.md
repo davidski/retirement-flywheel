@@ -1124,8 +1124,8 @@ proof of concept used by its author.
   the glide path and the taxable-earnings split), scheduled withdrawals (7.2),
   conversion-account withdrawals entered by year (7.6), QCDs (7.5), cash events
   (5.4) and the SPIA (5.3). State brackets, IRA contributions, step changes,
-  temporary expenses and the itemized deduction (milestone 9), a second state, and each person's Social Security COLA, FRA and extra benefit have fields too. Expense steps, temporary expenses and bracket rows start with
-  4, 4 and 12 rows; Add row gives one more (a button that posts the current fields to `/s/<name>/addrow` and sends the page to the new row), up to 40. A scenario
+  temporary expenses and the itemized deduction (milestone 9), a second state, each person's Social Security COLA, FRA, extra benefit and current benefit, one-off expense and AGI adjustments, and the year federal tax on Social Security ends have fields too. Expense steps, temporary expenses, bracket rows and each adjustment table start with
+  4, 4, 12 and 2 rows; Add row gives one more (a button that posts the current fields to `/s/<name>/addrow` and sends the page to the new row), up to 40. A scenario
   the editor cannot show exactly opens read-only: Results, Detail and Compare
   work; Setup, Roth conversions and Conversion sweep show why it cannot be
   edited, and every edit is refused. It is never half shown.
@@ -1244,8 +1244,14 @@ proof of concept used by its author.
      temporary expenses and bracket tables (up to 40 rows each), so a longer
      list no longer opens read-only. The single Social Security COLA input is
      gone; each person has their own.
-   - Still read-only: benefits already started (`current`), the one-off
-     expense and AGI adjustments, and lists past 40 rows. The import does not
+   - Done: benefits already started (`current`, one amount per person and
+     set, blank for none: the claiming age and first-year months are then
+     ignored); one-off expense and AGI adjustments as (year, amount) tables,
+     amounts may be negative, one row per year, kept in the order entered, with
+     Add row; and the year federal tax on Social Security is 0% (blank:
+     never).
+   - Still read-only: a state's AGI adjustments (no import sets them) and
+     lists past 40 rows. The import does not
      reproduce V11 (RPM reads the first state's deduction choice for the
      second): the second state keeps its own.
 
