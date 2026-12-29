@@ -41,7 +41,7 @@
 </section>
 <section id="assumptions" aria-labelledby="h-assume"><h3 id="h-assume">Assumptions and sources</h3>
   <ul class="note">
-    <li>Federal tax figures come from the {{ DATA_YEARS|first }}{% if DATA_YEARS|length > 1 %} to {{ DATA_YEARS|last }}{% endif %} data files, where each value cites its IRS, SSA or CMS source. {% if s.start_year + cmp.plan.rows|length - 1 > DATA_YEARS|last %}Years after {{ DATA_YEARS|last }} are projected: brackets and deductions grow {{ "%g"|format(s.federal_index * 100) }}% a year; some thresholds, such as those for Social Security and NIIT, are not indexed.{% endif %}</li>
+    <li>Federal tax figures come from the {{ DATA_YEARS|first }}{% if DATA_YEARS|length > 1 %} to {{ DATA_YEARS|last }}{% endif %} data files, where each value cites its IRS, SSA, or CMS source. {% if s.start_year + cmp.plan.rows|length - 1 > DATA_YEARS|last %}Years after {{ DATA_YEARS|last }} are projected: brackets and deductions grow {{ "%g"|format(s.federal_index * 100) }}% a year; some thresholds, such as those for Social Security and NIIT, are not indexed.{% endif %}</li>
     <li>State tax: {% if not s.states %}none.{% else %}{{ state_rules(s.states[0]) }}{% if s.state_move_year %}; from {{ s.state_move_year }}, {{ state_rules(s.states[1]) }}{% endif %}. Every figure is your own input; Retirement Flywheel bundles no state rules.{% endif %}</li>
     <li>Returns and inflation are fixed: the plan is deterministic, with no market variability. Inflation is {{ "%g"|format(s.inflation * 100) }}% a year.</li>
     <li>Present value uses a {{ pv_rate }} real discount rate. Heirs' tax assumes a {{ "%g"|format(sh.settings.heirs_rate * 100) }}% rate on the traditional IRAs they inherit{% if not s.parity %}, drawn down over 10 years{% endif %}.</li>

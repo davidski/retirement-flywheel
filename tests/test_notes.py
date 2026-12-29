@@ -23,7 +23,7 @@ CASES = [
     ("qcd_cap", dict(source="IRA 1", take=D(1000), want=D(5000), limit=D(111000), bound="balance"), "the QCD from the IRA 1 is cut to what is allowed",
      "$5,000 was set as a QCD from the IRA 1, but only $1,000 can be paid: the IRA 1 holds only $1,000 for it."),
     ("spia_skipped", dict(price=D(200000), balance=D(150000), funding="taxable"),
-     "the annuity purchase is skipped, because the account that pays for it holds less than the price",
+     "the annuity purchase is skipped because the account that pays for it holds less than the price",
      "The annuity costs $200,000, but the taxable account holds $150,000 at the start of the year, so it is not bought and pays nothing."),
     ("inherited_deadline", dict(account="Inherited 1", balance=D(42000), deadline=2025), "the inherited IRA Inherited 1 still holds money after its 10-year deadline",
      "The inherited IRA Inherited 1 still holds $42,000 after its 10-year deadline, the end of 2025. That is a missed RMD."),
@@ -36,7 +36,7 @@ CASES = [
     ("negative", dict(account="Roth 1", balance=D(-5)), "the Roth 1 ends the year negative",
      "The Roth 1 ends the year at -$5. More was taken than it held; check the inputs."),
     ("auto_nonconv", dict(iterations=50), "the automatic withdrawal did not settle",
-     "The automatic withdrawal did not settle within 50 passes, so this year's withdrawals, tax and balances may be slightly off."),
+     "The automatic withdrawal did not settle within 50 passes, so this year's withdrawals, tax, and balances may be slightly off."),
 ]  # fmt: skip
 
 

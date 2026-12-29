@@ -54,7 +54,7 @@
     {{ sel(m ~ "state_deduction", "Deduction", (("standard", "Standard, per person"), ("itemized", "The federal itemized amount"))) }}
     {{ fld(m ~ "state_std", "Standard deduction per person", "$") }}{{ fld(m ~ "state_exempt", "Exemption per person", "$") }}
     {{ fld(m ~ "state_escalation", "Escalation", "%", ph="inflation") }}
-    <p class="note">Escalation is the yearly rate that grows the deduction, exemption and bracket bounds from the second year; blank follows inflation, 0 freezes them.</p>
+    <p class="note">Escalation is the yearly rate that grows the deduction, exemption, and bracket bounds from the second year; blank follows inflation, 0 freezes them.</p>
     <details class="sect" id="s-{{ m }}shares"><summary><span>Income the state taxes</span><span class="sum" id="sum-{{ m }}shares">{{ sums[m ~ "shares"] }}</span></summary><fieldset><legend class="sr-only">Income the state taxes</legend>
       <p class="note">The share of each part of federal AGI that the state includes. 100% leaves it as it is in federal AGI. Tax-exempt interest is outside federal AGI, so its share adds it back (default 0%).</p>
       {% for s, label in STREAM_LABELS.items() %}{% if s == "ss" %}{{ sel(m ~ "state_inc_ss", label, (("100", "Taxed"), ("0", "Not taxed"))) }}{% else %}{{ fld(m ~ "state_inc_" ~ s, label, "%") }}{% endif %}{% endfor %}
@@ -93,7 +93,7 @@
   <p class="note">What automatic withdrawals keep in the taxable account.</p>
   {{ chk("wo_custom", "Choose the withdrawal order", "Off: IRAs first, then Roths. Each account is drawn to zero before the next.") }}
   <div class="when-custom">{% for k in WO_KEYS %}{{ sel(k, "Draw " ~ loop.index, WO_OPTIONS) }}{% endfor %}
-  <p class="note">Accounts left out are never drawn automatically. An account can be listed once.</p></div></div>
+  <p class="note">Accounts left out are never drawn automatically. An account can be listed only once.</p></div></div>
   <table class="accts">
     <caption class="sr-only">IRA and Roth accounts</caption>
     <thead><tr><th scope="col">Account</th><th scope="col">Balance $</th><th scope="col" class="when-acct">Return %</th><th scope="col">Owner</th></tr></thead>
@@ -107,7 +107,7 @@
 </fieldset></details>
 
 <details open class="sect" id="s-taxes"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>
-  {{ chk("exclude_taxes", "Exclude income taxes", "Federal, capital gains, NIIT and state tax are all 0.") }}
+  {{ chk("exclude_taxes", "Exclude income taxes", "Federal, capital gains, NIIT, and state tax are all 0.") }}
   {{ fld("fed_index", "Tax indexing", "%", ph="inflation") }}
   <p class="note">The yearly rate that federal brackets and deductions grow by after the last year of reference data; blank follows inflation.</p>
   <h4>Itemized deduction</h4>
@@ -155,7 +155,7 @@
     {% endfor %}
   </fieldset></details>
   <details class="sect" id="s-events"><summary><span>Cash events</span><span class="sum" id="sum-events">{{ sums.events }}</span></summary><fieldset><legend class="sr-only">Cash events</legend>
-    <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label or amounts is left out.</p>
+    <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label, or amounts is left out.</p>
     {% for i in range(1, EVENT_SLOTS + 1) %}
     <div class="grp evs" role="group" aria-labelledby="ev{{ i }}-h"><h4 id="ev{{ i }}-h">Event {{ i }}</h4>
     {{ fld("ev%d_age" % i, "Age") }}{{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_label" % i, "Label", ph="none") }}
@@ -228,7 +228,7 @@
   {{ fld("aca_bench2", "Person 2 benchmark premium", "$", "only-two") }}
   {{ fld("aca_growth", "Benchmark premium growth", "%") }}
   {{ chk("aca_expenses", "Pay the net premium as an expense", "Off: report it only.") }}
-  <p class="note">The benchmark is the second-lowest-cost silver plan in the first year, per year, in that year's dollars; 0 for someone with no marketplace plan. Growth is per year. It works with the Medicare model on or off. With the credit on, the Roth conversions tab marks the 400% line on the bars.</p>
+  <p class="note">The benchmark is the second-lowest-cost silver plan in the first year, per year, in that year's dollars; 0 for someone with no marketplace plan. Growth is per year. The ACA model works with the Medicare model on or off. With the credit on, the Roth conversions tab marks the 400% line on the bars.</p>
   </div>
   </div>
   <div class="grp"><h4>From 65: Medicare</h4>
@@ -239,7 +239,7 @@
   <p class="note">IRMAA looks back two years, so these set the surcharge for the first two plan years. 0 means no surcharge.</p>
   {{ chk("part_d", "Include the Part D surcharge") }}
   {{ chk("irmaa_in_expenses", "Pay surcharges as an expense", "Off: report them only.") }}
-  {{ chk("base_premiums", "Show base premiums as an expense", "Part B and D. Off: they are inside living expenses.") }}
+  {{ chk("base_premiums", "Show base premiums as an expense", "Parts B and D. Off: they are inside living expenses.") }}
   {{ fld("part_d_premium", "Part D plan premium", "$", "when-base") }}
   <p class="note when-base">The Part D premium is per person per month.</p>
   </div>
@@ -297,7 +297,7 @@
 </fieldset></details>
 
 <details class="sect wide" id="s-qcds"><summary><span>Qualified charitable distributions (QCDs)</span><span class="sum" id="sum-qcds">{{ sums.qcds }}</span></summary><fieldset><legend class="sr-only">Qualified charitable distributions</legend>
-  <p class="note">A QCD goes from an IRA to charity, counts toward that IRA's RMD, and is left out of AGI. Each stream pays a flat amount a year for a number of years from the IRA owner's start age. A QCD before age 70½ (the age reached in the year, so 71), over the yearly limit or over the IRA's balance is cut, with a warning. Leave a row blank to leave it out.</p>
+  <p class="note">A QCD goes from an IRA to charity, counts toward that IRA's RMD, and is left out of AGI. Each stream pays a flat amount a year for a number of years from the IRA owner's start age. A QCD before age 70½ (the age reached in the year, so 71), over the yearly limit, or over the IRA's balance is cut, with a warning. Leave a row blank to leave it out.</p>
   <div class="scroll"><table>
     <caption class="sr-only">QCD streams</caption>
     <thead><tr><th scope="col">Stream</th><th scope="col">From IRA</th><th scope="col">Start age</th><th scope="col">Amount per year</th><th scope="col">Years</th></tr></thead>
@@ -341,9 +341,9 @@
   <p class="note">The heirs draw every traditional and inherited IRA over the 10 years after the plan and pay the flat rate on each year's draw. The tax is discounted to the end of the plan.</p>
   {{ fld("heirs_rate", "Heirs' tax rate", "%") }}
   {{ sel("heirs_pattern", "Heirs' draw", (("even", "Evenly"), ("rmd", "By RMD"))) }}
-  <p class="note">Evenly draws balance divided by years left. By RMD draws the annual minimum and the rest in year 10.</p>
+  <p class="note">Evenly draws the balance divided by the years left. By RMD draws the annual minimum, then the rest in year 10.</p>
   {{ fld("heirs_age", "Heirs' age", cls="when-rmd") }}
-  <p class="note when-rmd">Heirs' age is in the first year after the plan.</p>
+  <p class="note when-rmd">Heirs' age is their age in the first year after the plan.</p>
   {{ fld("heirs_discount", "Heirs' discount rate", "%", ph="inflation") }}
 </fieldset></details>
 
@@ -367,7 +367,7 @@
     <h4>Taxable account earnings</h4>
     {{ fld("te_share", "Tax-exempt share", "%", "when-acct") }}
     {{ fld("undist_share", "Undistributed share", "%") }}
-    <p class="note">The tax-exempt share applies to one return per account only. The undistributed share of the non-tax-exempt earnings is never taxed. The qualified share is with the balances. Both stay fixed for the whole plan.</p>
+    <p class="note">The tax-exempt share applies to one return per account only. The undistributed share of the non-tax-exempt earnings is never taxed. The qualified share is under Accounts and balances. Both stay fixed for the whole plan.</p>
   </div>
   <div class="when-class">
     {{ mixtable("mx", "Mix of each account") }}

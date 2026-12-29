@@ -91,7 +91,7 @@ KINDS = {
     ),
     "spia_skipped": (
         lambda d: d["funding"],
-        lambda f, d: "the annuity purchase is skipped, because the account that pays for it holds less than the price",
+        lambda f, d: "the annuity purchase is skipped because the account that pays for it holds less than the price",
         lambda f, d: (
             f"The annuity costs {usd(d['price'])}, but the {d['funding']} account holds {usd(d['balance'])} at the start of the year, so it is not bought and pays nothing."
         ),
@@ -128,7 +128,7 @@ KINDS = {
         lambda d: None,
         lambda f, d: "the automatic withdrawal did not settle",
         lambda f, d: (
-            f"The automatic withdrawal did not settle within {d['iterations']} passes, so this year's withdrawals, tax and balances may be slightly off."
+            f"The automatic withdrawal did not settle within {d['iterations']} passes, so this year's withdrawals, tax, and balances may be slightly off."
         ),
     ),
 }
