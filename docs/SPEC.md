@@ -999,7 +999,8 @@ proof of concept used by its author.
   Annuity (SPIA), Roth conversions, Comparison and Returns and allocation,
   collapsed with a one-line summary of their values,
   and RPM compatibility last, holding every parity option; a sticky one-line
-  index links to the sections and opens a collapsed one; a collapsed section
+  index links to the six everyday sections and, as "More settings", to the
+  collapsed block; a collapsed section
   with a message opens itself); **Roth conversions** (an editable conversion and
   withdrawal amount per year, and on each row where the ordinary taxable income and the conversion
   fall in the federal brackets, the top rate, room left in that bracket, AGI and

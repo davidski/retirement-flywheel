@@ -30,7 +30,7 @@
 <p class="sub">Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%). To plan for a couple, set People to Two. An amount or rate of 0 means none; a blank age or year means none or no limit.</p>
 <p id="conv-errors" class="problem-line" role="status">{% if conv_errors %}Some Roth conversion inputs need fixing; open the Roth conversions tab.{% endif %}</p>
 <nav class="sindex" aria-label="Jump to a section of Setup">
-  <a href="#s-plan">Plan</a><a href="#s-household">Household</a><a href="#s-accounts">Accounts</a><a href="#s-spending">Spending</a><a href="#s-income">Income</a><a href="#s-ss">Social Security</a><span class="sep" aria-hidden="true"></span><a href="#s-health">Health insurance</a><a href="#s-inherited">Inherited IRAs</a><a href="#s-withdrawals">Scheduled withdrawals</a><a href="#s-qcds">QCDs</a><a href="#s-spia">Annuity</a><a href="#s-conversions">Roth conversions</a><a href="#s-comparison">Comparison</a><a href="#s-returns">Returns</a><a href="#s-rpm">RPM compatibility</a>
+  <a href="#s-plan">Plan</a><a href="#s-household">Household</a><a href="#s-accounts">Accounts</a><a href="#s-spending">Spending</a><a href="#s-income">Income</a><a href="#s-ss">Social Security</a><span class="sep" aria-hidden="true"></span><a href="#s-more">More settings</a>
 </nav>
 <form id="setup" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace" class="setup">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="setup">
@@ -118,7 +118,7 @@
   <p class="note">Benefits are per year, 0 for none, and grow by the inflation rate above until claiming. A cut of 0 means none.</p>
 </fieldset></details>
 
-<div class="tech">
+<div class="tech" id="s-more">
 <details class="sect" id="s-health"><summary><span>Health insurance</span><span class="sum" id="sum-health">{{ sums.health }}</span></summary><fieldset><legend class="sr-only">Health insurance</legend>
   <div class="grp"><h4>Before 65: ACA</h4>
   {{ chk("aca", "Model ACA premium tax credits", "For people aged 64 or under.") }}
