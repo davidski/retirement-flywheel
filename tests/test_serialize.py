@@ -287,7 +287,7 @@ def test_store_refuses_huge_or_bad_files(tmp_path):
 
 
 def test_store_default_dir_from_environment(tmp_path, monkeypatch):
-    monkeypatch.setenv("RPMNG_SCENARIOS", str(tmp_path / "mine"))
+    monkeypatch.setenv("FLYWHEEL_SCENARIOS", str(tmp_path / "mine"))
     store.save("s", SINK)
     assert (tmp_path / "mine" / "s.json").exists() and store.names() == ["s"]
 
@@ -353,10 +353,10 @@ def test_store_refuses_a_scenario_too_large_to_load(tmp_path):
     assert path.read_text() == before and [p.name for p in tmp_path.iterdir()] == ["big.json"]
 
 
-def test_default_dir_follows_xdg_and_falls_back_to_old(tmp_path, monkeypatch):
+def test_default_dir_follows_xdg(tmp_path, monkeypatch):
     from app.store import default_dir
 
-    for k in ("FLYWHEEL_SCENARIOS", "RPMNG_SCENARIOS", "XDG_DATA_HOME"):
+    for k in ("FLYWHEEL_SCENARIOS", "XDG_DATA_HOME"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     new = tmp_path / ".local" / "share" / "flywheel" / "scenarios"
@@ -365,11 +365,6 @@ def test_default_dir_follows_xdg_and_falls_back_to_old(tmp_path, monkeypatch):
     assert default_dir() == new
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     assert default_dir() == tmp_path / "data" / "flywheel" / "scenarios"
-    monkeypatch.delenv("XDG_DATA_HOME")
-    (tmp_path / ".rpmng" / "scenarios").mkdir(parents=True)
-    assert default_dir() == tmp_path / ".rpmng" / "scenarios"
-    new.mkdir(parents=True)
-    assert default_dir() == new
     monkeypatch.setenv("FLYWHEEL_SCENARIOS", str(tmp_path / "x"))
     assert default_dir() == tmp_path / "x"
 
