@@ -398,7 +398,10 @@ def summary_rows(cmp) -> list[tuple[str, str, str, str]]:
         ("After-tax income, lifetime", "after_tax_income"),
         ("After-tax income, present value", "after_tax_income_pv"),
         ("RMDs from your IRAs, lifetime", "rmds"),
-        ("Heirs' tax, the year after the plan", "heirs_tax"),
+        (
+            "Heirs' tax, 10 years after the plan, present value" if cmp.plan_heirs.years else "Heirs' tax, the year after the plan",
+            "heirs_tax",
+        ),
     ]
     return [
         (a, f(getattr(p, k)), f(getattr(b, k)), signed(getattr(d, k)) if getattr(d, k) is not None else "not available") for a, k in rows
