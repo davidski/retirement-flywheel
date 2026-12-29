@@ -33,8 +33,10 @@ def test_library_first_run_seeds_the_example_and_shows_the_notice(c):
     r = c.get("/")
     assert r.status_code == 200 and EXAMPLE in r.text and "not financial or tax advice" in r.text
     assert store.names(c.app.folder) == [EXAMPLE]
-    c.post("/dismiss")
-    assert "Before you start" not in c.get("/").text
+    assert "Before you start" not in r.text and "Thank you, BigFoot" in r.text  # the intro stands in for the notice
+    assert r.cookies.get("flywheel_notice") == "1"  # so other pages skip it, and deleting the example does not reseed it
+    s, _ = store.load(EXAMPLE, folder=c.app.folder)
+    assert f"{s.start_year}–{s.start_year + s.years - 1}" in r.text
 
 
 def test_present_value_names_its_rate_and_the_chart_names_its_dollars(opened):
@@ -594,7 +596,7 @@ def test_sweep_table_has_a_fill_warnings_column(opened):
 def test_brand_links_home_and_the_outside_links_are_in_the_footer(opened):
     html = opened.get(f"/s/{NAME}/results").text
     head, foot = html.split('<footer class="foot">')
-    assert '<h1><a href="/">Retirement Flywheel</a></h1>' in head and '<a href="/" class="back">All scenarios</a>' in head
+    assert '<h1><a href="/">' in head and "Retirement Flywheel</a></h1>" in head and '<a href="/" class="back">All scenarios</a>' in head
     assert not re.findall(r'<a [^>]*href="https?:', head)  # no outside link above the footer
     assert '<span class="tagline">a tribute to RPM</span>' in head
     assert 'href="https://github.com/davidski/retirement-flywheel"' in foot and "bogleheads.org" in foot

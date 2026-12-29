@@ -1,47 +1,64 @@
 {% extends "base.html" %}
 {% block title %}Scenarios - Retirement Flywheel{% endblock %}
+{% block topcls %} home{% endblock %}
 {% block main %}
-<h2>Scenarios</h2>
-<p class="sub">Each scenario is one file in <code>{{ folder }}</code>. Open one to change it; nothing is written until you press Save.</p>
-{% if error %}<p class="problem" role="alert">{{ error }}</p>{% endif %}
-{% if names %}
-<table class="lib">
-  <caption class="sr-only">Saved scenarios</caption>
-  <thead><tr><th scope="col">Name</th><th scope="col"><span class="sr-only">Open</span></th><th scope="col">Duplicate as</th><th scope="col">Rename to</th><th scope="col"><span class="sr-only">Delete</span></th></tr></thead>
-  <tbody>
-  {% for n in names %}
-  <tr>
-    <th scope="row"><a href="/s/{{ n|slug }}/setup">{{ n }}</a></th>
-    <td><a class="btn primary" href="/s/{{ n|slug }}/setup" aria-label="Open {{ n }}">Open</a></td>
-    <td><form method="post" action="/s/{{ n|slug }}/duplicate" class="inrow"><label class="sr-only" for="dup-{{ loop.index }}">Name for the copy of {{ n }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="dup-{{ loop.index }}" name="to" required maxlength="64" class="txt"><button>Duplicate</button></form></td>
-    <td><form method="post" action="/s/{{ n|slug }}/rename" class="inrow"><label class="sr-only" for="ren-{{ loop.index }}">New name for {{ n }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="ren-{{ loop.index }}" name="to" required maxlength="64" class="txt"><button>Rename</button></form></td>
-    <td><details class="del"><summary>Delete</summary><form method="post" action="/s/{{ n|slug }}/delete"><p>Delete {{ n }} for good?</p><button class="danger">Delete {{ n }}</button></form></details></td>
-  </tr>
+<div class="welcome">
+<section class="panel" aria-labelledby="scen-h">
+  <div class="panel-head"><h2 id="scen-h">Your scenarios</h2>{% if rows %}<span class="sub">{{ rows|length }} saved</span>{% endif %}</div>
+  {% if error %}<p class="problem" role="alert">{{ error }}</p>{% endif %}
+  {% if rows %}
+  <ul class="scens">
+  {% for n, meta in rows %}
+  <li>
+    <div class="scen-name"><a href="/s/{{ n|slug }}/setup">{{ n }}</a><span>{{ meta }}</span></div>
+    <div class="scen-acts">
+      <a class="btn primary" href="/s/{{ n|slug }}/setup" aria-label="Open {{ n }}">Open</a>
+      <details class="pop"><summary class="btn">Duplicate<span class="sr-only"> {{ n }}</span></summary>
+        <form method="post" action="/s/{{ n|slug }}/duplicate" class="inrow"><label for="dup-{{ loop.index }}">Name for the copy</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="dup-{{ loop.index }}" name="to" required maxlength="64" class="txt" value="{{ n }} copy"><button class="primary">Duplicate</button></form></details>
+      <details class="pop"><summary class="btn">Rename<span class="sr-only"> {{ n }}</span></summary>
+        <form method="post" action="/s/{{ n|slug }}/rename" class="inrow"><label for="ren-{{ loop.index }}">New name</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="ren-{{ loop.index }}" name="to" required maxlength="64" class="txt" value="{{ n }}"><button class="primary">Rename</button></form></details>
+      <details class="pop del"><summary>Delete<span class="sr-only"> {{ n }}</span></summary><form method="post" action="/s/{{ n|slug }}/delete"><p>Delete {{ n }} for good?</p><button class="danger">Delete {{ n }}</button></form></details>
+    </div>
+  </li>
   {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<p>No scenarios yet. Create one below.</p>
-{% endif %}
-<form method="post" action="/new" class="newform">
-  <h3>New scenario</h3>
-  <label for="new-name">Name</label>
-  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="new-name" name="name" required maxlength="64" class="txt">
-  <label for="new-from">Start from</label>
-  <select id="new-from" name="from">
-    <option value="">A blank scenario</option>
-    <option value="*example">The example household's inputs</option>
-    {% for n in names %}<option value="{{ n }}">A copy of {{ n }}</option>{% endfor %}
-  </select>
-  <button class="primary">Create</button>
-</form>
-<form method="post" action="/import" enctype="multipart/form-data" class="newform">
-  <h3>Import an RPM workbook</h3>
-  <p class="sub">Reads the Setup inputs of an RPM v26 or v27 workbook into a new scenario. The workbook itself is not kept.</p>
-  <label for="imp-book">Workbook</label>
-  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="imp-book" name="book" type="file" required accept=".xlsm,.xlsx">
-  <label for="imp-name">Name</label>
-  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="imp-name" name="name" required maxlength="64" class="txt">
-  <button class="primary">Import</button>
-</form>
+  </ul>
+  {% else %}
+  <p>No scenarios yet. Create one below.</p>
+  {% endif %}
+  <details class="add" name="add" open>
+    <summary>New scenario</summary>
+    <form method="post" action="/new" class="newform">
+      <label for="new-name">Name</label>
+      <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="new-name" name="name" required maxlength="64" class="txt">
+      <label for="new-from">Start from</label>
+      <select id="new-from" name="from">
+        <option value="">A blank scenario</option>
+        <option value="*example">The example household's inputs</option>
+        {% for n in names %}<option value="{{ n }}">A copy of {{ n }}</option>{% endfor %}
+      </select>
+      <button class="primary">Create</button>
+    </form>
+  </details>
+  <details class="add" name="add">
+    <summary>Import an RPM workbook</summary>
+    <form method="post" action="/import" enctype="multipart/form-data" class="newform">
+      <p class="sub">Reads the Setup inputs of an RPM v26 or v27 workbook into a new scenario. The workbook itself is not kept.</p>
+      <label for="imp-book">Workbook</label>
+      <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="imp-book" name="book" type="file" required accept=".xlsm,.xlsx">
+      <label for="imp-name">Name</label>
+      <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="imp-name" name="name" required maxlength="64" class="txt">
+      <button class="primary">Import</button>
+    </form>
+  </details>
+</section>
+<section class="intro" aria-labelledby="intro-h">
+  <h2 id="intro-h">Plan the drawdown years, one year at a time.</h2>
+  <p class="lede">Retirement Flywheel projects balances, income, federal and state taxes, RMDs, and Social Security timing for a US household, then shows what a Roth conversion schedule gains or costs in present value.</p>
+  <p class="sub">Scenarios stay on this computer, in <code>{{ folder }}</code> · nothing is written until you press Save · a projection, not financial or tax advice</p>
+  <div class="thanks">
+    <p>Retirement Flywheel wouldn't exist without RPM and its creator, BigFoot48. His careful modeling of taxes, RMDs, Social Security, and Roth conversions is the foundation this project stands on. Thank you, BigFoot.</p>
+    <p class="sub"><a href="https://www.bogleheads.org/wiki/Retiree_Portfolio_Model" target="_blank" rel="noopener noreferrer">About RPM on the Bogleheads wiki</a></p>
+  </div>
+</section>
+</div>
 {% endblock %}
