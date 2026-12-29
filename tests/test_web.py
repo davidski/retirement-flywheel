@@ -772,3 +772,58 @@ def test_a_year_with_these_features_still_adds_up_on_the_page(opened):
     for i in range(len(rows)):
         det = views.detail(s, rows, plan, i, dol)
         assert det["total_in"] - det["total_out"] == det["net"], i
+
+
+CWD_FIELDS = {"cwd_2028": "1000", "cwd_2030": "2500", "cwd_2031": "0"}
+
+
+def test_the_conversions_grid_has_a_withdraw_column_in_every_mode(opened):
+    for mode, fill in (("entered", "0"), ("schedule", "0"), ("none", "0"), ("none", "1"), ("entered", "1")):
+        edit(opened, conv_mode=mode, fill=fill)
+        html = opened.get(f"/s/{NAME}/conversions").text
+        assert "Withdraw<br>from P1 Roth" in html and 'name="cwd_2027"' in html, (mode, fill)
+        assert 'name="cwd_2027" value="" inputmode="decimal" spellcheck="false" data-money' in html
+    # no conversions at all (mode none, no fill, no withdrawals): the grid and its owner's balances still show
+    edit(opened, conv_mode="none", fill="0")
+    assert opened.app.drafts[EXAMPLE].built.scenario.conversions is None
+    assert 'name="cwd_2030"' in opened.get(f"/s/{NAME}/conversions").text
+
+
+def test_withdrawals_edit_per_year_and_survive_a_mode_switch(opened):
+    r = edit(opened, "conversions", **CWD_FIELDS)
+    assert r.status_code == 200 and 'name="cwd_2030"' in r.text and 'value="2500"' in r.text and "Unsaved changes" in r.text
+    assert opened.app.drafts[EXAMPLE].built.scenario.conversions.withdrawals == ((2028, 1000), (2030, 2500), (2031, 0))
+    opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "schedule"})
+    opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "entered"})
+    assert opened.app.drafts[EXAMPLE].values["cwd_2030"] == "2500"
+    assert edit(opened, "conversions", cwd_2030="abc").text.count("Enter a number") >= 1
+    assert "Withdrawal from P1 Roth in 2030" in opened.get(f"/s/{NAME}/conversions").text
+
+
+def test_a_withdrawal_over_the_conversion_account_shows_the_engine_warning(opened):
+    edit(opened, conv_mode="none", cwd_2028="900000000")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert 'aria-label="Fill and withdrawal warnings"' in html and "2028: scheduled withdrawal from P1 Roth capped" in html
+    assert "2028: scheduled withdrawal from P1 Roth capped" in opened.get(f"/s/{NAME}/results").text
+
+
+def test_withdrawals_show_in_year_detail_and_year_by_year(opened):
+    base = opened.get(f"/s/{NAME}/results?cols=overview").text
+    edit(opened, cwd_2030="4321")
+    assert opened.get(f"/s/{NAME}/results?cols=overview").text != base
+    page = opened.get(f"/s/{NAME}/detail?y=2030").text
+    row = re.search(r"cash flow</th>((?:<td>[^<]*</td>){5})", page).group(1)
+    assert re.findall(r"<td>([^<]*)</td>", row)[2].startswith("−")  # the conversion account (Roth, third) pays out, in real dollars
+
+
+def test_a_scenario_with_conversion_account_withdrawals_opens_and_saves_unchanged(opened):
+    edit(opened, **CWD_FIELDS)
+    opened.post(f"/s/{NAME}/save")
+    saved, st = store.load(EXAMPLE, folder=opened.app.folder)
+    assert saved.conversions.withdrawals == ((2028, 1000), (2030, 2500), (2031, 0))
+    opened.app.drafts.clear()
+    page = opened.get(f"/s/{NAME}/conversions")
+    assert page.status_code == 200 and 'name="cwd_2030" value="2500"' in page.text and "cannot show" not in page.text
+    assert opened.app.drafts[EXAMPLE].values["cwd_2030"] == "2500"
+    assert form.values_of(saved, st) == opened.app.drafts[EXAMPLE].values
+    assert "Saved" in edit(opened, cwd_2030="2500").text  # editing back to the saved value is clean

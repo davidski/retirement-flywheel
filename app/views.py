@@ -371,9 +371,11 @@ def aca_marks(s: Scenario, r: YearRow, ot: Decimal, dom: Decimal) -> list[tuple[
     return [m for m in marks if 0 <= m[0] <= 1]
 
 
-def conversion_rows(s: Scenario, rows: list[YearRow]) -> list[dict]:
-    """Nominal figures per year for the conversions grid: where the conversion sits in the federal brackets."""
+def conversion_rows(s: Scenario, rows: list[YearRow], owner: int = 1) -> list[dict]:
+    """Nominal figures per year for the conversions grid: where the conversion sits in the federal brackets.
+    `owner` names the accounts when the plan has no conversions (withdrawals alone also need none)."""
     c = s.conversions
+    src, tgt = (c.source, c.target) if c else (f"P{owner} IRA", f"P{owner} Roth")
     out = []
     for r in rows:
         br = brackets(s, r.year, r.household.mfj)
@@ -393,8 +395,8 @@ def conversion_rows(s: Scenario, rows: list[YearRow]) -> list[dict]:
                 "rate": top_rate,
                 "room": room,
                 "agi": r.tax.agi,
-                "source": r.end[c.source] if c else None,
-                "target": r.end[c.target] if c else None,
+                "source": r.end.get(src),
+                "target": r.end.get(tgt),
                 "ordinary": other,
                 "bar_other": float(min(other, dom) / dom),
                 "bar_conv": float(min(conv, max(dom - other, ZERO)) / dom),

@@ -1000,8 +1000,8 @@ proof of concept used by its author.
   collapsed with a one-line summary of their values,
   and RPM compatibility last, holding every parity option; a sticky one-line
   index links to the sections and opens a collapsed one; a collapsed section
-  with a message opens itself); **Roth conversions** (one editable amount per
-  year, and on each row where the ordinary taxable income and the conversion
+  with a message opens itself); **Roth conversions** (an editable conversion and
+  withdrawal amount per year, and on each row where the ordinary taxable income and the conversion
   fall in the federal brackets, the top rate, room left in that bracket, AGI and
   the source IRA and Roth year-end balances); **Year detail** (one year at a
   time: money in, money out and the net to the taxable account; each account's
@@ -1044,15 +1044,22 @@ proof of concept used by its author.
   streams, inherited IRAs, both Social Security cases, returns and
   allocation (4.2 to 4.4: asset-class returns, a mix per account, rebalancing,
   the glide path and the taxable-earnings split), scheduled withdrawals (7.2),
-  QCDs (7.5), cash events (5.4) and the SPIA (5.3). State brackets, IRA
-  contributions, step changes, temporary expenses, the itemized deduction and
-  conversion-account withdrawals entered by year come later; a scenario that
-  uses one is refused with a message, never half shown.
+  conversion-account withdrawals entered by year (7.6), QCDs (7.5), cash events
+  (5.4) and the SPIA (5.3). State brackets, IRA contributions, step changes,
+  temporary expenses and the itemized deduction come later; a scenario that uses
+  one is refused with a message, never half shown.
   - Scheduled withdrawals: a table of the two schedules per IRA and Roth and the
     one per inherited IRA (amount, yearly change, start and end age). A schedule
     is a row with any of amount, start or end age filled; the first of an
     account's two is filled before the second, because the conversion falls
     between them. A $0 schedule is kept.
+  - Conversion-account withdrawals: a **Withdraw** column in the Roth
+    conversions tab's per-year grid, one amount per year beside that year's
+    conversion, in every mode (entered, calculated, none, with or without a fill;
+    with none of those, the account's opening balance is what they draw on). Blank
+    is no withdrawal; $0 is kept. A draw above what the account holds after the
+    year's conversion is capped, and the engine's warning shows above the grid and
+    in Results. Year detail shows the draw as a flow of the conversion account.
   - QCDs: four stream rows (IRA, start age, amount, years) and each person's
     offset carried in.
   - Cash events: six rows inside Spending (age, person, cash in, cash out,

@@ -128,7 +128,8 @@ def test_values_of_refuses_what_the_form_cannot_show(tmp_path):
         dataclasses.replace(s, qcds=tuple(Qcd("P1 IRA", 71, D(1), 1) for _ in range(form.QCD_SLOTS + 1))),
         dataclasses.replace(s, events=(Event(70, 0, label="x" * (form.LABEL_MAX + 1)),)),
         dataclasses.replace(s, spia=Spia(D(1000), "taxable", 70, 70, D(1), cola=D(2))),  # a 200% COLA is past the input's range
-        dataclasses.replace(s, conversions=Conversions("P1 IRA", "P1 Roth", withdrawals=((2030, D(5)),))),
+        dataclasses.replace(s, conversions=Conversions("P1 IRA", "P1 Roth", withdrawals=((2099, D(5)),))),  # a year outside the plan
+        dataclasses.replace(s, conversions=Conversions("P1 IRA", "P1 Roth", withdrawals=((2031, D(5)), (2030, D(5))))),  # out of order
         dataclasses.replace(s, incomes=(IncomeStream("pension", D(1), survivor=D("0.5")),) + s.incomes),
     ):
         with pytest.raises(ValueError):
@@ -614,3 +615,59 @@ def test_clean_keeps_labels_longer_than_other_values_and_snaps_the_new_choices()
         and form.clean("ev1_person", "3") == "1"
     )
     assert form.clean("spia", "yes") == "0" and form.accepts("ev6_label") and form.accepts("wd_inh2_1_end") and not form.accepts("ev7_age")
+
+
+CWD = {"cwd_2028": "1000", "cwd_2030": "2500.50", "cwd_2031": "0", "cwd_2029": "  "}  # several years, a zero and a blank
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        dict(conv_mode="entered"),
+        dict(conv_mode="schedule"),
+        dict(conv_mode="none"),
+        dict(conv_mode="none", fill="1"),
+        dict(conv_mode="entered", fill="1", fill_kind="irmaa", fill_irmaa="1"),
+        dict(conv_mode="schedule", fill="1", fill_kind="agi", fill_agi="90000"),
+        dict(conv_mode="entered", people="1", conv_owner="1"),
+    ],
+)
+def test_conversion_account_withdrawals_round_trip_in_every_mode(over):
+    b = form.build(values(**CWD, **over))
+    assert not b.errors and not b.problem, (b.errors, b.problem)
+    assert b.scenario.conversions.withdrawals == ((2028, D(1000)), (2030, D("2500.50")), (2031, D(0)))  # blank dropped, zero kept
+    v = form.values_of(b.scenario, b.settings)
+    assert v["cwd_2028"] == "1000" and v["cwd_2031"] == "0" and "cwd_2029" not in v
+    again = form.build(v)
+    assert (again.scenario, again.settings) == (b.scenario, b.settings)
+    assert form.values_of(again.scenario, again.settings) == v
+
+
+def test_withdrawals_alone_make_the_conversion_account_and_blank_ones_do_not():
+    assert form.build(values(conv_mode="none", cwd_2030="5")).scenario.conversions.withdrawals == ((2030, D(5)),)
+    assert form.build(values(conv_mode="none", cwd_2030="")).scenario.conversions is None
+    assert form.build(values(conv_mode="none", cwd_2030="5", conv_owner="2")).scenario.conversions.target == "P2 Roth"
+
+
+def test_a_bad_withdrawal_names_its_year():
+    for text in ("abc", "-5"):
+        b = form.build(values(cwd_2029=text))
+        assert "cwd_2029" in b.errors and b.cmp is None and form.is_conv_key("cwd_2029") and form.accepts("cwd_2029")
+
+
+def test_a_withdrawal_over_the_account_is_capped_with_the_engine_warning():
+    b = form.build(values(cwd_2028="9" + "0" * 9))
+    assert not b.errors
+    assert any(w.startswith("2028: scheduled withdrawal from P1 Roth capped at") for w in b.cmp.plan.warnings)
+
+
+def test_a_withdrawal_shows_in_year_by_year_and_as_a_flow_of_the_conversion_account():
+    plain, drawn = (form.build(values(**kw)) for kw in ({}, {"cwd_2030": "1000"}))
+    i = 3  # 2030
+    p, d = plain.cmp.plan.rows[i], drawn.cmp.plan.rows[i]
+    assert d.scheduled - p.scheduled == 1000 and d.flows["P1 Roth"] - p.flows["P1 Roth"] == -1000
+    s, rows = drawn.scenario, drawn.cmp.plan.rows
+    dol = views.Dollars(True, s.inflation)
+    det = views.detail(s, rows, views.figs(s, rows, dol), i, dol)
+    assert det["walk"]["Withdrawals, deposits and cash flow"]["P1 Roth"] == -1000  # the conversion is its own line
+    assert det["total_in"] - det["total_out"] == det["net"]
