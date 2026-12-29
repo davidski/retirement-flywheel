@@ -177,6 +177,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         if pia := num(f"E{r}"):
             fra = age(f"F{r}")
             default = max(m for by, m in fra_table if by <= people[i].birth_year)
+            started = yes("E130") and age(f"G{r}") == start - people[i].birth_year  # RPM: entered amount used as is (ss R4)
             ss.append(
                 SSBenefit(
                     i,
@@ -188,9 +189,13 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
                     extra=num(f"E{r + 5}"),
                     extra_start=age(f"G{r + 5}") or 0,
                     extra_end=age(f"H{r + 5}"),
+                    current=pia if started else None,
                 )
             )
-    flag(yes("E130"), "Setup!E130: benefits already started; enter the current benefit (SSBenefit.current) by hand")
+    flag(
+        yes("E130") and not any(b.current is not None for b in ss),
+        "Setup!E130: benefits started, but no start age equals the person's age (RPM shows an error)",
+    )
     flag(yes("E29"), "Setup!E29: the alternative SS benefits (rows 138-144) are not imported")
 
     # income streams
