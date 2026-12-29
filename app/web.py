@@ -95,7 +95,6 @@ def create_app(folder=None) -> App:
         CSS_V=int((HERE / "static" / "app.css").stat().st_mtime),
         MAX_YEAR=2100,
         MIX_ROWS=form.MIX_ROWS,
-        FILL_OPTIONS=[(k, n[0]) for k, n in form.FILL_NAMES.items()],
     )
 
     def pick(request) -> Path:
@@ -158,12 +157,12 @@ def create_app(folder=None) -> App:
             nominal=nominal,
             stale=bool(sh) and sh is not d.built,
             no_results=sh is None,
-            conv_errors={k: m for k, m in d.built.errors.items() if form.CONV_YEAR.fullmatch(k)},
+            conv_errors={k: m for k, m in d.built.errors.items() if form.is_conv_key(k)},
         )
         if sh:
             s, cmp = sh.scenario, sh.cmp
             dol = views.Dollars(nominal, s.inflation)
-            ctx.update(s=s, cmp=cmp, dol=dol, strip=views.strip(cmp, s, nominal))
+            ctx.update(s=s, cmp=cmp, dol=dol, strip=views.strip(cmp, s, nominal), conv_summary=views.conv_summary(s))
         ctx.update(extra)
         return ctx
 
@@ -293,12 +292,16 @@ def create_app(folder=None) -> App:
     async def setup(request):
         return page(request, "setup.html", **scenario_ctx(request, name_of(request), "setup"))
 
-    async def conversions(request):
-        ctx = scenario_ctx(request, name_of(request), "conversions")
+    def conv_ctx(ctx):
+        """What the Roth conversions tab and its grid need."""
         if ctx["sh"]:
             ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows)
             ctx["mode"] = ctx["v"]["conv_mode"]
-        return page(request, "conversions.html", **ctx)
+            ctx["fill_warnings"] = [w for w in ctx["cmp"].plan.warnings if "fill" in w]
+        return ctx
+
+    async def conversions(request):
+        return page(request, "conversions.html", **conv_ctx(scenario_ctx(request, name_of(request), "conversions")))
 
     def sweep_ages(f):
         """The age range typed on the Sweep tab: (from, to), each None while blank. ValueError names a bad one."""
@@ -333,8 +336,8 @@ def create_app(folder=None) -> App:
                 targets = sweep.DEFAULT_TARGETS + (sweep.IRMAA_TARGETS if f.get("irmaa") == "1" and s.medicare else ())
                 data_for = form.data_for(s)
                 sw = sweep.sweep(s, settings, targets, ages, data_for)
-                now = sweep.outcome(s, project(s, data_for), settings, data_for)
-                ctx["result"] = views.sweep_view(s, sw, now)
+                proj = project(s, data_for)
+                ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(s, proj, settings, data_for), sweep.fill_warnings(proj)))
             except (ValueError, ArithmeticError, KeyError, IndexError) as e:
                 ctx["sweep_error"] = str(e) or "The engine rejected this sweep."
         return page(request, "sweep.html", **ctx)
@@ -349,9 +352,17 @@ def create_app(folder=None) -> App:
         except ValueError as e:
             return back(name, "sweep", error=str(e))
         if key == "none":
-            d.values["conv_mode"] = "none"
-        elif key in form.FILLS:
-            d.values.update(conv_mode="fill", conv_fill=key, conv_from=str(lo or 0), conv_to="" if hi is None else str(hi))
+            d.values.update(fill="0", conv_mode="none")
+        elif target := views.target_of(key):  # a fill with no set amounts: nothing acts as a floor (SPEC 9.5)
+            kind, level = target
+            d.values.update(
+                conv_mode="none",
+                fill="1",
+                fill_kind=kind,
+                fill_from=str(lo or 0),
+                fill_to="" if hi is None else str(hi),
+                **{"fill_bracket" if kind == "bracket" else "fill_irmaa": f"{level * 100:.0f}" if kind == "bracket" else str(level)},
+            )
         else:
             raise HTTPException(404)
         d.rebuild()
@@ -452,12 +463,12 @@ def create_app(folder=None) -> App:
         d.rebuild()
         tab = f.get("_tab", "setup")
         ctx = scenario_ctx(request, name, tab)
-        if tab == "conversions" and ctx["sh"]:
-            ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows)
-            ctx["mode"] = d.values["conv_mode"]
-        return templates.TemplateResponse(
-            request, "_edit.html", {**ctx, "keys": [k for k in form.DEFAULTS if k != "ss_case" and not form.CONV_YEAR.fullmatch(k)]}
-        )
+        if tab == "conversions":
+            conv_ctx(ctx)
+        keys = [
+            k for k in form.DEFAULTS if k != "ss_case" and not form.CONV_YEAR.fullmatch(k) and form.is_conv_key(k) == (tab == "conversions")
+        ]
+        return templates.TemplateResponse(request, "_edit.html", {**ctx, "keys": keys})
 
     async def save(request):
         name = name_of(request)
@@ -488,11 +499,13 @@ def create_app(folder=None) -> App:
         name, f = name_of(request), await body(request)
         d = get_draft(request, name)
         mode = f.get("mode")
-        if mode in ("entered", "schedule", "fill", "none"):
-            if mode == "entered" and d.values["conv_mode"] in ("schedule", "fill") and d.shown:  # keep the calculated amounts as the start
+        if mode in ("entered", "schedule", "none"):
+            if mode == "entered" and d.values["conv_mode"] == "schedule" and d.shown:  # keep the calculated amounts as the start
                 for y in [k for k in d.values if form.CONV_YEAR.fullmatch(k)]:
                     del d.values[y]
-                d.values.update({f"conv_{r.year}": form.txt(r.conversion) for r in d.shown.cmp.plan.rows if r.conversion})
+                # the schedule alone: a fill's amounts would otherwise be saved as floors
+                alone = form.build({**d.values, "fill": "0"}).cmp if d.values["fill"] == "1" else d.shown.cmp
+                d.values.update({f"conv_{r.year}": form.txt(r.conversion) for r in (alone.plan.rows if alone else ()) if r.conversion})
             d.values["conv_mode"] = mode
             d.rebuild()
         return back(name, "conversions")

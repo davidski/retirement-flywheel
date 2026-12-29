@@ -10,6 +10,7 @@ from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 
 from engine import (
+    AcaConfig,
     Account,
     Allocation,
     ClassReturns,
@@ -25,7 +26,6 @@ from engine import (
 )
 from engine.compare import Comparison, compare
 from engine.conversions import Conversions, Fill, Schedule
-from engine.sweep import BRACKET_TARGETS, IRMAA_TARGETS
 from engine.tax import year_data
 
 D = Decimal
@@ -33,17 +33,6 @@ BIG = D(10) ** 12
 SLOTS = ("pension1", "pension2", "other1", "other2", "earned1", "earned2")  # SPEC 5.2: two pensions, two other, one earned each
 CONV_YEAR = re.compile(r"conv_\d{4}")
 # The mix table's rows: input slug, engine account name, label. Only the taxable row has a tax-exempt cell (SPEC 4.2).
-# The fills the form can set (SPEC 7.6.1, 9.5): key -> (kind, level). The aca and agi kinds have no input yet.
-fill_key = lambda t: f"b{t[1] * 100:.0f}" if t[0] == "bracket" else f"i{t[1]}"
-FILLS = {fill_key(t): t for t in BRACKET_TARGETS + IRMAA_TARGETS}
-FILL_NAMES = {  # key -> (what the setup list says, what a chart or table row says)
-    **{k: (f"Top of the {k[1:]}% bracket", f"{k[1:]}%") for k, t in FILLS.items() if t[0] == "bracket"},
-    **{
-        k: (f"Medicare tier {k[1:]}" + (" (no surcharge)" if k == "i0" else ""), f"Tier {k[1:]}")
-        for k, t in FILLS.items()
-        if t[0] == "irmaa"
-    },
-}
 MIX_ROWS = (
     ("tx", "taxable", "Taxable"),
     ("p1_ira", "P1 IRA", "Person 1 IRA"),
@@ -72,6 +61,11 @@ def _defaults() -> dict[str, str]:
         "base_premiums": "0",
         "part_d_premium": "0",
         "irmaa_in_expenses": "1",
+        "aca": "0",
+        "aca_bench1": "9000",
+        "aca_bench2": "9000",
+        "aca_growth": "5",
+        "aca_expenses": "1",
         "p1_birth": "1962",
         "p1_death": "95",
         "p2_birth": "1964",
@@ -110,7 +104,15 @@ def _defaults() -> dict[str, str]:
         "conv_change": "0",
         "conv_from": "65",
         "conv_to": "74",
-        "conv_fill": "b12",
+        "fill": "0",
+        "fill_kind": "bracket",
+        "fill_bracket": "22",
+        "fill_irmaa": "0",
+        "fill_aca": "400",
+        "fill_agi": "100000",
+        "fill_change": "0",
+        "fill_from": "65",
+        "fill_to": "74",
         "discount_rate": "3",
         "heirs_rate": "20",
         "heirs_divisor": "14.8",
@@ -147,15 +149,32 @@ def _defaults() -> dict[str, str]:
 
 
 DEFAULTS = _defaults()
-CHECKBOXES = ("auto", "parity", "medicare", "ss_spousal", "exclude_taxes", "part_d", "base_premiums", "irmaa_in_expenses")
+CHECKBOXES = (
+    "auto",
+    "parity",
+    "medicare",
+    "ss_spousal",
+    "exclude_taxes",
+    "part_d",
+    "base_premiums",
+    "irmaa_in_expenses",
+    "aca",
+    "aca_expenses",
+    "fill",
+)
+FILL_KINDS = ("bracket", "irmaa", "aca", "agi")
+FILL_RATES = ("10", "12", "22", "24", "32", "35")  # an ordinary rate with a top (SPEC 7.6.1: the top rate is refused)
+CONV_KEYS = ("conv_mode", "conv_owner", "conv_amount", "conv_change", "conv_from", "conv_to")  # the Roth conversions tab owns these
 CHOICES = {
     "people": ("1", "2"),
     "ret_method": ("a", "c"),
     "rebal": ("o", "t-r", "r-t"),
     "ss_case": ("primary", "alternate", "none"),
-    "conv_mode": ("entered", "schedule", "fill", "none"),
-    "conv_fill": tuple(FILLS),
+    "conv_mode": ("entered", "schedule", "none"),
     "conv_owner": ("1", "2"),
+    "fill_kind": FILL_KINDS,
+    "fill_bracket": FILL_RATES,
+    "fill_irmaa": ("0", "1", "2", "3", "4"),
     "heirs_pattern": ("even", "rmd"),
     "inh1_owner": ("1", "2"),
     "inh2_owner": ("1", "2"),
@@ -179,6 +198,11 @@ PERSON2 = {  # person 2 as a one-person scenario reopens: blank, not the example
 
 def accepts(key: str) -> bool:
     return key in DEFAULTS or bool(CONV_YEAR.fullmatch(key))
+
+
+def is_conv_key(key: str) -> bool:
+    """An input of the Roth conversions tab: its messages show there, not in Setup."""
+    return bool(CONV_YEAR.fullmatch(key)) or key in CONV_KEYS or key.startswith("fill")
 
 
 def clean(key: str, text: str) -> str:
@@ -285,6 +309,26 @@ def _allocation(p: _Parse, v: dict[str, str], names: set[str]) -> Allocation | N
         p._fail("ret_method", "The engine rejected this allocation")
 
 
+def _fill(p: _Parse, v: dict[str, str]) -> Fill | None:
+    """SPEC 7.6.1 inputs. Only the chosen kind's fields are read: the others are hidden, so a bad one must not block the plan."""
+    kind = v["fill_kind"]
+    if kind in ("irmaa", "aca") and v["medicare"] != "1":
+        return p._fail("fill_kind", "This target needs the Medicare model (Setup, Health insurance, From 65)")
+    value = {
+        "bracket": lambda: D(v["fill_bracket"]) / 100,
+        "irmaa": lambda: D(v["fill_irmaa"]),
+        "aca": lambda: p.pct("fill_aca", 1, 1000),
+        "agi": lambda: p.dec("fill_agi"),
+    }[kind]()
+    change = p.pct("fill_change", -50, 50) if kind == "agi" else D(0)
+    a, b = p.whole("fill_from", 0, 120, blank_ok=True), p.whole("fill_to", 0, 120, blank_ok=True)
+    if b is not None and b < (a or 0):
+        p._fail("fill_to", "Ends before it starts")
+    if value is None or change is None or p.err:
+        return None
+    return Fill(kind, value, a or 0, b, change)
+
+
 def build(v: dict[str, str]) -> Built:
     """Values -> Scenario and Settings, or the first message for every input that is wrong."""
     p = _Parse(v)
@@ -366,9 +410,10 @@ def build(v: dict[str, str]) -> Built:
         incomes.append(IncomeStream(slot[:-1], amount, p.pct(f"{slot}_change", -50, 50) or D(0), s0 or 0, s1, owner - 1))
 
     conv = None
-    mode = v["conv_mode"]
-    if mode != "none":
+    mode, fill_on = v["conv_mode"], v["fill"] == "1"
+    if mode != "none" or fill_on:
         o = int(v["conv_owner"])
+        sched, entered = None, []
         if o > n:
             p._fail("conv_owner", "Person 2 is not in the plan")
         elif mode == "schedule":
@@ -377,23 +422,15 @@ def build(v: dict[str, str]) -> Built:
             if t0 is not None and f0 is not None and t0 < f0:
                 p._fail("conv_to", "Ends before it starts")
             if not p.err:
-                conv = Conversions(f"P{o} IRA", f"P{o} Roth", schedule=Schedule(a, ch, f0, t0))
-        elif mode == "fill":
-            f0, t0 = p.whole("conv_from", 0, 120), p.whole("conv_to", 0, 120, blank_ok=True)
-            kind, level = FILLS[v["conv_fill"]]
-            if t0 is not None and f0 is not None and t0 < f0:
-                p._fail("conv_to", "Ends before it starts")
-            if kind == "irmaa" and v["medicare"] != "1":
-                p._fail("conv_fill", "Needs the Medicare inputs, turned on above")
-            if not p.err:
-                conv = Conversions(f"P{o} IRA", f"P{o} Roth", fill=Fill(kind, level, f0, t0))
-        else:
-            entered = []
+                sched = Schedule(a, ch, f0, t0)
+        elif mode == "entered":
             for y in range(start or 2027, (start or 2027) + (years or 1)):
                 a = p.dec(f"conv_{y}") if v.get(f"conv_{y}", "").strip() else None
                 if a:
                     entered.append((y, a))
-            conv = Conversions(f"P{o} IRA", f"P{o} Roth", entered=tuple(entered))
+        fill = _fill(p, v) if fill_on and o <= n else None
+        if not p.err:
+            conv = Conversions(f"P{o} IRA", f"P{o} Roth", entered=tuple(entered), schedule=sched, fill=fill)
 
     state = p.pct("state_rate", 0, 20)
     heirs_age = p.whole("heirs_age", 0, 120)
@@ -414,7 +451,14 @@ def build(v: dict[str, str]) -> Built:
         living_expenses=p.dec("living_expenses"),
         taxable_minimum=p.dec("taxable_minimum"),
     )
-    medicare = None
+    medicare = aca = None
+    if v["aca"] == "1":  # SPEC 6.2: the credit uses the Medicare model's MAGI, so it lives inside it
+        if v["medicare"] != "1":
+            p._fail("aca", "Needs the Medicare model: turn it on under From 65")
+        bench = tuple(p.dec(f"aca_bench{i}") for i in (1, 2)[:n])
+        growth = p.pct("aca_growth", -50, 100)
+        if not p.err:
+            aca = AcaConfig(bench, growth, in_expenses=v["aca_expenses"] == "1")
     if v["medicare"] == "1":  # SPEC 6: prior MAGI drives the first two years' IRMAA
         magi = (p.dec("magi_2"), p.dec("magi_1"))
         premium = p.dec("part_d_premium", D(0), D(10_000))
@@ -425,6 +469,7 @@ def build(v: dict[str, str]) -> Built:
                 part_d_premium=premium,
                 base_premiums=v["base_premiums"] == "1",
                 irmaa_in_expenses=v["irmaa_in_expenses"] == "1",
+                aca=aca,
             )
     if p.err:
         return Built(errors=p.err)
@@ -503,7 +548,19 @@ def _alloc_values(al: Allocation) -> dict[str, str]:
 def _medicare_values(m) -> dict[str, str]:
     if m is None:
         return {}
-    return dict(
+    a = m.aca
+    aca = (
+        dict(
+            aca="1",
+            aca_bench1=txt(a.benchmark[0]),
+            **({"aca_bench2": txt(a.benchmark[1])} if len(a.benchmark) == 2 else {}),
+            aca_growth=txt(a.growth * 100),
+            aca_expenses="1" if a.in_expenses else "0",
+        )
+        if a
+        else {}
+    )
+    return aca | dict(
         magi_2=txt(m.prior_magi[0]),
         magi_1=txt(m.prior_magi[1]),
         part_d="1" if m.part_d else "0",
@@ -591,13 +648,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
         v["conv_mode"] = "none"
         if c := s.conversions:
             v["conv_owner"] = str(acct[c.source].owner + 1)
-            if c.fill:
-                f = c.fill
-                key = next((k for k, t in FILLS.items() if t == (f.kind, f.value)), None)
-                if key is None or c.entered or c.schedule:
-                    raise ValueError(why)
-                v.update(conv_mode="fill", conv_fill=key, conv_from=str(f.start_age), conv_to="" if f.end_age is None else str(f.end_age))
-            elif c.schedule:
+            if c.schedule:
                 sc = c.schedule
                 v.update(
                     conv_mode="schedule",
@@ -607,8 +658,19 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
                     conv_to="" if sc.end_age is None else str(sc.end_age),
                 )
             else:
-                v["conv_mode"] = "entered"
+                v["conv_mode"] = "entered" if c.entered or not c.fill else "none"
                 v.update({f"conv_{y}": txt(a) for y, a in c.entered})
+            if f := c.fill:
+                v.update(
+                    fill="1",
+                    fill_kind=f.kind,
+                    fill_from=str(f.start_age),
+                    fill_to="" if f.end_age is None else str(f.end_age),
+                    fill_change=pct(f.change),
+                )
+                v[{"bracket": "fill_bracket", "irmaa": "fill_irmaa", "aca": "fill_aca", "agi": "fill_agi"}[f.kind]] = txt(
+                    f.value if f.kind in ("irmaa", "agi") else f.value * 100
+                )
             if c.withdrawals:
                 raise ValueError(why)
         b = build(v)

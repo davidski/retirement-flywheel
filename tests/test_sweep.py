@@ -126,3 +126,12 @@ def test_aca_years_without_the_credit():
     sw = sweep(s, targets=(("bracket", D("0.12")),), ages=(62, 62))
     assert sw.baseline.aca_years == 0
     assert sw.rows[0].plan.aca_years == 1 and sw.rows[0].diff.aca_years == 1
+
+
+def test_fill_warnings_count_years_the_target_was_exceeded_or_the_ira_ran_out():
+    # 3,000 in the IRA converts fully, with room left under the 12% top: one "limited" warning. A pension of 200,000 is
+    # already past the 10% top with no conversion: "already exceeded" in each of the 2 years.
+    small = sweep(scen(ira=3000), targets=(("bracket", D("0.12")),))
+    assert small.rows[0].warnings == 1
+    rich = sweep(scen(years=2, incomes=(IncomeStream("pension", D(200000), D(0), 0, None, 0),)), targets=(NO_FILL, ("bracket", D("0.10"))))
+    assert [r.warnings for r in rich.rows] == [0, 2]

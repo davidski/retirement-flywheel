@@ -46,6 +46,7 @@ class SweepRow:
     target: Target
     plan: Outcome
     diff: Outcome  # plan minus baseline
+    warnings: int = 0  # fill warnings of the run (SPEC 9.4): target already exceeded, or capped at what the IRA can convert
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,11 @@ def outcome(s: Scenario, proj: Projection, settings: Settings, data_for=None) ->
     )
 
 
+def fill_warnings(proj: Projection) -> int:
+    """Fill warnings of a projection (SPEC 9.4): target already exceeded with no fill, or limited to what the IRA can convert."""
+    return sum(": fill " in w for w in proj.warnings)
+
+
 def default_ages(s: Scenario) -> tuple[int, int | None]:
     """SPEC 9.5: the age range of the plan's own conversions (the source IRA owner's), else the whole plan."""
     c = s.conversions
@@ -108,6 +114,7 @@ def sweep(
     for kind, value in targets:
         c = replace(plan.conversions, entered=(), schedule=None, fill=Fill(kind, value, start, end) if kind else None)
         s = replace(plan, conversions=c)
-        out = outcome(s, project(s, data_for), settings, data_for)
-        rows.append(SweepRow((kind, value), out, _sub(out, base_out)))
+        proj = project(s, data_for)
+        out = outcome(s, proj, settings, data_for)
+        rows.append(SweepRow((kind, value), out, _sub(out, base_out), fill_warnings(proj)))
     return Sweep(base_out, tuple(rows), start, end)

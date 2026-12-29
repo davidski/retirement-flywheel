@@ -28,12 +28,13 @@
   </figure>
   <div class="scroll"><table class="sweeptab">
     <caption>Each target against the baseline: present value, plan minus baseline (years for the counts)</caption>
-    <thead><tr><th scope="col">Target</th>{% for k, (what, unit) in result.measures.items() %}<th scope="col" class="n">{{ what }}</th>{% endfor %}<th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+    <thead><tr><th scope="col">Target</th>{% for k, (what, unit) in result.measures.items() %}<th scope="col" class="n">{{ what }}</th>{% endfor %}<th scope="col" class="n">Fill warnings</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
     <tbody>
     {% for r in result.rows %}
     <tr{% if r.current %} class="cur"{% endif %}{% if r.best %} data-best="{{ r.best|join(' ') }}"{% endif %}>
       <th scope="row">{{ r.long }}{% if r.current %} <span class="tag">current plan</span>{% endif %}{% for m in r.best %} <span class="btag m-{{ m }}">best</span>{% endfor %}</th>
       {% for text, bad in r.cells %}<td class="n{% if bad %} bad{% endif %}">{{ text }}</td>{% endfor %}
+      <td class="n">{{ r.warnings }}</td>
       <td>{% if r.key %}
         <form method="post" action="/s/{{ name|slug }}/sweep/use">
           <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="target" value="{{ r.key }}">
@@ -45,7 +46,7 @@
     {% endfor %}
     </tbody>
   </table></div>
-  <p class="note">Best ranks one measure at a time and does not weigh one against another. Ending portfolio less heirs' tax counts the heirs' tax on the traditional IRAs under the 10-year rule (Setup). Use this changes the plan's conversions to a fill over these ages; Save keeps it.</p>
+  <p class="note">Best ranks one measure at a time and does not weigh one against another. Ending portfolio less heirs' tax counts the heirs' tax on the traditional IRAs under the 10-year rule (Setup). Fill warnings count the years the target was already exceeded with no conversion, or the IRA had nothing more to convert (the Roth conversions tab lists them). Use this turns the fill on over these ages with no set amounts, so nothing acts as a floor; Save keeps it.</p>
 </div>
 {% elif not sweep_error %}
 <p class="sub">Press Run sweep to compare the targets.</p>

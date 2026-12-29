@@ -349,15 +349,26 @@ def test_sweep_ages_are_checked(opened):
     assert "To age is before From age" in sweep(opened, **{"from": "70", "to": "65"}).text
 
 
-def test_use_this_sets_a_fill_and_none_turns_conversions_off(opened):
-    r = opened.post(f"/s/{NAME}/sweep/use", data={"target": "b22", "from": "65", "to": "74"}, follow_redirects=False)
+def test_use_this_sets_the_fill_fields_with_no_set_amounts_and_none_turns_the_fill_off(opened):
+    r = opened.post(f"/s/{NAME}/sweep/use", data={"target": "bracket:0.22", "from": "65", "to": "74"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].endswith("/conversions")
     d = opened.app.drafts[EXAMPLE]
-    assert (d.values["conv_mode"], d.values["conv_fill"], d.values["conv_from"], d.values["conv_to"]) == ("fill", "b22", "65", "74")
-    assert d.built.cmp and d.built.scenario.conversions.fill.value == D("0.22")
-    assert "Fill to target" in opened.get(f"/s/{NAME}/results").text
+    got = {k: d.values[k] for k in ("conv_mode", "fill", "fill_kind", "fill_bracket", "fill_from", "fill_to")}
+    assert got == dict(conv_mode="none", fill="1", fill_kind="bracket", fill_bracket="22", fill_from="65", fill_to="74")
+    c = d.built.scenario.conversions
+    assert c.fill.value == D("0.22") and not c.entered and c.schedule is None  # nothing acts as a floor
+    assert "Nothing else sets the amounts, so the fill alone does." in opened.get(f"/s/{NAME}/conversions").text
     marked = sweep(opened, **{"from": "65", "to": "74"}).text  # the plan is now the 22% fill over these ages: that row is marked
     assert marked.count("current plan") == 1 and "The plan as it stands" not in marked
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "irmaa:2", "from": "66", "to": ""})
+    assert (d.values["fill_kind"], d.values["fill_irmaa"], d.values["fill_to"]) == ("irmaa", "2", "") and d.built.cmp
     opened.post(f"/s/{NAME}/sweep/use", data={"target": "none"})
-    assert d.values["conv_mode"] == "none" and d.built.scenario.conversions is None
-    assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "b99"}).status_code == 404
+    assert d.values["fill"] == "0" and d.built.scenario.conversions is None
+    assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "bracket:0.99"}).status_code == 404
+
+
+def test_sweep_table_has_a_fill_warnings_column(opened):
+    body = sweep(opened).text.split('id="sweep-result"')[1]
+    assert "Fill warnings" in body
+    rows = re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S)
+    assert all('<td class="n">' in r for r in rows[1:])

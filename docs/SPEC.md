@@ -938,6 +938,8 @@ measure. A sweep changes nothing in the scenario.
   7. Years without the ACA credit: years with a benchmark premium (6.2) and a
      credit of 0 (0 without the ACA inputs). A difference from the baseline is
      the years the conversions cost.
+- **Fill warnings** (9.4) per run: the count of years with a fill warning, shown
+  beside the measures.
 - **Best**: for a chosen measure, the run with the highest 1, 3 or 5, or the
   lowest 2, 4, 6 or 7 (the first in the list on a tie). It is a ranking of
   the measure alone: it does not weigh one measure against another, and the
@@ -1006,10 +1008,19 @@ proof of concept used by its author.
   claiming age, cut and cut year per person), and a case selector: Primary,
   Alternate or None (no Social Security at all). As in RPM, the baseline always
   uses the primary set. The year-by-year conversion amounts are entered
-  conversions (7.6); a calculated schedule stays available in Setup, and so
-  does a fill to the top of a federal bracket or to an IRMAA tier (7.6.1) over
-  an age range, the form's way to set a fill (the sweep's "Use this" sets it).
-  The aca and agi kinds have no form input yet.
+  conversions (7.6). The Roth conversions tab owns all conversion inputs: the
+  mode (entered, calculated schedule, none), the converting person, the
+  calculated schedule's fields and the fill-to-target settings (7.6.1: kind,
+  a control fitted to the kind, ages, and for AGI a yearly change). With a
+  fill, entered or calculated amounts are its floor and the converted amount is
+  shown read-only beside them. Setup's Roth conversions section only
+  summarises the setting and links to the tab. With the ACA estimate on, the
+  bars mark where ACA income reaches 100% and 400% of the poverty guideline.
+  Setup's Health insurance section holds the ACA estimate (6.2) under "Before
+  65" and Medicare (6.1) under "From 65"; the ACA credit and net premium show
+  as their own columns in Year by year and lines in Year detail. The Sweep
+  tab's "Use this" sets the fill fields (on, kind, level, the swept ages) and
+  the amounts mode to none, so no set amounts act as a floor.
 - **Editor scope for the proof of concept**: the demo's inputs plus income
   streams, inherited IRAs, both Social Security cases, and returns and
   allocation (4.2 to 4.4: asset-class returns, a mix per account, rebalancing,
@@ -1033,6 +1044,11 @@ proof of concept used by its author.
   given the full width; the Results tab's full-width horizon chart with an age
   ruler marking SS claiming, first RMD and deaths, and the Roth conversions
   tab's per-year bracket bars, are the signature elements.
+- **Chart rules**: no dual-axis charts; to compare two scales, stack aligned
+  single-axis panels that share the year axis (the taxes chart, and the
+  portfolio balance with its plan-minus-baseline panel). Area, stacked and bar
+  charts start the y-axis at 0, and negative values are drawn below a zero rule,
+  never clamped; line charts need not start at 0.
 - `app/demo.py` is removed when milestone 5 merges.
 
 ## 12. Milestones
