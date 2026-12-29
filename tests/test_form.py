@@ -98,7 +98,8 @@ def test_lenient_numbers():
         (dict(pension1_end="50", pension1_start="60"), "pension1_end"),
         (dict(conv_2028="abc"), "conv_2028"),
         (dict(conv_mode="schedule", conv_to="60"), "conv_to"),
-        (dict(conv_owner="2", people="1"), "conv_owner"),
+        (dict(conv_source="p2_ira", people="1"), "conv_source"),
+        (dict(conv_target="p2_roth"), "conv_target"),  # Roth 2 is person 2's: a conversion stays with the owner
         (dict(inh1_balance="1", inh1_year="1900"), "inh1_year"),
         (dict(heirs_divisor="0"), "heirs_divisor"),
         (dict(heirs_pattern="rmd", heirs_age="121"), "heirs_age"),
@@ -125,11 +126,11 @@ def test_values_of_refuses_what_the_form_cannot_show(tmp_path):
         dataclasses.replace(s, itemized=D(1000)),
         dataclasses.replace(s, steps=((70, D("0.1")),)),
         dataclasses.replace(s, events=tuple(Event(60 + i) for i in range(form.EVENT_SLOTS + 1))),  # more than the rows
-        dataclasses.replace(s, qcds=tuple(Qcd("P1 IRA", 71, D(1), 1) for _ in range(form.QCD_SLOTS + 1))),
+        dataclasses.replace(s, qcds=tuple(Qcd("IRA 1", 71, D(1), 1) for _ in range(form.QCD_SLOTS + 1))),
         dataclasses.replace(s, events=(Event(70, 0, label="x" * (form.LABEL_MAX + 1)),)),
         dataclasses.replace(s, spia=Spia(D(1000), "taxable", 70, 70, D(1), cola=D(2))),  # a 200% COLA is past the input's range
-        dataclasses.replace(s, conversions=Conversions("P1 IRA", "P1 Roth", withdrawals=((2099, D(5)),))),  # a year outside the plan
-        dataclasses.replace(s, conversions=Conversions("P1 IRA", "P1 Roth", withdrawals=((2031, D(5)), (2030, D(5))))),  # out of order
+        dataclasses.replace(s, conversions=Conversions("IRA 1", "Roth 1", withdrawals=((2099, D(5)),))),  # a year outside the plan
+        dataclasses.replace(s, conversions=Conversions("IRA 1", "Roth 1", withdrawals=((2031, D(5)), (2030, D(5))))),  # out of order
         dataclasses.replace(s, incomes=(IncomeStream("pension", D(1), survivor=D("0.5")),) + s.incomes),
     ):
         with pytest.raises(ValueError):
@@ -188,7 +189,7 @@ def test_conversion_rows_place_the_conversion_in_the_brackets():
     s = b.scenario
     row = views.conversion_rows(s, b.cmp.plan.rows)[0]
     assert row["conversion"] == 300000 and row["rate"] >= D("0.24") and row["bar_conv"] > 0
-    assert row["source"] == b.cmp.plan.rows[0].end["P1 IRA"]
+    assert row["source"] == b.cmp.plan.rows[0].end["IRA 1"]
     none = views.conversion_rows(s, form.build(values(conv_mode="none")).cmp.plan.rows)
     # no ordinary taxable income: the whole 2027 MFJ 10% bracket (0 to 25,600) is room
     assert (none[0]["conversion"], none[0]["rate"], none[0]["room"]) == (0, D("0.10"), 25600)
@@ -317,7 +318,7 @@ def test_allocation_is_built_from_the_inputs():
     assert (al.mode, al.target, al.change_age, al.target_after) == ("t-r", D("0.555"), 70, D("0.35"))
     assert al.returns.tax_exempt == D("0.0275") and al.undistributed_share == D("0.125")
     assert al.mixes["taxable"].money_market == D("0.1") and al.mixes_after["taxable"].money_market == D("0.1")
-    assert al.mixes["P1 IRA"].money_market == D("0.1") and set(al.mixes) == {"taxable", "P1 IRA", "P1 Roth", "P2 IRA", "P2 Roth"}
+    assert al.mixes["IRA 1"].money_market == D("0.1") and set(al.mixes) == {"taxable", "IRA 1", "Roth 1", "IRA 2", "Roth 2"}
     assert form.build(values(**g(change_age=""))).scenario.allocation.mixes_after is None
     assert form.build(values(**g(ret_method="a"))).scenario.allocation.method == "a"  # class inputs are ignored
 
@@ -409,7 +410,7 @@ def test_fill_messages_name_the_field():
     assert not form.build(values(fill="1", fill_kind="irmaa", medicare="1")).errors
     for medicare in ("0", "1"):  # the ACA limit needs no Medicare model (SPEC 6.2)
         assert not form.build(values(fill="1", fill_kind="aca", medicare=medicare)).errors
-    assert "conv_owner" in form.build(values(people="1", conv_owner="2", fill="1", conv_mode="none")).errors
+    assert "conv_source" in form.build(values(people="1", conv_source="p2_ira", fill="1", conv_mode="none")).errors
     assert form.clean("fill_kind", "other") == "bracket" and form.clean("fill_bracket", "37") == "22" and form.clean("fill", "yes") == "0"
     assert form.is_conv_key("fill_to") and form.is_conv_key("conv_2030") and form.is_conv_key("conv_amount") and not form.is_conv_key("aca")
 
@@ -527,8 +528,8 @@ def test_round_trip_of_withdrawals_qcds_events_and_the_spia(over):
 def test_withdrawals_build_in_slot_order_per_account():
     s = form.build(values(**WD, inh1_balance="1", wd_inh1_1_amount="5", wd_p2_ira_1_amount="9")).scenario
     acct = {a.name: a.withdrawals for a in s.accounts}
-    assert [(w.amount, w.change, w.start_age, w.end_age) for w in acct["P1 IRA"]] == [(12000, 0, 0, None), (500, D("-0.025"), 70, 80)]
-    assert [w.amount for w in acct["P2 IRA"]] == [9] and [w.amount for w in acct["Inherited 1"]] == [5] and acct["P1 Roth"] == ()
+    assert [(w.amount, w.change, w.start_age, w.end_age) for w in acct["IRA 1"]] == [(12000, 0, 0, None), (500, D("-0.025"), 70, 80)]
+    assert [w.amount for w in acct["IRA 2"]] == [9] and [w.amount for w in acct["Inherited 1"]] == [5] and acct["Roth 1"] == ()
     assert (
         form.build(values()).scenario.qcds == ()
         and form.build(values()).scenario.spia is None
@@ -538,12 +539,12 @@ def test_withdrawals_build_in_slot_order_per_account():
 
 def test_qcds_events_and_spia_build_the_engine_objects():
     s = form.build(values(**QCD, **EVENTS, **SPIA, p2_qcd_offset="40")).scenario
-    assert s.qcds == (Qcd("P1 IRA", 71, D(5000), 3), Qcd("P2 IRA", 72, D(1), 1))
+    assert s.qcds == (Qcd("IRA 1", 71, D(5000), 3), Qcd("IRA 2", 72, D(1), 1))
     assert s.events == (Event(70, 0, D(50000), D(0), D(0), "Gift"), Event(75, 1, D(0), D(20000), D(3000), ""))
     assert s.spia == Spia(D(200000), "taxable", 70, 70, D(14000), 90, D("0.02"), D("0.3"), 0, D("0.5"))
     assert [p.qcd_offset for p in s.people] == [0, 40]
     ira = form.build(values(spia="1", spia_funding="ira", spia_annuitant="2", spia_exclusion="junk")).scenario.spia  # not read: IRA-funded
-    assert (ira.funding, ira.annuitant, ira.exclusion_ratio) == ("P2 IRA", 1, 0)
+    assert (ira.funding, ira.annuitant, ira.exclusion_ratio) == ("IRA 2", 1, 0)
 
 
 def test_the_example_projects_the_effects_of_each_feature():
@@ -572,7 +573,7 @@ def test_the_example_projects_the_effects_of_each_feature():
         (
             dict(qcd1_amount="100", qcd1_start="71", qcd1_years="2", qcd1_source="p2_ira", people="1"),
             "qcd1_source",
-            "Person 2 is not in the plan",
+            "IRA 2 is not in the plan",
         ),
         (dict(p1_qcd_offset="-1"), "p1_qcd_offset", "at least 0"),
         (dict(ev1_in="5"), "ev1_age", "Enter a number"),  # amounts with no age
@@ -604,7 +605,9 @@ def test_fields_that_are_hidden_or_off_are_not_read():
     assert "spia_exclusion" in form.build(values(spia="1", spia_funding="taxable", spia_exclusion="x")).errors
     assert (
         form.build(values(people="1", wd_p2_ira_1_amount="x", wd_p2_roth_2_end="x", p2_qcd_offset="x")).errors == {}
-    )  # person 2's rows are hidden
+    )  # IRA 2 and Roth 2 are person 2's, so not in the plan, and person 2's row is hidden
+    one = form.build(values(people="1", p2_ira_owner="1", p2_ira="5000")).scenario  # a single person with two IRAs, as RPM allows
+    assert [(a.name, a.owner) for a in one.accounts if not a.inherited] == [("IRA 1", 0), ("Roth 1", 0), ("IRA 2", 0)]
     assert form.build(values(qcd1_source="p1_ira", qcd1_years="", qcd2_amount="", ev1_in="0", ev1_label="  ")).errors == {}  # empty rows
 
 
@@ -647,7 +650,10 @@ def test_conversion_account_withdrawals_round_trip_in_every_mode(over):
 def test_withdrawals_alone_make_the_conversion_account_and_blank_ones_do_not():
     assert form.build(values(conv_mode="none", cwd_2030="5")).scenario.conversions.withdrawals == ((2030, D(5)),)
     assert form.build(values(conv_mode="none", cwd_2030="")).scenario.conversions is None
-    assert form.build(values(conv_mode="none", cwd_2030="5", conv_owner="2")).scenario.conversions.target == "P2 Roth"
+    two = values(conv_mode="none", cwd_2030="5", conv_source="p2_ira", conv_target="p2_roth")
+    assert form.build(two).scenario.conversions.target == "Roth 2"
+    sep = form.build(values(conv_mode="none", cwd_2030="5", conv_target="conv", conv_balance="1000")).scenario
+    assert sep.conversions.target == "Conversion Roth" and next(a for a in sep.accounts if a.name == "Conversion Roth").balance == 1000
 
 
 def test_a_bad_withdrawal_names_its_year():
@@ -659,18 +665,18 @@ def test_a_bad_withdrawal_names_its_year():
 def test_a_withdrawal_over_the_account_is_capped_with_the_engine_warning():
     b = form.build(values(cwd_2028="9" + "0" * 9))
     assert not b.errors
-    assert any(w.startswith("2028: scheduled withdrawal from P1 Roth capped at") for w in b.cmp.plan.warnings)
+    assert any(w.startswith("2028: scheduled withdrawal from Roth 1 capped at") for w in b.cmp.plan.warnings)
 
 
 def test_a_withdrawal_shows_in_year_by_year_and_as_a_flow_of_the_conversion_account():
     plain, drawn = (form.build(values(**kw)) for kw in ({}, {"cwd_2030": "1000"}))
     i = 3  # 2030
     p, d = plain.cmp.plan.rows[i], drawn.cmp.plan.rows[i]
-    assert d.scheduled - p.scheduled == 1000 and d.flows["P1 Roth"] - p.flows["P1 Roth"] == -1000
+    assert d.scheduled - p.scheduled == 1000 and d.flows["Roth 1"] - p.flows["Roth 1"] == -1000
     s, rows = drawn.scenario, drawn.cmp.plan.rows
     dol = views.Dollars(True, s.inflation)
     det = views.detail(s, rows, views.figs(s, rows, dol), i, dol)
-    assert det["walk"]["Withdrawals, deposits and cash flow"]["P1 Roth"] == -1000  # the conversion is its own line
+    assert det["walk"]["Withdrawals, deposits and cash flow"]["Roth 1"] == -1000  # the conversion is its own line
     assert det["total_in"] - det["total_out"] == det["net"]
 
 
@@ -723,22 +729,22 @@ def test_the_other_warnings_of_the_tab_and_only_those():
     from engine.conversions import Warn
 
     lines, by_year = _notes(
-        ("fill_capped", 2030, dict(converted=D(7000), source="P1 IRA")),
-        ("conv_cap", 2030, dict(account="P1 IRA", take=D(100), want=D(900))),
-        ("conv_cap", 2031, dict(account="P1 IRA", take=D(0), want=D(900))),
-        ("cwd_cap", 2031, dict(account="P1 Roth", take=D(50), want=D(60))),
+        ("fill_capped", 2030, dict(converted=D(7000), source="IRA 1")),
+        ("conv_cap", 2030, dict(account="IRA 1", take=D(100), want=D(900))),
+        ("conv_cap", 2031, dict(account="IRA 1", take=D(0), want=D(900))),
+        ("cwd_cap", 2031, dict(account="Roth 1", take=D(50), want=D(60))),
         conv_mode="none",
     )
     assert [ln["text"] for ln in lines] == [
-        "2030: the fill stopped at what the P1 IRA can convert, with room left under the target",
-        "2030-2031: the conversion is cut to what the P1 IRA holds (2 years)",
-        "2031: the withdrawal from P1 Roth is cut to what it holds after the conversion",
+        "2030: the fill stopped at what the IRA 1 can convert, with room left under the target",
+        "2030-2031: the conversion is cut to what the IRA 1 holds (2 years)",
+        "2031: the withdrawal from Roth 1 is cut to what it holds after the conversion",
     ]
-    assert by_year[2030][1] == "$900 was set to convert from the P1 IRA, but only $100 is available, so that is converted."
+    assert by_year[2030][1] == "$900 was set to convert from the IRA 1, but only $100 is available, so that is converted."
     assert (
-        by_year[2031][1] == "$60 was set to withdraw from the P1 Roth, but it holds $50 after this year's conversion, so that is withdrawn."
+        by_year[2031][1] == "$60 was set to withdraw from the Roth 1, but it holds $50 after this year's conversion, so that is withdrawn."
     )
-    other = Warn("2030: QCD from P1 IRA capped", "qcd_cap", 2030, {})  # kinds that belong elsewhere, and plain strings, are left out
+    other = Warn("2030: QCD from IRA 1 capped", "qcd_cap", 2030, {})  # kinds that belong elsewhere, and plain strings, are left out
     assert views.conversion_notes(form.build(form.DEFAULTS).scenario, [other, "2030: taxable ends low"]) == ([], {})
 
 
@@ -748,8 +754,8 @@ def test_engine_warnings_carry_their_data_and_keep_their_text():
     cap = next(w for w in ws if getattr(w, "kind", "") == "cwd_cap")
     assert (
         cap.year == 2028
-        and cap.data["account"] == "P1 Roth"
-        and cap == f"2028: scheduled withdrawal from P1 Roth capped at {cap.data['take']} (wanted {cap.data['want']})"
+        and cap.data["account"] == "Roth 1"
+        and cap == f"2028: scheduled withdrawal from Roth 1 capped at {cap.data['take']} (wanted {cap.data['want']})"
     )
     over = [w for w in ws if getattr(w, "kind", "") == "fill_over"]
     assert (
@@ -760,12 +766,12 @@ def test_engine_warnings_carry_their_data_and_keep_their_text():
     assert over[0] == f"2027: fill target already exceeded with no fill ({over[0].data['measure']} over 1000)"
 
 
-def test_a_missing_conversion_owner_is_an_error_only_when_conversions_or_withdrawals_exist():
-    quiet = form.build(values(people="1", conv_owner="2", conv_mode="none"))
-    assert not quiet.errors and quiet.scenario.conversions is None  # nothing to place: person 1 is used silently
+def test_a_missing_conversion_account_is_an_error_only_when_conversions_or_withdrawals_exist():
+    quiet = form.build(values(people="1", conv_source="p2_ira", conv_mode="none"))
+    assert not quiet.errors and quiet.scenario.conversions is None  # nothing to place
     for over in (dict(conv_mode="entered"), dict(cwd_2030="5"), dict(fill="1")):
         assert (
-            form.build(values(people="1", conv_owner="2", **{"conv_mode": "none", **over})).errors.get("conv_owner")
-            == "Person 2 is not in the plan"
+            form.build(values(people="1", conv_source="p2_ira", **{"conv_mode": "none", **over})).errors.get("conv_source")
+            == "IRA 2 is not in the plan"
         )
-    assert views.conversion_rows(quiet.scenario, quiet.cmp.plan.rows, 1)[0]["source"] == quiet.cmp.plan.rows[0].end["P1 IRA"]
+    assert views.conversion_rows(quiet.scenario, quiet.cmp.plan.rows)[0]["source"] == quiet.cmp.plan.rows[0].end["IRA 1"]

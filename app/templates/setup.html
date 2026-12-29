@@ -52,10 +52,10 @@
   {{ fld("taxable_balance", "Taxable balance", "$") }}{{ fld("taxable_return", "Taxable return", "%", "when-acct") }}
   {{ fld("qualified_share", "Qualified share", "%") }}{{ fld("taxable_minimum", "Taxable minimum", "$") }}
   <p class="note">The qualified share of taxable earnings is taxed as qualified dividends. The minimum is what automatic withdrawals keep in the taxable account.</p>
-  {{ fld("p1_ira", "Person 1 IRA", "$") }}{{ fld("p1_ira_return", "Person 1 IRA return", "%", "when-acct") }}
-  {{ fld("p1_roth", "Person 1 Roth", "$") }}{{ fld("p1_roth_return", "Person 1 Roth return", "%", "when-acct") }}
-  {{ fld("p2_ira", "Person 2 IRA", "$", "only-two") }}{{ fld("p2_ira_return", "Person 2 IRA return", "%", "when-acct only-two") }}
-  {{ fld("p2_roth", "Person 2 Roth", "$", "only-two") }}{{ fld("p2_roth_return", "Person 2 Roth return", "%", "when-acct only-two") }}
+  {% for slug, label in (("p1_ira", "IRA 1"), ("p1_roth", "Roth 1"), ("p2_ira", "IRA 2"), ("p2_roth", "Roth 2")) %}
+  {{ fld(slug, label, "$") }}{{ fld(slug ~ "_return", label ~ " return", "%", "when-acct") }}{{ sel(slug ~ "_owner", label ~ " owner", (("1", "Person 1"), ("2", "Person 2" if v.people == "2" else "Person 2 (not in the plan)"))) }}
+  {% endfor %}
+  <p class="note">Like RPM, any account can belong to either person. An account whose owner is not in the plan is left out.</p>
 </fieldset></details>
 
 <details open class="sect" id="s-spending"><summary><span>Spending and state tax</span></summary><fieldset><legend class="sr-only">Spending and state tax</legend>
@@ -163,7 +163,7 @@
     <tbody>
     {% for slug, name, label, count in WD_ROWS %}{% for i in range(1, count + 1) %}
     {% set k = "wd_%s_%d_" % (slug, i) %}{% set what = label ~ (", withdrawal %d" % i if count > 1 else "") %}
-    <tr{% if slug.startswith("p2") %} class="only-two"{% endif %}><th scope="row">{{ what }}</th>
+    <tr><th scope="row">{{ what }}</th>
       {{ cell(k ~ "amount", "Amount of " ~ what, money=True) }}{{ cell(k ~ "change", "Yearly change of " ~ what) }}{{ cell(k ~ "start", "Start age of " ~ what) }}{{ cell(k ~ "end", "End age of " ~ what) }}
     </tr>
     {% endfor %}{% endfor %}

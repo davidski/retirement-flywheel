@@ -1,6 +1,6 @@
 {% from "_warn.html" import lines, marker %}
 {% if conv %}
-{% set c = s.conversions %}{% set src = c.source if c else "P" ~ owner ~ " IRA" %}{% set tgt = c.target if c else "P" ~ owner ~ " Roth" %}
+{% set c = s.conversions %}{% set src = c.source if c else conv_names[0] %}{% set tgt = c.target if c else conv_names[1] %}
 {% set fill = c.fill if c else None %}{% set floor = mode == "entered" and fill %}
 {% set has_aca = conv|selectattr("aca_marks")|list|length > 0 %}
 {{ lines(note_lines, "conv-") }}

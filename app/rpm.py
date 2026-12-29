@@ -27,8 +27,19 @@ from engine import (
 )
 from engine.compare import Settings
 from engine.conversions import Contribution, Conversions, Schedule
+from engine.serialize import from_data, to_data
 from engine.tax import year_data
 
+NAMES = {
+    "ira1": "IRA 1",
+    "roth1": "Roth 1",
+    "ira2": "IRA 2",
+    "roth2": "Roth 2",
+    "conv": "Conversion Roth",
+    "inh1": "Inherited 1",
+    "inh2": "Inherited 2",
+}
+ORDER = tuple(NAMES.values())  # the editor's account order
 HOSTS = ("taxable", "ira1", "ira2", "roth1", "roth2", "conv")  # rows 81-86 / 91-96 / 104-109, in order
 ENTERED = range(344, 384)  # entered conversions (C) and conversion-account withdrawals (D), plan years 1-40
 
@@ -139,18 +150,19 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     accounts = []
     for name, kind, bal, wrows, crow in specs:
         w, c = flows(wrows), crow and contribution(crow)
-        if num(bal) or w or c:
+        if num(bal) or w or c or two or name in ("ira1", "roth1"):  # the editor's layout: slot 1 always, all four for a couple
             o = owner.get(name, 1 if name == "roth2" and two else 0)
             flag(o and (w or c), f"{name}: RPM schedules use your age; the spouse-owned account's schedule is kept as is")
             accounts.append(Account(name, kind, num(bal), rates[name], owner=o, withdrawals=w, contribution=c or None))
     flag(num("E69"), "Setup!E69: RPM ignores a Roth Conversion opening balance (V30); ignored")
     if convert:
-        accounts.append(Account("conv", "roth", D(0), rates["conv"]))
+        accounts.append(Account("conv", "roth", D(0), rates["conv"], owner=owner["ira1"]))
     sched = schedule or Inherited.__dataclass_fields__["schedule"].default
     for n, col, row in ((1, "E", 48), (2, "F", 49)):
         if yes(f"{col}241") and num(f"{col}243"):
             rule = "ten_year" if str(cell(f"{col}245")).strip().lower() == "t" else "stretch"
-            inh = Inherited(yr(age(f"{col}244")) or start, rule, age(f"E{row}"), sched)
+            year, first = yr(age(f"{col}244")) or start, age(f"E{row}")
+            inh = Inherited(year, rule, None if first == year + 1 - b0 else first, sched)  # None: the engine's default, the same age
             accounts.append(Account(f"inh{n}", "ira", num(f"{col}243"), rates[f"ira{n}"], inherited=inh))
     flag(num("E70"), "Setup!E70: inherited IRA start balance is not read; enter inherited IRAs in the events section (E241:F245)")
     if allocation and allocation.method == "c":  # RPM: inherited IRA n follows IRA n's mix
@@ -263,7 +275,20 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         itemized_end_year=yr(age("E269")) if num("E267") else None,
         allocation=allocation,
     )
+    s = from_data(Scenario, _named(to_data(s)))
+    s = replace(s, accounts=tuple(sorted(s.accounts, key=lambda a: ORDER.index(a.name))))
     return s, Settings(discount_rate=num("I31") or Settings().discount_rate), flags
+
+
+def _named(x):
+    """RPM's account names -> the editor's, everywhere a name is referenced."""
+    if isinstance(x, str):
+        return NAMES.get(x, x)
+    if isinstance(x, list):
+        return [_named(y) for y in x]
+    if isinstance(x, dict):
+        return {NAMES.get(k, k): _named(y) for k, y in x.items()}
+    return x
 
 
 def read(path) -> tuple[Scenario, Settings, list[str]]:

@@ -352,7 +352,8 @@ def test_conversions_tab_has_the_fill_controls_and_the_mode_in_use(opened):
         "fill_change",
         "fill_from",
         "fill_to",
-        "conv_owner",
+        "conv_source",
+        "conv_target",
     ):
         assert f'name="{key}"' in html
     assert 'aria-pressed="true">Enter amounts by year' in html and 'name="conv_amount"' not in html  # schedule inputs only in that mode
@@ -408,7 +409,7 @@ def test_mode_switch_with_a_fill_keeps_only_the_schedule_as_the_entered_start(op
 def test_setup_summarises_conversions_and_links_to_the_tab(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     assert "Edit on the Roth conversions tab" in html and "10 amounts entered by year" in html
-    for key in ("conv_mode", "conv_owner", "conv_amount", "conv_change", "conv_from", "conv_to"):
+    for key in ("conv_mode", "conv_source", "conv_target", "conv_amount", "conv_change", "conv_from", "conv_to"):
         assert f'name="{key}"' not in html
     fill_on(opened, conv_mode="none", fill_kind="agi", fill_agi="95000", fill_change="2", fill_from="65", fill_to="70")
     assert "fill to an AGI of $95,000, changing 2.0% a year, ages 65 to 70" in opened.get(f"/s/{NAME}/setup").text
@@ -788,7 +789,7 @@ def test_the_conversions_grid_has_a_withdraw_column_in_every_mode(opened):
     for mode, fill in (("entered", "0"), ("schedule", "0"), ("none", "0"), ("none", "1"), ("entered", "1")):
         edit(opened, conv_mode=mode, fill=fill)
         html = opened.get(f"/s/{NAME}/conversions").text
-        assert "Withdraw<br>from P1 Roth" in html and 'name="cwd_2027"' in html, (mode, fill)
+        assert "Withdraw<br>from Roth 1" in html and 'name="cwd_2027"' in html, (mode, fill)
         assert 'name="cwd_2027" value="" inputmode="decimal" spellcheck="false" data-money' in html
     # no conversions at all (mode none, no fill, no withdrawals): the grid and its owner's balances still show
     edit(opened, conv_mode="none", fill="0")
@@ -804,15 +805,15 @@ def test_withdrawals_edit_per_year_and_survive_a_mode_switch(opened):
     opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "entered"})
     assert opened.app.drafts[EXAMPLE].values["cwd_2030"] == "2500"
     assert edit(opened, "conversions", cwd_2030="abc").text.count("Enter a number") >= 1
-    assert "Withdrawal from P1 Roth in 2030" in opened.get(f"/s/{NAME}/conversions").text
+    assert "Withdrawal from Roth 1 in 2030" in opened.get(f"/s/{NAME}/conversions").text
 
 
 def test_a_withdrawal_over_the_conversion_account_shows_the_engine_warning(opened):
     edit(opened, conv_mode="none", cwd_2028="900000000")
     html = opened.get(f"/s/{NAME}/conversions").text
-    assert '<li><a href="#conv-2028">2028: the withdrawal from P1 Roth is cut to what it holds after the conversion</a></li>' in html
-    assert "2028: scheduled withdrawal from P1 Roth capped" not in html  # no raw engine text here
-    assert "2028: the withdrawal from P1 Roth is cut to what it holds after the conversion" in opened.get(f"/s/{NAME}/results").text
+    assert '<li><a href="#conv-2028">2028: the withdrawal from Roth 1 is cut to what it holds after the conversion</a></li>' in html
+    assert "2028: scheduled withdrawal from Roth 1 capped" not in html  # no raw engine text here
+    assert "2028: the withdrawal from Roth 1 is cut to what it holds after the conversion" in opened.get(f"/s/{NAME}/results").text
 
 
 def test_withdrawals_show_in_year_detail_and_year_by_year(opened):
@@ -847,7 +848,7 @@ def test_warned_rows_get_a_marker_a_tint_and_a_popover_with_the_figures(opened):
     assert 'class="wmark" popovertarget="warn-2027" aria-label="Warning for 2027: show details"' in html
     pop = re.search(r'<div popover id="warn-2028" class="wpop" role="note">(.*?)</div>', html, re.S).group(1)
     assert re.search(r"AGI is \$[\d,]+, above the \$1,000 limit \(your AGI target\) before any conversion", pop)
-    assert "$900,000,000 was set to withdraw from the P1 Roth, but it holds $" in pop  # two notes in one year's popover
+    assert "$900,000,000 was set to withdraw from the Roth 1, but it holds $" in pop  # two notes in one year's popover
 
 
 def test_a_clean_grid_has_no_warning_markers(opened):
@@ -860,16 +861,14 @@ def test_warning_styles_follow_the_palette_in_both_themes():
     assert "tr.warned" in css and ".wmark" in css and ".wpop" in css and "var(--color-bad)" in css.split(".wmark")[1].split("}")[0]
 
 
-def test_a_one_person_plan_never_shows_person_2_accounts_on_the_conversions_tab(opened):
-    edit(opened, people="1", conv_owner="2", conv_mode="none", fill="0")
+def test_the_conversions_tab_picks_source_and_target_accounts(opened):
     html = opened.get(f"/s/{NAME}/conversions").text
-    assert (
-        "Person 2" not in html and "P2 " not in html and "Withdraw<br>from P1 Roth" in html and "Person 1&#39;s IRA" in html
-    )  # silently person 1
-    assert "Person 2&#39;s IRA" in (edit(opened, people="2").text + opened.get(f"/s/{NAME}/conversions").text)  # two people: both offered
-    edit(opened, people="1", conv_owner="2", cwd_2030="5")  # a withdrawal needs the account: a message, and the choice stays visible to fix
+    assert "Withdraw<br>from Roth 1" in html and '<option value="conv"' in html
+    edit(opened, conv_target="conv", tab="conversions")
     html = opened.get(f"/s/{NAME}/conversions").text
-    assert "Person 2 is not in the plan" in html and "(not in the plan)" in html
+    assert 'name="conv_balance"' in html and "Withdraw<br>from Conversion Roth" in html  # RPM's separate conversion account
+    edit(opened, people="1", conv_source="p2_ira", conv_target="p1_roth", cwd_2030="5", tab="conversions")  # IRA 2 is person 2's
+    assert "IRA 2 is not in the plan" in opened.get(f"/s/{NAME}/conversions").text
 
 
 PROVOKE_WD = dict(wd_p1_ira_1_amount="900000000", wd_p1_ira_1_start="65", wd_p1_ira_1_end="68")
@@ -885,7 +884,7 @@ def test_results_group_the_lines_mark_the_rows_and_open_a_popover(opened):
     edit(opened, **PROVOKE_WD)
     html = opened.get(f"/s/{NAME}/results").text
     sect = html.split('id="h-warn"')[1].split("</section>")[0]
-    assert re.search(r'<li><a href="#yr-\d{4}">\d{4}(-\d{4})?: the scheduled withdrawal from the P1 IRA is cut to what it holds', sect)
+    assert re.search(r'<li><a href="#yr-\d{4}">\d{4}(-\d{4})?: the scheduled withdrawal from the IRA 1 is cut to what it holds', sect)
     assert not re.search(r"\d{4}: scheduled withdrawal from", html)  # no raw engine text
     year = int(re.search(r'<tr id="yr-(\d{4})" class="warned">', html).group(1))
     assert re.search(
@@ -893,7 +892,7 @@ def test_results_group_the_lines_mark_the_rows_and_open_a_popover(opened):
         html,
     )
     pop = re.search(rf'<div popover id="warn-{year}" class="wpop" role="note">(.*?)</div>', html, re.S).group(1)
-    assert "was scheduled to withdraw from the P1 IRA, but only $" in pop and "own dollars" in pop
+    assert "was scheduled to withdraw from the IRA 1, but only $" in pop and "own dollars" in pop
     assert html.count('class="warned"') == html.count('class="wmark"')
     assert 'id="yr-' + str(year + 0) + '"' in opened.get(f"/s/{NAME}/results?cols=taxes").text  # every column set carries the markers
     assert 'class="wmark"' in opened.get(f"/s/{NAME}/results?cols=taxes").text
@@ -905,7 +904,7 @@ def test_year_detail_has_a_panel_for_that_year_only(opened):
     year = int(re.search(r'<tr id="yr-(\d{4})" class="warned">', html).group(1))
     page = opened.get(f"/s/{NAME}/detail?y={year}").text
     panel = page.split('id="h-wn"')[1].split("</section>")[0]
-    assert f"Warnings in {year}" in page and "was scheduled to withdraw from the P1 IRA" in panel and "own dollars" in panel
+    assert f"Warnings in {year}" in page and "was scheduled to withdraw from the IRA 1" in panel and "own dollars" in panel
     clean = next(y for y in range(2027, 2057) if f'id="yr-{y}" class="warned"' not in html)
     assert "Warnings in" not in opened.get(f"/s/{NAME}/detail?y={clean}").text
 

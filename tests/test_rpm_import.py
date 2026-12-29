@@ -78,15 +78,16 @@ def test_cells_become_the_scenario():
     assert flags == []
     assert [p.birth_year for p in s.people] == [1965, 1967]
     assert {a.name: (a.balance, a.owner) for a in s.accounts} == {
-        "ira1": (400000, 0),
-        "ira2": (200000, 1),
-        "roth1": (50000, 0),
-        "conv": (0, 0),
+        "IRA 1": (400000, 0),
+        "Roth 1": (50000, 0),
+        "IRA 2": (200000, 1),
+        "Roth 2": (0, 1),  # a couple gets all four slots, as in the editor
+        "Conversion Roth": (0, 0),
     }
     ira1 = s.accounts[0]
     assert (ira1.withdrawals[0].amount, ira1.withdrawals[0].start_age, ira1.withdrawals[0].end_age) == (10000, 70, 72)
     sc = s.conversions.schedule
-    assert (s.conversions.source, sc.amount, sc.start_age, sc.end_age) == ("ira1", 20000, 65, 72)
+    assert (s.conversions.source, sc.amount, sc.start_age, sc.end_age) == ("IRA 1", 20000, 65, 72)
     assert s.qualified_share == D("0.3") and s.allocation.undistributed_share == D("0.2")
     assert [(b.owner, b.pia, b.claim_age) for b in s.ss] == [(0, 24000, 68), (1, 15000, 67)]
     st = s.states[0]

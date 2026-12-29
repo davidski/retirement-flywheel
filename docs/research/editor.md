@@ -40,11 +40,21 @@ first row of each.
 - State brackets: up to N, with an optional married table (8.2).
 - Itemized: the larger of itemized and standard outside parity (V9).
 
-## Also blocking imports: the account layout
+## The account layout (done)
 
 RPM has fixed accounts IRA 1, IRA 2, Roth 1, Roth 2 and a separate Roth Conversion account, and any IRA
-can belong to either person (F46:F47). The editor has one IRA and one Roth per person, with conversions
-going into that person's Roth. Even with the five fields above, an import opens read-only until either
-the editor allows a second IRA or Roth per person and a separate conversion account, or the importer
-merges accounts. A merge changes results under parity (P5-P7 rebalancing, IRA 1-only conversions), so
-the editor change is the faithful option.
+can belong to either person (F46:F47). The editor now has the same four slots, each with an owner, and
+an optional Conversion Roth as the conversion target. The importer maps RPM's accounts one to one, so
+results are unchanged (P5-P7 rebalancing and IRA 1-only conversions keep working under parity).
+
+## Other gaps found by importing the milestone 6 cases
+
+With the account layout in place, these still keep each case read-only:
+
+- State tax: the base (`a` = state AGI, else taxable income), deduction, exemption, escalation and the
+  income shares (Setup E286:E292, E295:E297). The editor has only a flat rate on state AGI.
+- Social Security: RPM's one COLA (E129) apart from inflation, and the first-year months (J127:J128).
+  The editor uses inflation as the COLA.
+- The federal indexing rate (Tax Tables!D10, 3.2% in v27). The editor uses the engine default.
+- Inherited IRAs: RPM's typed first RMD age when it differs from the default (E48:E49) and RPM's
+  rounded 10-year schedule (Setup O241:O250).

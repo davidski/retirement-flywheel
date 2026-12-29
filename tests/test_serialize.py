@@ -397,3 +397,14 @@ def test_pages_show_the_folder_with_a_tilde(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     assert shown(tmp_path / ".local" / "share" / "flywheel" / "scenarios") == "~/.local/share/flywheel/scenarios"
     assert shown(Path("/srv/plans")) == "/srv/plans"
+
+
+def test_a_file_with_the_old_per_person_account_names_loads_renamed():
+    from app import form
+
+    b = form.build(form.DEFAULTS)
+    text = dumps(b.scenario, b.settings)
+    for new, old in (("IRA 1", "P1 IRA"), ("Roth 1", "P1 Roth"), ("IRA 2", "P2 IRA"), ("Roth 2", "P2 Roth")):
+        text = text.replace(f'"{new}"', f'"{old}"')  # accounts, conversion source and target, allocation keys
+    assert '"P1 IRA"' in text and '"IRA 1"' not in text
+    assert loads(text) == (b.scenario, b.settings)
