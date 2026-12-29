@@ -23,7 +23,9 @@
       <thead><tr><th scope="col">Figure</th><th scope="col">{{ name }}</th><th scope="col">{{ label }}</th><th scope="col">Difference</th></tr></thead>
       <tbody>{% for a, p, b, d in summary %}<tr><th scope="row">{{ a }}</th><td>{{ p }}</td><td>{{ b }}</td><td>{{ d }}</td></tr>{% endfor %}</tbody>
     </table>
-    <p class="sub">The portfolio ends above {{ label }} in {{ cmp.years_above }} years and below it in {{ cmp.years_below }}. Heirs' tax benefit: {{ cmp.heirs_benefit|money }} (the other's heirs' tax minus this one's; the heirs' rate, draw-down pattern and discount rate are in Setup, under Comparison with the baseline). After-tax income is RPM's measure: account growth plus income less tax, not spendable income. These lifetime figures are nominal or present value as labelled; they do not follow the dollars toggle.</p>
+    <p class="sub">{{ name }} ends the year with a larger portfolio than {{ label }} in {{ cmp.years_above }} years and a smaller one in {{ cmp.years_below }}.</p>
+    <p class="sub">Heirs' tax avoided: {{ cmp.heirs_benefit|money }}. This is {{ label }}'s heirs' tax minus {{ name }}'s. You set the heirs' tax rate, draw-down pattern, and discount rate in Setup, under Comparison with the baseline.</p>
+    <p class="sub">After-tax income is RPM's measure: account growth plus income, less tax. It isn't the income you can spend.</p>
   </section>
   <section aria-labelledby="h-yr">
     <h3 id="h-yr">Year by year, {{ dol.label|lower }}</h3>
