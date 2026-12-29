@@ -19,8 +19,9 @@
   --color-notice: #E8EEEC; --color-primary-hover: #33444F; --color-other: #9DB8C3;
   --s0: #1D6A86; --s1: #B5792B; --s2: #8A3A68; --s3: #4F8A6A; --s4: #6B6FA8; --s5: #5A6872;
 }
+/* Dark: chosen in the footer, or the system preference while Appearance is System. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme=light]) {
     --color-paper: #12191E; --color-ink: #DDE5E9; --color-rule: #2E3C44; --color-plan: #6DB7D4;
     --color-base: #8E979E; --color-bad: #E39BC3; --color-mute: #A3B1B8;
     --color-surface: #1A232A; --color-field: #0E1418; --color-field-line: #53656F; --color-hover: #22303A;
@@ -28,6 +29,15 @@
     --s0: #6DB7D4; --s1: #DDA65C; --s2: #E39BC3; --s3: #7DC09A; --s4: #A3A7E3; --s5: #93A2AC;
   }
 }
+:root[data-theme=dark] {
+  --color-paper: #12191E; --color-ink: #DDE5E9; --color-rule: #2E3C44; --color-plan: #6DB7D4;
+  --color-base: #8E979E; --color-bad: #E39BC3; --color-mute: #A3B1B8;
+  --color-surface: #1A232A; --color-field: #0E1418; --color-field-line: #53656F; --color-hover: #22303A;
+  --color-notice: #1C2830; --color-primary-hover: #C2CED4; --color-other: #4F6C79;
+  --s0: #6DB7D4; --s1: #DDA65C; --s2: #E39BC3; --s3: #7DC09A; --s4: #A3A7E3; --s5: #93A2AC;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
 
 @layer base {
   html { font-size: 15px; }
@@ -106,6 +116,12 @@
   .acct3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 44px; align-items: start; }
   @media (max-width: 1279px) { .acct3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .acct3 > :last-child { grid-column: 1 / -1; } }
   @media (max-width: 899px) { .acct3 { grid-template-columns: minmax(0, 1fr); } }
+  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; align-items: center; }
+  .foot p { margin: 0; }
+  .theme { display: flex; align-items: center; gap: 6px; }
+  .theme span { margin-right: 4px; }
+  .theme button { padding: 2px 10px; font-size: .9rem; }
+  .theme button[aria-pressed=true] { background: var(--color-ink); color: var(--color-paper); }
   .notice button { white-space: nowrap; }
   @media (max-width: 720px) { .top { gap: 10px; padding: 8px 14px; } main, .strip, .foot, .notice { padding-left: 14px; padding-right: 14px; } .ctl { margin-left: 0; } }
   fieldset { border: 0; border-top: 2px solid var(--color-ink); padding: 8px 0 0; margin: 0; min-width: 0; }

@@ -288,3 +288,17 @@ def test_template_classes_do_not_collide_with_tailwind_utilities():
         for cl in re.findall(r'class="([^"{]*)', f.read_text()):
             used |= set(cl.split())
     assert used & utilities <= {"sr-only"}
+
+
+def test_appearance_switch_overrides_the_system_setting(opened):
+    assert 'data-theme="system"' in opened.get(f"/s/{NAME}/setup").text
+    r = opened.post(
+        "/theme", data={"theme": "dark"}, headers={"referer": f"http://testserver/s/{NAME}/results?chart=accounts"}, follow_redirects=False
+    )
+    assert r.status_code == 303 and r.headers["location"] == f"/s/{NAME}/results?chart=accounts"
+    page = opened.get(f"/s/{NAME}/setup").text
+    assert 'data-theme="dark"' in page and 'value="dark" aria-pressed="true"' in page
+    opened.post("/theme", data={"theme": "purple"})
+    assert 'data-theme="system"' in opened.get("/").text
+    r = opened.post("/theme", data={"theme": "light"}, headers={"referer": "http://evil.example/x"}, follow_redirects=False)
+    assert r.headers["location"] == "/x"  # only the path is kept

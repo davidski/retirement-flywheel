@@ -71,6 +71,14 @@ def shown(folder: Path) -> str:
     return "~/" + folder.relative_to(home).as_posix() if folder.is_relative_to(home) else str(folder)
 
 
+THEMES = ("system", "light", "dark")
+
+
+def theme_of(request) -> str:
+    t = request.cookies.get("flywheel_theme")
+    return t if t in THEMES else "system"
+
+
 def create_app(folder=None) -> App:
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.filters.update(money=money, pct=lambda x: f"{x * 100:.0f}%", q=lambda s: quote(s, safe=""))
@@ -90,6 +98,7 @@ def create_app(folder=None) -> App:
     def page(request, template, status=200, **ctx):
         ctx.setdefault("folder", shown(pick(request)))
         ctx.setdefault("show_notice", request.cookies.get("flywheel_notice") != "1")
+        ctx.setdefault("theme", theme_of(request))
         return templates.TemplateResponse(request, template, ctx, status_code=status)
 
     def get_draft(request, name: str) -> Draft:
@@ -225,6 +234,14 @@ def create_app(folder=None) -> App:
             return RedirectResponse(f"/?error={quote(str(e))}", 303)
         request.app.drafts.pop(name, None)
         return RedirectResponse("/", 303)
+
+    async def theme(request):
+        """Appearance: system (follow the OS), light or dark, kept in a cookie; back to the page it came from."""
+        f = await body(request)
+        back = urlsplit(request.headers.get("referer") or "/")
+        r = RedirectResponse((back.path or "/") + (f"?{back.query}" if back.query else ""), 303)
+        r.set_cookie("flywheel_theme", f.get("theme") if f.get("theme") in THEMES else "system", max_age=365 * 86400, samesite="strict")
+        return r
 
     async def dismiss(request):
         r = RedirectResponse(request.headers.get("referer") or "/", 303)
@@ -414,6 +431,7 @@ def create_app(folder=None) -> App:
         Route("/", library),
         Route("/new", new, methods=["POST"]),
         Route("/dismiss", dismiss, methods=["POST"]),
+        Route("/theme", theme, methods=["POST"]),
         Route("/s/{name}", open_),
         Route("/s/{name}/duplicate", duplicate, methods=["POST"]),
         Route("/s/{name}/rename", rename, methods=["POST"]),

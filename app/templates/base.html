@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{ theme|default('system') }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,6 +26,12 @@
 </section>
 {% endif %}
 <main id="main">{% block main %}{% endblock %}</main>
-<footer class="foot">A projection, not financial or tax advice. Scenarios stay on this computer, in <code>{{ folder }}</code>.</footer>
+<footer class="foot">
+  <p>A projection, not financial or tax advice. Scenarios stay on this computer, in <code>{{ folder }}</code>.</p>
+  <form method="post" action="/theme" class="theme" aria-label="Appearance">
+    <span>Appearance</span>
+    {% for val, label in (("system", "System"), ("light", "Light"), ("dark", "Dark")) %}<button name="theme" value="{{ val }}"{% if theme|default('system') == val %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ label }}</button>{% endfor %}
+  </form>
+</footer>
 </body>
 </html>
