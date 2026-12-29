@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation
 from .compare import Settings
 from .core import Scenario
 
-FORMAT, VERSION = "rpmng-scenario", 1
+FORMAT, VERSION = "flywheel-scenario", 1
 MAX_DIGITS = 64  # longest decimal string `loads` accepts
 
 

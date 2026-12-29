@@ -227,8 +227,8 @@ def doc(**over):
         (doc(ss_cut=["0.2"]), "expected 2 items"),
         (doc(accounts={}), "expected a list"),
         (doc(accounts=[{"name": "x"}]), "invalid Account"),  # required fields missing
-        ('{"format": "rpmng-scenario", "version": 1, "scenario": {"years": 1, "years": 2}}', "duplicate keys"),
-        ('{"format": "rpmng-scenario", "version": 1, "scenario": {"inflation": NaN}}', "not allowed"),
+        ('{"format": "flywheel-scenario", "version": 1, "scenario": {"years": 1, "years": 2}}', "duplicate keys"),
+        ('{"format": "flywheel-scenario", "version": 1, "scenario": {"inflation": NaN}}', "not allowed"),
         ("[" * 5000, "not valid JSON"),
     ],
 )

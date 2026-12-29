@@ -82,14 +82,14 @@ def create_app(folder=None) -> App:
     def first_run(request):
         """The example ships on the first visit: an empty folder before the notice is dismissed."""
         d = pick(request)
-        if not store.names(d) and request.cookies.get("rpmng_notice") != "1":
+        if not store.names(d) and request.cookies.get("flywheel_notice") != "1":
             vals = dict(form.DEFAULTS)
             b = form.build(vals)
             store.save(EXAMPLE, b.scenario, b.settings, folder=d)
 
     def page(request, template, status=200, **ctx):
         ctx.setdefault("folder", shown(pick(request)))
-        ctx.setdefault("show_notice", request.cookies.get("rpmng_notice") != "1")
+        ctx.setdefault("show_notice", request.cookies.get("flywheel_notice") != "1")
         return templates.TemplateResponse(request, template, ctx, status_code=status)
 
     def get_draft(request, name: str) -> Draft:
@@ -112,7 +112,7 @@ def create_app(folder=None) -> App:
         return drafts[name]
 
     def nominal_set(request) -> set[str]:
-        return {unquote(x) for x in request.cookies.get("rpmng_nominal", "").split(",") if x}
+        return {unquote(x) for x in request.cookies.get("flywheel_nominal", "").split(",") if x}
 
     def scenario_ctx(request, name, tab, **extra):
         d = get_draft(request, name)
@@ -227,7 +227,7 @@ def create_app(folder=None) -> App:
 
     async def dismiss(request):
         r = RedirectResponse(request.headers.get("referer") or "/", 303)
-        r.set_cookie("rpmng_notice", "1", max_age=365 * 86400, samesite="strict")
+        r.set_cookie("flywheel_notice", "1", max_age=365 * 86400, samesite="strict")
         return r
 
     # ---- scenario tabs ------------------------------------------------------------------------------------
@@ -367,7 +367,7 @@ def create_app(folder=None) -> App:
         cur = nominal_set(request)
         cur = cur | {name} if f.get("mode") == "nominal" else cur - {name}
         r = RedirectResponse(safe_next(request, f.get("next")) or f"/s/{quote(name, safe='')}/results", 303)
-        r.set_cookie("rpmng_nominal", ",".join(quote(n, safe="") for n in sorted(cur)), max_age=365 * 86400, samesite="strict")
+        r.set_cookie("flywheel_nominal", ",".join(quote(n, safe="") for n in sorted(cur)), max_age=365 * 86400, samesite="strict")
         return r
 
     async def conv_mode(request):
