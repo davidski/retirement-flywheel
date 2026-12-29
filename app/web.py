@@ -5,6 +5,7 @@ never loses an edit. Everything is bound to 127.0.0.1 by `app.cli`; the middlewa
 (DNS rebinding) and a cross-site POST, because any web page can aim a form at localhost.
 """
 
+import os
 import re
 import tempfile
 import zipfile
@@ -708,7 +709,10 @@ def create_app(folder=None) -> App:
         routes=routes,
         exception_handlers={HTTPException: http_error},
         middleware=[
-            Middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"]),
+            Middleware(
+                TrustedHostMiddleware,
+                allowed_hosts=["127.0.0.1", "localhost", *filter(None, os.environ.get("FLYWHEEL_ALLOWED_HOSTS", "").split(","))],
+            ),
             Middleware(BaseHTTPMiddleware, dispatch=headers_and_origin),
         ],
     )
