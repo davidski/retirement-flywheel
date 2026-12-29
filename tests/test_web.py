@@ -641,7 +641,11 @@ SECTIONS = (
 def test_setup_sections_follow_use_and_the_index_matches_them(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     assert re.findall(r'<details[^>]* id="s-(\w+)"', html) == list(SECTIONS)
-    assert re.findall(r'<a href="#s-(\w+)"', html) == [s for s in SECTIONS if s != "events"]
+    main = [
+        s for s in SECTIONS[: SECTIONS.index("ss") + 1] if s != "events"
+    ]  # the everyday sections (events sits inside Spending), then one link to the rest
+    assert re.findall(r'<a href="#s-(\w+)"', html) == [*main, "more"]
+    assert 'id="s-more"' in html and html.index('id="s-more"') < html.index('id="s-health"')
     opens = dict(re.findall(r'<details([^>]*) id="s-(\w+)"', html)[i][::-1] for i in range(len(SECTIONS)))
     assert [k for k, a in opens.items() if "open" in a] == [
         "plan",
@@ -713,7 +717,6 @@ def test_setup_has_inputs_and_one_line_summaries_for_the_four_features(opened):
         re.search(r'<details class="sect[^"]*" id="s-(withdrawals|qcds|spia)">', html)
         and "<details open" not in html.split('id="s-spia"')[0][-60:]
     )
-    assert 'href="#s-withdrawals"' in html and 'href="#s-spia"' in html
 
 
 def test_a_scenario_using_the_four_features_opens_edits_saves_and_reopens_unchanged(opened):
