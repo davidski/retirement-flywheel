@@ -101,6 +101,7 @@ def create_app(folder=None) -> App:
     templates.env.globals.update(
         TABS=TABS,
         CSS_V=int((HERE / "static" / "app.css").stat().st_mtime),
+        JS_V=int((HERE / "static" / "app.js").stat().st_mtime),
         MAX_YEAR=2100,
         DATA_YEARS=sorted(int(p.stem) for p in DATA_DIR.glob("*.toml")),
         MIX_ROWS=form.MIX_ROWS,

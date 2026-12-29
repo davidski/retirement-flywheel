@@ -27,3 +27,12 @@ document.addEventListener("click", (e) => {
 const openBad = () => document.querySelectorAll("details.sect:not([open])").forEach((d) => { if (d.querySelector(".err:not(:empty)")) d.open = true; });
 openBad();
 document.addEventListener("htmx:afterSettle", openBad);
+
+// Library pop-ups (Duplicate, Rename, Delete) close on Escape or a click outside them; Escape returns focus to the button.
+document.addEventListener("keydown", (e) => {
+  const d = e.key === "Escape" && document.querySelector("details.pop[open]");
+  if (d) { d.open = false; d.querySelector("summary").focus(); }
+});
+document.addEventListener("click", (e) => {
+  document.querySelectorAll("details.pop[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+});
