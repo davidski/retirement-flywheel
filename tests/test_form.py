@@ -125,6 +125,8 @@ def test_values_of_refuses_what_the_form_cannot_show(tmp_path):
     for odd in (
         dataclasses.replace(s, itemized=D(1000)),
         dataclasses.replace(s, steps=((70, D("0.1")),)),
+        dataclasses.replace(s, expense_adjustments=((2027, D(500)),)),
+        dataclasses.replace(s, agi_adjustments=((2027, D(-500)),)),
         dataclasses.replace(s, events=tuple(Event(60 + i) for i in range(form.EVENT_SLOTS + 1))),  # more than the rows
         dataclasses.replace(s, qcds=tuple(Qcd("IRA 1", 71, D(1), 1) for _ in range(form.QCD_SLOTS + 1))),
         dataclasses.replace(s, events=(Event(70, 0, label="x" * (form.LABEL_MAX + 1)),)),

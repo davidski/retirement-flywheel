@@ -72,6 +72,8 @@ SINK = Scenario(
     inflation=D("0.02"),
     steps=((70, D("-0.1")), (80, D("-0.05"))),
     temporary_expenses=(Expense(D(12000), 2026, 2030),),
+    expense_adjustments=((2027, D("-1500.5")),),
+    agi_adjustments=((2028, D(2500)), (2029, D(-300))),
     auto_withdrawals=True,
     taxable_minimum=D(10000),
     withdrawal_order=("ira2", "ira1", "roth1"),
@@ -408,3 +410,10 @@ def test_a_file_with_the_old_per_person_account_names_loads_renamed():
         text = text.replace(f'"{new}"', f'"{old}"')  # accounts, conversion source and target, allocation keys
     assert '"P1 IRA"' in text and '"IRA 1"' not in text
     assert loads(text) == (b.scenario, b.settings)
+
+
+def test_old_file_without_adjustments_loads_with_none():
+    d = json.loads(dumps(SINK))
+    del d["scenario"]["expense_adjustments"], d["scenario"]["agi_adjustments"]
+    s, _ = loads(json.dumps(d))
+    assert s.expense_adjustments == () and s.agi_adjustments == ()

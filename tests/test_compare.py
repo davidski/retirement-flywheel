@@ -360,3 +360,62 @@ def test_accounts_missing_from_one_case_count_as_zero():
     c = compare(GOLDEN, a)
     assert list(c.years[0].end) == ["taxable", "ira", "conv"]
     assert c.years[0].end["conv"] == c.plan.rows[0].end["conv"]
+
+
+# --- one-off expense and AGI adjustments (SPEC 6, 8 step 1, 9.1) ----------------------------------------
+
+
+def test_expense_adjustment_hits_its_year_only_and_leaves_the_living_base_alone():
+    plain = project(PLAN).rows
+    adj = project(dataclasses.replace(PLAN, expense_adjustments=((2027, D(5000)),))).rows
+    assert [r.living_expenses for r in adj] == [r.living_expenses for r in plain]  # not carried into the next year's base
+    assert [r.temporary_expenses - p.temporary_expenses for r, p in zip(adj, plain)] == [0, 5000, 0]
+    assert adj[0].end == plain[0].end
+    assert adj[1].start == plain[1].start and adj[1].end["taxable"] < plain[1].end["taxable"] - 4900  # paid from taxable
+
+
+def test_expense_adjustment_inflates_nothing_and_may_be_negative():
+    s = dataclasses.replace(PLAN, inflation=D("0.1"), expense_adjustments=((2026, D(-2000)), (2027, D("1234.4"))))
+    rows, plain = project(s).rows, project(dataclasses.replace(s, expense_adjustments=())).rows
+    assert [r.temporary_expenses for r in rows] == [-2000, 1234, 0]  # rounded to Round_To ($1 here), never inflated
+    assert [r.living_expenses for r in rows] == [r.living_expenses for r in plain]
+
+
+def test_agi_adjustment_moves_agi_and_is_not_cash():
+    plain = project(PLAN).rows
+    rows = project(dataclasses.replace(PLAN, agi_adjustments=((2028, D(7000)),))).rows  # last year: no later year feels the extra tax
+    assert [r.tax.agi - p.tax.agi for r, p in zip(rows, plain)] == [0, 0, 7000]
+    assert rows[2].tax.total > plain[2].tax.total
+    assert rows[2].flows["ira"] == plain[2].flows["ira"]  # no cash moved but the tax
+    assert rows[2].start == plain[2].start
+
+
+def test_agi_adjustment_feeds_taxable_ss_and_medicare_magi():
+    from engine import MedicareConfig
+
+    empty = (Account("ira", "ira", D(0), D(0)),)  # no RMD: provisional income starts below the SS base amount
+    base = dataclasses.replace(
+        PLAN, accounts=empty, ss=(SSBenefit(0, D(30000), 66, current=D(30000)),), conversions=None, medicare=MedicareConfig()
+    )
+    ss = lambda s: [r.household.ss_taxable for r in project(s).rows]
+    assert ss(dataclasses.replace(base, agi_adjustments=((2026, D(20000)),)))[0] > ss(base)[0]
+    a = project(base).rows[0].medicare.magi
+    b = project(dataclasses.replace(base, agi_adjustments=((2026, D(20000)),))).rows[0].medicare.magi
+    assert b - a >= 20000
+
+
+def test_adjustment_years_must_be_unique():
+    for f in ("expense_adjustments", "agi_adjustments"):
+        with pytest.raises(ValueError):
+            dataclasses.replace(PLAN, **{f: ((2027, D(1)), (2027, D(2)))})
+
+
+def test_baseline_keeps_both_adjustments():
+    s = dataclasses.replace(PLAN, expense_adjustments=((2027, D(5000)),), agi_adjustments=((2028, D(900)),))
+    b = derive_baseline(s)
+    assert b.expense_adjustments == s.expense_adjustments and b.agi_adjustments == s.agi_adjustments
+    rows = project(b).rows
+    assert (
+        rows[1].temporary_expenses == 5000
+        and rows[2].tax.agi - project(derive_baseline(dataclasses.replace(s, agi_adjustments=()))).rows[2].tax.agi == 900
+    )
