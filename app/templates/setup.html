@@ -42,7 +42,7 @@
 {% set PEOPLE = (("1", "Person 1"), ("2", "Person 2")) %}
 {% block tab %}
 <h2>Setup</h2>
-<p class="sub">Every input, grouped as the spec groups them. Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%). Person 2 fields are used when People is 2. An amount or rate of 0 means none; a blank age or year means none or no limit.</p>
+<p class="sub">Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%). To plan for a couple, set People to Two. An amount or rate of 0 means none; a blank age or year means none or no limit.</p>
 <p id="conv-errors" class="problem-line" role="status">{% if conv_errors %}Some Roth conversion amounts need fixing; open the Roth conversions tab.{% endif %}</p>
 <form id="setup" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace" class="setup">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="setup">
@@ -58,7 +58,7 @@
 
 <details open class="sect"><summary><span>Household</span></summary><fieldset><legend class="sr-only">Household</legend>
   {{ fld("p1_birth", "Person 1 birth year") }}{{ fld("p1_death", "Person 1 death age (blank for none)") }}
-  {{ fld("p2_birth", "Person 2 birth year") }}{{ fld("p2_death", "Person 2 death age (blank for none)") }}
+  {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ fld("p2_death", "Person 2 death age (blank for none)", cls="only-two") }}
 </fieldset></details>
 
 
@@ -108,8 +108,8 @@
   {{ fld("qualified_share", "Share of taxable earnings that is qualified", "%") }}{{ fld("taxable_minimum", "Taxable minimum for automatic withdrawals", "$") }}
   {{ fld("p1_ira", "Person 1 IRA", "$") }}{{ fld("p1_ira_return", "Person 1 IRA return", "%", "when-acct") }}
   {{ fld("p1_roth", "Person 1 Roth", "$") }}{{ fld("p1_roth_return", "Person 1 Roth return", "%", "when-acct") }}
-  {{ fld("p2_ira", "Person 2 IRA", "$") }}{{ fld("p2_ira_return", "Person 2 IRA return", "%", "when-acct") }}
-  {{ fld("p2_roth", "Person 2 Roth", "$") }}{{ fld("p2_roth_return", "Person 2 Roth return", "%", "when-acct") }}
+  {{ fld("p2_ira", "Person 2 IRA", "$", "only-two") }}{{ fld("p2_ira_return", "Person 2 IRA return", "%", "when-acct only-two") }}
+  {{ fld("p2_roth", "Person 2 Roth", "$", "only-two") }}{{ fld("p2_roth_return", "Person 2 Roth return", "%", "when-acct only-two") }}
   </div>
   <div>
     {{ sel("ret_method", "Return method", (("a", "One return per account"), ("c", "By asset class"))) }}
@@ -133,7 +133,7 @@
   <div class="when-class">
     {{ mixtable("mx", "Mix of each account") }}
     {{ mixtable("m2", "Mix of each account from the change age", "when-glide") }}
-    <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account. Person 2 rows are used when People is 2, and an inherited IRA row when its balance is above 0.</p>
+    <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account. Rows for Person 2 and the inherited IRAs show up once they are in the plan.</p>
   </div>
   </div>
 </fieldset></details>
@@ -145,7 +145,7 @@
     <thead><tr><th scope="col">Stream</th><th scope="col">Owner</th><th scope="col">Amount per year</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
     <tbody>
     {% for slot, label in (("pension1", "Pension 1"), ("pension2", "Pension 2"), ("other1", "Other income 1"), ("other2", "Other income 2"), ("earned1", "Earned income, person 1"), ("earned2", "Earned income, person 2")) %}
-    <tr><th scope="row">{{ label }}</th>
+    <tr{% if slot == "earned2" %} class="only-two"{% endif %}><th scope="row">{{ label }}</th>
       <td>{% if slot.startswith("earned") %}{{ "Person " ~ slot[-1] }}{% else %}<label class="sr-only" for="f-{{ slot }}_owner">Owner of {{ label }}</label><select id="f-{{ slot }}_owner" name="{{ slot }}_owner"><option value="1"{% if v[slot ~ "_owner"] == "1" %} selected{% endif %}>Person 1</option><option value="2"{% if v[slot ~ "_owner"] == "2" %} selected{% endif %}>Person 2</option></select><div id="err-{{ slot }}_owner" class="err">{% if errors[slot ~ "_owner"] %}<span class="sr-only">Problem: </span>{{ errors[slot ~ "_owner"] }}{% endif %}</div>{% endif %}</td>
       {{ cell(slot ~ "_amount", "Amount of " ~ label) }}{{ cell(slot ~ "_change", "Yearly change of " ~ label) }}{{ cell(slot ~ "_start", "Start age of " ~ label) }}{{ cell(slot ~ "_end", "End age of " ~ label) }}
     </tr>
@@ -163,6 +163,7 @@
   <p class="note">The baseline always uses the primary benefits. Pick Alternate to run the plan with the other set (for example a cut), or None to leave Social Security out.</p>
   <table>
     <caption class="sr-only">Primary and alternate Social Security benefits</caption>
+    <colgroup><col><col><col class="only-two-col"><col><col class="only-two-col"></colgroup>
     <thead>
       <tr><td></td><th scope="colgroup" colspan="2">Primary</th><th scope="colgroup" colspan="2">Alternate</th></tr>
       <tr><td></td><th scope="col">Person 1</th><th scope="col">Person 2</th><th scope="col">Person 1</th><th scope="col">Person 2</th></tr>
@@ -173,9 +174,9 @@
       <tr><th scope="row">Claiming age (62 to 70)</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i)) }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Across-the-board cut, % (0 for none)</th>
-        <td colspan="2">{{ fld("ssp_cut", "Primary cut", "%") }}</td><td colspan="2">{{ fld("ssa_cut", "Alternate cut", "%") }}</td></tr>
+        <td colspan="2">{{ fld("ssp_cut", "Primary cut", "%", "bare") }}</td><td colspan="2">{{ fld("ssa_cut", "Alternate cut", "%", "bare") }}</td></tr>
       <tr><th scope="row">Cut starts in</th>
-        <td colspan="2">{{ fld("ssp_cut_year", "Primary cut year") }}</td><td colspan="2">{{ fld("ssa_cut_year", "Alternate cut year") }}</td></tr>
+        <td colspan="2">{{ fld("ssp_cut_year", "Primary cut year", "", "bare") }}</td><td colspan="2">{{ fld("ssa_cut_year", "Alternate cut year", "", "bare") }}</td></tr>
     </tbody>
   </table>
   {{ chk("ss_spousal", "Add spousal top-ups (needs both benefits entered)") }}

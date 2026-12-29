@@ -147,6 +147,18 @@ CHOICES = {
 }
 
 
+PERSON2 = {  # person 2 as a one-person scenario reopens: blank, not the example couple's values
+    "p2_birth": "",
+    "p2_death": "",
+    "p2_ira": "0",
+    "p2_roth": "0",
+    "ssp2_pia": "0",
+    "ssa2_pia": "0",
+    "earned2_amount": "0",
+    "ss_spousal": "0",
+}
+
+
 def accepts(key: str) -> bool:
     return key in DEFAULTS or bool(CONV_YEAR.fullmatch(key))
 
@@ -498,6 +510,8 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             heirs_rate=pct(st.heirs_rate),
             heirs_divisor=txt(st.heirs_divisor),
         )
+        if len(s.people) == 1:
+            v.update(PERSON2)
         for i, pe in enumerate(s.people, 1):
             v[f"p{i}_birth"], v[f"p{i}_death"] = str(pe.birth_year), "" if pe.death_age is None else str(pe.death_age)
             for kind, label in (("ira", "IRA"), ("roth", "Roth")):

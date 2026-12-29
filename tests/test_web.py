@@ -68,6 +68,14 @@ def test_edit_recalculates_but_does_not_save(opened):
     assert "Saved" in edit(opened, living_expenses="120000").text
 
 
+def test_a_one_person_scenario_reopens_with_person_2_blank(opened):
+    edit(opened, people="1")
+    opened.post(f"/s/{NAME}/save")
+    opened.app.drafts.clear()
+    page = opened.get(f"/s/{NAME}/setup").text
+    assert 'name="p2_birth" value=""' in page and 'name="p2_ira" value="0"' in page
+
+
 def test_invalid_input_gives_a_field_message_and_keeps_the_last_results(opened):
     r = edit(opened, living_expenses="lots")
     assert "innerHTML:#err-living_expenses" in r.text and "Enter a number" in r.text

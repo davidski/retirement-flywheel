@@ -133,6 +133,8 @@
   .sect[open] > summary span::before { content: "▼"; }
   .sect > fieldset { border-top: 0; padding-top: 0; }
   .fld { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; column-gap: 12px; align-items: center; padding: 3px 0 0; }
+  .fld.bare { grid-template-columns: 10.5rem; }  /* label kept for screen readers; the column headers say it */
+  .fld.bare > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .fld .inp { display: grid; grid-template-columns: minmax(0, 1fr) 1ch; align-items: center; column-gap: 4px; }  /* every row keeps the unit column, so right edges line up */
   .fld .inp select { width: 100%; max-width: 100%; }
   th[scope=colgroup] { text-align: center; }
@@ -151,8 +153,10 @@
   .setup:has(#f-ret_method option[value=a]:checked) .when-class,
   .setup:has(#f-change_age:placeholder-shown) .when-glide,
   .setup:has(#f-people option[value="1"]:checked) .only-two,
+  .setup:has(#f-people option[value="1"]:checked) select:not(#f-people) option[value="2"],
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
   .setup:has(#f-base_premiums:not(:checked)) .when-base { display: none; }
+  .setup:has(#f-people option[value="1"]:checked) .only-two-col { visibility: collapse; }
   .setup:has(#f-ret_method option[value=c]:checked) .when-acct { opacity: .55; }
   .scroll.when-glide { margin-top: 22px; }
 
