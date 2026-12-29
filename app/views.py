@@ -588,7 +588,7 @@ def target_of(key: str) -> sweep.Target | None:
             amount = D(key[4:])
         except InvalidOperation:
             return None
-        return ("agi", amount) if 0 <= amount < 10**12 else None
+        return ("agi", amount) if amount.is_finite() and 0 <= amount < 10**12 else None
     return next((t for t in sweep.BRACKET_TARGETS + sweep.IRMAA_TARGETS + sweep.ACA_TARGETS if target_key(t) == key), None)
 
 
