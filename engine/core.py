@@ -244,6 +244,7 @@ class YearRow:
     qcd_taxable: Decimal = D(0)  # QCD not excluded because of contributions after 70 1/2 (7.5)
     flows: dict[str, Decimal] | None = None  # net flow per account before earnings and tax: end = start + flows + earnings (- tax)
     aca: AcaYear | None = None  # premium tax credit estimate (SPEC 6.2); the net premium also leaves taxable when `in_expenses`
+    qcd_rmd: Decimal = D(0)  # the part of `rmd` paid to charity as QCDs: it never reaches the taxable account (SPEC 7.5)
 
 
 @dataclass
@@ -613,6 +614,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 sum(qcd_tax.values(), D(0)),
                 {"taxable": cash + paid_auto - taxable, **{nm: avail[nm] - take.get(nm, D(0)) - bal[nm] for nm in accts}},
                 aca,
+                sum(rmd.values(), D(0)) - sum(taxed_rmd.values(), D(0)),
             )
         )
         prev_taxable = taxable

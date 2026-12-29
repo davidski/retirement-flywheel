@@ -5,8 +5,8 @@
   <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>
 </div>
 {% endmacro %}
-{% macro sel(key, label, options) %}
-<div class="fld">
+{% macro sel(key, label, options, cls="") %}
+<div class="fld{% if cls %} {{ cls }}{% endif %}">
   <label for="f-{{ key }}">{{ label }}</label>
   <span class="inp"><select id="f-{{ key }}" name="{{ key }}" aria-describedby="err-{{ key }}">{% for val, text in options %}<option value="{{ val }}"{% if v[key] == val %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></span>
   <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>

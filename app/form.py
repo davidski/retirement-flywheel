@@ -5,7 +5,7 @@ or into per-field messages; `values_of` is its inverse and refuses a scenario th
 """
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 
@@ -14,6 +14,7 @@ from engine import (
     Account,
     Allocation,
     ClassReturns,
+    Event,
     IncomeStream,
     Inherited,
     MedicareConfig,
@@ -21,11 +22,13 @@ from engine import (
     Person,
     Scenario,
     Settings,
+    Spia,
     SSBenefit,
     StateRules,
+    Withdrawal,
 )
 from engine.compare import Comparison, compare
-from engine.conversions import Conversions, Fill, Schedule
+from engine.conversions import Conversions, Fill, Qcd, Schedule
 from engine.tax import year_data
 
 D = Decimal
@@ -42,6 +45,10 @@ MIX_ROWS = (
     ("inh1", "Inherited 1", "Inherited IRA 1 (if in use)"),
     ("inh2", "Inherited 2", "Inherited IRA 2 (if in use)"),
 )
+# Scheduled withdrawals (SPEC 7.2): two schedules per IRA and Roth, one per inherited IRA. Slots are numbered from 1.
+WD_ROWS = tuple((slug, name, label, 1 if slug.startswith("inh") else 2) for slug, name, label in MIX_ROWS[1:])
+QCD_SOURCES = tuple(row for row in MIX_ROWS if row[0] in ("p1_ira", "p2_ira", "inh1", "inh2"))  # traditional and inherited IRAs (SPEC 7.5)
+QCD_SLOTS, EVENT_SLOTS, LABEL_MAX = 4, 6, 120
 
 
 def _defaults() -> dict[str, str]:
@@ -141,6 +148,27 @@ def _defaults() -> dict[str, str]:
         te_share="0",
         undist_share="0",
     )
+    for slug, _, _, count in WD_ROWS:  # a blank amount, start and end age leave the slot out
+        for i in range(1, count + 1):
+            v.update({f"wd_{slug}_{i}_amount": "", f"wd_{slug}_{i}_change": "0", f"wd_{slug}_{i}_start": "", f"wd_{slug}_{i}_end": ""})
+    for i in range(1, QCD_SLOTS + 1):
+        v.update({f"qcd{i}_source": "p1_ira", f"qcd{i}_start": "", f"qcd{i}_amount": "", f"qcd{i}_years": ""})
+    v.update(p1_qcd_offset="0", p2_qcd_offset="0")
+    for i in range(1, EVENT_SLOTS + 1):
+        v.update({f"ev{i}_age": "", f"ev{i}_person": "1", f"ev{i}_in": "0", f"ev{i}_out": "0", f"ev{i}_ltcg": "0", f"ev{i}_label": ""})
+    v.update(  # SPEC 5.3: these only seed the section until the user turns the annuity on
+        spia="0",
+        spia_annuitant="1",
+        spia_price="200000",
+        spia_funding="taxable",
+        spia_purchase_age="70",
+        spia_start_age="70",
+        spia_income="14000",
+        spia_end_age="",
+        spia_cola="0",
+        spia_exclusion="0",
+        spia_survivor="0",
+    )
     for pre in ("mx", "m2"):
         for slug, _, _ in MIX_ROWS:
             v.update({f"{pre}_{slug}_stocks": "60", f"{pre}_{slug}_bonds": "30" if slug == "tx" else "40"})
@@ -161,6 +189,7 @@ CHECKBOXES = (
     "aca",
     "aca_expenses",
     "fill",
+    "spia",
 )
 FILL_KINDS = ("bracket", "irmaa", "aca", "agi")
 FILL_RATES = ("10", "12", "22", "24", "32", "35")  # an ordinary rate with a top (SPEC 7.6.1: the top rate is refused)
@@ -181,6 +210,10 @@ CHOICES = {
     "inh1_rule": ("ten_year", "stretch"),
     "inh2_rule": ("ten_year", "stretch"),
     **{f"{s}_owner": ("1", "2") for s in SLOTS[:4]},
+    "spia_annuitant": ("1", "2"),
+    "spia_funding": ("taxable", "ira", "roth"),
+    **{f"qcd{i}_source": tuple(s for s, _, _ in QCD_SOURCES) for i in range(1, QCD_SLOTS + 1)},
+    **{f"ev{i}_person": ("1", "2") for i in range(1, EVENT_SLOTS + 1)},
 }
 
 
@@ -207,7 +240,7 @@ def is_conv_key(key: str) -> bool:
 
 def clean(key: str, text: str) -> str:
     """A submitted value, kept only if it could be one: checkboxes and choices are snapped to their options."""
-    text = text.strip()[:40]
+    text = text.strip()[: LABEL_MAX if key.endswith("_label") else 40]
     if key in CHECKBOXES:
         return "1" if text == "1" else "0"
     if key in CHOICES and text not in CHOICES[key]:
@@ -265,6 +298,9 @@ class _Parse:
     def pct(self, k, lo=-50, hi=100, blank_ok=False):
         d = self.opt(k, D(lo), D(hi)) if blank_ok else self.dec(k, D(lo), D(hi))
         return None if d is None else d / 100
+
+
+MAX_AGE = 999  # ages and spans: the engine sets no ceiling; with births from 1900 and 40-year plans no real value comes near
 
 
 def _mix(p: _Parse, pre: str, slug: str) -> Mix | None:
@@ -329,6 +365,112 @@ def _fill(p: _Parse, v: dict[str, str]) -> Fill | None:
     return Fill(kind, value, a or 0, b, change)
 
 
+def _zero(text: str) -> bool:
+    s = re.sub(r"[,$%\s]", "", text)
+    try:
+        return s == "" or D(s) == 0
+    except InvalidOperation:
+        return False
+
+
+def _withdrawals(p: _Parse, v: dict[str, str], n: int, names: set[str]) -> dict[str, tuple[Withdrawal, ...]]:
+    """SPEC 7.2 inputs. A slot with no amount, start or end age is left out; the first of two is filled before the second,
+    because the conversion falls between them (3.1) and the engine numbers them in order. Person 2's rows are hidden in a one-person plan."""
+    out = {}
+    for slug, name, _, count in WD_ROWS:
+        if slug.startswith("p2") and n < 2:
+            continue
+        row, gap = [], False
+        for i in range(1, count + 1):
+            k = f"wd_{slug}_{i}_"
+            if all(v[k + f].strip() == "" for f in ("amount", "start", "end")):
+                gap = True
+                continue
+            if name not in names:
+                p._fail(k + "amount", "This inherited IRA has no balance")
+            elif gap:
+                p._fail(k + "amount", "Fill in the first withdrawal before the second")
+            amount, change = p.dec(k + "amount"), p.pct(k + "change", -50, 50)
+            a, b = p.whole(k + "start", 0, MAX_AGE, blank_ok=True), p.whole(k + "end", 0, MAX_AGE, blank_ok=True)
+            if b is not None and b < (a or 0):
+                p._fail(k + "end", "Ends before it starts")
+            elif amount is not None and change is not None:
+                row.append(Withdrawal(amount, change, a or 0, b))
+        if row:
+            out[name] = tuple(row)
+    return out
+
+
+def _qcds(p: _Parse, v: dict[str, str], names: set[str]) -> tuple[Qcd, ...]:
+    """SPEC 7.5 streams. A slot with no amount, age or years is left out."""
+    out = []
+    by_slug = {slug: (name, label) for slug, name, label in QCD_SOURCES}
+    for i in range(1, QCD_SLOTS + 1):
+        k = f"qcd{i}_"
+        if all(v[k + f].strip() == "" for f in ("amount", "start", "years")):
+            continue
+        name, label = by_slug[v[k + "source"]]
+        amount, start, years = p.dec(k + "amount"), p.whole(k + "start", 0, MAX_AGE), p.whole(k + "years", 1, MAX_AGE)
+        if name not in names:
+            p._fail(k + "source", "Person 2 is not in the plan" if "P2" in name else "This inherited IRA has no balance")
+        elif None not in (amount, start, years):
+            out.append(Qcd(name, start, amount, years))
+    return tuple(out)
+
+
+def _events(p: _Parse, v: dict[str, str], n: int) -> tuple[Event, ...]:
+    """SPEC 5.4 events. A row with no age, label or amounts is left out; once it has any, the age is needed."""
+    out = []
+    for i in range(1, EVENT_SLOTS + 1):
+        k = f"ev{i}_"
+        if v[k + "age"].strip() == "" and v[k + "label"].strip() == "" and all(_zero(v[k + f]) for f in ("in", "out", "ltcg")):
+            continue
+        age = p.whole(k + "age", 0, MAX_AGE)
+        amounts = [p.opt(k + f) or D(0) for f in ("in", "out", "ltcg")]
+        if int(v[k + "person"]) > n:
+            p._fail(k + "person", "Person 2 is not in the plan")
+        if len(v[k + "label"]) > LABEL_MAX:
+            p._fail(k + "label", f"Use {LABEL_MAX} characters or fewer")
+        if age is not None:
+            out.append(Event(age, int(v[k + "person"]) - 1, *amounts, v[k + "label"]))
+    return tuple(out)
+
+
+def _spia(p: _Parse, v: dict[str, str], n: int) -> Spia | None:
+    """SPEC 5.3 inputs, read only while the annuity is on. The exclusion ratio is taxable-funded only, so it is hidden (and not read) otherwise."""
+    if v["spia"] != "1":
+        return None
+    who, funding = int(v["spia_annuitant"]), v["spia_funding"]
+    if who > n:
+        p._fail("spia_annuitant", "Person 2 is not in the plan")
+    price = p.dec("spia_price")
+    if price == 0:
+        p._fail("spia_price", "Enter a price above 0")
+    buy, start = p.whole("spia_purchase_age", 0, MAX_AGE), p.whole("spia_start_age", 0, MAX_AGE)
+    end = p.whole("spia_end_age", 0, MAX_AGE, blank_ok=True)
+    income, cola = p.dec("spia_income"), p.pct("spia_cola", -50, 100)
+    share = p.pct("spia_exclusion", 0, 100) if funding == "taxable" else D(0)
+    survivor = p.pct("spia_survivor", 0, 100)
+    if None not in (buy, start) and start < buy:
+        p._fail("spia_start_age", "Starts before the purchase age")
+    if None not in (start, end) and end < start:
+        p._fail("spia_end_age", "Ends before it starts")
+    if p.err:
+        return None
+    return Spia(
+        price,
+        "taxable" if funding == "taxable" else f"P{who} {'IRA' if funding == 'ira' else 'Roth'}",
+        buy,
+        start,
+        income,
+        end,
+        cola,
+        share,
+        who - 1,
+        survivor,
+    )
+
+
 def build(v: dict[str, str]) -> Built:
     """Values -> Scenario and Settings, or the first message for every input that is wrong."""
     p = _Parse(v)
@@ -337,12 +479,13 @@ def build(v: dict[str, str]) -> Built:
     years = p.whole("years", 1, 40)
     round_to = p.dec("round_to", D("0.01"), D(10000))
     ppl = [(p.whole(f"p{i}_birth", 1900, 2100), p.whole(f"p{i}_death", 0, 120, blank_ok=True)) for i in (1, 2)[:n]]
+    offsets = [p.dec(f"p{i}_qcd_offset") or D(0) for i in (1, 2)[:n]]
     for i, (b, dead) in enumerate(ppl, 1):
         if start and b and b > start:
             p._fail(f"p{i}_birth", "Born after the start year")
         if start and b and dead is not None and b + dead < start:
             p._fail(f"p{i}_death", "Death age is before the start year")
-    people = tuple(Person(b or 1960, death_age=dead) for b, dead in ppl)
+    people = tuple(Person(b or 1960, death_age=dead, qcd_offset=off) for (b, dead), off in zip(ppl, offsets))
     inflation = p.pct("inflation", -10, 50)
 
     accounts = []
@@ -369,7 +512,11 @@ def build(v: dict[str, str]) -> Built:
                 )
             )
 
-    alloc = _allocation(p, v, {a.name for a in accounts})
+    names = {a.name for a in accounts}
+    wd = _withdrawals(p, v, n, names)
+    accounts = [replace(a, withdrawals=wd[a.name]) if a.name in wd else a for a in accounts]
+    qcds, events, spia = _qcds(p, v, names), _events(p, v, n), _spia(p, v, n)
+    alloc = _allocation(p, v, names)
 
     def benefits(tag):
         out = []
@@ -495,6 +642,9 @@ def build(v: dict[str, str]) -> Built:
             medicare=medicare,
             aca=aca,
             allocation=alloc,
+            qcds=qcds,
+            events=events,
+            spia=spia,
         )
         return Built(s, st, cmp=compare(s, settings=st, data_for=data_for(s)))
     except FileNotFoundError:
@@ -570,9 +720,65 @@ def _medicare_values(m) -> dict[str, str]:
     )
 
 
+def _feature_values(s: Scenario) -> dict[str, str]:
+    """The inputs of scheduled withdrawals, QCDs, cash events and the SPIA. ValueError (or KeyError) when the form has no slot for one."""
+    v = {}
+    pct = lambda d: txt(d * 100)
+    slug_of = {name: slug for slug, name, _ in MIX_ROWS}
+    for a in s.accounts:
+        for i, w in enumerate(a.withdrawals, 1):
+            k = f"wd_{slug_of[a.name]}_{i}_"
+            if k + "amount" not in DEFAULTS:
+                raise ValueError("more withdrawals than slots")
+            v.update({k + "amount": txt(w.amount), k + "change": pct(w.change), k + "start": str(w.start_age) if w.start_age else ""})
+            v[k + "end"] = "" if w.end_age is None else str(w.end_age)
+    if len(s.qcds) > QCD_SLOTS or len(s.events) > EVENT_SLOTS:
+        raise ValueError("more streams or events than rows")
+    for i, q in enumerate(s.qcds, 1):
+        v.update(
+            {
+                f"qcd{i}_source": slug_of[q.source],
+                f"qcd{i}_start": str(q.start_age),
+                f"qcd{i}_amount": txt(q.amount),
+                f"qcd{i}_years": str(q.years),
+            }
+        )
+    for i, pe in enumerate(s.people, 1):
+        v[f"p{i}_qcd_offset"] = txt(pe.qcd_offset)
+    for i, e in enumerate(s.events, 1):
+        v.update(
+            {
+                f"ev{i}_age": str(e.age),
+                f"ev{i}_person": str(e.person + 1),
+                f"ev{i}_in": txt(e.cash_in),
+                f"ev{i}_out": txt(e.cash_out),
+                f"ev{i}_ltcg": txt(e.ltcg),
+                f"ev{i}_label": e.label,
+            }
+        )
+    if sp := s.spia:
+        v.update(
+            spia="1",
+            spia_annuitant=str(sp.annuitant + 1),
+            spia_price=txt(sp.price),
+            spia_funding=sp.kind(s.accounts),
+            spia_purchase_age=str(sp.purchase_age),
+            spia_start_age=str(sp.start_age),
+            spia_income=txt(sp.income),
+            spia_end_age="" if sp.end_age is None else str(sp.end_age),
+            spia_cola=pct(sp.cola),
+            spia_exclusion=pct(sp.exclusion_ratio),
+            spia_survivor=pct(sp.survivor),
+        )
+    return v
+
+
 def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
-    why = "This scenario uses inputs the editor cannot show yet (events, SPIA, QCDs or state brackets)."
+    why = (
+        "This scenario uses inputs the editor cannot show yet (state brackets, contributions, step changes, temporary expenses, "
+        "an itemized deduction, conversion-account withdrawals entered by year, or more QCD streams or cash events than it has rows)."
+    )
     try:
         v = {k: x for k, x in DEFAULTS.items() if not CONV_YEAR.fullmatch(k)}
         acct = {a.name: a for a in s.accounts}
@@ -644,6 +850,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             )
             if inc.kind != "earned":
                 v[f"{slot}_owner"] = str(inc.owner + 1)
+        v.update(_feature_values(s))
         if s.allocation:
             v.update(_alloc_values(s.allocation))
         v["conv_mode"] = "none"

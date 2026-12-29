@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
-from app import charts
+from app import charts, form
 from app.form import _year_data
 from engine import Scenario, YearRow, rnd, sweep
 from engine.compare import _sub
@@ -71,6 +71,9 @@ def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
                 "conversion": d(r.conversion),
                 "rmd": d(r.rmd),
                 "scheduled": d(r.scheduled),
+                "qcd": d(r.qcd),
+                "spia": d(r.spia.payment if r.spia else ZERO),
+                "event_net": d(r.events.net if r.events else ZERO),
                 "automatic": d(r.automatic),
                 "ss": d(sum(h.ss, ZERO)),
                 "pension": d(h.pension),
@@ -160,8 +163,11 @@ def column_sets(s: Scenario) -> dict[str, tuple[str, list[tuple[str, str, str]]]
                 ("other_income", "Pensions, other, earned", "money"),
                 ("interest", "Interest and dividends", "money"),
                 ("rmd", "RMDs", "money"),
+                *([("qcd", "QCDs to charity", "money")] if s.qcds else []),
                 ("scheduled", "Withdrawals", "money"),
                 ("automatic", "Automatic withdrawals", "money"),
+                *([("spia", "Annuity payments", "money")] if s.spia else []),
+                *([("event_net", "Cash events, net", "money")] if s.events else []),
                 ("spending", "Expenses", "money"),
                 ("net_taxable", "Net to taxable", "money"),
             ],
@@ -237,7 +243,12 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         ("RMDs", f["rmd"]),
         ("Scheduled withdrawals", f["scheduled"]),
         ("Automatic withdrawals", f["automatic"]),
+        ("Annuity payments (SPIA)", f["spia"]),
+        ("Cash events, cash in", d(r.events.cash_in if r.events else ZERO)),
     ]
+    taxable_buy = (
+        r.spia.purchase if r.spia and s.spia.funding == "taxable" else ZERO
+    )  # an IRA or Roth purchase leaves that account, not this one
     out = [
         ("Living expenses", f["living"]),
         ("Temporary expenses", f["temporary"]),
@@ -247,6 +258,9 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         ("Federal tax", f["federal"]),
         ("State tax", f["state"]),
         ("Contributions to accounts", d(r.contributions)),
+        ("RMDs paid to charity as QCDs", d(r.qcd_rmd)),
+        ("Annuity purchase (SPIA)", d(taxable_buy)),
+        ("Cash events, cash out", d(r.events.cash_out if r.events else ZERO)),
     ]
     keep = lambda lines: [(a, x) for a, x in lines if x != 0 or a in ("Social Security", "Living expenses", "Federal tax")]
     inn, out = keep(inn), keep(out)
@@ -278,6 +292,13 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         ("State tax", f["state"]),
         ("Marginal federal rate", f["marginal"]),
     ]
+    extra = [  # the lines of the return that exist only with these inputs
+        ("QCDs paid to charity", d(r.qcd)),
+        ("QCD not excluded (IRA contribution offset)", d(r.qcd_taxable)),
+        ("Taxable part of annuity payments (SPIA)", d(r.spia.taxable if r.spia else ZERO)),
+        ("Long-term capital gain from cash events", d(r.events.ltcg if r.events else ZERO)),
+    ]
+    ret[3:3] = [(a, x) for a, x in extra if x != 0]  # before the AGI they feed
     return {
         "year": r.year,
         "ages": f["ages"],
@@ -430,6 +451,7 @@ def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list
                 "Social Security": fl("ss"),
                 "Pensions, other, earned": fl("other_income"),
                 "Interest and dividends": fl("interest"),
+                **({"Annuity payments": fl("spia")} if any(f["spia"] for f in plan) else {}),
                 "Withdrawals and RMDs": [float(f["rmd"] + f["scheduled"] + f["automatic"]) for f in plan],
             },
             {
@@ -478,7 +500,30 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
 
     on = lambda k: "on" if v[k] == "1" else "off"
     n = nonzero("inh1_balance") + nonzero("inh2_balance")
+
+    def amount(k):  # as typed unless it is a plain number
+        try:
+            return f"{D(re.sub(r'[,$\s]', '', v[k])):,.0f}"
+        except InvalidOperation:
+            return v[k]
+
+    used = lambda *keys: any(v[k].strip() for k in keys)  # a slot with any of these filled is in use
+    wd = sum(
+        used(*(f"wd_{slug}_{i}_{f}" for f in ("amount", "start", "end"))) for slug, _, _, count in form.WD_ROWS for i in range(1, count + 1)
+    )
+    qcds = sum(used(*(f"qcd{i}_{f}" for f in ("amount", "start", "years"))) for i in range(1, form.QCD_SLOTS + 1))
+    events = sum(
+        used(f"ev{i}_age", f"ev{i}_label") or any(nonzero(f"ev{i}_{f}") for f in ("in", "out", "ltcg"))
+        for i in range(1, form.EVENT_SLOTS + 1)
+    )
+    plural = lambda n, word: f"{n} {word}{'s' * (n != 1)}" if n else "none"
     return {
+        "withdrawals": plural(wd, "schedule"),
+        "qcds": plural(qcds, "stream"),
+        "events": plural(events, "event"),
+        "spia": f"${amount('spia_price')} buys ${amount('spia_income')} a year from age {v['spia_start_age']}"
+        if v["spia"] == "1"
+        else "none",
         "health": f"ACA {on('aca')}, Medicare {on('medicare')}",
         "inherited": f"{n} inherited IRA{'s' * (n != 1)}" if n else "none",
         "returns": "one return per account" if v["ret_method"] == "a" else "by asset class",

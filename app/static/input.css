@@ -171,10 +171,18 @@
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
   .setup:has(#f-aca:not(:checked)) .when-aca,
   .setup:has(#f-base_premiums:not(:checked)) .when-base,
-  .setup:has(#f-heirs_pattern option[value=even]:checked) .when-rmd { display: none; }
+  .setup:has(#f-heirs_pattern option[value=even]:checked) .when-rmd,
+  .setup:has(#f-spia:not(:checked)) .when-spia,
+  .setup:not(:has(#f-spia_funding option[value=taxable]:checked)) .when-taxed { display: none; }
   .setup:has(#f-people option[value="1"]:checked) .only-two-col { visibility: collapse; }
   .setup:has(#f-ret_method option[value=c]:checked) .when-acct { opacity: .55; }
   .scroll.when-glide { margin-top: 22px; }
+  /* Cash events sit in the narrow Spending column: each event is two rows of three fields, labels above the inputs */
+  .evs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding-bottom: 6px; }
+  .evs > h4 { grid-column: 1 / -1; }
+  .evs .fld { grid-template-columns: minmax(0, 1fr); }
+  .evs .fld > label { color: var(--color-mute); font-size: .93rem; }
+  .evs .fld .err { text-align: left; }
 
   /* tables */
   table { border-collapse: collapse; font-size: .95rem; }

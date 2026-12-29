@@ -23,9 +23,11 @@ present value.
 - **Accounts** - Taxable, traditional IRA, and Roth accounts for one or two
   people, with asset-class returns, rebalancing, and an allocation change age.
 - **Income** - Social Security with claiming-age choices and spousal benefits,
-  pensions, other income, and earned income.
+  pensions, other income, earned income, a single-premium immediate annuity
+  (SPIA), and one-time cash events such as an inheritance or a large purchase.
 - **Withdrawals** - RMDs, up to two inherited IRAs (10-year rule or stretch),
-  and automatic withdrawals to keep the taxable account at its minimum.
+  scheduled withdrawals, qualified charitable distributions (QCDs), and
+  automatic withdrawals to keep the taxable account at its minimum.
 - **Roth conversions** - Entered year by year or calculated from a first
   amount, yearly change, and age range.
 - **Medicare** - IRMAA surcharges, with the two-year income lookback.
@@ -33,9 +35,7 @@ present value.
   the heirs' tax saved in the year after the plan ends, a comparison with
   another scenario covering the same years, and CSV export of the year table.
 
-The engine also models single-premium immediate annuities, QCDs, scheduled
-withdrawals, and cash events. You can't enter these in the app yet. The full
-rules are in the [specification](docs/SPEC.md).
+The full rules are in the [specification](docs/SPEC.md).
 
 ## Getting started
 
