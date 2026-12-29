@@ -1,6 +1,6 @@
 # Retirement Flywheel specification
 
-Status: draft 0.2, 2026-12-28.
+Status: draft 0.2, 2026-12-29.
 
 ## 1. Purpose
 
@@ -998,8 +998,9 @@ proof of concept used by its author.
 - **Network**: no external requests. The typeface (Atkinson Hyperlegible
   Next, SIL OFL 1.1, licence in `app/static/fonts/OFL.txt`) is bundled, with a
   system font fallback.
-- **Screens**: a scenario library (list, create, duplicate, rename, delete, data
-  folder shown), and per scenario a tab bar: **Setup** (the whole page given to
+- **Screens**: a scenario library (list, open, create, duplicate, rename, delete,
+  import an RPM workbook (milestone 8), data folder shown; a new scenario starts
+  blank unless the example is chosen), and per scenario a tab bar: **Setup** (the whole page given to
   inputs, grouped by spec section, field-level validation messages; sections in
   order of use: Plan, Household, Accounts and balances, Spending, Income, Social
   Security, then Health insurance, Inherited IRAs, Scheduled withdrawals, QCDs,
@@ -1110,6 +1111,8 @@ proof of concept used by its author.
 - **First run**: a notice (not financial or tax advice; data stays on this
   computer; where it is stored). Also in the footer and on the library screen.
 - **Examples**: one synthetic example scenario ships with the app.
+- **Appearance**: system, light or dark, remembered in a cookie; the dark palette
+  meets the same AA contrast floor.
 - **Quality floor**: semantic tables with headers, full keyboard use, visible
   focus, AA contrast, a data-table alternative for each chart, reduced motion
   respected. Desktop first (1280 px+), usable on tablets; phones view results.
@@ -1124,7 +1127,6 @@ proof of concept used by its author.
   portfolio balance with its plan-minus-baseline panel). Area, stacked and bar
   charts start the y-axis at 0, and negative values are drawn below a zero rule,
   never clamped; line charts need not start at 0.
-- `app/demo.py` is removed when milestone 5 merges.
 
 ## 12. Milestones
 
@@ -1141,7 +1143,7 @@ proof of concept used by its author.
 8. RPM workbook import: read the Setup inputs of an RPM v26/v27 workbook into a
    scenario (optional `openpyxl` extra), flag anything it cannot map, and keep
    nothing from the workbook but the scenario. Done: `app/rpm.py`,
-   `flywheel --import WORKBOOK NAME`. v27 cell map (v26 read with it and
+   `flywheel --import WORKBOOK NAME`, or the library's import form. v27 cell map (v26 read with it and
    flagged); the imported scenario has `parity` on. Not imported, and flagged
    when set: SPIA, QCDs, asset sales and expenditures, the alternative SS
    block, a second state, future federal rate changes, base-case withdrawal
@@ -1177,7 +1179,7 @@ Decided (2026-12-29):
 References such as [loop R5] cite a report in
 [docs/research/](research/README.md) (`loop`, `ss`, `tax`, `conv`,
 `medicare`, `outputs`, `rebal`). R is a rule number; other IDs are that
-report's candidate quirks. Former IDs: Q1 is now V1. Q2 stays withdrawn: the
+report's candidate quirks. Former IDs: Q1 is now V1. V14 merged into V44. Q2 stays withdrawn: the
 married 65+ addition is indexed like the single one. Q3 is now V35. The
 rounding rule (3.2) replaces Q4 and Q5.
 
@@ -1306,8 +1308,6 @@ Taxes:
   [tax Q-T7]
 - **V13.** RPM's state LTCG inclusion setting has no effect; LTCG is always in
   state AGI. [tax Q-T8]
-- **V14.** RPM's "exclude income taxes" leaves LTCG tax and NIIT in.
-  [tax Q-T10; loop Q10]
 - **V15.** RPM counts money-market interest twice in NII. [tax Q-T11]
 - **V16.** RPM's NIIT state-tax allocation uses a fixed $10,000 SALT cap.
   [tax Q-T19]
@@ -1391,7 +1391,7 @@ Earnings and outputs:
   stock it holds. [rebal R16, Q12]
 - **V44.** RPM's "Exclude income taxes" zeroes ordinary and state tax only;
   LTCG tax and NIIT stay. Retirement Flywheel excludes every income tax (8,
-  item 7). [tax R14, R24, Q-T10]
+  item 7). [tax R14, R24, Q-T10; loop Q10]
 
 ### 14c. Known RPM v27 data differences
 
@@ -1413,4 +1413,4 @@ figures instead.
 - **D5.** RPM projects every federal figure from one first-year set; Retirement Flywheel uses
   each published year's file and indexes only after the last one. For parity,
   load RPM's first-year set as the only data year. [tax R1]
-- **Q1.** RPM's MFJ standard deduction is 2 x the single chain, rounded to 50.
+- **D6.** RPM's MFJ standard deduction is 2 x the single chain, rounded to 50.
