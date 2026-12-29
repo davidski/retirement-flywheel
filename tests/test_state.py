@@ -4,7 +4,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, Person, Scenario, StateRules, project, state_tax
+from engine import Account, Person, Scenario, StateRules, Withdrawal, project, rnd, state_tax
 from engine.state import state_schedule
 
 R = D("0.01")
@@ -188,3 +188,25 @@ def test_state_tax_is_paid_and_sized_like_federal():
     # W covers 15,000 plus the state tax on W (10% of AGI = W/10): W = 16,666.67 (solver tolerance $1)
     assert abs(st.automatic - D("16666.67")) <= 1 and st.tax.total == st.tax.state.tax
     assert abs(st.tax.state.tax - st.automatic * D("0.1")) < D("0.01") and abs(st.end["taxable"] - 10000) <= 1
+
+
+def test_projection_couple_to_survivor_state_deduction_and_exemption():
+    """Person 2 dies in 2028 (1962 + 66): married through 2028, single from 2029. The household totals chain through
+    the change in count (see the schedule test above): deduction 2,000 -> 2,050 -> 2,100 -> 1,100 -> 1,150."""
+    rules = StateRules("T", flat_rate=D("0.05"), standard_deduction=D(1000), exemption=D(500), escalation=D("0.03"))
+    s = scenario(
+        years=5,
+        people=(Person(1960), Person(1962, death_age=66)),
+        accounts=(Account("ira", "ira", D(500000), D(0), withdrawals=(Withdrawal(D(50000), D(0), 66),)),),
+        taxable_balance=D(100000),
+        living_expenses=D(40000),
+        states=(rules,),
+    )
+    rows = project(s).rows
+    got = [(r.year, r.tax.state.deduction, r.tax.state.exemption) for r in rows]
+    assert got == [(2026, 2000, 1000), (2027, 2050, 1050), (2028, 2100, 1100), (2029, 1100, 550), (2030, 1150, 550)]
+    for r in rows:
+        st = r.tax.state
+        assert st.taxable_income == max(D(0), st.agi - st.deduction - st.exemption) > 0
+        assert st.tax == rnd(D("0.05") * st.taxable_income, R)
+    assert [r.household.mfj for r in rows] == [True] * 3 + [False] * 2
