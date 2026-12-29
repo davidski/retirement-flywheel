@@ -573,3 +573,14 @@ def test_an_import_with_the_tax_end_year_round_trips_and_the_editor_shows_the_ne
     assert c.post("/s/imported/save").status_code in (200, 303)
     saved = store.load("Imported", folder=c.app.folder)[0]
     assert saved.expense_adjustments == ((2031, D(-500)),) and saved.ss[0].current == 21000 and saved.ss_tax_ends == 2040
+
+
+def test_the_single_filing_year_round_trips_and_must_follow_the_first_death():
+    v = form.DEFAULTS | dict(p1_death="80", p2_death="95")
+    first = min(int(v["p1_birth"]) + 80, int(v["p2_birth"]) + 95)
+    b = form.build(v | dict(single_year=str(first + 2)))
+    assert not b.errors and b.scenario.single_year == first + 2
+    assert form.build(form.values_of(b.scenario, b.settings)).scenario == b.scenario
+    assert form.build(v | dict(single_year=str(first))).errors == {"single_year": f"Must be after the first death ({first})"}
+    assert form.build(form.DEFAULTS | dict(p1_death="", p2_death="", single_year="2050")).errors == {"single_year": "Needs a death age"}
+    assert form.build(form.DEFAULTS | dict(people="1", single_year="2050")).scenario.single_year is None

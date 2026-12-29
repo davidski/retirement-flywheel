@@ -1250,8 +1250,9 @@ proof of concept used by its author.
      amounts may be negative, one row per year, kept in the order entered, with
      Add row; and the year federal tax on Social Security is 0% (blank:
      never).
-   - Still read-only: the single-filing year (imported from E264), the
-     withdrawal order, the Social Security baseline, base withdrawal
+   - Done: the year the survivor files single (E264; blank: the year after the
+     first death).
+   - Still read-only: the withdrawal order, the Social Security baseline, base withdrawal
      adjustments, a state's AGI adjustments (no import sets them), and lists
      past 40 rows. The import does not
      reproduce V11 (RPM reads the first state's deduction choice for the
@@ -1396,7 +1397,9 @@ Taxes:
 - **V10.** RPM: a blank itemized end age with state deduction "itemized" gives
   itemized plus standard. [tax Q-T5]
 - **V11.** RPM reads the first state's deduction choice for the second state.
-  [tax Q-T6]
+  The engine and the import keep each state's own, so with a move between
+  states whose choices differ, state tax differs from RPM even under `parity`.
+  Known difference; not reproduced. [tax Q-T6]
 - **V12.** RPM's "no escalation" switch freezes only some federal figures.
   [tax Q-T7]
 - **V13.** RPM's state LTCG inclusion setting has no effect; LTCG is always in

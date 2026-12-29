@@ -141,6 +141,7 @@ def _defaults() -> dict[str, str]:
         "itemized_end": "",
         "fed_index": "",
         "ss_tax_ends": "",
+        "single_year": "",
         "ss_case": "primary",
         "ss_spousal": "0",
         "ssp1_pia": "36000",
@@ -328,6 +329,7 @@ CHOICES["m_state_method"] = ("flat", "brackets")  # a move needs a state to move
 PERSON2 = {  # person 2 as a one-person scenario reopens: blank, not the example couple's values
     "p2_birth": "",
     "p2_death": "",
+    "single_year": "",
     "p2_ira": "0",
     "p2_roth": "0",
     "ssp2_pia": "0",
@@ -763,6 +765,13 @@ def build(v: dict[str, str]) -> Built:
         if start and b and dead is not None and b + dead < start:
             p._fail(f"p{i}_death", "Death age is before the start year")
     people = tuple(Person(b or 1960, death_age=dead, qcd_offset=off) for (b, dead), off in zip(ppl, offsets))
+    single_year = p.whole("single_year", 1900, 2200, blank_ok=True) if n == 2 else None  # blank: the year after the first death
+    if single_year is not None and all(b for b, _ in ppl):
+        deaths = [b + dead for b, dead in ppl if b and dead is not None]
+        if not deaths:
+            p._fail("single_year", "Needs a death age")
+        elif single_year <= min(deaths):
+            p._fail("single_year", f"Must be after the first death ({min(deaths)})")
     inflation = p.pct("inflation", -10, 50)
 
     accounts = []
@@ -973,6 +982,7 @@ def build(v: dict[str, str]) -> Built:
             ss_spousal=v["ss_spousal"] == "1",
             ss_cut=ss_cut,
             ss_tax_ends=ss_tax_ends,
+            single_year=single_year,
             ss_alt=ss_alt,
             ss_alt_cut=ss_alt_cut,
             ss_case=v["ss_case"],
@@ -1160,6 +1170,7 @@ def _plan_values(s: Scenario) -> dict[str, str]:
         itemized_end="" if s.itemized_end_year is None else str(s.itemized_end_year),
         fed_index="" if s.federal_index == s.inflation else pct(s.federal_index),
         ss_tax_ends="" if s.ss_tax_ends is None else str(s.ss_tax_ends),
+        single_year="" if s.single_year is None else str(s.single_year),
     )
     for pre, adj in (("xadj", s.expense_adjustments), ("aadj", s.agi_adjustments)):
         for i, (year, amount) in enumerate(adj, 1):
@@ -1187,7 +1198,7 @@ def _plan_values(s: Scenario) -> dict[str, str]:
 
 def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
-    why = "This scenario uses inputs the editor cannot show yet, such as the year filing switches to single, the withdrawal order, the Social Security baseline, base withdrawal adjustments, a state's AGI adjustments, or more than 40 rows of an input."
+    why = "This scenario uses inputs the editor cannot show yet, such as the withdrawal order, the Social Security baseline, base withdrawal adjustments, a state's AGI adjustments, or more than 40 rows of an input."
     try:
         v = {k: x for k, x in DEFAULTS.items() if not CONV_YEAR.fullmatch(k)}
         acct = {a.name: a for a in s.accounts}
