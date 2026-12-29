@@ -137,5 +137,5 @@ def test_expense_share_is_none_without_a_start_balance():
 
 def test_a_one_year_run_between_gaps_is_a_dot_in_the_series_colour():
     svg = charts.rate(AGES, YEARS, [0.02, None, 0.03, None, 0.04, 0.05], name="x").svg
-    assert svg.count("<circle") == 1 and 'class="ch-plan ch-dot"' in svg and svg.count('<polyline points="') == 1
+    assert svg.count("<circle") == 2 and 'class="ch-plan ch-dot"' in svg and svg.count('<polyline points="') == 1
     assert charts.rate(AGES, YEARS, [0.02, 0.03, 0.04, 0.03, 0.02, 0.01], name="x").svg.count("<circle") == 0
