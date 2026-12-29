@@ -196,6 +196,11 @@
   .setup:not(:has(#f-state_method option[value=flat]:checked)) .when-flat,
   .setup:not(:has(#f-state_method option[value=brackets]:checked)) .when-brackets,
   .setup:has(#f-state_same:checked) .when-mfj,
+  .setup:has(#f-m_state_method option[value=none]:checked) .when-state2,
+  .setup:not(:has(#f-m_state_method option[value=flat]:checked)) .when-flat2,
+  .setup:not(:has(#f-m_state_method option[value=brackets]:checked)) .when-brackets2,
+  .setup:has(#f-m_state_same:checked) .when-mfj2,
+  .setup:has(#f-state_move_year:placeholder-shown) .when-move,
   .setup:has(#f-spia:not(:checked)) .when-spia,
   .setup:not(:has(#f-spia_funding option[value=taxable]:checked)) .when-taxed { display: none; }
   .setup:has(#f-people option[value="1"]:checked) .only-two-col { visibility: collapse; }

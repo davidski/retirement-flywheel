@@ -53,6 +53,7 @@
       <thead><tr><th scope="col">Line</th><th scope="col">{{ yr }}</th></tr></thead>
       <tbody>
         {% for a, x in det.tax_lines %}<tr><th scope="row">{{ a }}</th><td>{% if a.startswith("Marginal") %}{{ x|pct }}{% else %}{{ x|money }}{% endif %}</td></tr>{% endfor %}
+        {% if det.state %}<tr><th scope="row">State</th><td>{{ det.state }}</td></tr>{% endif %}
         {% if det.irmaa_tier is not none %}<tr><th scope="row">Medicare IRMAA tier</th><td>{{ det.irmaa_tier }}</td></tr>{% endif %}
       </tbody>
     </table>

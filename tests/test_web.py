@@ -658,8 +658,9 @@ SECTIONS = (
     "household",
     "accounts",
     "spending",
-    "state",  # these five sit inside Spending, collapsed, and not in the index
+    "state",  # these six sit inside Spending, collapsed, and not in the index
     "shares",
+    "m_shares",
     "steps",
     "temps",
     "events",
@@ -682,7 +683,7 @@ def test_setup_sections_follow_use_and_the_index_matches_them(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     assert re.findall(r'<details[^>]* id="s-(\w+)"', html) == list(SECTIONS)
     main = [
-        s for s in SECTIONS[: SECTIONS.index("ss") + 1] if s not in ("state", "shares", "steps", "temps", "events")
+        s for s in SECTIONS[: SECTIONS.index("ss") + 1] if s not in ("state", "shares", "m_shares", "steps", "temps", "events")
     ]  # the everyday sections (the rest sit inside Spending), then one link to the rest
     assert re.findall(r'<a href="#s-(\w+)"', html) == [*main, "more"]
     assert 'id="s-more"' in html and html.index('id="s-more"') < html.index('id="s-health"')

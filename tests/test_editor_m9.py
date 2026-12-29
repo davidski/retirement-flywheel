@@ -1,6 +1,7 @@
 """Milestone 9: the editor shows what an RPM import fills (contributions, steps, temporary expenses, state tax, itemized
 deduction, Social Security COLA and months, federal indexing, inherited IRA RMD age and schedule). Every value is invented."""
 
+import re
 from dataclasses import replace
 from decimal import Decimal as D
 
@@ -9,7 +10,7 @@ from starlette.testclient import TestClient
 
 from app import form, rpm, store
 from app.web import create_app
-from engine import StateRules
+from engine import Expense, StateRules
 from engine.inherited import DEFAULT_SCHEDULE
 from engine.serialize import dumps, loads
 from tests.test_rpm_import import CELLS
@@ -86,7 +87,7 @@ def test_the_editor_form_posts_an_imported_scenario_back_unchanged(tmp_path):
         "temp1_end",
         "sb3_rate",
         "state_inc_ss",
-        "ss_cola",
+        "ssp1_cola",
         "ssp1_months",
         "itemized",
         "fed_index",
@@ -103,7 +104,7 @@ def test_older_files_open_unchanged():
     b = form.build(form.DEFAULTS)
     old = replace(b.scenario, states=(StateRules("State", flat_rate=D("0.04"), flat_base="agi"),))
     v = form.values_of(old, b.settings)
-    assert (v["state_method"], v["state_rate"], v["state_base"], v["ss_cola"], v["fed_index"], v["state_escalation"]) == (
+    assert (v["state_method"], v["state_rate"], v["state_base"], v["ssp1_cola"], v["fed_index"], v["state_escalation"]) == (
         "flat",
         "4",
         "agi",
@@ -131,7 +132,7 @@ def test_older_files_open_unchanged():
         dict(temp1_amount="12000", temp1_start="2030", temp1_end="2032", temp2_amount="500", temp2_start="2040", temp2_end="2040"),
         dict(itemized="30000", itemized_change="2", itemized_end="2040"),
         dict(itemized="30000", state_method="flat", state_deduction="itemized"),
-        dict(fed_index="3.2", ss_cola="1.5", ssp1_months="7", ssa2_months="3"),
+        dict(fed_index="3.2", ssp1_cola="1.5", ssp1_months="7", ssa2_months="3"),
         dict(state_method="none"),
         dict(state_method="flat", state_rate="5", state_base="taxable", state_std="4000", state_exempt="900", state_escalation="0"),
         dict(
@@ -172,7 +173,7 @@ def test_new_fields_build_the_engine_inputs():
             itemized="25000",
             itemized_end="2035",
             fed_index="3",
-            ss_cola="1",
+            ssp1_cola="1",
             ssp1_months="8",
             state_method="brackets",
             sb1_rate="3",
@@ -231,3 +232,173 @@ def test_a_conversion_target_roth_takes_no_contribution():
 def test_a_blank_schedule_is_the_default_one():
     s = form.build(form.DEFAULTS | dict(inh1_balance="50000")).scenario
     assert next(a for a in s.accounts if a.inherited).inherited.schedule == DEFAULT_SCHEDULE
+
+
+# ---- the rest of milestone 9: a second state, Social Security extras, and tables that grow ---------------------------
+
+RICH2 = {
+    **RICH,
+    "H283": 70,  # a move at age 70 (2035) to a bracketed state of its own
+    "G299": 0.04,
+    "H299": 20000,
+    "G300": 0.06,
+    "G286": "y",
+    "G291": 0.02,
+    "G296": 5000,
+    "G297": 1000,
+    "F127": 66,  # person 1's own FRA (792 months) and an extra benefit from 68 to 80
+    "E132": 3000,
+    "G132": 68,
+    "H132": 80,
+}
+
+
+def imported2():
+    s, settings, flags = rpm.scenario(RICH2.get, federal_index=0.032, schedule=SCHEDULE)
+    assert not any("H283" in f for f in flags)  # the move is imported now
+    return s, settings
+
+
+def test_a_two_state_import_with_social_security_extras_round_trips_through_the_editor():
+    s, settings = imported2()
+    assert [r.name for r in s.states] == ["State", "State 2"] and s.state_move_year == 2035
+    assert s.states[1].brackets == ((0, D("0.04")), (20000, D("0.06")))
+    assert (s.ss[0].fra_months, s.ss[0].extra, s.ss[0].extra_start, s.ss[0].extra_end) == (792, 3000, 68, 80)
+    v = form.values_of(s, settings)  # not read-only
+    assert (v["state_move_year"], v["m_state_method"], v["ssp1_fra"], v["ssp1_extra"], v["ssp1_extra_to"]) == (
+        "2035",
+        "brackets",
+        "792",
+        "3000",
+        "80",
+    )
+    b = form.build(v)
+    assert not b.errors and not b.problem and (b.scenario, b.settings) == (s, settings)
+    assert form.values_of(b.scenario, b.settings) == v
+    assert loads(dumps(b.scenario, b.settings)) == (s, settings)
+
+
+def test_the_results_panel_names_the_state_method_and_year_detail_the_state(tmp_path):
+    s, settings = imported2()
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    store.save("Imported", s, settings, folder=c.app.folder)
+    assert "can't be edited here yet" not in c.get("/s/imported/setup").text
+    results = c.get("/s/imported/results").text
+    assert (
+        "brackets, with a top rate of 7% from $60,000" in results and "from 2035, brackets, with a top rate of 6% from $20,000" in results
+    )
+    row = lambda y: re.search(r"<th scope=\"row\">State</th><td>([^<]*)</td>", c.get(f"/s/imported/detail?y={y}").text)[1]
+    assert (row(2034), row(2035)) == ("State", "State 2")
+    one = form.build(form.DEFAULTS)  # a plan with no move names no state per year
+    store.save("One", one.scenario, one.settings, folder=c.app.folder)
+    assert '<th scope="row">State</th>' not in c.get("/s/one/detail").text
+
+
+def test_a_flat_rate_is_named_on_results_and_a_second_flat_state_round_trips(tmp_path):
+    over = dict(state_move_year="2035", m_state_method="flat", m_state_rate="0", m_state_base="taxable", m_state_inc_ss="0")
+    b = form.build(form.DEFAULTS | over)
+    assert not b.errors and [r.flat_rate for r in b.scenario.states] == [D("0.04"), D(0)] and b.scenario.state_move_year == 2035
+    v = form.values_of(b.scenario, b.settings)
+    assert v["m_state_base"] == "taxable" and v["m_state_inc_ss"] == "0" and form.build(v).scenario == b.scenario
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    store.save("Moves", b.scenario, b.settings, folder=c.app.folder)
+    assert "a flat 4% of state AGI; from 2035, a flat 0% of state taxable income." in c.get("/s/moves/results").text
+
+
+def test_the_move_year_and_second_state_are_checked_where_they_are_entered():
+    assert form.build(form.DEFAULTS | dict(state_move_year="2020")).errors == {"state_move_year": "The move is before the start year"}
+    assert "state_move_year" in form.build(form.DEFAULTS | dict(state_method="none", state_move_year="2035")).errors
+    assert "state_move_year" in form.build(form.DEFAULTS | dict(state_move_year="soon")).errors
+    bad = dict(
+        state_move_year="2035",
+        m_state_method="brackets",
+        m_sb1_rate="2",
+        m_sb2_lo="30000",
+        m_sb2_rate="4",
+        m_sb3_lo="20000",
+        m_sb3_rate="6",
+    )
+    assert form.build(form.DEFAULTS | bad).errors == {"m_sb3_lo": "Must be above the row before"}
+    assert not form.build(form.DEFAULTS | bad | dict(state_move_year="")).errors  # no move: the second state is hidden and not read
+    assert form.build(form.DEFAULTS).scenario.states[0].name == "State" and form.build(form.DEFAULTS).scenario.state_move_year is None
+
+
+SS_OVER = dict(
+    ssp1_cola="1.5",
+    ssp1_fra="798",
+    ssp1_extra="2400",
+    ssp1_extra_from="66",
+    ssp1_extra_to="75",
+    ssp2_cola="0",
+    ssa1_extra="500",
+    ssa2_fra="804",
+    ssa2_months="6",
+)
+
+
+def test_social_security_cola_fra_and_extra_benefit_round_trip_per_person():
+    b = form.build(form.DEFAULTS | SS_OVER)
+    assert not b.errors and not b.problem, (b.errors, b.problem)
+    p1, p2 = b.scenario.ss
+    assert (p1.cola, p1.fra_months, p1.extra, p1.extra_start, p1.extra_end) == (D("0.015"), 798, 2400, 66, 75)
+    assert (p2.cola, p2.fra_months, p2.extra_end) == (0, None, None)  # a COLA of 0 is a COLA; blank follows inflation
+    assert b.scenario.ss_alt[1].fra_months == 804 and b.scenario.ss_alt[0].extra == 500 and b.scenario.ss[1].cola != b.scenario.ss[0].cola
+    v = form.values_of(b.scenario, b.settings)
+    assert (v["ssp1_cola"], v["ssp2_cola"], v["ssa1_cola"], v["ssp1_extra_from"], v["ssp2_extra_to"]) == ("1.5", "0", "", "66", "")
+    again = form.build(v)
+    assert (again.scenario, again.settings) == (b.scenario, b.settings) and form.values_of(again.scenario, again.settings) == v
+
+
+@pytest.mark.parametrize(
+    "over,key",
+    [
+        (dict(ssp1_fra="743"), "ssp1_fra"),
+        (dict(ssp1_fra="805"), "ssp1_fra"),
+        (dict(ssp1_cola="60"), "ssp1_cola"),
+        (dict(ssa2_extra="-1"), "ssa2_extra"),
+        (dict(ssp1_extra="100", ssp1_extra_from="70", ssp1_extra_to="65"), "ssp1_extra_to"),
+    ],
+)
+def test_social_security_extras_name_the_input_that_is_wrong(over, key):
+    assert key in form.build(form.DEFAULTS | over).errors
+
+
+def test_lists_longer_than_the_starting_rows_stay_editable():
+    steps = tuple((60 + i, D("0.01")) for i in range(form.STEP_SLOTS + 2))
+    temps = tuple(Expense(D(100 + i), 2030 + i, 2031 + i) for i in range(form.TEMP_SLOTS + 2))
+    base = form.build(form.DEFAULTS)
+    tax = StateRules("State", brackets=tuple((D(1000 * i), D(i + 1) / 100) for i in range(form.BRACKET_ROWS + 2)))
+    s = replace(base.scenario, steps=steps, temporary_expenses=temps, states=(tax,))
+    v = form.values_of(s, base.settings)  # not read-only
+    assert form.rows(v, "step") == 6 and form.rows(v, "temp") == 6 and form.rows(v, "sb") == 14 and form.rows(v, "sm") == 12
+    b = form.build(v)
+    assert not b.errors and b.scenario == s and form.values_of(b.scenario, b.settings) == v
+    assert form.build(v | {"step6_pct": ""}).errors.keys() == {"step6_pct"}  # the new rows are read like the first ones
+
+
+def test_add_row_grows_one_table_up_to_a_limit():
+    v = dict(form.DEFAULTS)
+    assert form.add_row(v, "step") == "step5_age" and form.rows(v, "step") == 5 and form.rows(v, "temp") == form.TEMP_SLOTS
+    assert form.add_row(v, "m_sb") == "m_sb13_lo" and form.rows(v, "m_sb") == 13 and form.rows(v, "sb") == form.BRACKET_ROWS
+    assert not form.build(v).errors  # a blank row is left out
+    while form.add_row(v, "temp"):
+        pass
+    assert form.rows(v, "temp") == form.MAX_ROWS
+    assert form.accepts("step9_age") and form.accepts("m_sm14_rate") and form.accepts("temp40_end")
+    assert not any(form.accepts(k) for k in ("step41_age", "step9_amount", "temp0_end", "xx3_lo", "m_step3_age", "step_age"))
+
+
+def test_the_add_row_button_adds_a_row_to_the_page(tmp_path):
+    s, settings = imported()
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    store.save("Imported", s, settings, folder=c.app.folder)
+    assert 'name="step5_age"' not in c.get("/s/imported/setup").text
+    r = c.post("/s/imported/addrow", data={"_add": "step"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/s/imported/setup#f-step5_age"
+    page = c.get("/s/imported/setup").text
+    assert 'name="step5_age"' in page and 'name="step6_age"' not in page and 'name="temp5_end"' not in page
+    assert c.post("/s/imported/addrow", data={"_add": "nope"}).status_code == 422
+    # a value typed into the new row is read, and saves with the scenario
+    c.post("/s/imported/edit", data={"_tab": "setup", "step5_age": "85", "step5_pct": "-10"})
+    assert c.post("/s/imported/save").status_code in (200, 303)
+    assert store.load("Imported", folder=c.app.folder)[0].steps[-1] == (85, D("-0.1"))

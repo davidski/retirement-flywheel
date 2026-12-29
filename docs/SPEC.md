@@ -759,8 +759,8 @@ Federal, per year:
 
 #### 8.2.1 Progressive state tax in the editor
 
-Status: specified 2026-12-29. Built in milestone 9 except the second state
-(Move) and the Outputs below. The engine already computes everything in 8.2.
+Status: specified 2026-12-29. Built in milestone 9. The engine already
+computes everything in 8.2.
 This section specifies the editor that exposes it, so that a household in a
 graduated-rate state (for example California, New York or Oregon) can model it.
 It is the "state brackets" item of milestone 9.
@@ -776,7 +776,7 @@ should come from (the plan's start year).
   rate (state rate > 0) or None (0); their results do not change.
 - **Flat rate:** the rate and its base, state AGI (today's only option, the
   default) or state taxable income.
-- **Brackets:** a table of up to 12 rows, each a lower bound and a rate, with
+- **Brackets:** a table of 12 rows to start with (Add row gives more, up to 40), each a lower bound and a rate, with
   the first bound fixed at 0. Single and married filing jointly have separate
   tables. A **Same as single** checkbox, on by default, hides the joint table
   (V19 behaviour: `brackets_mfj` is None).
@@ -792,7 +792,10 @@ should come from (the plan's start year).
   default is 100%, except tax-exempt interest, which defaults to 0. Collapsed by default, with a one-line summary
   of anything that differs from the default.
 - **Move:** an optional second state, with the same inputs and a move year
-  (`state_move_year`). The second state applies from that year on.
+  (`state_move_year`). The second state applies from that year on. A blank
+  move year means no move, and the second state's inputs are then hidden and
+  not read. The first state needs a method (not None) to move from. The
+  second state is named "State 2" and the first "State".
 
 **Validation.** The editor uses the engine's own `StateRules` checks:
 bracket bounds must rise, rates must be from 0 to 99.99%, and so on. It shows
@@ -1121,7 +1124,8 @@ proof of concept used by its author.
   the glide path and the taxable-earnings split), scheduled withdrawals (7.2),
   conversion-account withdrawals entered by year (7.6), QCDs (7.5), cash events
   (5.4) and the SPIA (5.3). State brackets, IRA contributions, step changes,
-  temporary expenses and the itemized deduction (milestone 9) have fields too. A scenario
+  temporary expenses and the itemized deduction (milestone 9), a second state, and each person's Social Security COLA, FRA and extra benefit have fields too. Expense steps, temporary expenses and bracket rows start with
+  4, 4 and 12 rows; Add row gives one more (a button that posts to `/s/<name>/addrow` and returns to the new row), up to 40. A scenario
   the editor cannot show exactly opens read-only: Results, Detail and Compare
   work; Setup, Roth conversions and Conversion sweep show why it cannot be
   edited, and every edit is refused. It is never half shown.
@@ -1212,7 +1216,7 @@ proof of concept used by its author.
    `flywheel --import WORKBOOK NAME`, or the library's import form. v27 cell map (v26 read with it and
    flagged); the imported scenario has `parity` on. Not imported, and flagged
    when set: SPIA, QCDs, asset sales and expenditures, the alternative SS
-   block, a second state, future federal rate changes, base-case withdrawal
+   block, future federal rate changes, base-case withdrawal
    adjustments, and benefits already started.
 9. Editor coverage for imports, so that an imported workbook can be edited.
    See [docs/research/editor.md](research/editor.md).
@@ -1231,10 +1235,19 @@ proof of concept used by its author.
      months; the federal indexing rate; an inherited IRA's first RMD age and
      10-year schedule. A blank COLA, indexing rate or escalation follows
      inflation. An RPM import round-trips through the editor unchanged.
-   - To do: the second state and its move year (8.2.1), the Results panel and
-     Year detail state names (8.2.1), and the Social Security inputs the
-     importer sets that the editor lacks (a per-person COLA, FRA months and
-     the extra benefit). A scenario that uses one opens read-only.
+   - Done: the second state and its move year (8.2.1; the import reads RPM's
+     second state, column G, and the move age H283 as a year, at least the
+     start year); the Results panel names the state method and Year detail the
+     state of each year when the plan moves; per-person Social Security COLA
+     (blank follows inflation), FRA in months (blank: from the birth year) and
+     extra benefit (amount, from and to age); Add row on expense steps,
+     temporary expenses and bracket tables (up to 40 rows each), so a longer
+     list no longer opens read-only. The single Social Security COLA input is
+     gone; each person has their own.
+   - Still read-only: benefits already started (`current`), the one-off
+     expense and AGI adjustments, and lists past 40 rows. The import does not
+     reproduce V11 (RPM reads the first state's deduction choice for the
+     second): the second state keeps its own.
 
 ## 13. Open questions
 

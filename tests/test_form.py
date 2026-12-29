@@ -125,13 +125,12 @@ def test_values_of_refuses_what_the_form_cannot_show(tmp_path):
     for odd in (
         dataclasses.replace(
             s,
-            steps=tuple((60 + i, D("0.1")) for i in range(form.STEP_SLOTS + 1)),
+            steps=tuple((20 + i, D("0.1")) for i in range(form.MAX_ROWS + 1)),
         ),  # more than the rows
-        dataclasses.replace(s, temporary_expenses=tuple(Expense(D(1), 2030, 2031) for _ in range(form.TEMP_SLOTS + 1))),
+        dataclasses.replace(s, temporary_expenses=tuple(Expense(D(1), 2030, 2031) for _ in range(form.MAX_ROWS + 1))),
         dataclasses.replace(s, states=(StateRules("A", flat_rate=D("0.05")), StateRules("B", flat_rate=D("0.06"))), state_move_year=2035),
-        dataclasses.replace(s, states=(StateRules("State", brackets=tuple((D(i), D("0.01")) for i in range(form.BRACKET_ROWS + 1))),)),
-        dataclasses.replace(s, ss=(SSBenefit(0, D(30000), cola=D("0.01")), SSBenefit(1, D(20000), cola=D("0.02")))),  # one COLA for all
-        dataclasses.replace(s, ss=(SSBenefit(0, D(30000), extra=D(100)),)),  # an input the form lacks
+        dataclasses.replace(s, states=(StateRules("State", brackets=tuple((D(i), D("0.01")) for i in range(form.MAX_ROWS + 1))),)),
+        dataclasses.replace(s, ss=(SSBenefit(0, D(30000), current=D(2000)),)),  # benefits already started: an input the form lacks
         dataclasses.replace(s, expense_adjustments=((2027, D(500)),)),
         dataclasses.replace(s, agi_adjustments=((2027, D(-500)),)),
         dataclasses.replace(s, events=tuple(Event(60 + i) for i in range(form.EVENT_SLOTS + 1))),  # more than the rows

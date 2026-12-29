@@ -200,26 +200,35 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         if num(f"E{r}")
     )
 
-    # state tax (current state)
-    if str(cell("E281") or "percent").strip().lower().startswith("b"):
-        rows = [r for r in (299, 300, 301) if num(f"E{r}")]
-        lows = [D(0)] + [num(f"F{r}") for r in rows[:-1]]
-        state = dict(brackets=tuple(zip(lows, (num(f"E{r}") for r in rows))))
-    else:
-        state = dict(flat_rate=num("E283"), flat_base="agi" if str(cell("E292") or "a").strip().lower() == "a" else "taxable")
-    include = (("ss", D(1) if yes("E286") else D(0)), ("pension1", num("E287")), ("exempt_interest", num("E289")), ("ira", num("E290")))
-    states = (
-        StateRules(
-            "State",
-            **state,
-            deduction="itemized" if str(cell("E295") or "s").strip().lower() == "i" else "standard",
-            standard_deduction=num("E296"),
-            exemption=num("E297"),
-            escalation=num("E291"),
+    # state tax: column E is the current state, G the one moved to at age H283 (F and H hold the bracket limits)
+    def state(name, c, lim):
+        if str(cell("E281") or "percent").strip().lower().startswith("b"):  # one method for both states
+            rows = [r for r in (299, 300, 301) if num(f"{c}{r}")]
+            lows = [D(0)] + [num(f"{lim}{r}") for r in rows[:-1]]
+            kind = dict(brackets=tuple(zip(lows, (num(f"{c}{r}") for r in rows)))) if rows else dict(flat_rate=D(0))
+        else:
+            kind = dict(flat_rate=num(f"{c}283"), flat_base="agi" if str(cell(f"{c}292") or "a").strip().lower() == "a" else "taxable")
+        include = (
+            ("ss", D(1) if yes(f"{c}286") else D(0)),
+            ("pension1", num(f"{c}287")),
+            ("exempt_interest", num(f"{c}289")),
+            ("ira", num(f"{c}290")),
+        )
+        return StateRules(
+            name,
+            **kind,
+            deduction="itemized" if str(cell(f"{c}295") or "s").strip().lower() == "i" else "standard",
+            standard_deduction=num(f"{c}296"),
+            exemption=num(f"{c}297"),
+            escalation=num(f"{c}291"),
             include=tuple((k, v) for k, v in include if v != (D(0) if k == "exempt_interest" else D(1))),
-        ),
-    )
-    flag(age("H283"), "Setup!H283: the move to a second state (column G) is not imported")
+        )
+
+    states = (state("State", "E", "F"),)
+    move_year = None
+    if age("H283"):  # the first plan year, if the move age has passed
+        states += (state("State 2", "G", "H"),)
+        move_year = max(start, yr(age("H283")))
 
     # Roth conversions
     conversions = None
@@ -268,6 +277,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         ss_tax_ends=age("E135"),
         incomes=incomes,
         states=states,
+        state_move_year=move_year,
         conversions=conversions,
         medicare=medicare,
         itemized=num("E267"),

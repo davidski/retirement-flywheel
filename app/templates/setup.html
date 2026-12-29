@@ -24,18 +24,41 @@
   </tbody>
 </table></div>
 {% endmacro %}
+{% macro addrow(pre) %}<p><button type="submit" form="addrow" name="_add" value="{{ pre }}" class="btn">Add row</button></p>{% endmacro %}
 {% macro brtable(pre, caption) %}
 <div class="scroll"><table>
   <caption>{{ caption }}</caption>
   <thead><tr><th scope="col">Row</th><th scope="col">Taxable income over $</th><th scope="col">Rate %</th></tr></thead>
   <tbody>
-  {% for i in range(1, BRACKET_ROWS + 1) %}
+  {% for i in range(1, ROWS(v, pre) + 1) %}
   <tr><th scope="row">{{ i }}</th>
     {% if i == 1 %}<td>0</td>{% else %}{{ cell("%s%d_lo" % (pre, i), "Lower bound of row %d, %s" % (i, caption), money=True) }}{% endif %}
     {{ cell("%s%d_rate" % (pre, i), "Rate of row %d, %s" % (i, caption)) }}</tr>
   {% endfor %}
   </tbody>
 </table></div>
+{{ addrow(pre) }}
+{% endmacro %}
+{% macro statebox(m, n) %}
+{% set methods = (("flat", "Flat rate"), ("brackets", "Brackets")) %}
+    {{ sel(m ~ "state_method", "Method", methods if m else (("none", "None"),) + methods) }}
+    <div class="when-state{{ n }}">
+    <div class="when-flat{{ n }}">{{ fld(m ~ "state_rate", "Rate", "%") }}{{ sel(m ~ "state_base", "Applied to", (("agi", "State AGI"), ("taxable", "State taxable income"))) }}</div>
+    <div class="when-brackets{{ n }}">
+      <p class="note">Enter the figures from your state's instructions for the plan's first year. The first bracket starts at 0; leave unused rows blank.</p>
+      {{ brtable(m ~ "sb", "Single filers") }}
+      {{ chk(m ~ "state_same", "Joint filers use the same table") }}
+      <div class="when-mfj{{ n }}">{{ brtable(m ~ "sm", "Married filing jointly") }}</div>
+    </div>
+    {{ sel(m ~ "state_deduction", "Deduction", (("standard", "Standard, per person"), ("itemized", "The federal itemized amount"))) }}
+    {{ fld(m ~ "state_std", "Standard deduction per person", "$") }}{{ fld(m ~ "state_exempt", "Exemption per person", "$") }}
+    {{ fld(m ~ "state_escalation", "Escalation", "%", ph="inflation") }}
+    <p class="note">Escalation is the yearly rate that grows the deduction, exemption and bracket bounds from the second year; blank follows inflation, 0 freezes them.</p>
+    <details class="sect" id="s-{{ m }}shares"><summary><span>Income the state taxes</span><span class="sum" id="sum-{{ m }}shares">{{ sums[m ~ "shares"] }}</span></summary><fieldset><legend class="sr-only">Income the state taxes</legend>
+      <p class="note">The share of each part of federal AGI that the state includes. 100% leaves it as it is in federal AGI. Tax-exempt interest is outside federal AGI, so its share adds it back (default 0%).</p>
+      {% for s, label in STREAM_LABELS.items() %}{% if s == "ss" %}{{ sel(m ~ "state_inc_ss", label, (("100", "Taxed"), ("0", "Not taxed"))) }}{% else %}{{ fld(m ~ "state_inc_" ~ s, label, "%") }}{% endif %}{% endfor %}
+    </fieldset></details>
+    </div>
 {% endmacro %}
 {% set PEOPLE = (("1", "Person 1"), ("2", "Person 2")) %}
 {% block tab %}
@@ -45,6 +68,7 @@
 <nav class="sindex" aria-label="Jump to a section of Setup">
   <a href="#s-plan">Plan</a><a href="#s-household">Household</a><a href="#s-accounts">Accounts</a><a href="#s-spending">Spending</a><a href="#s-income">Income</a><a href="#s-ss">Social Security</a><span class="sep" aria-hidden="true"></span><a href="#s-more">More settings</a>
 </nav>
+<form id="addrow" method="post" action="/s/{{ name|slug }}/addrow" hidden></form>{# the Add row buttons belong to it, so Enter in a field never presses one #}
 <form id="setup" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace" class="setup">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="setup">
 
@@ -85,40 +109,29 @@
   {{ fld("itemized", "Itemized deduction", "$") }}{{ fld("itemized_change", "Yearly change", "%") }}{{ fld("itemized_end", "Last year", ph="none") }}
   <p class="note">First-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
   <details class="sect" id="s-state"><summary><span>State income tax</span><span class="sum" id="sum-state">{{ sums.state }}</span></summary><fieldset><legend class="sr-only">State income tax</legend>
-    {{ sel("state_method", "Method", (("none", "None"), ("flat", "Flat rate"), ("brackets", "Brackets"))) }}
-    <div class="when-state">
-    <div class="when-flat">{{ fld("state_rate", "Rate", "%") }}{{ sel("state_base", "Applied to", (("agi", "State AGI"), ("taxable", "State taxable income"))) }}</div>
-    <div class="when-brackets">
-      <p class="note">Enter the figures from your state's instructions for the plan's first year. The first bracket starts at 0; leave unused rows blank.</p>
-      {{ brtable("sb", "Single filers") }}
-      {{ chk("state_same", "Joint filers use the same table") }}
-      <div class="when-mfj">{{ brtable("sm", "Married filing jointly") }}</div>
-    </div>
-    {{ sel("state_deduction", "Deduction", (("standard", "Standard, per person"), ("itemized", "The federal itemized amount"))) }}
-    {{ fld("state_std", "Standard deduction per person", "$") }}{{ fld("state_exempt", "Exemption per person", "$") }}
-    {{ fld("state_escalation", "Escalation", "%", ph="inflation") }}
-    <p class="note">Escalation is the yearly rate that grows the deduction, exemption and bracket bounds from the second year; blank follows inflation, 0 freezes them.</p>
-    <details class="sect" id="s-shares"><summary><span>Income the state taxes</span><span class="sum" id="sum-shares">{{ sums.shares }}</span></summary><fieldset><legend class="sr-only">Income the state taxes</legend>
-      <p class="note">The share of each part of federal AGI that the state includes. 100% leaves it as it is in federal AGI. Tax-exempt interest is outside federal AGI, so its share adds it back (default 0%).</p>
-      {% for s, label in STREAM_LABELS.items() %}{% if s == "ss" %}{{ sel("state_inc_ss", label, (("100", "Taxed"), ("0", "Not taxed"))) }}{% else %}{{ fld("state_inc_" ~ s, label, "%") }}{% endif %}{% endfor %}
-    </fieldset></details>
-    </div>
+    {{ statebox("", "") }}
+    <h4>Move to a second state</h4>
+    {{ fld("state_move_year", "Move in", ph="no move") }}
+    <p class="note">The year you move. The second state applies from then on, with its own method and figures below. Leave blank for no move.</p>
+    <div class="when-move" id="s-state2">{{ statebox("m_", "2") }}</div>
   </fieldset></details>
   <details class="sect" id="s-steps"><summary><span>Expense steps</span><span class="sum" id="sum-steps">{{ sums.steps }}</span></summary><fieldset><legend class="sr-only">Expense steps</legend>
     <p class="note">A permanent change in living expenses in the year person 1 reaches the age: 10 means 10% more, -20 means 20% less. A row with no age or change is left out.</p>
     <div class="scroll"><table>
       <caption class="sr-only">Expense steps</caption>
       <thead><tr><th scope="col">Step</th><th scope="col">Person 1's age</th><th scope="col">Change %</th></tr></thead>
-      <tbody>{% for i in range(1, STEP_SLOTS + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("step%d_age" % i, "Age of step %d" % i) }}{{ cell("step%d_pct" % i, "Change of step %d" % i) }}</tr>{% endfor %}</tbody>
+      <tbody>{% for i in range(1, ROWS(v, "step") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("step%d_age" % i, "Age of step %d" % i) }}{{ cell("step%d_pct" % i, "Change of step %d" % i) }}</tr>{% endfor %}</tbody>
     </table></div>
+    {{ addrow("step") }}
   </fieldset></details>
   <details class="sect" id="s-temps"><summary><span>Temporary expenses</span><span class="sum" id="sum-temps">{{ sums.temps }}</span></summary><fieldset><legend class="sr-only">Temporary expenses</legend>
     <p class="note">A flat amount a year, not inflated, added to living expenses from the first year through the last year. A row with nothing in it is left out.</p>
     <div class="scroll"><table>
       <caption class="sr-only">Temporary expenses</caption>
       <thead><tr><th scope="col">Expense</th><th scope="col">Amount per year</th><th scope="col">First year</th><th scope="col">Last year</th></tr></thead>
-      <tbody>{% for i in range(1, TEMP_SLOTS + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("temp%d_amount" % i, "Amount of temporary expense %d" % i, money=True) }}{{ cell("temp%d_start" % i, "First year of temporary expense %d" % i) }}{{ cell("temp%d_end" % i, "Last year of temporary expense %d" % i) }}</tr>{% endfor %}</tbody>
+      <tbody>{% for i in range(1, ROWS(v, "temp") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("temp%d_amount" % i, "Amount of temporary expense %d" % i, money=True) }}{{ cell("temp%d_start" % i, "First year of temporary expense %d" % i) }}{{ cell("temp%d_end" % i, "Last year of temporary expense %d" % i) }}</tr>{% endfor %}</tbody>
     </table></div>
+    {{ addrow("temp") }}
   </fieldset></details>
   <details class="sect" id="s-events"><summary><span>Cash events</span><span class="sum" id="sum-events">{{ sums.events }}</span></summary><fieldset><legend class="sr-only">Cash events</legend>
     <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label or amounts is left out.</p>
@@ -166,17 +179,18 @@
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Benefit, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), money=True) }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Claiming age</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i)) }}{% endfor %}{% endfor %}</tr>
-      <tr><th scope="row">First-year months</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_months" % (tag, i), "First-year months, %s set, person %d" % ("primary" if tag == "p" else "alternate", i)) }}{% endfor %}{% endfor %}</tr>
+      {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Full retirement age, months", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False)) %}
+      <tr><th scope="row">{{ label }}</th>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money) }}{% endfor %}{% endfor %}</tr>
+      {% endfor %}
       <tr><th scope="row">Across-the-board cut</th>
         <td colspan="2">{{ fld("ssp_cut", "Primary cut", "%", "bare") }}</td><td colspan="2">{{ fld("ssa_cut", "Alternate cut", "%", "bare") }}</td></tr>
       <tr><th scope="row">Cut starts in</th>
         <td colspan="2">{{ fld("ssp_cut_year", "Primary cut year", "", "bare") }}</td><td colspan="2">{{ fld("ssa_cut_year", "Alternate cut year", "", "bare") }}</td></tr>
     </tbody>
   </table>
-  {{ fld("ss_cola", "Cost-of-living adjustment", "%", ph="inflation") }}
   {{ chk("ss_spousal", "Add spousal top-ups", "Needs both benefits entered.") }}
-  <p class="note">Benefits are per year, 0 for none, and grow by the cost-of-living adjustment (blank: the inflation rate) until claiming. First-year months are the months paid in the first benefit year, 12 for a full year. A cut of 0 means none.</p>
+  <p class="note">Benefits are per year, 0 for none, and grow by the person's cost-of-living adjustment (blank: the inflation rate) until claiming. First-year months are the months paid in the first benefit year, 12 for a full year. Full retirement age is in months, 804 for 67; blank takes it from the birth year. The extra benefit is paid outside the model's rules, in today's dollars, from the age in "from" (blank: now) to the age in "to" (blank: the end of the plan), and grows by the same adjustment. A cut of 0 means none.</p>
 </fieldset></details>
 
 <div class="tech" id="s-more">

@@ -98,10 +98,10 @@ def test_cells_become_the_scenario():
 
 
 def test_unmapped_inputs_are_flagged():
-    cells = {**CELLS, "E150": 50000, "D249": "y", "E29": "y", "H283": 70}
+    cells = {**CELLS, "E150": 50000, "D249": "y", "E29": "y"}
     _, _, flags = rpm.scenario(cells.get, version="26")
     cited = " ".join(flags)
-    for ref in ("v26", "E150", "D249", "E29", "H283"):
+    for ref in ("v26", "E150", "D249", "E29"):
         assert ref in cited
 
 

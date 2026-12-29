@@ -36,3 +36,6 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("click", (e) => {
   document.querySelectorAll("details.pop[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
 });
+
+// Add row returns to the new row: open the sections around the field the address names.
+for (let d = document.getElementById(location.hash.slice(1))?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;

@@ -109,9 +109,7 @@ def create_app(folder=None) -> App:
         QCD_SLOTS=form.QCD_SLOTS,
         QCD_OPTIONS=tuple((slug, label) for slug, _, label in form.QCD_SOURCES),
         EVENT_SLOTS=form.EVENT_SLOTS,
-        STEP_SLOTS=form.STEP_SLOTS,
-        TEMP_SLOTS=form.TEMP_SLOTS,
-        BRACKET_ROWS=form.BRACKET_ROWS,
+        ROWS=form.rows,
         STREAM_LABELS=form.STREAM_LABELS,
         ACCOUNT_SLOTS=form.ACCOUNT_SLOTS,
     )
@@ -565,9 +563,20 @@ def create_app(folder=None) -> App:
         if tab == "conversions":
             conv_ctx(ctx)
         keys = [
-            k for k in form.DEFAULTS if k != "ss_case" and not form.CONV_YEAR.fullmatch(k) and form.is_conv_key(k) == (tab == "conversions")
+            k
+            for k in form.DEFAULTS | d.values
+            if k != "ss_case" and not form.CONV_YEAR.fullmatch(k) and form.is_conv_key(k) == (tab == "conversions")
         ]
         return templates.TemplateResponse(request, "_edit.html", {**ctx, "keys": keys})
+
+    async def addrow(request):
+        """One more blank row in a numbered table (steps, temporary expenses, bracket tables), then back to the new row."""
+        name = name_of(request)
+        d, f = editable(request, name), await body(request)
+        if f.get("_add") not in form.ROWS:
+            raise HTTPException(422)
+        key = form.add_row(d.values, f["_add"])
+        return RedirectResponse(f"/s/{store.slug(name)}/setup" + (f"#f-{key}" if key else ""), 303)
 
     async def save(request):
         name = name_of(request)
@@ -646,6 +655,7 @@ def create_app(folder=None) -> App:
         Route("/s/{name}/rename", rename, methods=["POST"]),
         Route("/s/{name}/delete", delete, methods=["POST"]),
         Route("/s/{name}/edit", edit, methods=["POST"]),
+        Route("/s/{name}/addrow", addrow, methods=["POST"]),
         Route("/s/{name}/save", save, methods=["POST"]),
         Route("/s/{name}/dollars", dollars, methods=["POST"]),
         Route("/s/{name}/conversions/mode", conv_mode, methods=["POST"]),
