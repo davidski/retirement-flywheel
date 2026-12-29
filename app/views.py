@@ -543,7 +543,7 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int])
     c = s.conversions
     f = c.fill if c else None
     mine = None  # the target the plan already is: the same fill over the same ages, or no conversions at all
-    if f and (f.start_age, f.end_age) == (sw.start_age, sw.end_age):
+    if f and (f.start_age, f.end_age) == (sw.start_age, sw.end_age) and not (c.schedule or any(a for _, a in c.entered)):  # no floor
         mine = (f.kind, f.value)
     elif c and not (f or c.schedule or any(a for _, a in c.entered)):
         mine = sweep.NO_FILL
