@@ -7,8 +7,9 @@ thresholds are the tax law's dollars of that year.
 
 import csv
 import io
+import re
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from app import charts
 from app.form import _year_data
@@ -466,6 +467,26 @@ def strip(cmp, s: Scenario, nominal: bool) -> list[dict]:
     return [{"label": a, "value": signed(x or ZERO), "bad": bool(x) and (x > 0) != (g > 0)} for a, x, g in items] + [
         {"label": "Years ahead of baseline", "value": f"{cmp.years_above} of {len(cmp.years)}", "bad": False}
     ]
+
+
+def setup_sums(v: dict[str, str]) -> dict[str, str]:
+    """One line per collapsed Setup section: its current values, from the form's text."""
+
+    def nonzero(k):
+        try:
+            return bool(D(re.sub(r"[,$\s]", "", v[k])))
+        except InvalidOperation:
+            return False
+
+    on = lambda k: "on" if v[k] == "1" else "off"
+    n = nonzero("inh1_balance") + nonzero("inh2_balance")
+    return {
+        "health": f"ACA {on('aca')}, Medicare {on('medicare')}",
+        "inherited": f"{n} inherited IRA{'s' * (n != 1)}" if n else "none",
+        "returns": "one return per account" if v["ret_method"] == "a" else "by asset class",
+        "comparison": f"discount {v['discount_rate']}%, heirs' tax {v['heirs_rate']}%",
+        "rpm": f"parity mode {on('parity')}",
+    }
 
 
 def summary_rows(cmp) -> list[tuple[str, str, str, str]]:

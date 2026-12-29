@@ -3,8 +3,8 @@
 {% macro age(key, label) %}
 <td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><span class="age"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="range" min="62" max="70" step="1" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] or 67 }}" aria-describedby="err-{{ key }}"><output for="f-{{ key }}" aria-hidden="true">{{ v[key] or 67 }}</output></span><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
-{% macro cell(key, label) %}
-<td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false" class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
+{% macro cell(key, label, money=False) %}
+<td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false"{% if money %} data-money{% endif %} class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
 {% macro mixtable(pre, caption, cls="") %}
 <div class="scroll {{ cls }}"><table>
@@ -26,119 +26,43 @@
 <h2>Setup</h2>
 <p class="sub">Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%). To plan for a couple, set People to Two. An amount or rate of 0 means none; a blank age or year means none or no limit.</p>
 <p id="conv-errors" class="problem-line" role="status">{% if conv_errors %}Some Roth conversion inputs need fixing; open the Roth conversions tab.{% endif %}</p>
+<nav class="sindex" aria-label="Jump to a section of Setup">
+  <a href="#s-plan">Plan</a><a href="#s-household">Household</a><a href="#s-accounts">Accounts</a><a href="#s-spending">Spending</a><a href="#s-income">Income</a><a href="#s-ss">Social Security</a><span class="sep" aria-hidden="true"></span><a href="#s-health">Health insurance</a><a href="#s-inherited">Inherited IRAs</a><a href="#s-conversions">Roth conversions</a><a href="#s-comparison">Comparison</a><a href="#s-returns">Returns</a><a href="#s-rpm">RPM compatibility</a>
+</nav>
 <form id="setup" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace" class="setup">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="setup">
 
-<div class="narrow">
-<details open class="sect"><summary><span>Plan</span></summary><fieldset><legend class="sr-only">Plan</legend>
-  {{ fld("start_year", "Start year") }}{{ fld("years", "Years (1 to 40)") }}{{ sel("round_to", "Round to", ((("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")) if v.round_to in ("1", "10", "100", "1000") else ((v.round_to, "$" ~ v.round_to), ("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")))) }}
+<div class="sgrid">
+<details open class="sect" id="s-plan"><summary><span>Plan</span></summary><fieldset><legend class="sr-only">Plan</legend>
+  {{ fld("start_year", "Start year") }}{{ fld("years", "Years", ph="1 to 40") }}{{ sel("round_to", "Round to", ((("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")) if v.round_to in ("1", "10", "100", "1000") else ((v.round_to, "$" ~ v.round_to), ("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")))) }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
-  {{ chk("auto", "Withdraw automatically to keep the taxable account at its minimum") }}
-  {{ chk("exclude_taxes", "Exclude income taxes (federal, capital gains, NIIT and state are all 0)") }}
-  {{ chk("parity", "Reproduce RPM v27 quirks (parity mode)") }}
+  {{ chk("auto", "Withdraw automatically", "Keeps the taxable account at its minimum.") }}
+  {{ chk("exclude_taxes", "Exclude income taxes", "Federal, capital gains, NIIT and state tax are all 0.") }}
 </fieldset></details>
 
-<details open class="sect"><summary><span>Household</span></summary><fieldset><legend class="sr-only">Household</legend>
-  {{ fld("p1_birth", "Person 1 birth year") }}{{ fld("p1_death", "Person 1 death age (blank for none)") }}
-  {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ fld("p2_death", "Person 2 death age (blank for none)", cls="only-two") }}
+<details open class="sect" id="s-household"><summary><span>Household</span></summary><fieldset><legend class="sr-only">Household</legend>
+  {{ fld("p1_birth", "Person 1 birth year") }}{{ fld("p1_death", "Person 1 death age", ph="none") }}
+  {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ fld("p2_death", "Person 2 death age", cls="only-two", ph="none") }}
 </fieldset></details>
 
-
-<details open class="sect"><summary><span>Spending and state tax</span></summary><fieldset><legend class="sr-only">Spending and state tax</legend>
-  {{ fld("living_expenses", "Living expenses, first year", "$") }}{{ fld("inflation", "Inflation", "%") }}
-  {{ fld("state_rate", "State income tax, flat share of AGI (0 for none)", "%") }}
-</fieldset></details>
-
-<details open class="sect"><summary><span>Health insurance</span></summary><fieldset><legend class="sr-only">Health insurance</legend>
-  <div class="grp"><h4>Before 65: ACA</h4>
-  {{ chk("aca", "Model ACA premium tax credits (people aged 64 or under)") }}
-  <div class="when-aca">
-  {{ fld("aca_bench1", "Benchmark premium, person 1, per year", "$") }}
-  {{ fld("aca_bench2", "Benchmark premium, person 2, per year", "$", "only-two") }}
-  {{ fld("aca_growth", "Benchmark premium growth, per year", "%") }}
-  {{ chk("aca_expenses", "Pay the net premium as an expense (off: report it only)") }}
-  <p class="note">The benchmark is the second-lowest-cost silver plan in the first year, in that year's dollars; 0 for someone with no marketplace plan. The credit uses the Medicare model's income, so turn that on below. With the credit on, the Roth conversions tab marks the 400% line on the bars.</p>
-  </div>
-  </div>
-  <div class="grp"><h4>From 65: Medicare</h4>
-  {{ chk("medicare", "Model Medicare IRMAA surcharges") }}
-  <div class="when-medicare">
-  {{ fld("magi_2", "Medicare MAGI two years before the plan", "$") }}
-  {{ fld("magi_1", "Medicare MAGI the year before the plan", "$") }}
-  <p class="note">IRMAA looks back two years, so these set the surcharge for the first two plan years. 0 means no surcharge.</p>
-  {{ chk("part_d", "Include the Part D surcharge") }}
-  {{ chk("irmaa_in_expenses", "Pay surcharges as an expense (off: report them only)") }}
-  {{ chk("base_premiums", "Show base Part B and D premiums as their own expense (off: they are inside living expenses)") }}
-  {{ fld("part_d_premium", "Part D plan premium, per person per month", "$", "when-base") }}
-  </div>
-  </div>
-</fieldset></details>
-
-<details open class="sect"><summary><span>Inherited IRAs</span></summary><fieldset><legend class="sr-only">Inherited IRAs</legend>
-  <p class="note">A balance of 0 leaves the slot empty. Up to two. RMDs follow the ten-year rule or the stretch table.</p>
-  {% for k in (1, 2) %}
-  <div class="grp"><h4>Inherited IRA {{ k }}</h4>
-  {{ fld("inh%d_balance" % k, "Balance", "$") }}{{ sel("inh%d_owner" % k, "Owner", PEOPLE) }}
-  {{ fld("inh%d_rate" % k, "Return", "%", "when-acct") }}{{ fld("inh%d_year" % k, "Year inherited") }}
-  {{ sel("inh%d_rule" % k, "Rule", (("ten_year", "Ten-year rule"), ("stretch", "Stretch (life expectancy)"))) }}</div>
-  {% endfor %}
-</fieldset></details>
-
-<details open class="sect"><summary><span>Roth conversions</span></summary><fieldset><legend class="sr-only">Roth conversions</legend>
-  <p class="conv-sum">{{ conv_summary }}</p>
-  <p class="note"><a href="/s/{{ name|slug }}/conversions">Edit on the Roth conversions tab</a></p>
-</fieldset></details>
-
-<details open class="sect"><summary><span>Comparison with the baseline</span></summary><fieldset><legend class="sr-only">Comparison with the baseline</legend>
-  {{ fld("discount_rate", "Real discount rate", "%") }}
-  <h4>Heirs' tax</h4>
-  <p class="note">The heirs draw every traditional and inherited IRA over the 10 years after the plan and pay the flat rate on each year's draw. The tax is discounted to the end of the plan.</p>
-  {{ fld("heirs_rate", "Heirs' tax rate", "%") }}
-  {{ sel("heirs_pattern", "How the heirs draw the IRAs", (("even", "Evenly (balance / years left)"), ("rmd", "By the annual minimum, the rest in year 10"))) }}
-  {{ fld("heirs_age", "Heirs' age in the first year after the plan", cls="when-rmd") }}
-  {{ fld("heirs_discount", "Discount rate for the heirs' tax (blank for inflation)", "%") }}
-  {{ fld("heirs_divisor", "Heirs' RMD divisor (used only by the one-year estimate under RPM parity)") }}
-</fieldset></details>
-</div>
-<details open class="sect wide"><summary><span>Accounts, returns and allocation</span></summary><fieldset><legend class="sr-only">Accounts, returns and allocation</legend>
-  <div class="acct3">
-  <div>
-    <h4>Starting balances</h4>
+<details open class="sect tall" id="s-accounts"><summary><span>Accounts and balances</span></summary><fieldset><legend class="sr-only">Accounts and balances</legend>
   {{ fld("taxable_balance", "Taxable balance", "$") }}{{ fld("taxable_return", "Taxable return", "%", "when-acct") }}
-  {{ fld("qualified_share", "Share of taxable earnings that is qualified", "%") }}{{ fld("taxable_minimum", "Taxable minimum for automatic withdrawals", "$") }}
+  {{ fld("qualified_share", "Qualified share", "%") }}{{ fld("taxable_minimum", "Taxable minimum", "$") }}
+  <p class="note">The qualified share of taxable earnings is taxed as qualified dividends. The minimum is what automatic withdrawals keep in the taxable account.</p>
   {{ fld("p1_ira", "Person 1 IRA", "$") }}{{ fld("p1_ira_return", "Person 1 IRA return", "%", "when-acct") }}
   {{ fld("p1_roth", "Person 1 Roth", "$") }}{{ fld("p1_roth_return", "Person 1 Roth return", "%", "when-acct") }}
   {{ fld("p2_ira", "Person 2 IRA", "$", "only-two") }}{{ fld("p2_ira_return", "Person 2 IRA return", "%", "when-acct only-two") }}
   {{ fld("p2_roth", "Person 2 Roth", "$", "only-two") }}{{ fld("p2_roth_return", "Person 2 Roth return", "%", "when-acct only-two") }}
-  </div>
-  <div>
-    {{ sel("ret_method", "Return method", (("a", "One return per account"), ("c", "By asset class"))) }}
-    <p class="note">One return per account uses the return typed next to each balance. By asset class gives each account a mix of four classes and its return is the mix-weighted class return, used exactly.</p>
-    <div class="when-class">
-      <h4>Class returns</h4>
-      {{ fld("cr_stocks", "Stocks", "%") }}{{ fld("cr_bonds", "Bonds", "%") }}{{ fld("cr_te", "Tax-exempt bonds", "%") }}{{ fld("cr_mm", "Money market", "%") }}
-      <h4>Rebalancing</h4>
-      {{ sel("rebal", "Rebalancing", (("o", "Keep each mix"), ("t-r", "Taxable first"), ("r-t", "Roth first"))) }}
-      {{ fld("stock_target", "Portfolio stock target (needed to rebalance)", "%") }}
-      <h4>Glide path</h4>
-      {{ fld("change_age", "Change allocation at person 1's age", "", "", "none") }}
-      {{ fld("stock_target_after", "Portfolio stock target after the change", "%", "when-glide") }}
-      <p class="note when-glide">From that year each account uses the second mix. Class returns do not change.</p>
-    </div>
-    <h4>Taxable account earnings</h4>
-    {{ fld("te_share", "Tax-exempt share (one return per account only)", "%", "when-acct") }}
-    {{ fld("undist_share", "Never taxed (undistributed) share", "%") }}
-    <p class="note">The undistributed share of the non-tax-exempt earnings is never taxed. The qualified share is with the balances. Both stay fixed for the whole plan.</p>
-  </div>
-  <div class="when-class">
-    {{ mixtable("mx", "Mix of each account") }}
-    {{ mixtable("m2", "Mix of each account from the change age", "when-glide") }}
-    <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account. Rows for Person 2 and the inherited IRAs show up once they are in the plan.</p>
-  </div>
-  </div>
 </fieldset></details>
 
-<details open class="sect wide"><summary><span>Income</span></summary><fieldset><legend class="sr-only">Income</legend>
+<details open class="sect" id="s-spending"><summary><span>Spending and state tax</span></summary><fieldset><legend class="sr-only">Spending and state tax</legend>
+  {{ fld("living_expenses", "Living expenses", "$") }}{{ fld("inflation", "Inflation", "%") }}
+  {{ fld("state_rate", "State income tax", "%") }}
+  <p class="note">Living expenses are for the first year. State tax is a flat share of AGI; 0 for none.</p>
+</fieldset></details>
+</div>
+
+<details open class="sect wide" id="s-income"><summary><span>Income</span></summary><fieldset><legend class="sr-only">Income</legend>
   <p class="note">Amounts are per year in first-year dollars and grow by the yearly change. Leave an amount at 0 to leave the stream out. Ages are the owner's; a blank start age means from the first year and a blank end age means to the end of the plan.</p>
   <table>
     <caption class="sr-only">Pensions, other income and earned income</caption>
@@ -147,14 +71,14 @@
     {% for slot, label in (("pension1", "Pension 1"), ("pension2", "Pension 2"), ("other1", "Other income 1"), ("other2", "Other income 2"), ("earned1", "Earned income, person 1"), ("earned2", "Earned income, person 2")) %}
     <tr{% if slot == "earned2" %} class="only-two"{% endif %}><th scope="row">{{ label }}</th>
       <td>{% if slot.startswith("earned") %}{{ "Person " ~ slot[-1] }}{% else %}<label class="sr-only" for="f-{{ slot }}_owner">Owner of {{ label }}</label><select id="f-{{ slot }}_owner" name="{{ slot }}_owner"><option value="1"{% if v[slot ~ "_owner"] == "1" %} selected{% endif %}>Person 1</option><option value="2"{% if v[slot ~ "_owner"] == "2" %} selected{% endif %}>Person 2</option></select><div id="err-{{ slot }}_owner" class="err">{% if errors[slot ~ "_owner"] %}<span class="sr-only">Problem: </span>{{ errors[slot ~ "_owner"] }}{% endif %}</div>{% endif %}</td>
-      {{ cell(slot ~ "_amount", "Amount of " ~ label) }}{{ cell(slot ~ "_change", "Yearly change of " ~ label) }}{{ cell(slot ~ "_start", "Start age of " ~ label) }}{{ cell(slot ~ "_end", "End age of " ~ label) }}
+      {{ cell(slot ~ "_amount", "Amount of " ~ label, money=True) }}{{ cell(slot ~ "_change", "Yearly change of " ~ label) }}{{ cell(slot ~ "_start", "Start age of " ~ label) }}{{ cell(slot ~ "_end", "End age of " ~ label) }}
     </tr>
     {% endfor %}
     </tbody>
   </table>
 </fieldset></details>
 
-<details open class="sect wide"><summary><span>Social Security</span></summary><fieldset><legend class="sr-only">Social Security</legend>
+<details open class="sect wide" id="s-ss"><summary><span>Social Security</span></summary><fieldset><legend class="sr-only">Social Security</legend>
   <div class="seg" role="radiogroup" aria-label="Social Security case for the plan">
     {% for val, text in (("primary", "Primary"), ("alternate", "Alternate"), ("none", "None")) %}
     <label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="radio" name="ss_case" value="{{ val }}"{% if v.ss_case == val %} checked{% endif %}> {{ text }}</label>
@@ -169,19 +93,110 @@
       <tr><td></td><th scope="col">Person 1</th><th scope="col">Person 2</th><th scope="col">Person 1</th><th scope="col">Person 2</th></tr>
     </thead>
     <tbody>
-      <tr><th scope="row">Benefit at full retirement age, per year (0 for none)</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Benefit, %s set, person %d" % ("primary" if tag == "p" else "alternate", i)) }}{% endfor %}{% endfor %}</tr>
+      <tr><th scope="row">Benefit at full retirement age</th>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Benefit, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), money=True) }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Claiming age</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i)) }}{% endfor %}{% endfor %}</tr>
-      <tr><th scope="row">Across-the-board cut, % (0 for none)</th>
+      <tr><th scope="row">Across-the-board cut</th>
         <td colspan="2">{{ fld("ssp_cut", "Primary cut", "%", "bare") }}</td><td colspan="2">{{ fld("ssa_cut", "Alternate cut", "%", "bare") }}</td></tr>
       <tr><th scope="row">Cut starts in</th>
         <td colspan="2">{{ fld("ssp_cut_year", "Primary cut year", "", "bare") }}</td><td colspan="2">{{ fld("ssa_cut_year", "Alternate cut year", "", "bare") }}</td></tr>
     </tbody>
   </table>
-  {{ chk("ss_spousal", "Add spousal top-ups (needs both benefits entered)") }}
-  <p class="note">Benefits grow by the inflation rate above until claiming.</p>
+  {{ chk("ss_spousal", "Add spousal top-ups", "Needs both benefits entered.") }}
+  <p class="note">Benefits are per year, 0 for none, and grow by the inflation rate above until claiming. A cut of 0 means none.</p>
 </fieldset></details>
+
+<div class="tech">
+<details class="sect" id="s-health"><summary><span>Health insurance</span><span class="sum" id="sum-health">{{ sums.health }}</span></summary><fieldset><legend class="sr-only">Health insurance</legend>
+  <div class="grp"><h4>Before 65: ACA</h4>
+  {{ chk("aca", "Model ACA premium tax credits", "For people aged 64 or under.") }}
+  <div class="when-aca">
+  {{ fld("aca_bench1", "Person 1 benchmark premium", "$") }}
+  {{ fld("aca_bench2", "Person 2 benchmark premium", "$", "only-two") }}
+  {{ fld("aca_growth", "Benchmark premium growth", "%") }}
+  {{ chk("aca_expenses", "Pay the net premium as an expense", "Off: report it only.") }}
+  <p class="note">The benchmark is the second-lowest-cost silver plan in the first year, per year, in that year's dollars; 0 for someone with no marketplace plan. Growth is per year. The credit uses the Medicare model's income, so turn that on below. With the credit on, the Roth conversions tab marks the 400% line on the bars.</p>
+  </div>
+  </div>
+  <div class="grp"><h4>From 65: Medicare</h4>
+  {{ chk("medicare", "Model Medicare IRMAA surcharges") }}
+  <div class="when-medicare">
+  {{ fld("magi_2", "Medicare MAGI, two years before", "$") }}
+  {{ fld("magi_1", "Medicare MAGI, year before", "$") }}
+  <p class="note">IRMAA looks back two years, so these set the surcharge for the first two plan years. 0 means no surcharge.</p>
+  {{ chk("part_d", "Include the Part D surcharge") }}
+  {{ chk("irmaa_in_expenses", "Pay surcharges as an expense", "Off: report them only.") }}
+  {{ chk("base_premiums", "Show base premiums as an expense", "Part B and D. Off: they are inside living expenses.") }}
+  {{ fld("part_d_premium", "Part D plan premium", "$", "when-base") }}
+  <p class="note when-base">The Part D premium is per person per month.</p>
+  </div>
+  </div>
+</fieldset></details>
+
+<details class="sect" id="s-inherited"><summary><span>Inherited IRAs</span><span class="sum" id="sum-inherited">{{ sums.inherited }}</span></summary><fieldset><legend class="sr-only">Inherited IRAs</legend>
+  <p class="note">A balance of 0 leaves the slot empty. Up to two. RMDs follow the ten-year rule or the stretch table (life expectancy).</p>
+  {% for k in (1, 2) %}
+  <div class="grp"><h4>Inherited IRA {{ k }}</h4>
+  {{ fld("inh%d_balance" % k, "Balance", "$") }}{{ sel("inh%d_owner" % k, "Owner", PEOPLE) }}
+  {{ fld("inh%d_rate" % k, "Return", "%", "when-acct") }}{{ fld("inh%d_year" % k, "Year inherited") }}
+  {{ sel("inh%d_rule" % k, "Rule", (("ten_year", "Ten-year"), ("stretch", "Stretch"))) }}</div>
+  {% endfor %}
+</fieldset></details>
+
+<details class="sect" id="s-conversions"><summary><span>Roth conversions</span><span class="sum" id="sum-conversions">{{ conv_summary }}</span></summary><fieldset><legend class="sr-only">Roth conversions</legend>
+  <p class="conv-sum">{{ conv_summary }}</p>
+  <p class="note"><a href="/s/{{ name|slug }}/conversions">Edit on the Roth conversions tab</a></p>
+</fieldset></details>
+
+<details class="sect" id="s-comparison"><summary><span>Comparison with the baseline</span><span class="sum" id="sum-comparison">{{ sums.comparison }}</span></summary><fieldset><legend class="sr-only">Comparison with the baseline</legend>
+  {{ fld("discount_rate", "Real discount rate", "%") }}
+  <h4>Heirs' tax</h4>
+  <p class="note">The heirs draw every traditional and inherited IRA over the 10 years after the plan and pay the flat rate on each year's draw. The tax is discounted to the end of the plan.</p>
+  {{ fld("heirs_rate", "Heirs' tax rate", "%") }}
+  {{ sel("heirs_pattern", "Heirs' draw", (("even", "Evenly"), ("rmd", "By RMD"))) }}
+  <p class="note">Evenly draws balance divided by years left. By RMD draws the annual minimum and the rest in year 10.</p>
+  {{ fld("heirs_age", "Heirs' age", cls="when-rmd") }}
+  <p class="note when-rmd">Heirs' age is in the first year after the plan.</p>
+  {{ fld("heirs_discount", "Heirs' discount rate", "%", ph="inflation") }}
+</fieldset></details>
+
+<details class="sect wide" id="s-returns"><summary><span>Returns and allocation</span><span class="sum" id="sum-returns">{{ sums.returns }}</span></summary><fieldset><legend class="sr-only">Returns and allocation</legend>
+  <div class="acct2">
+  <div>
+    {{ sel("ret_method", "Return method", (("a", "Per account"), ("c", "By asset class"))) }}
+    <p class="note">Per account uses the return typed next to each balance. By asset class gives each account a mix of four classes and its return is the mix-weighted class return, used exactly.</p>
+    <div class="when-class">
+      <h4>Class returns</h4>
+      {{ fld("cr_stocks", "Stocks", "%") }}{{ fld("cr_bonds", "Bonds", "%") }}{{ fld("cr_te", "Tax-exempt bonds", "%") }}{{ fld("cr_mm", "Money market", "%") }}
+      <h4>Rebalancing</h4>
+      {{ sel("rebal", "Rebalancing", (("o", "Keep each mix"), ("t-r", "Taxable first"), ("r-t", "Roth first"))) }}
+      {{ fld("stock_target", "Portfolio stock target", "%") }}
+      <p class="note">The stock target is needed to rebalance.</p>
+      <h4>Glide path</h4>
+      {{ fld("change_age", "Change at person 1's age", "", "", "none") }}
+      {{ fld("stock_target_after", "Stock target after change", "%", "when-glide") }}
+      <p class="note when-glide">From that year each account uses the second mix. Class returns do not change.</p>
+    </div>
+    <h4>Taxable account earnings</h4>
+    {{ fld("te_share", "Tax-exempt share", "%", "when-acct") }}
+    {{ fld("undist_share", "Undistributed share", "%") }}
+    <p class="note">The tax-exempt share applies to one return per account only. The undistributed share of the non-tax-exempt earnings is never taxed. The qualified share is with the balances. Both stay fixed for the whole plan.</p>
+  </div>
+  <div class="when-class">
+    {{ mixtable("mx", "Mix of each account") }}
+    {{ mixtable("m2", "Mix of each account from the change age", "when-glide") }}
+    <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account. Rows for Person 2 and the inherited IRAs show up once they are in the plan.</p>
+  </div>
+  </div>
+</fieldset></details>
+
+<details class="sect" id="s-rpm"><summary><span>RPM compatibility</span><span class="sum" id="sum-rpm">{{ sums.rpm }}</span></summary><fieldset><legend class="sr-only">RPM compatibility</legend>
+  {{ chk("parity", "Reproduce RPM v27 quirks", "Parity mode, for checking results against RPM.") }}
+  {{ fld("heirs_divisor", "Heirs' RMD divisor") }}
+  <p class="note">The divisor is used only by the one-year estimate under RPM parity.</p>
+</fieldset></details>
+</div>
 
 </form>
 {% endblock %}

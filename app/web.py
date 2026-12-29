@@ -151,6 +151,7 @@ def create_app(folder=None) -> App:
             tab=tab,
             v=d.values,
             rest=form.remainders(d.values),
+            sums=views.setup_sums(d.values),
             errors=d.built.errors,
             problem=d.built.problem,
             sh=sh,

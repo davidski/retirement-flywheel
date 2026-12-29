@@ -1,7 +1,7 @@
 {% macro fld(key, label, unit="", cls="", ph="") %}
 <div class="fld{% if cls %} {{ cls }}{% endif %}">
   <label for="f-{{ key }}">{{ label }}</label>
-  <span class="inp"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false"{% if ph %} placeholder="{{ ph }}"{% endif %} aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}>{% if unit %}<span class="unit" aria-hidden="true">{{ unit }}</span>{% endif %}</span>
+  <span class="inp"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false"{% if unit == "$" %} data-money{% endif %}{% if ph %} placeholder="{{ ph }}"{% endif %} aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}>{% if unit %}<span class="unit" aria-hidden="true">{{ unit }}</span>{% endif %}</span>
   <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>
 </div>
 {% endmacro %}
@@ -12,11 +12,12 @@
   <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>
 </div>
 {% endmacro %}
-{% macro chk(key, label) %}
+{% macro chk(key, label, hint="") %}
 <div class="fld chk">
   <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="{{ key }}" value="0">
-  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="f-{{ key }}" name="{{ key }}" value="1"{% if v[key] == "1" %} checked{% endif %} aria-describedby="err-{{ key }}">
+  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="f-{{ key }}" name="{{ key }}" value="1"{% if v[key] == "1" %} checked{% endif %} aria-describedby="err-{{ key }}{% if hint %} hint-{{ key }}{% endif %}">
   <label for="f-{{ key }}">{{ label }}</label>
+  {% if hint %}<p class="note" id="hint-{{ key }}">{{ hint }}</p>{% endif %}
   <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>
 </div>
 {% endmacro %}

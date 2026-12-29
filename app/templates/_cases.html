@@ -1,0 +1,1 @@
+<p id="cases" class="cases"{% if oob %} hx-swap-oob="true"{% endif %}>{% if s %}{% set c = s.conversions %}Roth conversions: {{ "Fill to target" if c and c.fill else "Calculated" if c and c.schedule else "By year" if c and c.entered|selectattr(1)|list else "Off" }} · Social Security: {{ {'primary': 'Primary', 'alternate': 'Alternate', 'none': 'None'}[s.ss_case] }}{% endif %}</p>

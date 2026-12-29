@@ -13,14 +13,13 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="pinned">
 <header class="top">
-  <h1><a href="https://github.com/davidski" target="_blank" rel="noopener noreferrer">Retirement Flywheel</a> <a class="tagline" href="https://www.bogleheads.org/wiki/Retiree_Portfolio_Model" target="_blank" rel="noopener noreferrer">a tribute to RPM</a></h1>
-  <a class="home" href="/">All scenarios</a>
+  <h1><a href="/">Retirement Flywheel</a></h1>
+  <span class="tagline">a tribute to RPM</span>
   {% block header %}{% endblock %}
 </header>
+{% block tabs %}{% endblock %}
 {% block strip %}{% endblock %}
-</div>
 {% if show_notice %}
 <section class="notice" aria-label="Before you start">
   <p>Retirement Flywheel is a projection, not financial or tax advice. Your scenarios stay on this computer, in <code>{{ folder }}</code>; nothing is sent anywhere. The only outside request this page makes is for its typeface, from Bunny Fonts.</p>
@@ -30,6 +29,7 @@
 <main id="main">{% block main %}{% endblock %}</main>
 <footer class="foot">
   <p>A projection, not financial or tax advice. Scenarios stay on this computer, in <code>{{ folder }}</code>.</p>
+  <p class="links"><a href="https://www.bogleheads.org/wiki/Retiree_Portfolio_Model" target="_blank" rel="noopener noreferrer">About RPM</a> · <a href="https://github.com/davidski" target="_blank" rel="noopener noreferrer">GitHub</a></p>
   <form method="post" action="/theme" class="theme" aria-label="Appearance">
     <span>Appearance</span>
     {% for val, label in (("system", "System"), ("light", "Light"), ("dark", "Dark")) %}<button name="theme" value="{{ val }}"{% if theme|default('system') == val %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ label }}</button>{% endfor %}

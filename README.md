@@ -68,7 +68,7 @@ uvx --from git+https://github.com/davidski/retirement-flywheel flywheel
 ```
 
 On first run the app creates an example couple to explore. Edit it, or create
-your own scenario from **All scenarios**. Results recalculate as you type;
+your own scenario from the scenario list (the **Retirement Flywheel** title links to it). Results recalculate as you type;
 click **Save** to keep your changes.
 
 ![Setup tab for the example couple: plan, household, spending, Medicare, inherited IRA, and Roth conversion inputs](docs/images/setup.png)

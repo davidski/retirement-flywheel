@@ -3,6 +3,7 @@
 import re
 from decimal import Decimal as D
 from html import unescape
+from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
@@ -111,7 +112,7 @@ def test_conversion_mode_switch_keeps_the_calculated_amounts(opened):
 def test_social_security_case_selector(opened):
     base = opened.get(f"/s/{NAME}/results").text
     edit(opened, ss_case="alternate")
-    assert "Social Security</dt><dd>Alternate" in opened.get(f"/s/{NAME}/results").text
+    assert "Social Security: Alternate" in opened.get(f"/s/{NAME}/results").text
     cmp = opened.app.drafts[EXAMPLE].built.cmp
     assert (
         cmp.baseline.rows[10].household.ss != cmp.plan.rows[10].household.ss
@@ -124,11 +125,14 @@ def test_social_security_case_selector(opened):
 
 def test_dollars_toggle_is_remembered_per_scenario(opened):
     page = lambda n: unescape(opened.get(f"/s/{store.slug(n)}/results").text)
-    assert "Show nominal dollars" in page(NAME)
+    real = '<button aria-pressed="{}">Today\'s $</button>'
+    nom = '<button aria-pressed="{}">Nominal $</button>'
+    assert real.format("true") in page(NAME) and nom.format("false") in page(NAME)
     opened.post(f"/s/{NAME}/dollars", data={"mode": "nominal"})
-    assert "Show today's dollars" in page(NAME) and "nominal dollars" in page(NAME)
+    assert real.format("false") in page(NAME) and nom.format("true") in page(NAME) and "nominal dollars" in page(NAME)
     opened.post("/new", data={"name": "Other"})
-    assert "Show nominal dollars" in page("Other")
+    assert real.format("true") in page("Other")
+    assert "Nominal $" not in opened.get(f"/s/{NAME}/setup").text  # only where the dollars matter
 
 
 def test_detail_year_and_csv(opened):
@@ -210,7 +214,7 @@ def test_pages_have_one_h1_and_labelled_inputs(opened):
 
 def test_strip_shows_whether_roth_conversions_are_on(opened):
     def shown():
-        return re.search(r"<dt>Roth conversions</dt><dd>([^<]*)", opened.get(f"/s/{NAME}/setup").text).group(1)
+        return re.search(r"Roth conversions: ([^·<]*) ·", opened.get(f"/s/{NAME}/setup").text).group(1).strip()
 
     assert shown() == "By year"
     for mode, label in (("none", "Off"), ("schedule", "Calculated")):
@@ -242,7 +246,7 @@ def test_password_managers_are_told_to_ignore_every_input(opened, tab):
 
 def test_setup_has_the_returns_and_allocation_group(opened):
     html = opened.get(f"/s/{NAME}/setup").text
-    assert "<summary><span>Accounts, returns and allocation</span></summary>" in html
+    assert '<summary><span>Returns and allocation</span><span class="sum"' in html
     for key in (
         "ret_method",
         "rebal",
@@ -509,3 +513,79 @@ def test_sweep_table_has_a_fill_warnings_column(opened):
     assert "Fill warnings" in body
     rows = re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S)
     assert all('<td class="n">' in r for r in rows[1:])
+
+
+def test_brand_links_home_and_the_outside_links_are_in_the_footer(opened):
+    html = opened.get(f"/s/{NAME}/results").text
+    head, foot = html.split('<footer class="foot">')
+    assert '<h1><a href="/">Retirement Flywheel</a></h1>' in head and "All scenarios" not in html
+    assert not re.findall(r'<a [^>]*href="https?:', head)  # no outside link above the footer
+    assert '<span class="tagline">a tribute to RPM</span>' in head
+    assert "github.com" in foot and "bogleheads.org" in foot
+
+
+def test_only_the_tab_row_is_pinned_and_the_strip_holds_deltas_only(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    assert 'class="pinned"' not in html and 'class="tabbar"' in html
+    strip = re.search(r'<div id="strip".*?</dl>', html, re.S).group(0)
+    assert "Ending portfolio" in strip and "Roth conversions" not in strip and "Social Security" not in strip
+    assert 'id="cases"' in html and "Roth conversions: By year · Social Security: Primary" in html
+    css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
+    assert "scroll-padding-top: calc(var(--tabs-h)" in css and "height: var(--tabs-h)" in css  # one height drives both
+
+
+def test_save_state_is_a_clear_indicator(opened):
+    state = lambda text: re.search(r'<span id="save-state"[^>]*class="state (\w+)"', text).group(1)
+    assert state(opened.get(f"/s/{NAME}/setup").text) == "clean"
+    assert state(edit(opened, living_expenses="120000").text) == "dirty"
+    assert state(edit(opened, living_expenses="abc").text) == "bad"
+
+
+SECTIONS = (
+    "plan",
+    "household",
+    "accounts",
+    "spending",
+    "income",
+    "ss",
+    "health",
+    "inherited",
+    "conversions",
+    "comparison",
+    "returns",
+    "rpm",
+)
+
+
+def test_setup_sections_follow_use_and_the_index_matches_them(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    assert re.findall(r'<details[^>]* id="s-(\w+)"', html) == list(SECTIONS)
+    assert re.findall(r'<a href="#s-(\w+)"', html) == list(SECTIONS)
+    opens = dict(re.findall(r'<details([^>]*) id="s-(\w+)"', html)[i][::-1] for i in range(len(SECTIONS)))
+    assert [k for k, a in opens.items() if "open" in a] == list(SECTIONS[:6])  # the technical ones start collapsed
+    assert '<span class="sum" id="sum-health">ACA off, Medicare on</span>' in html and "none</span>" in html
+
+
+def test_rpm_options_are_in_one_section_at_the_end(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    rpm = html[html.index('id="s-rpm"') :]
+    assert 'name="parity"' in rpm and 'name="heirs_divisor"' in rpm
+    assert 'name="parity"' not in html[: html.index('id="s-rpm"')] and 'name="heirs_divisor"' not in html[: html.index('id="s-rpm"')]
+
+
+def test_editing_updates_the_collapsed_section_summaries(opened):
+    r = edit(opened, aca="1", inh1_balance="50,000")
+    assert 'hx-swap-oob="innerHTML:#sum-health">ACA on, Medicare on' in r.text and '#sum-inherited">1 inherited IRA<' in r.text
+
+
+def test_dollar_inputs_are_marked_for_thousands_separators_and_commas_parse(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    money = re.findall(r'<input[^>]*id="f-(\w+)"[^>]*data-money', html)
+    assert {"taxable_balance", "living_expenses", "p1_ira", "pension1_amount", "ssp1_pia"} <= set(money)
+    assert not any(k in money for k in ("inflation", "start_year", "p1_birth", "taxable_return"))
+    assert all('inputmode="decimal"' in m for m in re.findall(r"<input[^>]*data-money[^>]*>", html))
+    plain = form.build({**form.DEFAULTS, "taxable_balance": "900000", "living_expenses": "90000"}).scenario
+    grouped = form.build({**form.DEFAULTS, "taxable_balance": "900,000", "living_expenses": "$90,000"}).scenario
+    assert grouped == plain
+    edit(opened, taxable_balance="900,000")
+    assert not opened.app.drafts[EXAMPLE].built.errors
