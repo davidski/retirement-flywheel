@@ -486,7 +486,7 @@ def create_app(folder=None) -> App:
             ctx.update(
                 chart_key=which,
                 chart=views.chart(which, s, cmp.plan.rows, cmp.baseline.rows, plan, base, dol.label.lower()),
-                charts=views.CHARTS,
+                chart_groups=views.CHART_GROUPS,
                 cols=cols,
                 sets=sets,
                 table=views.year_table(s, plan, base, cols),

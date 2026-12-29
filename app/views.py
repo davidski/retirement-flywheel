@@ -70,6 +70,9 @@ def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
                 "earnings": d(sum(r.earnings.values(), ZERO)),
                 "conversion": d(r.conversion),
                 "rmd": d(r.rmd),
+                "inherited_rmd": d(r.inherited_rmd),
+                "ss_taxable": d(h.ss_taxable),
+                "expense_share": (spend + aca_paid) / start if start > 0 else ZERO,
                 "scheduled": d(r.scheduled),
                 "qcd": d(r.qcd),
                 "spia": d(r.spia.payment if r.spia else ZERO),
@@ -417,13 +420,14 @@ def conversion_rows(s: Scenario, rows: list[YearRow], accounts: tuple[str, str] 
 
 # --- Results ---------------------------------------------------------------------------------------------------
 
-CHARTS = {
-    "balance": "Portfolio balance",
-    "accounts": "Balance by account",
-    "cashflow": "Income and expenses",
-    "taxes": "Taxes and rates",
-    "wrate": "Withdrawal rate",
+# The picker's labelled categories, in order: group -> {chart key: label}.
+CHART_GROUPS = {
+    "Balances": {"balance": "Portfolio balance", "accounts": "Balance by account", "taxable_balance": "Taxable account balance"},
+    "Income and spending": {"cashflow": "Income and expenses", "expense_share": "Expenses as a share of investments"},
+    "Taxes": {"taxes": "Taxes and rates", "taxable_ss": "Taxable Social Security"},
+    "Withdrawals and RMDs": {"wrate": "Withdrawal rate", "rmds": "Required minimum distributions"},
 }
+CHARTS = {k: label for g in CHART_GROUPS.values() for k, label in g.items()}
 
 
 def marks(s: Scenario, rows: list[YearRow]) -> list[tuple[int, str]]:
@@ -473,6 +477,18 @@ def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list
         return charts.taxes(ages, years, fl("federal"), fl("state"), fl("avg_rate"), fl("marginal"))
     if which == "wrate":
         return charts.rate(ages, years, fl("wrate"), fl("wrate", base))
+    if which == "expense_share":
+        return charts.rate(ages, years, fl("expense_share"), name="Expenses as a share of investments")
+    if which == "taxable_balance":
+        return charts.balance_area(ages, years, fl("taxable_end"), "Taxable account balance")
+    if which == "taxable_ss":
+        ss, tx = fl("ss"), fl("ss_taxable")
+        return charts.bars(ages, years, {"Taxable": tx, "Not taxable": [a - b for a, b in zip(ss, tx)]}, "Social Security, taxable and not")
+    if which == "rmds":
+        inh = fl("inherited_rmd")
+        return charts.bars(
+            ages, years, {"Owners' IRAs": [a - b for a, b in zip(fl("rmd"), inh)], "Inherited IRAs": inh}, "Required minimum distributions"
+        )
     return charts.balance(ages, years, fl("end"), fl("end", base), marks(s, rows), unit=unit)
 
 

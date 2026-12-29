@@ -403,14 +403,52 @@ def taxes(ages, years, federal: list[float], state: list[float], avg: list[float
     )
 
 
-def rate(ages, years, plan: list[float], base: list[float]) -> Chart:
+def rate(ages, years, plan: list[float], base: list[float] | None = None, name="Withdrawal rate") -> Chart:
+    """A percentage line (so unaffected by the dollars toggle); with `base`, the baseline's line beside it."""
     pc = lambda x: f"{x * 100:.0f}%" if abs(x * 100 - round(x * 100)) < 1e-9 or x == 0 else f"{x * 100:.1f}%"
+    pc1 = lambda x: f"{x * 100:.1f}%"
+    base = base or []
     panel = Panel(
-        min(0, *plan, *base), max(plan + base + [0.01]) * 1.1, lambda f: _line(f, base, "ch-base") + _line(f, plan, "ch-plan"), fmt=pc
+        min(0, *plan, *base),
+        max(plan + base + [0.01]) * 1.1,
+        lambda f: (_line(f, base, "ch-base") if base else "") + _line(f, plan, "ch-plan"),
+        fmt=pc,
     )
-    label = f"Withdrawal rate, plan against baseline, ages {ages[0]} to {ages[-1]}. Data table below."
-    h, r = _cols(ages, years, **{"Plan": (lambda x: f"{x * 100:.1f}%", plan), "Baseline": (lambda x: f"{x * 100:.1f}%", base)})
-    return Chart(_svg(ages, years, [panel], label), label, [("k-plan", "Plan"), ("k-base", "Baseline")], h, r)
+    label = f"{name}{', plan against baseline' if base else ''}, ages {ages[0]} to {ages[-1]}. Data table below."
+    cols = {"Plan": (pc1, plan), **({"Baseline": (pc1, base)} if base else {})}
+    h, r = _cols(ages, years, **cols)
+    return Chart(_svg(ages, years, [panel], label), label, [("k-plan", "Plan")] + ([("k-base", "Baseline")] if base else []), h, r)
+
+
+def bars(ages, years, series: dict[str, list[float]], what: str) -> Chart:
+    """One stacked-bar panel of named dollar series (zero-based; negatives would hang below the zero rule), labelled at the
+    last year's bands, with a Total column in the table when there are several."""
+    names = list(series)
+    n, rm = len(ages), _rm(names)
+    bands, top, bottom = _bands(list(series.values()))
+
+    def draw(f):
+        bw = (W - L - f.rm) / n * 0.72
+        body = "".join(_bars(f, phi, plo, f"f{j}", bw) + _bars(f, nhi, nlo, f"f{j}", bw) for j, (plo, phi, nlo, nhi) in enumerate(bands))
+        return body + _band_labels(f, names, bands)
+
+    panel = Panel(min(bottom) * 1.04, max(top) * 1.04 or 1, draw)
+    label = f"{what}, ages {ages[0]} to {ages[-1]}. Data table below."
+    cols = {k: (money, v) for k, v in series.items()}
+    if n and len(names) > 1:
+        cols["Total"] = (money, [sum(v[i] for v in series.values()) for i in range(n)])
+    h, r = _cols(ages, years, **cols)
+    return Chart(_svg(ages, years, [panel], label, bars=True, rm=rm), label, [(f"f{j}", k) for j, k in enumerate(names)], h, r)
+
+
+def balance_area(ages, years, vals: list[float], what: str) -> Chart:
+    """One account's balance as an area from the zero rule: above in the plan colour, below (overdrawn) in the unfavourable one."""
+    last = money(vals[-1])
+    lo, hi = min(0, *vals), max(0, *vals)
+    panel = Panel(lo * 1.04, hi * 1.04 or 1, lambda f: _signed(f, vals) + _last(f, vals[-1], last))
+    label = f"{what}, ages {ages[0]} to {ages[-1]}. Data table below."
+    h, r = _cols(ages, years, **{what: (money, vals)})
+    return Chart(_svg(ages, years, [panel], label, rm=_rm([last])), label, [("k-plan", what)], h, r)
 
 
 def sweep(names: list[str], vals: list[float], fmt, best: int | None, higher: bool, what: str) -> Chart:

@@ -87,3 +87,23 @@ def test_sweep_best_label_stays_below_the_panel_title():
     label_y = float(re.search(r'<text x="[^"]*" y="([^"]*)"[^>]*class="ch-ml ch-bl">', ch.svg).group(1))
     rect_top = min(float(y) for y in re.findall(r'<rect x="[^"]*" y="([^"]*)"', ch.svg))
     assert title_y + 12 < label_y < rect_top
+
+
+def test_stacked_bars_start_at_zero_and_total_in_the_table():
+    ch = charts.bars(AGES, YEARS, {"Owners' IRAs": [4e4] * 6, "Inherited IRAs": [0, 0, 1e4, 1e4, 0, 0]}, "RMDs")
+    assert (
+        "$0" in ytick_labels(ch.svg) and ch.svg.count('class="f0"') == 6 + 1 and ch.svg.count('class="f1"') == 2
+    )  # a bar per year, and the end label's swatch
+    assert ch.headers[-1] == "Total" and ch.rows[2][-1] == "$50k"
+
+
+def test_balance_area_draws_overdrawn_years_below_the_zero_rule():
+    ch = charts.balance_area(AGES, YEARS, [5e4, 2e4, -1e4, -3e4, 1e4, 2e4], "Taxable account balance")
+    assert "$0" in ytick_labels(ch.svg) and "ch-zero" in ch.svg and "ch-area-neg" in ch.svg
+    assert ch.rows[3][-1] == "−$30k"  # not clamped
+
+
+def test_rate_without_a_baseline_is_one_line_and_names_itself():
+    ch = charts.rate(AGES, YEARS, [0.02, 0.03, 0.04, 0.03, 0.02, 0.01], name="Expenses as a share of investments")
+    assert "ch-base" not in ch.svg and ch.headers == ["Age", "Year", "Plan"] and "Expenses as a share" in ch.label
+    assert ch.rows[2][-1] == "4.0%"

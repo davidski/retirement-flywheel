@@ -63,6 +63,31 @@ def test_every_chart_has_a_table_alternative(opened, chart):
     assert r.text.count('<th scope="row">') >= 30  # a row per year in the data table
 
 
+def test_picker_is_a_select_grouped_into_labelled_categories(opened):
+    html = opened.get(f"/s/{NAME}/results?chart=rmds&cols=taxes").text
+    assert html.count("<optgroup") == len(views.CHART_GROUPS) >= 4 and 'for="chart-pick"' in html and 'name="cols" value="taxes"' in html
+    for group, items in views.CHART_GROUPS.items():
+        assert f'<optgroup label="{group}">' in html
+        assert all(f'<option value="{k}"' in html for k in items)
+    assert '<option value="rmds" selected>' in html and html.count(" selected>") == 1
+    assert "<svg" in opened.get(f"/s/{NAME}/results?chart=bogus").text  # unknown chart falls back to the balance chart
+
+
+def test_new_charts_say_what_they_show(opened):
+    def get(c):
+        return opened.get(f"/s/{NAME}/results?chart={c}").text
+
+    assert "Taxable" in get("taxable_ss") and "Not taxable" in get("taxable_ss")
+    assert "Owners&#x27; IRAs" in get("rmds") and "Inherited IRAs" in get("rmds")
+    assert "Expenses as a share of investments, ages" in get("expense_share")
+    assert "Taxable account balance, ages" in get("taxable_balance")
+    svg = lambda c: re.search(r"<svg [^>]*class=\"chart\".*?</svg>", get(c), re.S).group(0)
+    today = {c: svg(c) for c in ("expense_share", "taxable_balance")}
+    opened.post(f"/s/{NAME}/dollars", data={"mode": "nominal"})
+    assert svg("expense_share") == today["expense_share"]  # a share is the same in either dollars
+    assert svg("taxable_balance") != today["taxable_balance"]
+
+
 @pytest.mark.parametrize("cols", ["overview", "taxes", "income", "accounts"])
 def test_column_sets(opened, cols):
     assert opened.get(f"/s/{NAME}/results?cols={cols}").status_code == 200
