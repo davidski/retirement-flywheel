@@ -500,7 +500,7 @@ def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened
     assert body.count(">Use this<") == 7 and "current plan" in body and ">best<" in body
     assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
     assert body.count("<tr") == 1 + 1 + 7  # header, the plan as it stands (entered amounts), 7 targets
-    assert body.count("Medicare tier") == 0 and "Medicare tier" in sweep(opened, irmaa="1").text
+    assert body.count("IRMAA tier") == 0 and "IRMAA tier" in sweep(opened, irmaa="1").text
 
 
 def test_sweep_offers_the_aca_limits_only_with_an_aca_block(opened):
@@ -515,7 +515,7 @@ def test_sweep_offers_the_aca_limits_only_with_an_aca_block(opened):
     edit(opened, medicare="0")  # the ACA estimate does not need the Medicare model
     assert (
         "Also try the ACA limits" in opened.get(f"/s/{NAME}/sweep").text
-        and "Also try the Medicare tiers" not in opened.get(f"/s/{NAME}/sweep").text
+        and "Also try the IRMAA tiers" not in opened.get(f"/s/{NAME}/sweep").text
     )
     assert "ACA income at 250%" in body(aca="1")
 

@@ -603,7 +603,7 @@ def target_names(t: sweep.Target) -> tuple[str, str]:
         return f"ACA {v * 100:.0f}%", f"ACA income at {v * 100:.0f}% of the poverty guideline"
     if kind == "agi":
         return f"AGI {charts.money(float(v))}", f"AGI at ${v:,.0f} (the plan's own amount)"
-    return f"Tier {v}", f"Medicare tier {v}" + (" (no surcharge)" if v == 0 else "")
+    return f"Tier {v}", f"IRMAA tier {v}" + (" (no surcharge)" if v == 0 else "")
 
 
 def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int]) -> dict:

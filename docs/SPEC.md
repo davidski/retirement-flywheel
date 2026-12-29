@@ -1036,7 +1036,7 @@ proof of concept used by its author.
   insurance section holds the ACA estimate (6.2) under "Before 65", usable with
   the Medicare model off, and Medicare (6.1) under "From 65"; the ACA credit and net premium show as their own
   columns in Year by year and lines in Year detail. The Conversion sweep tab's
-  checkboxes add the Medicare tiers (with the Medicare model) and the ACA limits
+  checkboxes add the IRMAA tiers (with the Medicare model) and the ACA limits
   (with an ACA estimate). "Use this" sets the fill fields (on, kind, level, the
   swept ages; an AGI row keeps the plan's yearly change) and the
   amounts mode to none, so no set amounts act as a floor.
