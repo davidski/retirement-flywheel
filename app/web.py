@@ -551,12 +551,15 @@ def create_app(folder=None) -> App:
                 )
         return page(request, "compare.html", **ctx)
 
-    async def edit(request):
-        name = name_of(request)
-        d, f = editable(request, name), await body(request)
+    def apply(d, f):
         for k, v in f.items():
             if form.accepts(k):
                 d.values[k] = form.clean(k, v)
+
+    async def edit(request):
+        name = name_of(request)
+        d, f = editable(request, name), await body(request)
+        apply(d, f)
         d.rebuild()
         tab = f.get("_tab", "setup")
         ctx = scenario_ctx(request, name, tab)
@@ -570,13 +573,20 @@ def create_app(folder=None) -> App:
         return templates.TemplateResponse(request, "_edit.html", {**ctx, "keys": keys})
 
     async def addrow(request):
-        """One more blank row in a numbered table (steps, temporary expenses, bracket tables), then back to the new row."""
+        """The current setup fields (as an edit applies them), then one more blank row in a numbered table (steps, temporary
+        expenses, bracket tables). The page goes to the new row; a draft that was clean and is unchanged by the fields stays clean."""
         name = name_of(request)
         d, f = editable(request, name), await body(request)
-        if f.get("_add") not in form.ROWS:
+        if (pre := request.query_params.get("add")) not in form.ROWS:
             raise HTTPException(422)
-        key = form.add_row(d.values, f["_add"])
-        return RedirectResponse(f"/s/{store.slug(name)}/setup" + (f"#f-{key}" if key else ""), 303)
+        before, was_clean = dict(d.values), not d.dirty
+        apply(d, f)
+        same = d.values == before
+        key = form.add_row(d.values, pre)
+        if was_clean and same:
+            d.saved = dict(d.values)
+        d.rebuild()
+        return Response(headers={"HX-Redirect": f"/s/{store.slug(name)}/setup#f-{key}"} if key else {})
 
     async def save(request):
         name = name_of(request)

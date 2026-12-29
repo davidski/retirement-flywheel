@@ -125,6 +125,7 @@ def _defaults() -> dict[str, str]:
         "living_expenses": "90000",
         "inflation": "2.5",
         "state_rate": "4",
+        "state_name": "State",
         "state_method": "flat",
         "state_base": "agi",
         "state_same": "1",
@@ -197,6 +198,7 @@ def _defaults() -> dict[str, str]:
     v.update({f"state_inc_{s}": x for s, x in SHARE_DEFAULT.items()})
     v.update({f"m_{k}": x for k, x in v.items() if k.startswith(("state_", "sb", "sm"))})  # the second state starts as a copy of the first
     v["state_move_year"] = ""  # blank: no move
+    v["m_state_name"] = "State 2"  # names are not editable; a scenario opened with others (A, B) keeps them
     for slot in SLOTS:
         v.update({f"{slot}_amount": "0", f"{slot}_change": "0", f"{slot}_start": "", f"{slot}_end": ""})
     v["pension1_amount"], v["pension1_start"] = "18000", "65"
@@ -667,7 +669,7 @@ def _brackets(p: _Parse, v: dict[str, str], pre: str) -> tuple[tuple[Decimal, De
     return tuple(out)
 
 
-def _state(p: _Parse, v: dict[str, str], inflation, m: str = "", name: str = "State") -> StateRules | None:
+def _state(p: _Parse, v: dict[str, str], inflation, m: str = "") -> StateRules | None:
     """SPEC 8.2 / 8.2.1: one state; `m` is "m_" for the second. Only the chosen method's fields are read (the others are hidden)."""
     method = v[f"{m}state_method"]
     if method == "none":
@@ -684,7 +686,7 @@ def _state(p: _Parse, v: dict[str, str], inflation, m: str = "", name: str = "St
     include = tuple((s, f) for s, f in shares.items() if f != (D(0) if s == "exempt_interest" else D(1)))
     try:
         return StateRules(
-            name,
+            v[f"{m}state_name"] or "State",
             **kw,
             deduction=v[f"{m}state_deduction"],
             standard_deduction=std,
@@ -706,7 +708,7 @@ def _states(p: _Parse, v: dict[str, str], inflation, start) -> tuple[tuple[State
         p._fail("state_move_year", "Choose a state method for the first state before adding a move")
     elif start and move < start:
         p._fail("state_move_year", "The move is before the start year")
-    second = None if p.err else _state(p, v, inflation, "m_", "State 2")
+    second = None if p.err else _state(p, v, inflation, "m_")
     return ((first, second) if first and second else ()), move
 
 
@@ -1071,6 +1073,7 @@ def _rules_values(r: StateRules, inflation) -> dict[str, str]:
     """The inputs of one state's rules."""
     pct = lambda d: txt(d * 100)
     v = dict(
+        state_name=r.name,
         state_deduction=r.deduction,
         state_std=txt(r.standard_deduction),
         state_exempt=txt(r.exemption),

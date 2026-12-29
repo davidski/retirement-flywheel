@@ -392,13 +392,38 @@ def test_the_add_row_button_adds_a_row_to_the_page(tmp_path):
     s, settings = imported()
     c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
     store.save("Imported", s, settings, folder=c.app.folder)
-    assert 'name="step5_age"' not in c.get("/s/imported/setup").text
-    r = c.post("/s/imported/addrow", data={"_add": "step"}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/s/imported/setup#f-step5_age"
+    page = c.get("/s/imported/setup").text
+    assert 'name="step5_age"' not in page and 'hx-post="/s/imported/addrow?add=step"' in page
+    r = c.post("/s/imported/addrow?add=step", data={})
+    assert r.headers["HX-Redirect"] == "/s/imported/setup#f-step5_age"
+    assert not c.app.drafts["Imported"].dirty  # a blank row is not an unsaved change
     page = c.get("/s/imported/setup").text
     assert 'name="step5_age"' in page and 'name="step6_age"' not in page and 'name="temp5_end"' not in page
-    assert c.post("/s/imported/addrow", data={"_add": "nope"}).status_code == 422
+    assert c.post("/s/imported/addrow?add=nope").status_code == 422 and c.post("/s/imported/addrow").status_code == 422
     # a value typed into the new row is read, and saves with the scenario
     c.post("/s/imported/edit", data={"_tab": "setup", "step5_age": "85", "step5_pct": "-10"})
     assert c.post("/s/imported/save").status_code in (200, 303)
     assert store.load("Imported", folder=c.app.folder)[0].steps[-1] == (85, D("-0.1"))
+
+
+def test_add_row_applies_the_fields_sent_with_it(tmp_path):
+    s, settings = imported()
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    store.save("Imported", s, settings, folder=c.app.folder)
+    c.get("/s/imported/setup")
+    c.post(
+        "/s/imported/addrow?add=temp",
+        data={"_tab": "setup", "living_expenses": "91000", "temp5_amount": "7", "temp5_start": "2031", "temp5_end": "2032"},
+    )
+    d = c.app.drafts["Imported"]
+    assert d.values["living_expenses"] == "91000" and d.values["temp5_amount"] == "7" and d.built.scenario.living_expenses == 91000
+    assert d.dirty  # an edit that came with the click is a real change
+
+
+def test_a_scenario_with_other_state_names_stays_editable_and_keeps_them(tmp_path):
+    b = form.build(form.DEFAULTS)
+    s = replace(b.scenario, states=(StateRules("A", flat_rate=D("0.05")), StateRules("B", flat_rate=D("0.06"))), state_move_year=2035)
+    v = form.values_of(s, b.settings)
+    assert (v["state_name"], v["m_state_name"]) == ("A", "B")
+    assert form.build(v).scenario == s
+    assert form.build(form.DEFAULTS | dict(state_move_year="2035")).scenario.states[1].name == "State 2"

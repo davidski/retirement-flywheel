@@ -1125,7 +1125,7 @@ proof of concept used by its author.
   conversion-account withdrawals entered by year (7.6), QCDs (7.5), cash events
   (5.4) and the SPIA (5.3). State brackets, IRA contributions, step changes,
   temporary expenses and the itemized deduction (milestone 9), a second state, and each person's Social Security COLA, FRA and extra benefit have fields too. Expense steps, temporary expenses and bracket rows start with
-  4, 4 and 12 rows; Add row gives one more (a button that posts to `/s/<name>/addrow` and returns to the new row), up to 40. A scenario
+  4, 4 and 12 rows; Add row gives one more (a button that posts the current fields to `/s/<name>/addrow` and sends the page to the new row), up to 40. A scenario
   the editor cannot show exactly opens read-only: Results, Detail and Compare
   work; Setup, Roth conversions and Conversion sweep show why it cannot be
   edited, and every edit is refused. It is never half shown.

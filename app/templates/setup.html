@@ -24,7 +24,7 @@
   </tbody>
 </table></div>
 {% endmacro %}
-{% macro addrow(pre) %}<p><button type="submit" form="addrow" name="_add" value="{{ pre }}" class="btn">Add row</button></p>{% endmacro %}
+{% macro addrow(pre) %}<p><button type="button" hx-post="/s/{{ name|slug }}/addrow?add={{ pre }}" class="btn">Add row</button></p>{% endmacro %}
 {% macro brtable(pre, caption) %}
 <div class="scroll"><table>
   <caption>{{ caption }}</caption>
@@ -68,7 +68,6 @@
 <nav class="sindex" aria-label="Jump to a section of Setup">
   <a href="#s-plan">Plan</a><a href="#s-household">Household</a><a href="#s-accounts">Accounts</a><a href="#s-spending">Spending</a><a href="#s-income">Income</a><a href="#s-ss">Social Security</a><span class="sep" aria-hidden="true"></span><a href="#s-more">More settings</a>
 </nav>
-<form id="addrow" method="post" action="/s/{{ name|slug }}/addrow" hidden></form>{# the Add row buttons belong to it, so Enter in a field never presses one #}
 <form id="setup" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace" class="setup">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="setup">
 
