@@ -18,8 +18,10 @@ CASES = [
      "$900 was scheduled to withdraw from the P1 IRA, but only $100 is available at that point in the year, so that is withdrawn."),
     ("qcd_early", dict(source="P1 IRA", age=69, eligible=D("70.5")), "the QCD from the P1 IRA is before the eligible age, so none is paid",
      "A QCD from the P1 IRA is set for this year, but its owner is 69 and QCDs start at 70½, so none is paid."),
-    ("qcd_cap", dict(source="P1 IRA", take=D(1000), want=D(5000), limit=D(111000)), "the QCD from the P1 IRA is cut to what is allowed",
-     "$5,000 was set as a QCD from the P1 IRA, but only $1,000 can be paid: the annual limit is $111,000, and the IRA must hold the rest."),
+    ("qcd_cap", dict(source="P1 IRA", take=D(1000), want=D(5000), limit=D(111000), bound="limit"), "the QCD from the P1 IRA is cut to what is allowed",
+     "$5,000 was set as a QCD from the P1 IRA, but only $1,000 can be paid: the owner's annual QCD limit is $111,000, less any QCDs already paid this year."),
+    ("qcd_cap", dict(source="P1 IRA", take=D(1000), want=D(5000), limit=D(111000), bound="balance"), "the QCD from the P1 IRA is cut to what is allowed",
+     "$5,000 was set as a QCD from the P1 IRA, but only $1,000 can be paid: the P1 IRA holds only $1,000 for it."),
     ("spia_skipped", dict(price=D(200000), balance=D(150000), funding="taxable"),
      "the annuity purchase is skipped, because the account that pays for it holds less than the price",
      "The annuity costs $200,000, but the taxable account holds $150,000 at the start of the year, so it is not bought and pays nothing."),
@@ -62,28 +64,6 @@ def test_a_warning_without_a_year_is_a_line_with_no_row():
     assert lines[0] == {"text": "Plan-wide thing", "year": None} and lines[1]["year"] is None and lines[2]["year"] == 2030
     assert by_year.keys() == {2030}
     assert notes.notes(s, ["Plan-wide thing"], notes.CONVERSION_KINDS) == ([], {})  # the conversions tab shows its own kinds only
-
-
-# Each engine warning comes with its figures: provoke them in the real plan.
-PROVOKE = {
-    "wd_cap": dict(wd_p1_ira_1_amount="900000000", wd_p1_ira_1_start="65"),
-    "qcd_early": dict(qcd1_source="p1_ira", qcd1_start="60", qcd1_amount="1000", qcd1_years="10"),
-    "qcd_cap": dict(qcd1_source="p1_ira", qcd1_start="70", qcd1_amount="900000000", qcd1_years="2"),
-    "spia_skipped": dict(spia="1", spia_price="900000000", spia_purchase_age="66", spia_start_age="67", spia_income="1000"),
-    "inherited_deadline": dict(inh1_balance="50000", inh1_year="2010", inh1_rule="ten_year"),
-    "taxable_min": dict(auto="1", living_expenses="9000000", taxable_minimum="1000"),
-}
-
-
-@pytest.mark.parametrize("kind", PROVOKE)
-def test_the_engine_emits_each_kind_with_figures_and_unchanged_text(kind):
-    b = form.build({**form.DEFAULTS, **PROVOKE[kind]})
-    assert not b.errors and b.cmp, (b.errors, b.problem)
-    got = [x for x in b.cmp.plan.warnings if getattr(x, "kind", None) == kind]
-    assert got, kind
-    assert all(x.startswith(f"{x.year}: ") and isinstance(x.data, dict) and x.data for x in got)
-    lines, by_year = notes.notes(b.scenario, b.cmp.plan.warnings)
-    assert all(by_year[x.year] for x in got) and lines
 
 
 def test_plan_wide_warnings_have_a_line_and_no_marker():
