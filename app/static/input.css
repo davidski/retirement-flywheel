@@ -65,6 +65,9 @@
   button:hover, .btn:hover { background: var(--color-hover); }
   button.primary { background: var(--color-ink); color: var(--color-paper); }
   button.primary:hover { background: var(--color-primary-hover); }
+  input[type=file] { border: 0; padding: 0; background: none; }
+  input[type=file]::file-selector-button { font: inherit; border: 1px solid var(--color-ink); background: none; padding: 4px 14px; border-radius: 3px; cursor: pointer; color: var(--color-ink); margin-right: 10px; }
+  input[type=file]::file-selector-button:hover { background: var(--color-hover); }
   button.danger { border-color: var(--color-bad); color: var(--color-bad); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 }
@@ -77,6 +80,7 @@
   .top h1 a { color: var(--color-ink); text-decoration: none; }
   .tagline, .cases { color: var(--color-mute); font-size: .93rem; margin: 0; }
   .cases:empty { display: none; }
+  .back { padding-left: 18px; border-left: 1px solid var(--color-rule); white-space: nowrap; }
   .sname { font-weight: 500; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 18px; border-left: 1px solid var(--color-rule); }
   /* Only the tab row stays in view. One height drives the pin and the anchor offset; Setup adds its section index. */
   .tabbar { position: sticky; top: 0; z-index: 10; height: var(--tabs-h); padding: 0 14px; background: var(--color-paper); border-bottom: 1px solid var(--color-rule); }
@@ -213,7 +217,7 @@
   .del summary { cursor: pointer; color: var(--color-bad); }
   .del form { margin-top: 6px; }
   .newform { display: grid; grid-template-columns: 8rem 18rem; gap: 8px 12px; align-items: center; max-width: 40rem; margin-top: 12px; }
-  .newform h3 { grid-column: 1 / -1; margin: 0; }
+  .newform h3, .newform .sub { grid-column: 1 / -1; margin: 0; }
   .newform button { grid-column: 2; justify-self: start; }
   .newform input { text-align: left; }
   td .err { text-align: left; }
