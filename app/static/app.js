@@ -36,3 +36,7 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("click", (e) => {
   document.querySelectorAll("details.pop[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
 });
+
+// Add row sends the page to the new row's field (#f-...): reload when the field is not there yet, then open the sections around it.
+addEventListener("hashchange", () => { if (location.hash.startsWith("#f-") && !document.getElementById(location.hash.slice(1))) location.reload(); });
+for (let d = document.getElementById(location.hash.slice(1))?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;

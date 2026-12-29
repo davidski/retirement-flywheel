@@ -57,7 +57,20 @@ ACCOUNT_SLOTS = (("p1_ira", "IRA 1", "ira"), ("p1_roth", "Roth 1", "roth"), ("p2
 SLOT_NAME = {slug: name for slug, name, _ in ACCOUNT_SLOTS} | {"conv": "Conversion Roth"}
 QCD_SOURCES = tuple(row for row in MIX_ROWS if row[0] in ("p1_ira", "p2_ira", "inh1", "inh2"))  # traditional and inherited IRAs (SPEC 7.5)
 QCD_SLOTS, EVENT_SLOTS, LABEL_MAX = 4, 6, 120
-STEP_SLOTS, TEMP_SLOTS, BRACKET_ROWS = 4, 4, 12  # expense steps, temporary expenses, state bracket rows (SPEC 8.2.1)
+STEP_SLOTS, TEMP_SLOTS, BRACKET_ROWS = (
+    4,
+    4,
+    12,
+)  # rows shown to start with: expense steps, temporary expenses, state bracket rows (SPEC 8.2.1)
+# Numbered tables grow by "Add row" (and to fit a scenario that has more rows) up to MAX_ROWS. Key prefix -> (its fields, rows to start with);
+# "m_" prefixes the second state's inputs (the move, SPEC 8.2.1).
+MAX_ROWS = 40
+ROWS = {
+    "step": (("age", "pct"), STEP_SLOTS),
+    "temp": (("amount", "start", "end"), TEMP_SLOTS),
+    **{f"{m}{t}": (("lo", "rate"), BRACKET_ROWS) for m in ("", "m_") for t in ("sb", "sm")},
+}
+ROW_KEY = re.compile(r"(\w+?)(\d+)_(\w+)")
 STREAM_LABELS = {  # the state's income shares (SPEC 8.2): label of each stream in engine.state.STREAMS
     "ss": "Social Security",
     "ira": "IRA distributions and conversions",
@@ -68,6 +81,7 @@ STREAM_LABELS = {  # the state's income shares (SPEC 8.2): label of each stream 
     "other1": "Other income 1",
     "other2": "Other income 2",
 }
+SS_FIELDS = ("months", "cola", "fra", "extra", "extra_from", "extra_to")  # per person and set: ss{p|a}{1|2}_<field>
 SHARE_DEFAULT = {s: "0" if s == "exempt_interest" else "100" for s in STREAMS}
 
 
@@ -111,6 +125,7 @@ def _defaults() -> dict[str, str]:
         "living_expenses": "90000",
         "inflation": "2.5",
         "state_rate": "4",
+        "state_name": "State",
         "state_method": "flat",
         "state_base": "agi",
         "state_same": "1",
@@ -122,7 +137,6 @@ def _defaults() -> dict[str, str]:
         "itemized_change": "0",
         "itemized_end": "",
         "fed_index": "",
-        "ss_cola": "",
         "ss_case": "primary",
         "ss_spousal": "0",
         "ssp1_pia": "36000",
@@ -166,7 +180,11 @@ def _defaults() -> dict[str, str]:
         v[f"{slug}_owner"] = slug[1]
         v.update({f"ctb_{slug}_amount": "", f"ctb_{slug}_change": "0", f"ctb_{slug}_start": "", f"ctb_{slug}_end": ""})
     for tag in ("p", "a"):
-        v.update({f"ss{tag}{i}_months": "12" for i in (1, 2)})
+        for i in (
+            1,
+            2,
+        ):  # per person: months in the first year, COLA (blank: inflation), FRA in months (blank: from the birth year), extra benefit
+            v.update({f"ss{tag}{i}_{f}": "12" if f == "months" else "0" if f == "extra" else "" for f in SS_FIELDS})
     for k in (1, 2):
         v.update({f"inh{k}_balance": "0", f"inh{k}_owner": "1", f"inh{k}_rate": "5", f"inh{k}_year": "2024", f"inh{k}_rule": "ten_year"})
         v.update({f"inh{k}_first": ""} | {f"inh{k}_s{j}": "" for j in range(1, 11)})  # blank: the default age and schedule
@@ -178,6 +196,9 @@ def _defaults() -> dict[str, str]:
         v.update({f"{pre}{i}_lo": "0" if i == 1 else "" for i in range(1, BRACKET_ROWS + 1)})
         v.update({f"{pre}{i}_rate": "" for i in range(1, BRACKET_ROWS + 1)})
     v.update({f"state_inc_{s}": x for s, x in SHARE_DEFAULT.items()})
+    v.update({f"m_{k}": x for k, x in v.items() if k.startswith(("state_", "sb", "sm"))})  # the second state starts as a copy of the first
+    v["state_move_year"] = ""  # blank: no move
+    v["m_state_name"] = "State 2"  # names are not editable; a scenario opened with others (A, B) keeps them
     for slot in SLOTS:
         v.update({f"{slot}_amount": "0", f"{slot}_change": "0", f"{slot}_start": "", f"{slot}_end": ""})
     v["pension1_amount"], v["pension1_start"] = "18000", "65"
@@ -252,6 +273,7 @@ CHECKBOXES = (
     "fill",
     "spia",
     "state_same",
+    "m_state_same",
 )
 FILL_KINDS = ("bracket", "irmaa", "aca", "agi")
 FILL_RATES = ("10", "12", "22", "24", "32", "35")  # an ordinary rate with a top (SPEC 7.6.1: the top rate is refused)
@@ -293,6 +315,8 @@ CHOICES = {
     **{f"qcd{i}_source": tuple(s for s, _, _ in QCD_SOURCES) for i in range(1, QCD_SLOTS + 1)},
     **{f"ev{i}_person": ("1", "2") for i in range(1, EVENT_SLOTS + 1)},
 }
+CHOICES.update({f"m_{k}": c for k, c in CHOICES.items() if k.startswith("state_")})
+CHOICES["m_state_method"] = ("flat", "brackets")  # a move needs a state to move to
 
 
 PERSON2 = {  # person 2 as a one-person scenario reopens: blank, not the example couple's values
@@ -307,8 +331,27 @@ PERSON2 = {  # person 2 as a one-person scenario reopens: blank, not the example
 }
 
 
+def rows(v: dict[str, str], pre: str) -> int:
+    """How many rows of a numbered table to show and read: the starting rows, or more where `v` has them."""
+    return max([ROWS[pre][1]] + [int(m[2]) for k in v if (m := ROW_KEY.fullmatch(k)) and m[1] == pre])
+
+
+def add_row(v: dict[str, str], pre: str) -> str | None:
+    """Give the table one more blank row (kept in `v`); the first key of the new row, or None at MAX_ROWS."""
+    n = rows(v, pre) + 1
+    if n > MAX_ROWS:
+        return None
+    v.update({f"{pre}{n}_{f}": "" for f in ROWS[pre][0]})
+    return f"{pre}{n}_{ROWS[pre][0][0]}"
+
+
 def accepts(key: str) -> bool:
-    return key in DEFAULTS or bool(CONV_YEAR.fullmatch(key))
+    m = ROW_KEY.fullmatch(key)
+    return (
+        key in DEFAULTS
+        or bool(CONV_YEAR.fullmatch(key))
+        or bool(m and m[1] in ROWS and m[3] in ROWS[m[1]][0] and 0 < int(m[2]) <= MAX_ROWS)
+    )
 
 
 def conv_accounts(v: dict[str, str]) -> tuple[str, str]:
@@ -558,18 +601,18 @@ def _spia(p: _Parse, v: dict[str, str], n: int, accounts: list[Account]) -> Spia
     )
 
 
-def _rows(v: dict[str, str], slots: int, fields: tuple[str, ...], prefix: str):
+def _rows(v: dict[str, str], fields: tuple[str, ...], prefix: str):
     """The used rows of a table of numbered slots: (index, key prefix) of each row with any field filled."""
-    for i in range(1, slots + 1):
+    for i in range(1, rows(v, prefix) + 1):
         k = f"{prefix}{i}_"
-        if any(v[k + f].strip() for f in fields):
+        if any(v.get(k + f, "").strip() for f in fields):
             yield i, k
 
 
 def _steps(p: _Parse, v: dict[str, str]) -> tuple[tuple[int, Decimal], ...]:
     """SPEC 6 expense steps: the first-person age and the permanent change. A row with neither is left out."""
     out = []
-    for _, k in _rows(v, STEP_SLOTS, ("age", "pct"), "step"):
+    for _, k in _rows(v, ("age", "pct"), "step"):
         age, pct = p.whole(k + "age", 0, MAX_AGE), p.pct(k + "pct", -99, 1000)
         if None not in (age, pct):
             out.append((age, pct))
@@ -579,7 +622,7 @@ def _steps(p: _Parse, v: dict[str, str]) -> tuple[tuple[int, Decimal], ...]:
 def _temps(p: _Parse, v: dict[str, str]) -> tuple[Expense, ...]:
     """SPEC 6 temporary expenses: an amount a year over a range of years. A row with nothing in it is left out."""
     out = []
-    for _, k in _rows(v, TEMP_SLOTS, ("amount", "start", "end"), "temp"):
+    for _, k in _rows(v, ("amount", "start", "end"), "temp"):
         amount, a, b = p.dec(k + "amount"), p.whole(k + "start", 1900, 2200), p.whole(k + "end", 1900, 2200)
         if None not in (a, b) and b < a:
             p._fail(k + "end", "Ends before it starts")
@@ -613,9 +656,9 @@ def _schedule(p: _Parse, v: dict[str, str], k: int) -> tuple[Decimal, ...]:
 def _brackets(p: _Parse, v: dict[str, str], pre: str) -> tuple[tuple[Decimal, Decimal], ...]:
     """SPEC 8.2.1 bracket table: the first bound is 0; a row with both fields blank is left out, with one filled it is an error."""
     out = []
-    for i in range(1, BRACKET_ROWS + 1):
+    for i in range(1, rows(v, pre) + 1):
         k = f"{pre}{i}_"
-        if i > 1 and v[k + "lo"].strip() == "" and v[k + "rate"].strip() == "":
+        if i > 1 and v.get(k + "lo", "").strip() == "" and v.get(k + "rate", "").strip() == "":
             continue
         rate = p.pct(k + "rate", 0, D("99.99"))
         lo = D(0) if i == 1 else p.dec(k + "lo")
@@ -626,36 +669,47 @@ def _brackets(p: _Parse, v: dict[str, str], pre: str) -> tuple[tuple[Decimal, De
     return tuple(out)
 
 
-def _state(p: _Parse, v: dict[str, str], inflation) -> tuple[StateRules, ...]:
-    """SPEC 8.2 / 8.2.1: one state. Only the chosen method's fields are read (the others are hidden)."""
-    method = v["state_method"]
+def _state(p: _Parse, v: dict[str, str], inflation, m: str = "") -> StateRules | None:
+    """SPEC 8.2 / 8.2.1: one state; `m` is "m_" for the second. Only the chosen method's fields are read (the others are hidden)."""
+    method = v[f"{m}state_method"]
     if method == "none":
-        return ()
+        return None
     if method == "flat":
-        kw = dict(flat_rate=p.pct("state_rate", 0, 20), flat_base=v["state_base"])
+        kw = dict(flat_rate=p.pct(f"{m}state_rate", 0, 20), flat_base=v[f"{m}state_base"])
     else:
-        kw = dict(brackets=_brackets(p, v, "sb"), brackets_mfj=None if v["state_same"] == "1" else _brackets(p, v, "sm"))
-    std, exempt = p.dec("state_std"), p.dec("state_exempt")
-    escalation = p.pct("state_escalation", -50, 100, blank_ok=True)  # blank: the plan's inflation
-    shares = {s: p.pct(f"state_inc_{s}", 0, 100) for s in STREAMS}
+        kw = dict(brackets=_brackets(p, v, f"{m}sb"), brackets_mfj=None if v[f"{m}state_same"] == "1" else _brackets(p, v, f"{m}sm"))
+    std, exempt = p.dec(f"{m}state_std"), p.dec(f"{m}state_exempt")
+    escalation = p.pct(f"{m}state_escalation", -50, 100, blank_ok=True)  # blank: the plan's inflation
+    shares = {s: p.pct(f"{m}state_inc_{s}", 0, 100) for s in STREAMS}
     if p.err:
-        return ()
+        return None
     include = tuple((s, f) for s, f in shares.items() if f != (D(0) if s == "exempt_interest" else D(1)))
     try:
-        return (
-            StateRules(
-                "State",
-                **kw,
-                deduction=v["state_deduction"],
-                standard_deduction=std,
-                exemption=exempt,
-                escalation=inflation if escalation is None else escalation,
-                include=include,
-            ),
+        return StateRules(
+            v[f"{m}state_name"] or "State",
+            **kw,
+            deduction=v[f"{m}state_deduction"],
+            standard_deduction=std,
+            exemption=exempt,
+            escalation=inflation if escalation is None else escalation,
+            include=include,
         )
     except ValueError:
-        p._fail("state_method", "The engine rejected these state inputs")
-        return ()
+        p._fail(f"{m}state_method", "The engine rejected these state inputs")
+
+
+def _states(p: _Parse, v: dict[str, str], inflation, start) -> tuple[tuple[StateRules, ...], int | None]:
+    """The state or states and the move year. The second state is read only once a move year is entered."""
+    first = _state(p, v, inflation)
+    move = p.whole("state_move_year", 1900, 2200, blank_ok=True)
+    if move is None:
+        return ((first,) if first else ()), None
+    if first is None and v["state_method"] == "none":
+        p._fail("state_move_year", "Choose a state method for the first state before adding a move")
+    elif start and move < start:
+        p._fail("state_move_year", "The move is before the start year")
+    second = None if p.err else _state(p, v, inflation, "m_")
+    return ((first, second) if first and second else ()), move
 
 
 def build(v: dict[str, str]) -> Built:
@@ -718,21 +772,40 @@ def build(v: dict[str, str]) -> Built:
     qcds, events, spia = _qcds(p, v, names), _events(p, v, n), _spia(p, v, n, accounts)
     alloc = _allocation(p, v, names)
 
-    cola = p.pct("ss_cola", -10, 50, blank_ok=True)  # blank: the plan's inflation
-
     def benefits(tag):
         out = []
         for i in (1, 2)[:n]:
-            pia = p.dec(f"ss{tag}{i}_pia")
-            age = p.whole(f"ss{tag}{i}_age", 62, 70)
-            months = p.whole(f"ss{tag}{i}_months", 1, 12)
+            k = f"ss{tag}{i}_"
+            pia = p.dec(k + "pia")
+            age = p.whole(k + "age", 62, 70)
+            months = p.whole(k + "months", 1, 12)
+            cola = p.pct(k + "cola", -10, 50, blank_ok=True)  # blank: the plan's inflation
+            fra = p.whole(k + "fra", 744, 804, blank_ok=True)  # months; blank: from the birth year
+            extra = p.dec(k + "extra")
+            first, last = p.whole(k + "extra_from", 0, MAX_AGE, blank_ok=True), p.whole(k + "extra_to", 0, MAX_AGE, blank_ok=True)
+            if None not in (first, last) and last < first:
+                p._fail(k + "extra_to", "Ends before it starts")
+            if extra and not pia:
+                p._fail(k + "extra", "Needs a benefit entered")
             if pia:
                 b = ppl[i - 1][0]
                 if b and b < 1943:
                     p._fail(f"ss{tag}{i}_pia", "Social Security needs a birth year of 1943 or later")
                 if age and start and b and age < start - b:
                     p._fail(f"ss{tag}{i}_age", f"Already past {age} in {start}; use a later age")
-                out.append(SSBenefit(i - 1, pia, age or 67, first_months=months or 12, cola=(inflation if cola is None else cola) or D(0)))
+                out.append(
+                    SSBenefit(
+                        i - 1,
+                        pia,
+                        age or 67,
+                        fra,
+                        months or 12,
+                        (inflation if cola is None else cola) or D(0),
+                        extra=extra or D(0),
+                        extra_start=first or 0,
+                        extra_end=last,
+                    )
+                )
         return tuple(out)
 
     def cut(tag):
@@ -792,7 +865,7 @@ def build(v: dict[str, str]) -> Built:
                 src.name, SLOT_NAME[v["conv_target"]], entered=tuple(entered), schedule=sched, withdrawals=tuple(wds), fill=fill
             )
 
-    states = _state(p, v, inflation)
+    states, move_year = _states(p, v, inflation, start)
     itemized, itemized_change = p.dec("itemized"), p.pct("itemized_change", -50, 100)
     itemized_end = p.whole("itemized_end", 1900, 2200, blank_ok=True)
     if start and itemized_end is not None and itemized_end < start:
@@ -863,6 +936,7 @@ def build(v: dict[str, str]) -> Built:
             incomes=tuple(incomes),
             conversions=conv,
             states=states,
+            state_move_year=move_year,
             medicare=medicare,
             aca=aca,
             allocation=alloc,
@@ -997,23 +1071,22 @@ def _feature_values(s: Scenario) -> dict[str, str]:
     return v
 
 
-def _state_values(s: Scenario) -> dict[str, str]:
-    """The inputs of the state tax (the first state; a second one makes the rebuild differ, so the form refuses it)."""
-    if not s.states:
-        return {"state_method": "none"}
-    r, pct = s.states[0], lambda d: txt(d * 100)
+def _rules_values(r: StateRules, inflation) -> dict[str, str]:
+    """The inputs of one state's rules."""
+    pct = lambda d: txt(d * 100)
     v = dict(
+        state_name=r.name,
         state_deduction=r.deduction,
         state_std=txt(r.standard_deduction),
         state_exempt=txt(r.exemption),
-        state_escalation="" if r.escalation == s.inflation else pct(r.escalation),
+        state_escalation="" if r.escalation == inflation else pct(r.escalation),
         **{f"state_inc_{k}": pct(f) for k, f in r.include},
     )
     if r.flat_rate is not None:
         return v | dict(state_method="flat", state_rate=pct(r.flat_rate), state_base=r.flat_base)
     v.update(state_method="brackets", state_same="1" if r.brackets_mfj is None else "0")
     for pre, table in (("sb", r.brackets), ("sm", r.brackets_mfj or ())):
-        if len(table) > BRACKET_ROWS:
+        if len(table) > MAX_ROWS:
             raise ValueError("more brackets than rows")
         v.update(
             {f"{pre}{i}_lo": txt(lo) for i, (lo, _) in enumerate(table, 1)}
@@ -1022,35 +1095,52 @@ def _state_values(s: Scenario) -> dict[str, str]:
     return v
 
 
+def _state_values(s: Scenario) -> dict[str, str]:
+    """The inputs of the state tax: the first state, and the second with its move year."""
+    if not s.states:
+        return {"state_method": "none"}
+    v = _rules_values(s.states[0], s.inflation)
+    if len(s.states) == 2:
+        v |= {f"m_{k}": x for k, x in _rules_values(s.states[1], s.inflation).items()} | {"state_move_year": str(s.state_move_year)}
+    return v
+
+
 def _plan_values(s: Scenario) -> dict[str, str]:
-    """The inputs of expense steps, temporary expenses, the itemized deduction, the federal indexing rate and Social Security's COLA and months."""
-    if len(s.steps) > STEP_SLOTS or len(s.temporary_expenses) > TEMP_SLOTS:
+    """The inputs of expense steps, temporary expenses, the itemized deduction, the federal indexing rate and each Social Security benefit's extras."""
+    if len(s.steps) > MAX_ROWS or len(s.temporary_expenses) > MAX_ROWS:
         raise ValueError("more steps or temporary expenses than rows")
     pct = lambda d: txt(d * 100)
-    colas = {b.cola for b in s.ss + s.ss_alt}
-    if len(colas) > 1:
-        raise ValueError("more than one Social Security COLA")
     v = dict(
         itemized=txt(s.itemized),
         itemized_change=pct(s.itemized_change),
         itemized_end="" if s.itemized_end_year is None else str(s.itemized_end_year),
         fed_index="" if s.federal_index == s.inflation else pct(s.federal_index),
-        ss_cola="" if not colas or colas == {s.inflation} else pct(colas.pop()),
     )
     for i, (age, change) in enumerate(s.steps, 1):
         v.update({f"step{i}_age": str(age), f"step{i}_pct": pct(change)})
     for i, e in enumerate(s.temporary_expenses, 1):
         v.update({f"temp{i}_amount": txt(e.amount), f"temp{i}_start": str(e.start_year), f"temp{i}_end": str(e.end_year)})
     for tag, bens in (("p", s.ss), ("a", s.ss_alt)):
-        v.update({f"ss{tag}{b.owner + 1}_months": str(b.first_months) for b in bens})
+        for b in bens:
+            k = f"ss{tag}{b.owner + 1}_"
+            v.update(
+                {
+                    k + "months": str(b.first_months),
+                    k + "cola": "" if b.cola == s.inflation else pct(b.cola),
+                    k + "fra": "" if b.fra_months is None else str(b.fra_months),
+                    k + "extra": txt(b.extra),
+                    k + "extra_from": str(b.extra_start) if b.extra_start else "",
+                    k + "extra_to": "" if b.extra_end is None else str(b.extra_end),
+                }
+            )
     return v
 
 
 def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
     why = (
-        "This scenario uses inputs the editor cannot show yet (a second state, one-off expense or AGI adjustments, Social Security "
-        "inputs beyond the COLA and first-year months, or more rows of an input than the editor has)."
+        "This scenario uses inputs the editor cannot show yet (one-off expense or AGI adjustments, a Social Security benefit that has "
+        "already started, or more rows of an input than the editor has)."
     )
     try:
         v = {k: x for k, x in DEFAULTS.items() if not CONV_YEAR.fullmatch(k)}

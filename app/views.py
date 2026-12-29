@@ -315,6 +315,9 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         "walk": walk,
         "tax_lines": ret,
         "irmaa_tier": r.medicare.tier if r.medicare else None,
+        "state": (s.states[1] if r.year >= s.state_move_year else s.states[0]).name
+        if len(s.states) == 2
+        else None,  # named only when the plan moves
         "aca": aca_lines(s, r, f),
     }
 
@@ -537,7 +540,7 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
         except InvalidOperation:
             return v[k]
 
-    used = lambda *keys: any(v[k].strip() for k in keys)  # a slot with any of these filled is in use
+    used = lambda *keys: any(v.get(k, "").strip() for k in keys)  # a slot with any of these filled is in use
     wd = sum(
         used(*(f"wd_{slug}_{i}_{f}" for f in ("amount", "start", "end"))) for slug, _, _, count in form.WD_ROWS for i in range(1, count + 1)
     )
@@ -547,22 +550,24 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
         for i in range(1, form.EVENT_SLOTS + 1)
     )
     ctb = sum(used(*(f"ctb_{slug}_{f}" for f in ("amount", "start", "end"))) for slug, _, _ in form.ACCOUNT_SLOTS)
-    steps = sum(used(f"step{i}_age", f"step{i}_pct") for i in range(1, form.STEP_SLOTS + 1))
-    temps = sum(used(*(f"temp{i}_{f}" for f in ("amount", "start", "end"))) for i in range(1, form.TEMP_SLOTS + 1))
-    odd = sum(v[f"state_inc_{s}"] != x for s, x in form.SHARE_DEFAULT.items())
+    steps = sum(used(f"step{i}_age", f"step{i}_pct") for i in range(1, form.rows(v, "step") + 1))
+    temps = sum(used(*(f"temp{i}_{f}" for f in ("amount", "start", "end"))) for i in range(1, form.rows(v, "temp") + 1))
+    share = lambda odd: f"{odd} differ{'s' * (odd == 1)} from federal" if odd else "as in federal AGI"
+    odd = lambda m: sum(v[f"{m}state_inc_{s}"] != x for s, x in form.SHARE_DEFAULT.items())
     state = {
         "none": "none",
         "flat": f"flat {v['state_rate']}% of {'AGI' if v['state_base'] == 'agi' else 'taxable income'}",
         "brackets": "brackets",
-    }
+    }[v["state_method"]] + (f", then {v['m_state_method']} from {v['state_move_year']}" if v["state_move_year"].strip() else "")
     plural = lambda n, word: f"{n} {word}{'s' * (n != 1)}" if n else "none"
     return {
         "withdrawals": plural(wd, "schedule"),
         "contributions": plural(ctb, "account"),
         "steps": plural(steps, "step"),
         "temps": plural(temps, "expense"),
-        "state": state[v["state_method"]],
-        "shares": f"{odd} differ{'s' * (odd == 1)} from federal" if odd else "as in federal AGI",
+        "state": state,
+        "shares": share(odd("")),
+        "m_shares": share(odd("m_")),
         "qcds": plural(qcds, "stream"),
         "events": plural(events, "event"),
         "spia": f"${amount('spia_price')} buys ${amount('spia_income')} a year from age {v['spia_start_age']}"
