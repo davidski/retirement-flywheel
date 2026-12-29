@@ -19,7 +19,7 @@ present value.
 - **Taxes** - Federal brackets for ordinary income and long-term capital
   gains, the additional standard deduction for people 65 and older, the
   temporary senior deduction, net investment income tax (NIIT), tax on Social
-  Security benefits, and a flat state tax rate.
+  Security benefits, and flat-rate or bracketed state tax.
 - **Accounts** - Taxable, traditional IRA, and Roth accounts for one or two
   people, with asset-class returns, rebalancing, and an allocation change age.
 - **Income** - Social Security with claiming-age choices and spousal benefits,
@@ -72,8 +72,10 @@ and open the browser yourself, run `flywheel --port 9000 --no-browser`. Press
 Ctrl+C in the terminal to stop the server.
 
 On first run the app creates an example couple to explore. Edit it, or create
-your own scenario from the scenario list (**All scenarios** in the header, or the **Retirement Flywheel** title), where you can also rename, duplicate, delete, or import an RPM workbook. Results recalculate as you type;
-click **Save** to keep your changes.
+your own scenario from the scenario list (**All scenarios** in the header, or
+the **Retirement Flywheel** title), where you can also rename, duplicate,
+delete, or import an RPM workbook. Results recalculate as you type; click
+**Save** to keep your changes.
 
 ![Setup tab for the example couple: plan, household, spending, Medicare, inherited IRA, and Roth conversion inputs](docs/images/setup.png)
 
@@ -130,8 +132,9 @@ Parity mode reproduces RPM's quirks as faithfully as possible, so you can
 check a plan against an existing RPM workbook. For planning, leave it off.
 Results can still differ, because some differences have no switch.
 
-To turn it on, select **Reproduce RPM v27 quirks (parity mode)** in the Plan
-section of the Setup tab. The switch turns on every reproduced quirk at once.
+To turn it on, select **Reproduce RPM v27 quirks** in the **RPM compatibility**
+section, the last on the Setup tab. The switch turns on every reproduced quirk
+at once.
 
 Review the [list of reproduced quirks](docs/SPEC.md#13a-reproduced-behind-parity)
 to decide whether you want each behavior. Differences that remain are listed
@@ -160,8 +163,8 @@ synthetic households only.
 ### Acknowledgments
 
 Retirement Flywheel wouldn't exist without RPM and its creator, BigFoot48.
-Over many years he has built, refined, and freely shared RPM, and patiently
-answered questions from everyone who used it. His careful modeling of taxes,
+Over many years they have built, refined, and freely shared RPM, and patiently
+answered questions from everyone who used it. Their careful modeling of taxes,
 RMDs, Social Security, and Roth conversions is the foundation this project
 stands on. Thank you, BigFoot.
 
@@ -174,13 +177,14 @@ helped shape the model.
 
 AI was used to extract the logic from the RPM v27 spreadsheet and reimplement
 it as code. I've worked with the agents to verify correctness, steer the
-design, and keep the slop down. Always review financial guidance from the internet carefully, human or otherwise!
+design, and keep the slop down. Always review financial guidance from the
+internet carefully, human or otherwise!
 
 ### Contact
 
 Use issues for questions, bugs, and feature requests so others can benefit.
-Email [code@deadheaven.com](mailto:code@deadheaven.com) about private or sensitive matters. Never post your
-financial information to GitHub!
+Email [code@deadheaven.com](mailto:code@deadheaven.com) about private or
+sensitive matters. Never post your financial information to GitHub!
 
 ### License
 
