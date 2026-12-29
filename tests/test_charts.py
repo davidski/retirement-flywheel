@@ -107,3 +107,29 @@ def test_rate_without_a_baseline_is_one_line_and_names_itself():
     ch = charts.rate(AGES, YEARS, [0.02, 0.03, 0.04, 0.03, 0.02, 0.01], name="Expenses as a share of investments")
     assert "ch-base" not in ch.svg and ch.headers == ["Age", "Year", "Plan"] and "Expenses as a share" in ch.label
     assert ch.rows[2][-1] == "4.0%"
+
+
+def test_all_zero_series_get_distinct_dollar_ticks():
+    for ch in (
+        charts.bars(AGES, YEARS, {"Owners' IRAs": [0.0] * 6, "Inherited IRAs": [0.0] * 6}, "RMDs"),
+        charts.balance_area(AGES, YEARS, [0.0] * 6, "Taxable"),
+    ):
+        ticks = [t for t in ytick_labels(ch.svg) if t.startswith("$")]
+        assert len(ticks) == len(set(ticks)) > 1 and "$0" in ticks and "$1" not in ticks
+
+
+def test_a_missing_share_is_a_gap_in_the_line_and_a_dash_in_the_table():
+    ch = charts.rate(AGES, YEARS, [0.02, 0.03, None, 0.04, 0.05, 0.06], name="Expenses as a share of investments")
+    assert ch.svg.count('<polyline points="') == 2 and ch.svg.count('class="ch-plan"') >= 2  # the line breaks at the gap year
+    assert [r[-1] for r in ch.rows] == ["2.0%", "3.0%", "—", "4.0%", "5.0%", "6.0%"]
+    assert charts.rate(AGES, YEARS, [None] * 6, name="x").rows[0][-1] == "—"  # an all-gap series still draws
+
+
+def test_expense_share_is_none_without_a_start_balance():
+    from decimal import Decimal as D
+
+    from app import views
+
+    plan = [{"age": 65 + i, "year": 2027 + i, "expense_share": D("0.04") if i != 1 else None} for i in range(3)]
+    ch = views.chart("expense_share", None, None, None, plan, plan)
+    assert [r[-1] for r in ch.rows] == ["4.0%", "—", "4.0%"]

@@ -72,7 +72,7 @@ def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
                 "rmd": d(r.rmd),
                 "inherited_rmd": d(r.inherited_rmd),
                 "ss_taxable": d(h.ss_taxable),
-                "expense_share": (spend + aca_paid) / start if start > 0 else ZERO,
+                "expense_share": (spend + aca_paid) / start if start > 0 else None,  # undefined with no start balance
                 "scheduled": d(r.scheduled),
                 "qcd": d(r.qcd),
                 "spia": d(r.spia.payment if r.spia else ZERO),
@@ -478,7 +478,12 @@ def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list
     if which == "wrate":
         return charts.rate(ages, years, fl("wrate"), fl("wrate", base))
     if which == "expense_share":
-        return charts.rate(ages, years, fl("expense_share"), name="Expenses as a share of investments")
+        return charts.rate(
+            ages,
+            years,
+            [None if f["expense_share"] is None else float(f["expense_share"]) for f in plan],
+            name="Expenses as a share of investments",
+        )
     if which == "taxable_balance":
         return charts.balance_area(ages, years, fl("taxable_end"), "Taxable account balance")
     if which == "taxable_ss":
