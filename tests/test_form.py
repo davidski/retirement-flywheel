@@ -214,3 +214,112 @@ def test_mark_labels_cross_no_rule_and_overlap_no_label():
                 if i != j:
                     assert not (spans[i][0] <= xk <= spans[i][1] and rk <= row), (marks, i, j)  # a rule runs through label i
                     assert not (rk == row and spans[i][0] < spans[j][1] and spans[j][0] < spans[i][1]), (marks, i, j)
+
+
+CLASS = dict(ret_method="c", cr_stocks="7.25", cr_bonds="3.5", cr_te="2.75", cr_mm="1.25")
+GLIDE = dict(
+    **CLASS,
+    rebal="t-r",
+    stock_target="55.5",
+    change_age="70",
+    stock_target_after="35",
+    mx_tx_stocks="50",
+    mx_tx_bonds="20",
+    mx_tx_te="20",
+    mx_p1_ira_stocks="65",
+    mx_p1_ira_bonds="25",
+    m2_tx_stocks="30",
+    m2_tx_bonds="30",
+    m2_tx_te="30",
+    m2_p1_ira_stocks="40",
+    m2_p1_ira_bonds="60",
+    undist_share="12.5",
+)
+
+g = lambda **kw: {**GLIDE, **kw}
+c = lambda **kw: {**CLASS, **kw}
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        dict(te_share="15", undist_share="40"),  # method a: only the 4.4 split
+        dict(undist_share="10"),
+        CLASS,  # method c, mode o, no glide path
+        c(stock_target=""),  # a target is optional in mode o
+        GLIDE,
+        g(rebal="r-t", people="1", inh1_balance="50000", mx_inh1_stocks="80", mx_inh1_bonds="10", m2_inh1_stocks="10"),
+        g(rebal="o", stock_target_after=""),
+        c(inh2_balance="40000", mx_inh2_stocks="70", mx_inh2_bonds="20"),  # a lone second inherited IRA keeps its slot
+        dict(inh2_balance="40000", inh2_rate="6", inh2_owner="2", undist_share="10"),  # method a
+        g(te_share="5"),  # kept under method c, though the engine ignores it
+    ],
+)
+def test_allocation_round_trips_every_field(over):
+    b = form.build(values(**over))
+    assert not b.errors and not b.problem, (b.errors, b.problem)
+    al = b.scenario.allocation
+    assert al and al.method == over.get("ret_method", "a")
+    v = form.values_of(b.scenario, b.settings)
+    again = form.build(v)
+    assert again.scenario.allocation == al and (again.scenario, again.settings) == (b.scenario, b.settings)
+    for k, x in over.items():  # the inputs that applied come back as typed (numerically)
+        assert D(v[k]) == D(x) if x and x not in ("o", "t-r", "r-t", "a", "c") else v[k] == x
+
+
+def test_allocation_is_built_from_the_inputs():
+    al = form.build(values(**GLIDE)).scenario.allocation
+    assert (al.mode, al.target, al.change_age, al.target_after) == ("t-r", D("0.555"), 70, D("0.35"))
+    assert al.returns.tax_exempt == D("0.0275") and al.undistributed_share == D("0.125")
+    assert al.mixes["taxable"].money_market == D("0.1") and al.mixes_after["taxable"].money_market == D("0.1")
+    assert al.mixes["P1 IRA"].money_market == D("0.1") and set(al.mixes) == {"taxable", "P1 IRA", "P1 Roth", "P2 IRA", "P2 Roth"}
+    assert form.build(values(**g(change_age=""))).scenario.allocation.mixes_after is None
+    assert form.build(values(**g(ret_method="a"))).scenario.allocation.method == "a"  # class inputs are ignored
+
+
+@pytest.mark.parametrize(
+    "over, key",
+    [
+        (c(mx_tx_stocks="70", mx_tx_bonds="30", mx_tx_te="5"), "mx_tx_stocks"),
+        (c(mx_p1_roth_bonds="x"), "mx_p1_roth_bonds"),
+        (c(rebal="r-t", stock_target=""), "stock_target"),
+        (g(m2_p2_ira_stocks="80", m2_p2_ira_bonds="30"), "m2_p2_ira_stocks"),
+        (g(stock_target_after=""), "stock_target_after"),
+        (g(change_age="x"), "change_age"),
+        (c(cr_bonds="-100"), "cr_bonds"),
+        (dict(te_share="101"), "te_share"),
+        (dict(undist_share=""), "undist_share"),
+    ],
+)
+def test_allocation_errors_name_the_field(over, key):
+    b = form.build(values(**over))
+    assert key in b.errors and b.cmp is None and not b.problem, b
+
+
+def test_class_inputs_are_ignored_and_unchecked_under_one_return_per_account():
+    b = form.build(values(mx_tx_stocks="junk", cr_stocks="", change_age="x", rebal="r-t", stock_target=""))
+    assert b.cmp and b.scenario.allocation is None
+    assert form.build(values(mx_inh2_stocks="junk", **CLASS)).cmp  # an unused inherited row is not checked
+
+
+def test_remainders_follow_the_typed_mix():
+    r = form.remainders(
+        values(mx_tx_stocks="50", mx_tx_bonds="20", mx_tx_te="15", mx_p1_ira_stocks="x", mx_p1_roth_stocks="90", mx_p1_roth_bonds="20")
+    )
+    assert (r["mx_tx"], r["mx_p1_ira"], r["mx_p1_roth"], r["m2_tx"]) == ("15", "–", "–", "10")
+
+
+def test_values_of_shows_allocation_but_not_a_second_set_without_a_change_age():
+    s = form.build(values(**CLASS)).scenario
+    odd = dataclasses.replace(s, allocation=dataclasses.replace(s.allocation, target_after=D("0.5")))
+    with pytest.raises(ValueError, match="cannot show"):
+        form.values_of(odd, form.build(form.DEFAULTS).settings)
+    assert form.values_of(s, form.build(form.DEFAULTS).settings)["ret_method"] == "c"
+
+
+def test_a_lone_second_inherited_ira_keeps_its_slot():
+    b = form.build(values(**c(inh2_balance="40000", mx_inh2_stocks="70", mx_inh2_bonds="20")))
+    assert [a.name for a in b.scenario.accounts if a.inherited] == ["Inherited 2"]
+    v = form.values_of(b.scenario, b.settings)
+    assert v["inh2_balance"] == "40000" and v["inh1_balance"] == "0" and v["mx_inh2_stocks"] == "70"
+    assert b.scenario.allocation.mixes["Inherited 2"].bonds == D("0.2")

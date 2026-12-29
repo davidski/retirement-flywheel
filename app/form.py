@@ -9,7 +9,20 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 
-from engine import Account, IncomeStream, Inherited, MedicareConfig, Person, Scenario, Settings, SSBenefit, StateRules
+from engine import (
+    Account,
+    Allocation,
+    ClassReturns,
+    IncomeStream,
+    Inherited,
+    MedicareConfig,
+    Mix,
+    Person,
+    Scenario,
+    Settings,
+    SSBenefit,
+    StateRules,
+)
 from engine.compare import Comparison, compare
 from engine.conversions import Conversions, Schedule
 from engine.tax import year_data
@@ -18,6 +31,16 @@ D = Decimal
 BIG = D(10) ** 12
 SLOTS = ("pension1", "pension2", "other1", "other2", "earned1", "earned2")  # SPEC 5.2: two pensions, two other, one earned each
 CONV_YEAR = re.compile(r"conv_\d{4}")
+# The mix table's rows: input slug, engine account name, label. Only the taxable row has a tax-exempt cell (SPEC 4.2).
+MIX_ROWS = (
+    ("tx", "taxable", "Taxable"),
+    ("p1_ira", "P1 IRA", "Person 1 IRA"),
+    ("p1_roth", "P1 Roth", "Person 1 Roth"),
+    ("p2_ira", "P2 IRA", "Person 2 IRA"),
+    ("p2_roth", "P2 Roth", "Person 2 Roth"),
+    ("inh1", "Inherited 1", "Inherited IRA 1 (if in use)"),
+    ("inh2", "Inherited 2", "Inherited IRA 2 (if in use)"),
+)
 
 
 def _defaults() -> dict[str, str]:
@@ -81,6 +104,23 @@ def _defaults() -> dict[str, str]:
     for slot, owner in (("pension1", "1"), ("pension2", "2"), ("other1", "1"), ("other2", "2")):
         v[f"{slot}_owner"] = owner
     v.update({f"conv_{y}": "40000" for y in range(2027, 2037)})  # ages 65-74 of person 1
+    v.update(  # SPEC 4.2-4.4; method "a" builds no class inputs, so these only seed the table when the user switches to "c"
+        ret_method="a",
+        rebal="o",
+        cr_stocks="7",
+        cr_bonds="3",
+        cr_te="2.5",
+        cr_mm="1.5",
+        stock_target="60",
+        change_age="",
+        stock_target_after="60",
+        te_share="0",
+        undist_share="0",
+    )
+    for pre in ("mx", "m2"):
+        for slug, _, _ in MIX_ROWS:
+            v.update({f"{pre}_{slug}_stocks": "60", f"{pre}_{slug}_bonds": "30" if slug == "tx" else "40"})
+        v[f"{pre}_tx_te"] = "0"
     return v
 
 
@@ -88,6 +128,8 @@ DEFAULTS = _defaults()
 CHECKBOXES = ("auto", "parity", "medicare", "ss_spousal", "exclude_taxes")
 CHOICES = {
     "people": ("1", "2"),
+    "ret_method": ("a", "c"),
+    "rebal": ("o", "t-r", "r-t"),
     "ss_case": ("primary", "alternate", "none"),
     "conv_mode": ("entered", "schedule", "none"),
     "conv_owner": ("1", "2"),
@@ -165,6 +207,48 @@ class _Parse:
         return None if d is None else d / 100
 
 
+def _mix(p: _Parse, pre: str, slug: str) -> Mix | None:
+    k = f"{pre}_{slug}_"
+    s, b = p.pct(k + "stocks", 0, 100), p.pct(k + "bonds", 0, 100)
+    te = p.pct(k + "te", 0, 100) if slug == "tx" else D(0)
+    if s is None or b is None or te is None:
+        return None
+    if s + b + te > 1:
+        return p._fail(k + "stocks", "Stocks, bonds and tax-exempt bonds add up to more than 100%")
+    return Mix(s, b, te)
+
+
+def _allocation(p: _Parse, v: dict[str, str], names: set[str]) -> Allocation | None:
+    """SPEC 4.2-4.4 inputs. The engine's rules are checked here first so each breach names its field.
+    Method a ignores the class inputs (they are hidden then, so an error in them must not block the plan)."""
+    te, undist = p.pct("te_share", 0, 100), p.pct("undist_share", 0, 100)  # always parsed: the engine keeps them under method c too
+    if v["ret_method"] == "a":
+        return Allocation(tax_exempt_share=te, undistributed_share=undist) if not p.err and (te or undist) else None
+    rows = [name for _, name, _ in MIX_ROWS if name == "taxable" or name in names]
+    mixes = lambda pre: {name: _mix(p, pre, slug) for slug, name, _ in MIX_ROWS if name in rows}
+    need = "Enter the share of the portfolio to hold in stocks"
+    returns = [p.pct(f"cr_{k}", -50, 100) for k in ("stocks", "bonds", "te", "mm")]
+    mode = v["rebal"]
+    target = p.pct("stock_target", 0, 100, blank_ok=True)
+    if mode != "o" and target is None:
+        p._fail("stock_target", need)
+    first = mixes("mx")
+    glide = v["change_age"].strip() != ""
+    age = p.whole("change_age", 0, 120, blank_ok=True)
+    after = target_after = None
+    if glide:
+        after = mixes("m2")
+        target_after = p.pct("stock_target_after", 0, 100, blank_ok=True)
+        if mode != "o" and target_after is None:
+            p._fail("stock_target_after", need)
+    if p.err:
+        return None
+    try:
+        return Allocation("c", mode, ClassReturns(*returns), first, target, age, after, target_after, te, undist)
+    except ValueError:  # a rule the checks above missed
+        p._fail("ret_method", "The engine rejected this allocation")
+
+
 def build(v: dict[str, str]) -> Built:
     """Values -> Scenario and Settings, or the first message for every input that is wrong."""
     p = _Parse(v)
@@ -204,6 +288,8 @@ def build(v: dict[str, str]) -> Built:
                     inherited=Inherited(year or 2024, v[f"inh{k}_rule"]),
                 )
             )
+
+    alloc = _allocation(p, v, {a.name for a in accounts})
 
     def benefits(tag):
         out = []
@@ -302,6 +388,7 @@ def build(v: dict[str, str]) -> Built:
             conversions=conv,
             states=(StateRules("State", flat_rate=state, flat_base="agi"),) if state else (),
             medicare=MedicareConfig() if v["medicare"] == "1" else None,
+            allocation=alloc,
         )
         return Built(s, st, cmp=compare(s, settings=st, data_for=data_for(s)))
     except FileNotFoundError:
@@ -314,9 +401,45 @@ def txt(d: Decimal) -> str:
     return format(d.normalize(), "f")
 
 
+def remainders(v: dict[str, str]) -> dict[str, str]:
+    """Money market per mix row: what is left after stocks, bonds and (taxable only) tax-exempt bonds; "–" while they do not parse."""
+    out = {}
+    for pre in ("mx", "m2"):
+        for slug, _, _ in MIX_ROWS:
+            try:
+                parts = [D(re.sub(r"[,$%\s]", "", v[f"{pre}_{slug}_{k}"])) for k in ("stocks", "bonds", "te") if k != "te" or slug == "tx"]
+                left = 100 - sum(parts)
+                out[f"{pre}_{slug}"] = txt(left) if 0 <= left <= 100 else "–"
+            except (InvalidOperation, KeyError):
+                out[f"{pre}_{slug}"] = "–"
+    return out
+
+
+def _alloc_values(al: Allocation) -> dict[str, str]:
+    """The inputs that build `al`. A glide-path target or second mix without a change age has no input to live in."""
+    if al.change_age is None and (al.mixes_after is not None or al.target_after is not None):
+        raise ValueError("second allocation without a change age")
+    pct = lambda d: "" if d is None else txt(d * 100)
+    v = dict(ret_method=al.method, rebal=al.mode, te_share=pct(al.tax_exempt_share), undist_share=pct(al.undistributed_share))
+    if al.method == "c":
+        c = al.returns
+        v.update(
+            cr_stocks=pct(c.stocks), cr_bonds=pct(c.bonds), cr_te=pct(c.tax_exempt), cr_mm=pct(c.money_market), stock_target=pct(al.target)
+        )
+        for pre, mixes in (("mx", al.mixes), ("m2", al.mixes_after or {})):
+            for slug, name, _ in MIX_ROWS:
+                if m := mixes.get(name):
+                    v.update({f"{pre}_{slug}_stocks": pct(m.stocks), f"{pre}_{slug}_bonds": pct(m.bonds)})
+                    if slug == "tx":
+                        v[f"{pre}_tx_te"] = pct(m.tax_exempt)
+        if al.change_age is not None:
+            v.update(change_age=str(al.change_age), stock_target_after=pct(al.target_after))
+    return v
+
+
 def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
-    why = "This scenario uses inputs the editor cannot show yet (events, SPIA, QCDs, rebalancing or state brackets)."
+    why = "This scenario uses inputs the editor cannot show yet (events, SPIA, QCDs or state brackets)."
     try:
         v = {k: x for k, x in DEFAULTS.items() if not CONV_YEAR.fullmatch(k)}
         acct = {a.name: a for a in s.accounts}
@@ -348,7 +471,8 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             for kind, label in (("ira", "IRA"), ("roth", "Roth")):
                 a = acct[f"P{i} {label}"]
                 v[f"p{i}_{kind}"], v[f"p{i}_{kind}_return"] = txt(a.balance), pct(a.rate)
-        for k, a in enumerate((a for a in s.accounts if a.inherited), 1):
+        for a in (a for a in s.accounts if a.inherited):
+            k = int(a.name.removeprefix("Inherited "))  # the slot is in the name (build names slot k "Inherited k"), not the order
             v.update(
                 {
                     f"inh{k}_balance": txt(a.balance),
@@ -380,6 +504,8 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             )
             if inc.kind != "earned":
                 v[f"{slot}_owner"] = str(inc.owner + 1)
+        if s.allocation:
+            v.update(_alloc_values(s.allocation))
         v["conv_mode"] = "none"
         if c := s.conversions:
             v["conv_owner"] = str(acct[c.source].owner + 1)

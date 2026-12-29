@@ -228,3 +228,50 @@ def test_exclude_taxes_zeroes_every_income_tax_and_shows_in_the_strip(opened):
 def test_password_managers_are_told_to_ignore_every_input(opened, tab):
     inputs = re.findall(r"<input [^>]*>", opened.get(f"/s/{NAME}/{tab}").text + opened.get("/").text)
     assert inputs and all("data-1p-ignore" in i and 'autocomplete="off"' in i for i in inputs)
+
+
+def test_setup_has_the_returns_and_allocation_group(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    assert "<legend>Returns and allocation</legend>" in html
+    for key in (
+        "ret_method",
+        "rebal",
+        "cr_stocks",
+        "cr_te",
+        "stock_target",
+        "change_age",
+        "stock_target_after",
+        "te_share",
+        "undist_share",
+    ):
+        assert f'name="{key}"' in html
+    assert 'name="mx_tx_te"' in html and 'name="m2_tx_te"' in html and 'name="mx_p1_roth_te"' not in html  # tax-exempt: taxable row only
+    assert 'id="rest-mx_tx"' in html and 'placeholder="none"' in html  # money market remainder; a blank change age shows "none"
+    assert 'id="f-ret_method"' in html and 'option value="c"' in html
+
+
+def test_a_bad_mix_gives_a_field_message_and_a_live_remainder(opened):
+    r = edit(opened, mx_tx_stocks="50", mx_tx_bonds="30", mx_tx_te="5")
+    assert 'innerHTML:#rest-mx_tx">15<' in r.text
+    assert "more than 100" not in r.text  # method a: the mix is not in use
+    r = edit(opened, ret_method="c", mx_tx_stocks="70", mx_tx_bonds="30", mx_tx_te="5", rebal="t-r", stock_target="")
+    assert 'innerHTML:#err-mx_tx_stocks"' in r.text and "add up to more than 100%" in r.text
+    assert 'innerHTML:#rest-mx_tx">–<' in r.text and "Enter the share of the portfolio to hold in stocks" in r.text
+    assert opened.get(f"/s/{NAME}/results").status_code == 200  # the last inputs that worked keep showing
+
+
+def test_an_asset_class_scenario_opens_edits_and_recalculates(opened):
+    from tests.test_form import GLIDE
+
+    b = form.build({**form.DEFAULTS, **GLIDE})
+    store.save("By class", b.scenario, b.settings, folder=opened.app.folder)
+    page = opened.get("/s/By%20class/setup").text
+    assert 'value="55.5"' in page and 'value="70"' in page and 'name="rebal"' in page and re.search(r'<option value="t-r" selected', page)
+    plan = opened.get("/s/By%20class/results?cols=accounts")
+    assert plan.status_code == 200
+    before = opened.app.drafts["By class"].built.cmp.plan.rows[-1].end
+    r = opened.post("/s/By%20class/edit", data={"_tab": "setup", "cr_stocks": "9"})
+    assert r.status_code == 200 and "Unsaved changes" in r.text
+    assert opened.app.drafts["By class"].built.cmp.plan.rows[-1].end != before
+    assert opened.post("/s/By%20class/save").status_code == 200
+    assert store.load("By class", folder=opened.app.folder)[0].allocation.returns.stocks == D("0.09")
