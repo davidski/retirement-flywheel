@@ -1,0 +1,55 @@
+{% extends "scen.html" %}
+{% block tab %}
+<h2>Sweep</h2>
+{% if no_results %}
+<p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to run a sweep.</p>
+{% else %}
+<p class="sub">Runs the plan once for each way of filling the brackets: each year in the age range, convert the most that keeps ordinary taxable income at the top of that bracket{% if s.medicare %} (or Medicare income in that tier){% endif %}. Your entered or calculated conversions are replaced in each run. Every figure is present value, plan minus baseline, whatever the dollars setting. Nothing is saved until you press Use this.</p>
+<form method="post" action="/s/{{ name|slug }}/sweep" class="sweepform" hx-post="/s/{{ name|slug }}/sweep" hx-target="#sweep-result" hx-select="#sweep-result" hx-swap="outerHTML" hx-disabled-elt="find button">
+  <label for="sw-from">From age</label>
+  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="sw-from" name="from" value="{{ f.get('from', '') }}" placeholder="{{ now[0] }}" inputmode="numeric" spellcheck="false" class="age2">
+  <label for="sw-to">To age</label>
+  <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="sw-to" name="to" value="{{ f.get('to', '') }}" placeholder="{{ now[1] if now[1] is not none else 'end' }}" inputmode="numeric" spellcheck="false" class="age2">
+  {% if s.medicare %}<label class="chkl"><input type="checkbox" name="irmaa" value="1"{% if f.get('irmaa') == '1' %} checked{% endif %}> Also try the Medicare tiers 0 to 4</label>{% endif %}
+  <button class="primary">Run sweep</button>
+</form>
+<p class="note">Ages are the converting person's. Blank uses the ages of your current conversions{% if now %} ({{ now[0] }} to {{ now[1] if now[1] is not none else "the end of the plan" }}){% endif %}; a blank To age with a From age runs to the end of the plan.</p>
+<div id="sweep-result" aria-live="polite">
+{% if sweep_error %}<p class="problem" role="alert">{{ sweep_error }}</p>{% endif %}
+{% if result %}
+<div class="sweep">
+  <p class="sub">{{ result.baseline }} Conversions ran at ages {{ result.start_age }} to {{ result.end_age if result.end_age is not none else "the end of the plan" }}.</p>
+  <fieldset class="seg measure"><legend>Show in the chart</legend>
+    {% for k, (what, unit) in result.measures.items() %}<label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="radio" name="measure" id="m-{{ k }}" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ what }}</label>{% endfor %}
+  </fieldset>
+  <figure class="fig">
+    {% for k, ch in result.charts.items() %}<div class="mchart m-{{ k }}">{{ ch.svg|safe }}</div>{% endfor %}
+    <ul class="key" aria-label="Key to the chart">{% for cls, text in result.charts.values()|first|attr("key") %}<li><i class="sw {{ cls }}"></i>{{ text }}</li>{% endfor %}<li>Outlined: the best target for the measure shown</li></ul>
+  </figure>
+  <div class="scroll"><table class="sweeptab">
+    <caption>Each target against the baseline: present value, plan minus baseline (years for the counts)</caption>
+    <thead><tr><th scope="col">Target</th>{% for k, (what, unit) in result.measures.items() %}<th scope="col" class="n">{{ what }}</th>{% endfor %}<th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+    <tbody>
+    {% for r in result.rows %}
+    <tr{% if r.current %} class="cur"{% endif %}{% if r.best %} data-best="{{ r.best|join(' ') }}"{% endif %}>
+      <th scope="row">{{ r.long }}{% if r.current %} <span class="tag">current plan</span>{% endif %}{% for m in r.best %} <span class="btag m-{{ m }}">best</span>{% endfor %}</th>
+      {% for text, bad in r.cells %}<td class="n{% if bad %} bad{% endif %}">{{ text }}</td>{% endfor %}
+      <td>{% if r.key %}
+        <form method="post" action="/s/{{ name|slug }}/sweep/use">
+          <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="target" value="{{ r.key }}">
+          <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="from" value="{{ result.start_age }}">
+          <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="to" value="{{ result.end_age if result.end_age is not none else '' }}">
+          <button{% if r.current %} disabled{% endif %}><span class="sr-only">Use {{ r.long }} as the plan's conversions: </span>Use this</button>
+        </form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="note">Best ranks one measure at a time and does not weigh one against another. Ending portfolio less heirs' tax counts the heirs' tax on the traditional IRAs under the 10-year rule (Setup). Use this changes the plan's conversions to a fill over these ages; Save keeps it.</p>
+</div>
+{% elif not sweep_error %}
+<p class="sub">Press Run sweep to compare the targets.</p>
+{% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -246,3 +246,42 @@ def rate(ages, years, plan: list[float], base: list[float]) -> Chart:
     label = f"Withdrawal rate, plan against baseline, ages {ages[0]} to {ages[-1]}. Data table below."
     h, r = _cols(f, **{"Plan": (lambda x: f"{x * 100:.1f}%", plan), "Baseline": (lambda x: f"{x * 100:.1f}%", base)})
     return Chart(_svg(f, (body, False), label), label, [("k-plan", "Plan"), ("k-base", "Baseline")], h, r)
+
+
+def sweep(names: list[str], vals: list[float], fmt, best: int | None, higher: bool, what: str) -> Chart:
+    """One measure across the sweep's targets (SPEC 9.5), plan minus baseline: one bar per target on one axis that
+    includes 0. A bar is the plan's colour where the plan beats the baseline on this measure and the unfavourable
+    colour where it does not; the best target is outlined and labelled."""
+    n = len(vals)
+    tk = ticks(min(0, *vals), max(0, *vals))
+    lo, hi = tk[0], tk[-1]
+    y = lambda v: T + (H - T - B) * (hi - v) / ((hi - lo) or 1)
+    bw = (W - L - R) / n
+    xc = lambda i: L + bw * (i + 0.5)
+    out = [
+        f'<line x1="{L}" x2="{W - R}" y1="{y(t):.1f}" y2="{y(t):.1f}" class="{"ch-zero" if t == 0 else "ch-grid"}"/>'
+        f'<text x="{L - 8}" y="{y(t) + 4:.1f}" text-anchor="end" class="ch-ax">{fmt(t)}</text>'
+        for t in tk
+    ]
+    out.append(f'<text x="{L}" y="14" class="ch-ax">{escape(what)}, plan minus baseline</text>')
+    for i, (name, v) in enumerate(zip(names, vals)):
+        out.append(f'<text x="{xc(i):.1f}" y="{H - B + 19}" text-anchor="middle" class="ch-ax">{escape(name)}</text>')
+        if v:
+            good = (v > 0) == higher
+            top, bottom = sorted((y(v), y(0)))
+            out.append(
+                f'<rect x="{xc(i) - bw * 0.3:.1f}" y="{top:.1f}" width="{bw * 0.6:.1f}" height="{bottom - top:.1f}" '
+                f'class="{"ch-good" if good else "ch-worse"}{" ch-best" if i == best else ""}"/>'
+            )
+    out.append(f'<text x="{W - R}" y="{H - 2}" text-anchor="end" class="ch-ax">Fill target</text>')
+    if best is not None:
+        v = vals[best]
+        edge = "start" if best == 0 else "end" if best == n - 1 else "middle"
+        x = xc(best) + (-bw * 0.3 if edge == "start" else bw * 0.3 if edge == "end" else 0)
+        out.append(
+            f'<text x="{x:.1f}" y="{y(v) + (-8 if v > 0 else 18):.1f}" text-anchor="{edge}" class="ch-ml ch-bl">Best: {escape(names[best])}, {fmt(v)}</text>'
+        )
+    label = f"{what}, plan minus baseline, by fill target." + (f" Best: {names[best]}, {fmt(vals[best])}." if best is not None else "")
+    svg = f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="{escape(label)}" class="chart">{"".join(out)}</svg>'
+    rows = [[nm, fmt(v)] for nm, v in zip(names, vals)]
+    return Chart(svg, label, [("sw-good", "Better than the baseline"), ("sw-worse", "Worse than the baseline")], ["Target", what], rows)

@@ -236,4 +236,46 @@
   .k-spend { border-top: 3px solid var(--color-ink); }
   .k-marg { border-top: 3px solid var(--color-bad); }
   .k-avg { border-top: 3px dotted var(--color-ink); height: 0 !important; width: 22px !important; vertical-align: middle; }
+
+  /* sweep: the measure radios pick the chart and the best row with :has, so a pick needs no new run */
+  .sweepform { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 4px; }
+  .sweepform input.age2 { width: 5rem; }
+  .chkl { display: inline-flex; gap: 6px; align-items: center; }
+  .sweep .measure { flex-wrap: wrap; gap: 6px 22px; margin: 4px 0 8px; }
+  .sweep .measure legend { font-weight: 700; }
+  .mchart, .btag { display: none; }
+  .sweep:has(#m-ending:checked) .mchart.m-ending,
+  .sweep:has(#m-taxes:checked) .mchart.m-taxes,
+  .sweep:has(#m-after_tax:checked) .mchart.m-after_tax,
+  .sweep:has(#m-heirs_tax:checked) .mchart.m-heirs_tax,
+  .sweep:has(#m-net:checked) .mchart.m-net,
+  .sweep:has(#m-irmaa_years:checked) .mchart.m-irmaa_years,
+  .sweep:has(#m-aca_years:checked) .mchart.m-aca_years { display: block; }
+  .sweep:has(#m-ending:checked) .btag.m-ending,
+  .sweep:has(#m-taxes:checked) .btag.m-taxes,
+  .sweep:has(#m-after_tax:checked) .btag.m-after_tax,
+  .sweep:has(#m-heirs_tax:checked) .btag.m-heirs_tax,
+  .sweep:has(#m-net:checked) .btag.m-net,
+  .sweep:has(#m-irmaa_years:checked) .btag.m-irmaa_years,
+  .sweep:has(#m-aca_years:checked) .btag.m-aca_years { display: inline; }
+  .sweep:has(#m-ending:checked) tr[data-best~=ending],
+  .sweep:has(#m-taxes:checked) tr[data-best~=taxes],
+  .sweep:has(#m-after_tax:checked) tr[data-best~=after_tax],
+  .sweep:has(#m-heirs_tax:checked) tr[data-best~=heirs_tax],
+  .sweep:has(#m-net:checked) tr[data-best~=net],
+  .sweep:has(#m-irmaa_years:checked) tr[data-best~=irmaa_years],
+  .sweep:has(#m-aca_years:checked) tr[data-best~=aca_years] { background: var(--color-hover); font-weight: 700; }
+  .tag, .btag { font-size: .85rem; font-weight: 400; color: var(--color-mute); border: 1px solid var(--color-rule); border-radius: 2px; padding: 0 5px; white-space: nowrap; }
+  .btag { color: var(--color-ink); border-color: var(--color-ink); font-weight: 700; }
+  table.sweeptab th, table.sweeptab td { white-space: nowrap; }
+  table.sweeptab thead th { white-space: normal; max-width: 11rem; }
+  table.sweeptab td form { margin: 0; }
+  table.sweeptab td button { padding: 2px 10px; }
+  table.sweeptab td button:disabled { opacity: .5; cursor: default; }
+  .ch-good { fill: var(--color-plan); }
+  .ch-worse { fill: var(--color-bad); }
+  .ch-best { stroke: var(--color-ink); stroke-width: 3; }
+  .ch-zero { stroke: var(--color-ink); stroke-width: 1.5; }
+  .ch-bl { font-weight: 700; font-size: 14px; }
+  .sw-good { background: var(--color-plan); } .sw-worse { background: var(--color-bad); }
 }

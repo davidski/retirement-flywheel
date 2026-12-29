@@ -355,3 +355,14 @@ def test_prior_magi_sets_first_year_irmaa():
     high = project(form.build(values(magi_2="400000")).scenario).rows[0]
     assert high.medicare.irmaa > low.medicare.irmaa == 0
     assert form.build(values(magi_1="lots")).errors["magi_1"]
+
+
+def test_fill_mode_builds_and_round_trips():
+    for key, kind, level in (("b22", "bracket", D("0.22")), ("i2", "irmaa", D(2))):
+        v = values(conv_mode="fill", conv_fill=key, conv_from="66", conv_to="")
+        b = form.build(v)
+        f = b.scenario.conversions.fill
+        assert (f.kind, f.value, f.start_age, f.end_age) == (kind, level, 66, None) and not b.scenario.conversions.entered
+        assert form.values_of(b.scenario, b.settings)["conv_fill"] == key
+    assert form.build(values(conv_mode="fill", medicare="0", conv_fill="i1")).errors["conv_fill"].startswith("Needs the Medicare")
+    assert form.build(values(conv_mode="fill", conv_to="60")).errors["conv_to"]

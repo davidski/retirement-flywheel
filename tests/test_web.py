@@ -319,3 +319,45 @@ def test_setup_has_the_heirs_settings(opened):
     for key in ("heirs_rate", "heirs_divisor", "heirs_pattern", "heirs_age", "heirs_discount"):
         assert f'name="{key}"' in html
     assert 'option value="rmd"' in html and 'class="fld when-rmd"' in html
+
+
+# ---- sweep (SPEC 9.5) ---------------------------------------------------------------------------------------------
+
+
+def sweep(c, **kw):
+    return c.post(f"/s/{NAME}/sweep", data=kw)
+
+
+def test_sweep_tab_waits_for_the_button(opened):
+    r = opened.get(f"/s/{NAME}/sweep")
+    assert r.status_code == 200 and "Run sweep" in r.text and "<svg" not in r.text.split('id="sweep-result"')[1]
+
+
+def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened):
+    r = sweep(opened)
+    body = r.text.split('id="sweep-result"')[1]
+    # the example has Medicare inputs but no ACA block: six measures (no "years without the ACA credit")
+    assert r.status_code == 200 and body.count('<div class="mchart') == 6 and "Years without the ACA credit" not in body
+    assert body.count(">Use this<") == 7 and "current plan" in body and ">best<" in body
+    assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
+    assert body.count("<tr") == 1 + 1 + 7  # header, the plan as it stands (entered amounts), 7 targets
+    assert body.count("Medicare tier") == 0 and "Medicare tier" in sweep(opened, irmaa="1").text
+
+
+def test_sweep_ages_are_checked(opened):
+    assert "From age: enter a whole number" in sweep(opened, **{"from": "x"}).text
+    assert "To age is before From age" in sweep(opened, **{"from": "70", "to": "65"}).text
+
+
+def test_use_this_sets_a_fill_and_none_turns_conversions_off(opened):
+    r = opened.post(f"/s/{NAME}/sweep/use", data={"target": "b22", "from": "65", "to": "74"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].endswith("/conversions")
+    d = opened.app.drafts[EXAMPLE]
+    assert (d.values["conv_mode"], d.values["conv_fill"], d.values["conv_from"], d.values["conv_to"]) == ("fill", "b22", "65", "74")
+    assert d.built.cmp and d.built.scenario.conversions.fill.value == D("0.22")
+    assert "Fill to target" in opened.get(f"/s/{NAME}/results").text
+    marked = sweep(opened, **{"from": "65", "to": "74"}).text  # the plan is now the 22% fill over these ages: that row is marked
+    assert marked.count("current plan") == 1 and "The plan as it stands" not in marked
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "none"})
+    assert d.values["conv_mode"] == "none" and d.built.scenario.conversions is None
+    assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "b99"}).status_code == 404

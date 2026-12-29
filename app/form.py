@@ -24,7 +24,8 @@ from engine import (
     StateRules,
 )
 from engine.compare import Comparison, compare
-from engine.conversions import Conversions, Schedule
+from engine.conversions import Conversions, Fill, Schedule
+from engine.sweep import BRACKET_TARGETS, IRMAA_TARGETS
 from engine.tax import year_data
 
 D = Decimal
@@ -32,6 +33,17 @@ BIG = D(10) ** 12
 SLOTS = ("pension1", "pension2", "other1", "other2", "earned1", "earned2")  # SPEC 5.2: two pensions, two other, one earned each
 CONV_YEAR = re.compile(r"conv_\d{4}")
 # The mix table's rows: input slug, engine account name, label. Only the taxable row has a tax-exempt cell (SPEC 4.2).
+# The fills the form can set (SPEC 7.6.1, 9.5): key -> (kind, level). The aca and agi kinds have no input yet.
+fill_key = lambda t: f"b{t[1] * 100:.0f}" if t[0] == "bracket" else f"i{t[1]}"
+FILLS = {fill_key(t): t for t in BRACKET_TARGETS + IRMAA_TARGETS}
+FILL_NAMES = {  # key -> (what the setup list says, what a chart or table row says)
+    **{k: (f"Top of the {k[1:]}% bracket", f"{k[1:]}%") for k, t in FILLS.items() if t[0] == "bracket"},
+    **{
+        k: (f"Medicare tier {k[1:]}" + (" (no surcharge)" if k == "i0" else ""), f"Tier {k[1:]}")
+        for k, t in FILLS.items()
+        if t[0] == "irmaa"
+    },
+}
 MIX_ROWS = (
     ("tx", "taxable", "Taxable"),
     ("p1_ira", "P1 IRA", "Person 1 IRA"),
@@ -98,6 +110,7 @@ def _defaults() -> dict[str, str]:
         "conv_change": "0",
         "conv_from": "65",
         "conv_to": "74",
+        "conv_fill": "b12",
         "discount_rate": "3",
         "heirs_rate": "20",
         "heirs_divisor": "14.8",
@@ -140,7 +153,8 @@ CHOICES = {
     "ret_method": ("a", "c"),
     "rebal": ("o", "t-r", "r-t"),
     "ss_case": ("primary", "alternate", "none"),
-    "conv_mode": ("entered", "schedule", "none"),
+    "conv_mode": ("entered", "schedule", "fill", "none"),
+    "conv_fill": tuple(FILLS),
     "conv_owner": ("1", "2"),
     "heirs_pattern": ("even", "rmd"),
     "inh1_owner": ("1", "2"),
@@ -364,6 +378,15 @@ def build(v: dict[str, str]) -> Built:
                 p._fail("conv_to", "Ends before it starts")
             if not p.err:
                 conv = Conversions(f"P{o} IRA", f"P{o} Roth", schedule=Schedule(a, ch, f0, t0))
+        elif mode == "fill":
+            f0, t0 = p.whole("conv_from", 0, 120), p.whole("conv_to", 0, 120, blank_ok=True)
+            kind, level = FILLS[v["conv_fill"]]
+            if t0 is not None and f0 is not None and t0 < f0:
+                p._fail("conv_to", "Ends before it starts")
+            if kind == "irmaa" and v["medicare"] != "1":
+                p._fail("conv_fill", "Needs the Medicare inputs, turned on above")
+            if not p.err:
+                conv = Conversions(f"P{o} IRA", f"P{o} Roth", fill=Fill(kind, level, f0, t0))
         else:
             entered = []
             for y in range(start or 2027, (start or 2027) + (years or 1)):
@@ -568,7 +591,13 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
         v["conv_mode"] = "none"
         if c := s.conversions:
             v["conv_owner"] = str(acct[c.source].owner + 1)
-            if c.schedule:
+            if c.fill:
+                f = c.fill
+                key = next((k for k, t in FILLS.items() if t == (f.kind, f.value)), None)
+                if key is None or c.entered or c.schedule:
+                    raise ValueError(why)
+                v.update(conv_mode="fill", conv_fill=key, conv_from=str(f.start_age), conv_to="" if f.end_age is None else str(f.end_age))
+            elif c.schedule:
                 sc = c.schedule
                 v.update(
                     conv_mode="schedule",

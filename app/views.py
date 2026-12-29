@@ -10,9 +10,10 @@ import io
 from dataclasses import dataclass
 from decimal import Decimal
 
-from app import charts
+from app import charts, form
 from app.form import _year_data
-from engine import Scenario, YearRow, rnd
+from engine import Scenario, YearRow, rnd, sweep
+from engine.compare import _sub
 
 D = Decimal
 ZERO = D(0)
@@ -406,3 +407,75 @@ def summary_rows(cmp) -> list[tuple[str, str, str, str]]:
     return [
         (a, f(getattr(p, k)), f(getattr(b, k)), signed(getattr(d, k)) if getattr(d, k) is not None else "not available") for a, k in rows
     ]
+
+
+# --- Sweep -----------------------------------------------------------------------------------------------------
+
+SWEEP_MEASURES = {  # Outcome field -> (name, unit); years are counts, the rest present value (SPEC 9.5)
+    "ending": ("Ending portfolio", "$"),
+    "taxes": ("Lifetime tax with Medicare surcharges", "$"),
+    "after_tax": ("After-tax income", "$"),
+    "heirs_tax": ("Heirs' tax", "$"),
+    "net": ("Ending portfolio less heirs' tax", "$"),
+    "irmaa_years": ("Years with a Medicare surcharge", "years"),
+    "aca_years": ("Years without the ACA credit", "years"),
+}
+
+
+def sweep_measures(s: Scenario) -> dict[str, tuple[str, str]]:
+    """The measures that mean something for this plan: the Medicare and ACA counts need their inputs."""
+    return {
+        k: m
+        for k, m in SWEEP_MEASURES.items()
+        if (k != "irmaa_years" or s.medicare) and (k != "aca_years" or (s.medicare and s.medicare.aca))
+    }
+
+
+def sweep_view(s: Scenario, sw: sweep.Sweep, current: sweep.Outcome) -> dict:
+    """Rows, charts and the baseline line for the Sweep tab. `current` is the plan as it stands, for its own row
+    when no target is the plan (entered amounts, a calculated schedule, a fill over other ages)."""
+    measures = sweep_measures(s)
+    c = s.conversions
+    f = c.fill if c else None
+    mine = None  # the target the plan already is: the same fill over the same ages, or no conversions at all
+    if f and (f.start_age, f.end_age) == (sw.start_age, sw.end_age):
+        mine = (f.kind, f.value)
+    elif c and not (f or c.schedule or any(a for _, a in c.entered)):
+        mine = sweep.NO_FILL
+    best = {}
+    for m in measures:
+        vals = [getattr(r.diff, m) for r in sw.rows]
+        if len(set(vals)) > 1:  # a measure no target moves has no best
+            best[m] = sw.best(m).target
+    cells = lambda d: [(signed(getattr(d, m)), bool(getattr(d, m)) and (getattr(d, m) > 0) != sweep.HIGHER_IS_BETTER[m]) for m in measures]
+    rows = [
+        dict(
+            key=form.fill_key(r.target) if r.target[0] else "none",
+            name="No fill" if r.target[0] is None else form.FILL_NAMES[form.fill_key(r.target)][1],
+            long="No conversions" if r.target[0] is None else form.FILL_NAMES[form.fill_key(r.target)][0],
+            cells=cells(r.diff),
+            best=[m for m, t in best.items() if t == r.target],
+            current=r.target == mine,
+        )
+        for r in sw.rows
+    ]
+    if mine is None:
+        rows.insert(
+            0,
+            dict(
+                key=None, name="Current plan", long="The plan as it stands", cells=cells(_sub(current, sw.baseline)), best=[], current=True
+            ),
+        )
+    money_fmt = lambda x: charts.money(x)
+    years_fmt = lambda x: f"{'−' if x < 0 else ''}{abs(x):g}"
+    names = [r["name"] for r in rows if r["key"]]
+    out = {}
+    for m, (what, unit) in measures.items():
+        vals = [float(getattr(r.diff, m)) for r in sw.rows]
+        i = next((i for i, r in enumerate(sw.rows) if best.get(m) == r.target), None)
+        out[m] = charts.sweep(names, vals, money_fmt if unit == "$" else years_fmt, i, sweep.HIGHER_IS_BETTER[m], what)
+    b = sw.baseline
+    line = (
+        f"Baseline: ending portfolio {b.ending:,}, lifetime tax {b.taxes:,}, after-tax income {b.after_tax:,}, heirs' tax {b.heirs_tax:,}."
+    )
+    return dict(measures=measures, rows=rows, charts=out, baseline=line, start_age=sw.start_age, end_age=sw.end_age)
