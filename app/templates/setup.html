@@ -62,10 +62,20 @@
 </fieldset>
 
 
-<fieldset><legend>Spending and state tax</legend>
+<fieldset><legend>Spending, Medicare and state tax</legend>
   {{ fld("living_expenses", "Living expenses, first year", "$") }}{{ fld("inflation", "Inflation", "%") }}
   {{ fld("state_rate", "State income tax, flat share of AGI (0 for none)", "%") }}
+  <h4>Medicare</h4>
   {{ chk("medicare", "Model Medicare IRMAA surcharges") }}
+  <div class="when-medicare">
+  {{ fld("magi_2", "Medicare MAGI two years before the plan", "$") }}
+  {{ fld("magi_1", "Medicare MAGI the year before the plan", "$") }}
+  <p class="note">IRMAA looks back two years, so these set the surcharge for the first two plan years. 0 means no surcharge.</p>
+  {{ chk("part_d", "Include the Part D surcharge") }}
+  {{ chk("irmaa_in_expenses", "Pay surcharges as an expense (off: report them only)") }}
+  {{ chk("base_premiums", "Show base Part B and D premiums as their own expense (off: they are inside living expenses)") }}
+  {{ fld("part_d_premium", "Part D plan premium, per person per month", "$", "when-base") }}
+  </div>
 </fieldset>
 
 <fieldset><legend>Inherited IRAs</legend>

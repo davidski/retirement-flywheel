@@ -111,7 +111,9 @@
   /* Returns and allocation: the form's own state hides or dims what does not apply, with no script */
   .setup:has(#f-ret_method option[value=a]:checked) .when-class,
   .setup:has(#f-change_age:placeholder-shown) .when-glide,
-  .setup:has(#f-people option[value="1"]:checked) .only-two { display: none; }
+  .setup:has(#f-people option[value="1"]:checked) .only-two,
+  .setup:has(#f-medicare:not(:checked)) .when-medicare,
+  .setup:has(#f-base_premiums:not(:checked)) .when-base { display: none; }
   .setup:has(#f-ret_method option[value=c]:checked) .when-acct { opacity: .55; }
   .scroll.when-glide { margin-top: 22px; }
 

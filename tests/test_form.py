@@ -35,6 +35,7 @@ def test_defaults_build_and_round_trip_exactly():
         dict(state_rate="0", medicare="0", parity="1"),
         dict(ssp_cut="10", ssp_cut_year="2031"),
         dict(p2_death="", discount_rate="2.5", heirs_divisor="15"),
+        dict(magi_2="250000", magi_1="180000", part_d="1", base_premiums="1", part_d_premium="35", irmaa_in_expenses="0"),
     ],
 )
 def test_round_trip_variants(over):
@@ -323,3 +324,12 @@ def test_a_lone_second_inherited_ira_keeps_its_slot():
     v = form.values_of(b.scenario, b.settings)
     assert v["inh2_balance"] == "40000" and v["inh1_balance"] == "0" and v["mx_inh2_stocks"] == "70"
     assert b.scenario.allocation.mixes["Inherited 2"].bonds == D("0.2")
+
+
+def test_prior_magi_sets_first_year_irmaa():
+    from engine.core import project
+
+    low = project(form.build(values()).scenario).rows[0]
+    high = project(form.build(values(magi_2="400000")).scenario).rows[0]
+    assert high.medicare.irmaa > low.medicare.irmaa == 0
+    assert form.build(values(magi_1="lots")).errors["magi_1"]

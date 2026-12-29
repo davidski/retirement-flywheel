@@ -54,6 +54,12 @@ def _defaults() -> dict[str, str]:
         "parity": "0",
         "exclude_taxes": "0",
         "medicare": "1",
+        "magi_2": "0",
+        "magi_1": "0",
+        "part_d": "0",
+        "base_premiums": "0",
+        "part_d_premium": "0",
+        "irmaa_in_expenses": "1",
         "p1_birth": "1962",
         "p1_death": "95",
         "p2_birth": "1964",
@@ -125,7 +131,7 @@ def _defaults() -> dict[str, str]:
 
 
 DEFAULTS = _defaults()
-CHECKBOXES = ("auto", "parity", "medicare", "ss_spousal", "exclude_taxes")
+CHECKBOXES = ("auto", "parity", "medicare", "ss_spousal", "exclude_taxes", "part_d", "base_premiums", "irmaa_in_expenses")
 CHOICES = {
     "people": ("1", "2"),
     "ret_method": ("a", "c"),
@@ -363,6 +369,18 @@ def build(v: dict[str, str]) -> Built:
         living_expenses=p.dec("living_expenses"),
         taxable_minimum=p.dec("taxable_minimum"),
     )
+    medicare = None
+    if v["medicare"] == "1":  # SPEC 6: prior MAGI drives the first two years' IRMAA
+        magi = (p.dec("magi_2"), p.dec("magi_1"))
+        premium = p.dec("part_d_premium", D(0), D(10_000))
+        if not p.err:
+            medicare = MedicareConfig(
+                prior_magi=magi,
+                part_d=v["part_d"] == "1",
+                part_d_premium=premium,
+                base_premiums=v["base_premiums"] == "1",
+                irmaa_in_expenses=v["irmaa_in_expenses"] == "1",
+            )
     if p.err:
         return Built(errors=p.err)
     try:
@@ -387,7 +405,7 @@ def build(v: dict[str, str]) -> Built:
             incomes=tuple(incomes),
             conversions=conv,
             states=(StateRules("State", flat_rate=state, flat_base="agi"),) if state else (),
-            medicare=MedicareConfig() if v["medicare"] == "1" else None,
+            medicare=medicare,
             allocation=alloc,
         )
         return Built(s, st, cmp=compare(s, settings=st, data_for=data_for(s)))
@@ -437,6 +455,19 @@ def _alloc_values(al: Allocation) -> dict[str, str]:
     return v
 
 
+def _medicare_values(m) -> dict[str, str]:
+    if m is None:
+        return {}
+    return dict(
+        magi_2=txt(m.prior_magi[0]),
+        magi_1=txt(m.prior_magi[1]),
+        part_d="1" if m.part_d else "0",
+        base_premiums="1" if m.base_premiums else "0",
+        part_d_premium=txt(m.part_d_premium),
+        irmaa_in_expenses="1" if m.irmaa_in_expenses else "0",
+    )
+
+
 def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
     why = "This scenario uses inputs the editor cannot show yet (events, SPIA, QCDs or state brackets)."
@@ -460,6 +491,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             parity="1" if s.parity else "0",
             exclude_taxes="1" if s.exclude_taxes else "0",
             medicare="1" if s.medicare else "0",
+            **_medicare_values(s.medicare),
             ss_case=s.ss_case,
             ss_spousal="1" if s.ss_spousal else "0",
             discount_rate=pct(st.discount_rate),
