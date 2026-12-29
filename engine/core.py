@@ -147,6 +147,9 @@ class Scenario:
     allocation: Allocation | None = None  # SPEC 4.2-4.4; None = account rates, no 4.4 split beyond qualified_share
     ss_baseline: tuple[SSBenefit, ...] | None = None  # default claiming for the baseline (SPEC 9.1); None = same as `ss`
     base_withdrawal_adjust: tuple[tuple[str, int, Decimal], ...] = ()  # baseline only: (IRA, withdrawal index 0/1, amount added)
+    ss_alt: tuple[SSBenefit, ...] = ()  # alternate benefit set (SPEC 11.1); `ss` and `ss_cut` are the primary set
+    ss_alt_cut: tuple[Decimal, int] | None = None
+    ss_case: str = "primary"  # which set the plan uses: "primary", "alternate" or "none"; the baseline is always primary
 
     def __post_init__(self):
         if bad := _bad_type(self, Scenario, "scenario"):  # SPEC 11: validated at the boundary
@@ -192,6 +195,9 @@ class Scenario:
             )
             and inh.valid(self.accounts, self.people)
             and (self.ss_baseline is None or valid_income(self, self.ss_baseline))
+            and self.ss_case in ("primary", "alternate", "none")
+            and valid_income(self, self.ss_alt)
+            and (self.ss_alt_cut is None or 0 <= self.ss_alt_cut[0] <= 1)
             and len({(n, i) for n, i, _ in self.base_withdrawal_adjust}) == len(self.base_withdrawal_adjust)
             and all(
                 any(a.name == n and a.kind == "ira" and not a.inherited and 0 <= i < len(a.withdrawals) for a in self.accounts)
@@ -261,7 +267,16 @@ def _drain_cap(rate, start, avail, r):
     return max(D(0), r((avail + rate * (start + avail) / 2) / (1 + rate / 2)))
 
 
+def with_ss_case(s: Scenario) -> Scenario:
+    """The scenario with its Social Security case applied: `ss` and `ss_cut` become the chosen set (SPEC 11.1)."""
+    if s.ss_case == "primary":
+        return s
+    alt = s.ss_case == "alternate"
+    return replace(s, ss=s.ss_alt if alt else (), ss_cut=s.ss_alt_cut if alt else None, ss_case="primary")
+
+
 def project(s: Scenario, data_for=None) -> Projection:
+    s = with_ss_case(s)
     r = lambda x: rnd(x, s.round_to)
     data_for = data_for or (lambda y: year_data(y, s.federal_index, s.round_to))
     accts = {a.name: a for a in s.accounts}

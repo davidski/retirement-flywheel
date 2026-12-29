@@ -125,6 +125,9 @@ SINK = Scenario(
     ),
     ss_baseline=(SSBenefit(0, D(30000), 65),),
     base_withdrawal_adjust=(("ira1", 0, D(-500)),),
+    ss_alt=(SSBenefit(0, D(24000), 70),),
+    ss_alt_cut=(D("0.2"), 2032),
+    ss_case="alternate",
 )
 SINK2 = dataclasses.replace(  # the other conversion form, a stretch inherited IRA, a taxable-funded SPIA
     SINK,

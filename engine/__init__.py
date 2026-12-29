@@ -1,6 +1,6 @@
 from .allocation import Allocation, ClassReturns, Mix
 from .compare import Comparison, Settings, Summary, compare, derive_baseline, summarize
-from .core import Account, Expense, Person, Projection, Scenario, Withdrawal, YearRow, project
+from .core import Account, Expense, Person, Projection, Scenario, Withdrawal, YearRow, project, with_ss_case
 from .events import Event, Spia
 from .household import Household, HouseholdYear
 from .income import IncomeStream, SSBenefit, taxable_ss
@@ -44,5 +44,6 @@ __all__ = [
     "state_tax",
     "summarize",
     "taxable_ss",
+    "with_ss_case",
     "year_data",
 ]
