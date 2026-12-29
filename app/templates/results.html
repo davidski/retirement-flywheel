@@ -7,8 +7,10 @@
 {% else %}
 <h2 class="lede">{{ lede }}</h2>
 <p class="sub">{{ s.start_year }} to {{ s.start_year + cmp.plan.rows|length - 1 }}, {{ dol.label|lower }}. {% if nominal %}Amounts are what the engine computes, with no adjustment for inflation.{% else %}Each year's amount is divided by inflation since the first plan year ({{ "%g"|format(s.inflation * 100) }}% a year). The headline and the strip above are present value, discounted a further {{ pv_rate }} a year, so they differ from the chart's final difference.{% endif %} <a href="#assumptions">Assumptions and sources</a></p>
-<nav aria-label="Chart" class="picker">
-  {% for k, label in charts.items() %}<a href="?chart={{ k }}&amp;cols={{ cols }}"{% if k == chart_key %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+<nav aria-label="Charts" class="picker">
+  {% for group, items in chart_groups.items() %}<div class="prow" role="group" aria-labelledby="cg-{{ loop.index }}"><span class="plabel" id="cg-{{ loop.index }}">{{ group }}</span>
+    {% for k, label in items.items() %}{% if k == chart_key %}<span aria-current="page">{{ label }}</span>{% else %}<a href="?chart={{ k }}&amp;cols={{ cols }}">{{ label }}</a>{% endif %}{% endfor %}</div>
+  {% endfor %}
 </nav>
 <figure class="fig">
   {{ chart.svg|safe }}

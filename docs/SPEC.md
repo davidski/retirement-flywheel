@@ -1079,11 +1079,13 @@ proof of concept used by its author.
   the source IRA and Roth year-end balances); **Year detail** (one year at a
   time: money in, money out and the net to the taxable account; each account's
   start, flows, earnings, tax and end; the tax-return lines); **Results** (year
-  table with switchable column sets; a chart picker over one shared chart:
-  portfolio balance with the baseline, balances by account stacked, income and
-  expenses, federal and state tax with average and marginal rates, and
-  withdrawal rate; RPM's other single-series charts (taxable SS, RMDs, expenses
-  as a share of investments, taxable balance) come later as picker entries);
+  table with switchable column sets; a chart picker, one row of plain links per
+  labelled category with the current chart marked rather than linked, over one
+  shared chart. Balances: portfolio balance with the baseline, balances by account stacked, taxable account balance.
+  Income and spending: income and expenses, expenses as a share of investments.
+  Taxes: federal and state tax with average and marginal rates, taxable Social
+  Security. Withdrawals and RMDs: withdrawal rate, RMDs with the owners' IRAs
+  and inherited IRAs as separate series. Each chart has its data table);
   **Conversion sweep** (9.5: one fill target per row against the baseline, a
   chart of one measure, run by a button; "Use this" sets the plan's conversions
   to that target); **Cash flow** (RPM's portfolio cash-flow diagram: start and

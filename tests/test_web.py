@@ -63,6 +63,34 @@ def test_every_chart_has_a_table_alternative(opened, chart):
     assert r.text.count('<th scope="row">') >= 30  # a row per year in the data table
 
 
+def test_picker_is_a_nav_of_labelled_rows_of_links(opened):
+    html = opened.get(f"/s/{NAME}/results?chart=rmds&cols=taxes").text
+    nav = re.search(r'<nav aria-label="Charts".*?</nav>', html, re.S).group(0)
+    assert "<select" not in nav and nav.count('role="group"') == len(views.CHART_GROUPS) >= 4
+    for group, items in views.CHART_GROUPS.items():
+        assert f">{group}</span>" in nav
+        for k, label in items.items():
+            link = f'<a href="?chart={k}&amp;cols=taxes">{label}</a>'
+            assert (link in nav) == (k != "rmds")  # every chart but the current one is a link
+    assert nav.count("aria-current") == 1 and '<span aria-current="page">Required minimum distributions</span>' in nav
+    assert "<svg" in opened.get(f"/s/{NAME}/results?chart=bogus").text  # unknown chart falls back to the balance chart
+
+
+def test_new_charts_say_what_they_show(opened):
+    def get(c):
+        return opened.get(f"/s/{NAME}/results?chart={c}").text
+
+    assert "Taxable" in get("taxable_ss") and "Not taxable" in get("taxable_ss")
+    assert "Owners&#x27; IRAs" in get("rmds") and "Inherited IRAs" in get("rmds")
+    assert "Expenses as a share of investments, ages" in get("expense_share")
+    assert "Taxable account balance, ages" in get("taxable_balance")
+    svg = lambda c: re.search(r"<svg [^>]*class=\"chart\".*?</svg>", get(c), re.S).group(0)
+    today = {c: svg(c) for c in ("expense_share", "taxable_balance")}
+    opened.post(f"/s/{NAME}/dollars", data={"mode": "nominal"})
+    assert svg("expense_share") == today["expense_share"]  # a share is the same in either dollars
+    assert svg("taxable_balance") != today["taxable_balance"]
+
+
 @pytest.mark.parametrize("cols", ["overview", "taxes", "income", "accounts"])
 def test_column_sets(opened, cols):
     assert opened.get(f"/s/{NAME}/results?cols={cols}").status_code == 200

@@ -87,3 +87,55 @@ def test_sweep_best_label_stays_below_the_panel_title():
     label_y = float(re.search(r'<text x="[^"]*" y="([^"]*)"[^>]*class="ch-ml ch-bl">', ch.svg).group(1))
     rect_top = min(float(y) for y in re.findall(r'<rect x="[^"]*" y="([^"]*)"', ch.svg))
     assert title_y + 12 < label_y < rect_top
+
+
+def test_stacked_bars_start_at_zero_and_total_in_the_table():
+    ch = charts.bars(AGES, YEARS, {"Owners' IRAs": [4e4] * 6, "Inherited IRAs": [0, 0, 1e4, 1e4, 0, 0]}, "RMDs")
+    assert (
+        "$0" in ytick_labels(ch.svg) and ch.svg.count('class="f0"') == 6 + 1 and ch.svg.count('class="f1"') == 2
+    )  # a bar per year, and the end label's swatch
+    assert ch.headers[-1] == "Total" and ch.rows[2][-1] == "$50k"
+
+
+def test_balance_area_draws_overdrawn_years_below_the_zero_rule():
+    ch = charts.balance_area(AGES, YEARS, [5e4, 2e4, -1e4, -3e4, 1e4, 2e4], "Taxable account balance")
+    assert "$0" in ytick_labels(ch.svg) and "ch-zero" in ch.svg and "ch-area-neg" in ch.svg
+    assert ch.rows[3][-1] == "−$30k"  # not clamped
+
+
+def test_rate_without_a_baseline_is_one_line_and_names_itself():
+    ch = charts.rate(AGES, YEARS, [0.02, 0.03, 0.04, 0.03, 0.02, 0.01], name="Expenses as a share of investments")
+    assert "ch-base" not in ch.svg and ch.headers == ["Age", "Year", "Plan"] and "Expenses as a share" in ch.label
+    assert ch.rows[2][-1] == "4.0%"
+
+
+def test_all_zero_series_get_distinct_dollar_ticks():
+    for ch in (
+        charts.bars(AGES, YEARS, {"Owners' IRAs": [0.0] * 6, "Inherited IRAs": [0.0] * 6}, "RMDs"),
+        charts.balance_area(AGES, YEARS, [0.0] * 6, "Taxable"),
+    ):
+        ticks = [t for t in ytick_labels(ch.svg) if t.startswith("$")]
+        assert len(ticks) == len(set(ticks)) > 1 and "$0" in ticks and "$1" not in ticks
+
+
+def test_a_missing_share_is_a_gap_in_the_line_and_a_dash_in_the_table():
+    ch = charts.rate(AGES, YEARS, [0.02, 0.03, None, 0.04, 0.05, 0.06], name="Expenses as a share of investments")
+    assert ch.svg.count('<polyline points="') == 2 and ch.svg.count('class="ch-plan"') >= 2  # the line breaks at the gap year
+    assert [r[-1] for r in ch.rows] == ["2.0%", "3.0%", "—", "4.0%", "5.0%", "6.0%"]
+    assert charts.rate(AGES, YEARS, [None] * 6, name="x").rows[0][-1] == "—"  # an all-gap series still draws
+
+
+def test_expense_share_is_none_without_a_start_balance():
+    from decimal import Decimal as D
+
+    from app import views
+
+    plan = [{"age": 65 + i, "year": 2027 + i, "expense_share": D("0.04") if i != 1 else None} for i in range(3)]
+    ch = views.chart("expense_share", None, None, None, plan, plan)
+    assert [r[-1] for r in ch.rows] == ["4.0%", "—", "4.0%"]
+
+
+def test_a_one_year_run_between_gaps_is_a_dot_in_the_series_colour():
+    svg = charts.rate(AGES, YEARS, [0.02, None, 0.03, None, 0.04, 0.05], name="x").svg
+    assert svg.count("<circle") == 2 and 'class="ch-plan ch-dot"' in svg and svg.count('<polyline points="') == 1
+    assert charts.rate(AGES, YEARS, [0.02, 0.03, 0.04, 0.03, 0.02, 0.01], name="x").svg.count("<circle") == 0
