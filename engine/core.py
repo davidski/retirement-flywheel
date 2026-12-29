@@ -128,7 +128,7 @@ class Scenario:
     round_to: Decimal = D(100)  # SPEC 3.2; 0.01 = exact cents
     federal_index: Decimal = D(0)  # indexing rate after the last data year (SPEC 8.1)
     exclude_taxes: bool = False  # SPEC 8 item 7: no income tax in any year, both scenarios
-    parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P2, P4-P13
+    parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P2, P4-P14
     single_year: int | None = None  # year a survivor files single; None = the year after the first death (SPEC 3)
     ss: tuple[SSBenefit, ...] = ()  # Social Security, one per person (SPEC 5.1)
     ss_spousal: bool = False
@@ -437,11 +437,13 @@ def project(s: Scenario, data_for=None) -> Projection:
                 start_b = {"taxable": taxable, **bal}
                 for nm in (nm for nm in accts if arrive[nm]):  # an inherited IRA arriving this year (7.4)
                     end_b[nm] = D(0)  # outside the portfolio until it arrives at year end: no earnings, in every mode
+                    if s.parity:  # P14: counted in the total and the stock target at its arriving amount, no flow
+                        start_b[nm] = end_b[nm] = arrive[nm]
                 if s.parity and n == 0:  # P12: an inherited IRA held from year 1 is counted twice (start and as an inflow)
                     for nm in (nm for nm in accts if kinds[nm] == "inherited" and not arrive[nm]):
                         start_b[nm], end_b[nm] = start_b[nm] + bal[nm], end_b[nm] + bal[nm]
                 e, te = al.earnings(ages[0], start_b, end_b, kinds, s.parity, r, {"taxable": earn_t, **earn}, keep)
-                earn_t, earn = e["taxable"], {nm: e[nm] for nm in accts}
+                earn_t, earn = e["taxable"], {nm: D(0) if arrive[nm] else e[nm] for nm in accts}  # an arriving account earns 0 (P14, R5)
             income = max(D(0), earn_t)  # a loss lowers the balance but is not income
             qd = r(s.qualified_share * income)
             interest = income - qd

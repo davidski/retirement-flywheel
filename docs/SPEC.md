@@ -615,6 +615,9 @@ Federal, per year:
   input. A fraction of 1 leaves the federal amount in (the default); the
   tax-exempt interest fraction adds that interest, which is outside federal
   AGI (default 0). The adjustment is entered per year.
+  A stream included in part (a fraction strictly between 0 and 1) is rounded
+  to Round_To before it joins state AGI, each stream on its own, so state AGI
+  can differ from the exact figure by up to half a rounding unit per stream.
 - Deduction: state standard deduction per person, or the federal itemized
   amount (the year's entered itemized figure, 0 after its end year, even when
   the federal return takes the standard deduction). Exemption per person. Count: 2 while married, 1 after. State
@@ -928,6 +931,14 @@ circularity decision (8.3) requires. Each has a test.
   contributions in the average; the taxable account then earns on the funded
   balance as usual. Without parity the engine iterates to a fixed point (8.3).
   [loop R7]
+- **P14. Inherited IRA arriving in the plan counted in the rebalancing total.**
+  In `t-r` and `r-t`, an inherited IRA that arrives mid-plan is counted in the
+  portfolio total behind the stock target at its arriving amount (no flow) in its
+  arrival year, and takes its stock share of the target; its earnings that year
+  are then discarded, so it earns nothing and its balance is unchanged. The
+  residual account (IRA 1) therefore holds less of the stock target and earns
+  less. Without parity the account stays outside the total until year end and
+  earns nothing (7.4).
 
 ### 14b. Documented divergences
 

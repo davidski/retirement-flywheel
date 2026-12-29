@@ -4,7 +4,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, Person, Scenario, StateRules, project, state_tax
+from engine import Account, Person, Scenario, StateRules, Withdrawal, project, rnd, state_tax
 from engine.state import state_schedule
 
 R = D("0.01")
@@ -188,3 +188,38 @@ def test_state_tax_is_paid_and_sized_like_federal():
     # W covers 15,000 plus the state tax on W (10% of AGI = W/10): W = 16,666.67 (solver tolerance $1)
     assert abs(st.automatic - D("16666.67")) <= 1 and st.tax.total == st.tax.state.tax
     assert abs(st.tax.state.tax - st.automatic * D("0.1")) < D("0.01") and abs(st.end["taxable"] - 10000) <= 1
+
+
+def test_projection_couple_to_survivor_state_deduction_and_exemption():
+    """Person 2 dies in 2028 (1962 + 66): married through 2028, single from 2029. The household totals chain through
+    the change in count (see the schedule test above): deduction 2,000 -> 2,050 -> 2,100 -> 1,100 -> 1,150."""
+    rules = StateRules("T", flat_rate=D("0.05"), standard_deduction=D(1000), exemption=D(500), escalation=D("0.03"))
+    s = scenario(
+        years=5,
+        people=(Person(1960), Person(1962, death_age=66)),
+        accounts=(Account("ira", "ira", D(500000), D(0), withdrawals=(Withdrawal(D(50000), D(0), 66),)),),
+        taxable_balance=D(100000),
+        living_expenses=D(40000),
+        states=(rules,),
+    )
+    rows = project(s).rows
+    got = [(r.year, r.tax.state.deduction, r.tax.state.exemption) for r in rows]
+    assert got == [(2026, 2000, 1000), (2027, 2050, 1050), (2028, 2100, 1100), (2029, 1100, 550), (2030, 1150, 550)]
+    for r in rows:
+        st = r.tax.state
+        assert st.taxable_income == max(D(0), st.agi - st.deduction - st.exemption) > 0
+        assert st.tax == rnd(D("0.05") * st.taxable_income, R)
+    assert [r.household.mfj for r in rows] == [True] * 3 + [False] * 2
+
+
+def test_partly_included_streams_are_rounded_one_by_one():
+    """8.2: each stream included in part is rounded to Round_To before it joins state AGI; 0, 1 and amounts already
+    on the unit are untouched. Round_To 100: half of 10,300 is 5,150 -> 5,200 (exclusion 5,100), 30% of 2,000 is 600,
+    exempt interest 50% of 1,100 is 550 -> 600 (added)."""
+    s = StateRules(
+        "T", flat_rate=D("0.1"), include=(("pension1", D("0.5")), ("other1", D("0.3")), ("exempt_interest", D("0.5")), ("ira", D(0)))
+    )
+    streams = {"pension1": 10300, "other1": 2000, "ira": 4000, "exempt_interest": 1100}
+    fed_agi = 10300 + 2000 + 4000 + 30000
+    # 46,300 - (10,300 - 5,200) - (2,000 - 600) - 4,000 + 600 = 36,400 (unrounded: 36,300)
+    assert tax(s, fed_agi, streams, round_to=D(100)).agi == 36400

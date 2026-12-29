@@ -118,7 +118,8 @@ def state_tax(
     keep = lambda k: inc.get(k, D(0) if k == "exempt_interest" else D(1))
     agi = fed_agi + dict(rules.agi_adjustments).get(ys.year, D(0))
     for k, amount in streams.items():
-        agi += keep(k) * amount if k == "exempt_interest" else -(1 - keep(k)) * amount
+        kept = keep(k) * amount if keep(k) in (0, 1) else r(keep(k) * amount)  # a partly included stream is rounded (8.2)
+        agi += kept if k == "exempt_interest" else kept - amount
     deduction = itemized if rules.deduction == "itemized" else ys.standard_deduction * count
     exemption = ys.exemption * count
     ti = max(D(0), agi - deduction - exemption)
