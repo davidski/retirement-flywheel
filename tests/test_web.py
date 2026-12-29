@@ -1,0 +1,196 @@
+"""HTTP routes (SPEC 11.1) through Starlette's TestClient, on a temp scenario folder."""
+
+import re
+from decimal import Decimal as D
+from html import unescape
+from urllib.parse import quote
+
+import pytest
+from starlette.testclient import TestClient
+
+from app import form, store, views
+from app.web import EXAMPLE, create_app
+
+NAME = quote(EXAMPLE)
+
+
+@pytest.fixture
+def c(tmp_path):
+    return TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+
+
+@pytest.fixture
+def opened(c):
+    c.get("/")  # first run seeds the example
+    return c
+
+
+def edit(c, tab="setup", **kw):
+    return c.post(f"/s/{NAME}/edit", data={"_tab": tab, **kw})
+
+
+def test_library_first_run_seeds_the_example_and_shows_the_notice(c):
+    r = c.get("/")
+    assert r.status_code == 200 and EXAMPLE in r.text and "not financial or tax advice" in r.text
+    assert store.names(c.app.folder) == [EXAMPLE]
+    c.post("/dismiss")
+    assert "Before you start" not in c.get("/").text
+
+
+@pytest.mark.parametrize("tab", ["setup", "conversions", "detail", "results", "compare"])
+def test_every_tab_renders_with_the_summary_strip(opened, tab):
+    r = opened.get(f"/s/{NAME}/{tab}")
+    assert r.status_code == 200
+    assert 'id="strip"' in r.text and "Plan minus baseline" in r.text
+    assert 'aria-current="page"' in r.text and r.text.count("<h1") == 1
+
+
+@pytest.mark.parametrize("chart", list(views.CHARTS))
+def test_every_chart_has_a_table_alternative(opened, chart):
+    r = opened.get(f"/s/{NAME}/results?chart={chart}")
+    assert r.status_code == 200 and "<svg" in r.text and "Chart data as a table" in r.text
+    assert r.text.count('<th scope="row">') >= 30  # a row per year in the data table
+
+
+@pytest.mark.parametrize("cols", ["overview", "taxes", "income", "accounts"])
+def test_column_sets(opened, cols):
+    assert opened.get(f"/s/{NAME}/results?cols={cols}").status_code == 200
+
+
+def test_edit_recalculates_but_does_not_save(opened):
+    before = opened.get(f"/s/{NAME}/results").text
+    r = edit(opened, living_expenses="120000")
+    assert r.status_code == 200 and 'hx-swap-oob="true"' in r.text and "Unsaved changes" in r.text
+    assert opened.get(f"/s/{NAME}/results").text != before
+    s, _ = store.load(EXAMPLE, folder=opened.app.folder)
+    assert s.living_expenses == 90000  # the file is untouched
+    assert opened.post(f"/s/{NAME}/save", data={"next": f"/s/{NAME}/results"}).status_code == 200
+    assert store.load(EXAMPLE, folder=opened.app.folder)[0].living_expenses == 120000
+    assert "Saved" in edit(opened, living_expenses="120000").text
+
+
+def test_invalid_input_gives_a_field_message_and_keeps_the_last_results(opened):
+    r = edit(opened, living_expenses="lots")
+    assert "innerHTML:#err-living_expenses" in r.text and "Enter a number" in r.text
+    page = opened.get(f"/s/{NAME}/results")
+    assert page.status_code == 200 and "last inputs that worked" in page.text
+    assert opened.post(f"/s/{NAME}/save").url.query.decode().startswith("error=")  # refuses to save
+    assert store.load(EXAMPLE, folder=opened.app.folder)[0].living_expenses == 90000
+    assert "Saved" in edit(opened, living_expenses="90000").text and "Unsaved" not in edit(opened, living_expenses="90000").text
+
+
+def test_field_checks_are_specific(opened):
+    r = edit(opened, ssp1_age="60", years="41", p1_birth="2040")
+    for key in ("ssp1_age", "years", "p1_birth"):
+        assert re.search(rf"#err-{key}\">[^<]*(<span[^>]*>[^<]*</span>)?[^<]+", r.text)
+    assert form.build({**form.DEFAULTS, "years": "41"}).errors["years"]
+
+
+def test_conversion_amounts_edit_per_year(opened):
+    r = edit(opened, "conversions", conv_2027="0", conv_2028="75000")
+    assert r.status_code == 200 and 'name="conv_2028"' in r.text and 'value="75000"' in r.text
+    assert "Unsaved changes" in r.text
+    assert edit(opened, "conversions", conv_2028="abc").text.count("Enter a number") >= 1
+
+
+def test_conversion_mode_switch_keeps_the_calculated_amounts(opened):
+    edit(opened, conv_mode="schedule", conv_amount="25000", conv_from="65", conv_to="67")
+    opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "entered"}, follow_redirects=False)
+    d = opened.app.drafts[EXAMPLE].values
+    assert d["conv_mode"] == "entered" and d["conv_2027"] == "25000" and d["conv_2029"] == "25000" and "conv_2030" not in d
+
+
+def test_social_security_case_selector(opened):
+    base = opened.get(f"/s/{NAME}/results").text
+    edit(opened, ss_case="alternate")
+    assert "Social Security case</dt><dd>Alternate" in opened.get(f"/s/{NAME}/results").text
+    cmp = opened.app.drafts[EXAMPLE].built.cmp
+    assert (
+        cmp.baseline.rows[10].household.ss != cmp.plan.rows[10].household.ss
+        or cmp.plan.rows[-1].household.ss != cmp.baseline.rows[-1].household.ss
+    )
+    edit(opened, ss_case="none")
+    assert sum(sum(r.household.ss) for r in opened.app.drafts[EXAMPLE].built.cmp.plan.rows) == 0
+    assert base != opened.get(f"/s/{NAME}/results").text
+
+
+def test_dollars_toggle_is_remembered_per_scenario(opened):
+    page = lambda n: unescape(opened.get(f"/s/{n}/results").text)
+    assert "Show nominal dollars" in page(NAME)
+    opened.post(f"/s/{NAME}/dollars", data={"mode": "nominal"})
+    assert "Show today's dollars" in page(NAME) and "nominal dollars" in page(NAME)
+    opened.post("/new", data={"name": "Other"})
+    assert "Show nominal dollars" in page("Other")
+
+
+def test_detail_year_and_csv(opened):
+    assert "2031" in opened.get(f"/s/{NAME}/detail?y=2031").text
+    assert opened.get(f"/s/{NAME}/detail?y=junk").status_code == 200
+    r = opened.get(f"/s/{NAME}/year-table.csv")
+    assert r.headers["content-type"].startswith("text/csv") and r.text.splitlines()[0].startswith("Year,")
+    assert len(r.text.splitlines()) == 31
+
+
+def test_compare_with_another_scenario(opened):
+    opened.post("/new", data={"name": "Second", "from": EXAMPLE})
+    ok = opened.get(f"/s/{NAME}/compare?other=Second")
+    assert ok.status_code == 200 and "Second" in ok.text
+    opened.post("/s/Second/edit", data={"_tab": "setup", "years": "20"})
+    opened.post("/s/Second/save")
+    bad = opened.get(f"/s/{NAME}/compare?other=Second")
+    assert "same number of years" in bad.text
+
+
+def test_library_actions(opened):
+    opened.post("/new", data={"name": "Copy me", "from": EXAMPLE})
+    assert "Copy me" in store.names(opened.app.folder)
+    opened.post("/s/Copy%20me/duplicate", data={"to": "Twin"})
+    opened.post("/s/Twin/rename", data={"to": "Renamed"})
+    assert store.names(opened.app.folder) == ["Copy me", EXAMPLE, "Renamed"]
+    assert opened.get("/s/Renamed/setup").status_code == 200
+    opened.post("/s/Renamed/delete")
+    assert "Renamed" not in store.names(opened.app.folder)
+    r = opened.post("/new", data={"name": "../evil"}, follow_redirects=False)
+    assert "error=" in r.headers["location"] and store.names(opened.app.folder).count("../evil") == 0
+    assert "already exists" in opened.get(opened.post("/new", data={"name": EXAMPLE}, follow_redirects=False).headers["location"]).text
+
+
+def test_unknown_and_unopenable_scenarios(opened):
+    assert opened.get("/s/Nope/setup").status_code == 404
+    assert opened.get("/s/..%2Fx/setup").status_code == 404
+    (opened.app.folder / "Odd.json").write_text("{}")
+    assert opened.get("/s/Odd/setup").status_code == 422
+    # a valid file the form cannot show (an event) is refused, never half shown
+    from dataclasses import replace
+
+    from engine import Event
+
+    s, st = store.load(EXAMPLE, folder=opened.app.folder)
+    store.save("Events", replace(s, events=(Event(70, 0, D(5000)),)), st, folder=opened.app.folder)
+    r = opened.get("/s/Events/setup")
+    assert r.status_code == 422 and "cannot be opened here" in r.text
+
+
+def test_host_and_origin_are_checked(c):
+    assert TestClient(c.app, base_url="http://evil.example").get("/").status_code == 400  # DNS rebinding
+    r = c.post("/new", data={"name": "X"}, headers={"origin": "http://evil.example"})
+    assert r.status_code == 403
+    assert c.post("/new", data={"name": "X"}, headers={"origin": "null"}).status_code == 403
+    assert c.post("/new", data={"name": "X"}, headers={"origin": "http://127.0.0.1:8765"}, follow_redirects=False).status_code == 303
+    assert c.post("/new", content=b"x=" + b"a" * 70_000, headers={"content-type": "application/x-www-form-urlencoded"}).status_code == 413
+
+
+def test_headers_and_no_external_resources(opened):
+    r = opened.get(f"/s/{NAME}/results")
+    assert "script-src 'self'" in r.headers["content-security-policy"]
+    hosts = set(re.findall(r'(?:src|href)="(https?://[^/"]+)', r.text))
+    assert hosts == {"https://fonts.bunny.net"}
+    assert opened.get("/static/htmx.min.js").status_code == 200 and opened.get("/static/app.css").status_code == 200
+
+
+def test_pages_have_one_h1_and_labelled_inputs(opened):
+    for tab in ("setup", "conversions"):
+        html = opened.get(f"/s/{NAME}/{tab}").text
+        ids = set(re.findall(r'<label[^>]*for="([^"]+)"', html))
+        inputs = re.findall(r'<(?:input|select)[^>]*\bid="([^"]+)"', html)
+        assert inputs and all(i in ids for i in inputs), [i for i in inputs if i not in ids]

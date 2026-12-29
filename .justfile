@@ -1,9 +1,23 @@
+tailwind := "v4.3.5"
+tailwind_sha := "f3f4f5d1727e2b693b8f1c9a1492b5dd87008c86ea286bee1589cb458e6235fc"  # macOS arm64; other platforms: update both
+
 test:
     uv run pytest
-
-demo:
-    uv run python -m app.demo
 
 lint:
     uv run ruff check .
     uv run ruff format --check .
+
+run *args:
+    uv run rpmng {{args}}
+
+# Fetch the pinned standalone Tailwind CLI into .tools/ (once). Linux and Intel macOS: change the asset name and sha.
+setup:
+    mkdir -p .tools
+    curl -fsSL -o .tools/tailwindcss https://github.com/tailwindlabs/tailwindcss/releases/download/{{tailwind}}/tailwindcss-macos-arm64
+    echo "{{tailwind_sha}}  .tools/tailwindcss" | shasum -a 256 -c -
+    chmod +x .tools/tailwindcss
+
+# Rebuild app/static/app.css (committed). Add --watch while editing templates.
+css *args:
+    .tools/tailwindcss -i app/static/input.css -o app/static/app.css --minify {{args}}

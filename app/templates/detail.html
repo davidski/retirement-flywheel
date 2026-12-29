@@ -1,0 +1,59 @@
+{% extends "scen.html" %}
+{% block tab %}
+<h2>Year detail</h2>
+{% if no_results %}
+<p>Fix the highlighted inputs in <a href="/s/{{ name|q }}/setup">Setup</a> to see this year.</p>
+{% else %}
+{% set yr = det.year %}
+<div class="yr">
+  {% if i > 0 %}<a class="btn" href="?y={{ years[i-1][0] }}" aria-label="Previous year, {{ years[i-1][0] }}">‹ {{ years[i-1][0] }}</a>{% endif %}
+  <form method="get" class="inline">
+    <label for="y">Year</label>
+    <select id="y" name="y">{% for y, ages in years %}<option value="{{ y }}"{% if y == yr %} selected{% endif %}>{{ y }}, age{{ "s" if " and " in ages }} {{ ages }}</option>{% endfor %}</select>
+    <button>Show</button>
+  </form>
+  {% if i < years|length - 1 %}<a class="btn" href="?y={{ years[i+1][0] }}" aria-label="Next year, {{ years[i+1][0] }}">{{ years[i+1][0] }} ›</a>{% endif %}
+</div>
+<p class="sub">{{ dol.label }}, rounded to the dollar; columns can differ by a dollar from the rounding. The engine's own figures are in nominal dollars.</p>
+<div class="cols">
+  <section aria-labelledby="h-cash">
+    <h3 id="h-cash">Money in and out</h3>
+    <table>
+      <caption class="sr-only">Money in and money out in {{ yr }}</caption>
+      <thead><tr><th scope="col">Line</th><th scope="col">{{ yr }}</th></tr></thead>
+      <tbody>
+        <tr class="sec"><th scope="rowgroup" colspan="2">Money in</th></tr>
+        {% for a, x in det["in"] %}<tr><th scope="row">{{ a }}</th><td>{{ x|money }}</td></tr>{% endfor %}
+        <tr class="tot"><th scope="row">Total in</th><td>{{ det.total_in|money }}</td></tr>
+        <tr class="sec"><th scope="rowgroup" colspan="2">Money out</th></tr>
+        {% for a, x in det.out %}<tr><th scope="row">{{ a }}</th><td>{{ x|money }}</td></tr>{% endfor %}
+        <tr class="tot"><th scope="row">Total out</th><td>{{ det.total_out|money }}</td></tr>
+        <tr class="sec"><th scope="rowgroup" colspan="2">Net</th></tr>
+        <tr class="tot"><th scope="row">Added to (taken from) the taxable account</th><td>{{ det.net|money }}</td></tr>
+      </tbody>
+    </table>
+    <p class="sub">Withdrawals and RMDs count as money in because they move into the taxable account. Roth conversions stay inside the IRA and Roth accounts and are not shown here.</p>
+  </section>
+  <section aria-labelledby="h-acc">
+    <h3 id="h-acc">Each account, start to end</h3>
+    <table>
+      <caption class="sr-only">Each account's balance walk in {{ yr }}; each column adds up</caption>
+      <thead><tr><th scope="col">Line</th>{% for n in det.names %}<th scope="col">{{ "Taxable" if n == "taxable" else n }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for label, vals in det.walk.items() %}
+        <tr{% if label in ("Start of year", "End of year") %} class="tot"{% endif %}><th scope="row">{{ label }}</th>{% for n in det.names %}<td>{{ vals[n]|money }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <table class="second">
+      <caption>Tax return</caption>
+      <thead><tr><th scope="col">Line</th><th scope="col">{{ yr }}</th></tr></thead>
+      <tbody>
+        {% for a, x in det.tax_lines %}<tr><th scope="row">{{ a }}</th><td>{% if a.startswith("Marginal") %}{{ x|pct }}{% else %}{{ x|money }}{% endif %}</td></tr>{% endfor %}
+        {% if det.irmaa_tier is not none %}<tr><th scope="row">Medicare IRMAA tier</th><td>{{ det.irmaa_tier }}</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
