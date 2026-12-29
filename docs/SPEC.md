@@ -757,11 +757,11 @@ Federal, per year:
   paid from the taxable account like federal tax and is part of the tax that
   sizes automatic withdrawals (7.7, 8.3).
 
-#### 8.2.1 Progressive state tax in the editor (planned, not implemented)
+#### 8.2.1 Progressive state tax in the editor
 
-Status: specified 2026-12-29, not built. The engine already computes
-everything in 8.2; the Setup tab exposes only a flat rate on state AGI. This
-section specifies the editor that exposes the rest, so that a household in a
+Status: specified 2026-12-29. Built in milestone 9 except the second state
+(Move) and the Outputs below. The engine already computes everything in 8.2.
+This section specifies the editor that exposes it, so that a household in a
 graduated-rate state (for example California, New York or Oregon) can model it.
 It is the "state brackets" item of milestone 9.
 
@@ -1121,7 +1121,7 @@ proof of concept used by its author.
   the glide path and the taxable-earnings split), scheduled withdrawals (7.2),
   conversion-account withdrawals entered by year (7.6), QCDs (7.5), cash events
   (5.4) and the SPIA (5.3). State brackets, IRA contributions, step changes,
-  temporary expenses and the itemized deduction come in milestone 9. A scenario
+  temporary expenses and the itemized deduction (milestone 9) have fields too. A scenario
   the editor cannot show exactly opens read-only: Results, Detail and Compare
   work; Setup, Roth conversions and Conversion sweep show why it cannot be
   edited, and every edit is refused. It is never half shown.
@@ -1221,14 +1221,20 @@ proof of concept used by its author.
      left out), and conversions pick a source IRA and a target: a Roth of the
      same owner or a separate Conversion Roth. Files saved with the old
      per-person names (`P1 IRA` and so on) are renamed when loaded.
-   - To do: fields for IRA and Roth contributions, expense steps, temporary
-     expenses, state brackets (specified in 8.2.1) and the itemized deduction, as general as the
-     engine (one row of each is RPM's case).
-   - To do, found by importing the milestone 6 cases: the state's base
-     (state AGI or taxable income), deduction, exemption, escalation and
-     income shares; a Social Security COLA apart from inflation, and
-     first-year months; the federal indexing rate; an inherited IRA's first
-     RMD age and 10-year schedule.
+   - Done: fields for IRA and Roth contributions (one per account), expense
+     steps (4 rows), temporary expenses (4 rows, by year), state brackets
+     (8.2.1: 12 rows, a joint table), and the itemized deduction (amount,
+     yearly change, last year).
+   - Done, found by importing the milestone 6 cases: the state's base (state
+     AGI or taxable income), deduction, exemption, escalation and income
+     shares; a Social Security COLA apart from inflation, and first-year
+     months; the federal indexing rate; an inherited IRA's first RMD age and
+     10-year schedule. A blank COLA, indexing rate or escalation follows
+     inflation. An RPM import round-trips through the editor unchanged.
+   - To do: the second state and its move year (8.2.1), the Results panel and
+     Year detail state names (8.2.1), and the Social Security inputs the
+     importer sets that the editor lacks (a per-person COLA, FRA months and
+     the extra benefit). A scenario that uses one opens read-only.
 
 ## 13. Open questions
 

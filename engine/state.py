@@ -59,6 +59,9 @@ class StateRules:
         )
         if not ok:
             raise ValueError(f"invalid state rules: {self}")
+        object.__setattr__(
+            self, "include", tuple(sorted(self.include, key=lambda kv: STREAMS.index(kv[0])))
+        )  # one order, so equal rules compare equal
 
 
 def valid_states(states: tuple[StateRules, ...], move_year: int | None, start_year: int) -> bool:
