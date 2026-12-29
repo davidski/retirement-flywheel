@@ -667,3 +667,50 @@ def test_a_scenario_with_base_withdrawal_adjustments_opens_editable_with_them_sh
     page = c.get("/s/adjusted/setup").text
     assert "can't be edited here yet" not in page
     assert re.search(r'name="wd_p1_ira_1_badj" value="-4,?000"', page) and 'name="wd_p1_roth_1_badj"' not in page
+
+
+def test_a_baseline_claiming_age_replaces_the_plans_in_the_baseline_only_and_round_trips():
+    assert form.build(form.DEFAULTS).scenario.ss_baseline is None  # all blank: same as the plan
+    b = form.build(form.DEFAULTS | {"ssb1_age": "66"})
+    assert not b.errors and not b.problem, (b.errors, b.problem)
+    s = b.scenario
+    assert s.ss_baseline == (replace(s.ss[0], claim_age=66), s.ss[1])  # person 2 blank: keeps the plan's age
+    v = form.values_of(s, b.settings)
+    assert (v["ssb1_age"], v["ssb2_age"]) == ("66", "67")  # the baseline shows every age it uses
+    again = form.build(v)
+    assert (again.scenario, again.settings) == (s, b.settings) and form.values_of(*(again.scenario, again.settings)) == v
+    assert loads(dumps(s, b.settings)) == (s, b.settings)
+
+
+def test_a_baseline_that_differs_from_the_plan_beyond_claiming_ages_opens_read_only():
+    s = form.build(form.DEFAULTS).scenario
+    st = form.build(form.DEFAULTS).settings
+    for other in (
+        replace(s.ss[0], pia=D(1)),
+        replace(s.ss[0], cola=D("0.5")),
+        replace(s.ss[0], claim_age=66, first_months=6),
+    ):
+        with pytest.raises(ValueError, match="more than claiming ages"):  # the reason shown on the read-only page
+            form.values_of(replace(s, ss_baseline=(other, s.ss[1])), st)
+    with pytest.raises(ValueError):
+        form.values_of(replace(s, ss_baseline=(s.ss[0],)), st)  # a person dropped
+    only_age = replace(s, ss_baseline=tuple(replace(x, claim_age=70) for x in s.ss))
+    assert form.values_of(only_age, st)["ssb2_age"] == "70"
+
+
+@pytest.mark.parametrize("bad", ["61", "71", "65.5", "abc"])
+def test_a_baseline_claiming_age_is_checked_on_the_field(bad):
+    assert "ssb1_age" in form.build(form.DEFAULTS | {"ssb1_age": bad}).errors
+
+
+def test_a_baseline_claiming_age_before_the_age_reached_is_refused_but_a_started_benefit_ignores_it():
+    late = dict(p1_birth="1950", ssp1_age="70", ssb1_age="62")  # already 77 in 2027
+    assert "ssb1_age" in form.build(form.DEFAULTS | late).errors
+    started = form.build(form.DEFAULTS | late | dict(ssp1_pia="0", ssp1_current="24000", ssa1_pia="0"))
+    assert not started.errors and started.scenario.ss_baseline[0].claim_age == 62  # kept for a stable round trip, ignored by the engine
+    assert form.values_of(started.scenario, started.settings)["ssb1_age"] == "62"
+
+
+def test_person_twos_baseline_age_is_not_read_in_a_one_person_plan():
+    b = form.build(form.DEFAULTS | {"people": "1", "ssb2_age": "abc"})
+    assert not b.errors and b.scenario.ss_baseline is None
