@@ -37,6 +37,7 @@
   {{ fld("start_year", "Start year") }}{{ fld("years", "Years (1 to 40)") }}{{ fld("round_to", "Round to", "$") }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
   {{ chk("auto", "Withdraw automatically to keep the taxable account at its minimum") }}
+  {{ chk("exclude_taxes", "Exclude income taxes (federal, capital gains, NIIT and state are all 0)") }}
   {{ chk("parity", "Reproduce RPM quirk P11 (no senior-deduction phase-out)") }}
 </fieldset>
 

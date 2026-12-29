@@ -206,3 +206,19 @@ def test_strip_shows_whether_roth_conversions_are_on(opened):
     for mode, label in (("none", "Off"), ("schedule", "Calculated")):
         opened.post(f"/s/{NAME}/conversions/mode", data={"mode": mode})
         assert shown() == label
+
+
+def test_exclude_taxes_zeroes_every_income_tax_and_shows_in_the_strip(opened):
+    from engine.core import project
+
+    on = project(form.build({**form.DEFAULTS, "exclude_taxes": "1"}).scenario)
+    off = project(form.build(dict(form.DEFAULTS)).scenario)
+    assert any(r.tax.total for r in off.rows)
+    for r in on.rows:
+        t = r.tax
+        assert (t.total, t.ordinary_tax, t.qd_tax, t.niit, t.state.tax) == (0, 0, 0, 0, 0)
+    assert on.rows[0].tax.agi == off.rows[0].tax.agi  # the return lines are still computed
+    assert "Income taxes</dt>" not in opened.get(f"/s/{NAME}/setup").text
+    values = {**form.values_of(*store.load(EXAMPLE, folder=opened.app.folder)), "exclude_taxes": "1"}
+    edit(opened, **{k: v for k, v in values.items() if not (k in form.CHECKBOXES and v == "0")})
+    assert "Income taxes</dt><dd" in opened.get(f"/s/{NAME}/setup").text

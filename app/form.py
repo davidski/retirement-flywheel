@@ -29,6 +29,7 @@ def _defaults() -> dict[str, str]:
         "auto": "1",
         "taxable_minimum": "50000",
         "parity": "0",
+        "exclude_taxes": "0",
         "medicare": "1",
         "p1_birth": "1962",
         "p1_death": "95",
@@ -84,7 +85,7 @@ def _defaults() -> dict[str, str]:
 
 
 DEFAULTS = _defaults()
-CHECKBOXES = ("auto", "parity", "medicare", "ss_spousal")
+CHECKBOXES = ("auto", "parity", "medicare", "ss_spousal", "exclude_taxes")
 CHOICES = {
     "people": ("1", "2"),
     "ss_case": ("primary", "alternate", "none"),
@@ -290,6 +291,7 @@ def build(v: dict[str, str]) -> Built:
             round_to=round_to,
             federal_index=inflation,  # brackets index with inflation after the last data year; no separate input
             parity=v["parity"] == "1",
+            exclude_taxes=v["exclude_taxes"] == "1",
             ss=ss,
             ss_spousal=v["ss_spousal"] == "1",
             ss_cut=ss_cut,
@@ -333,6 +335,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             state_rate=pct(s.states[0].flat_rate) if s.states else "0",
             auto="1" if s.auto_withdrawals else "0",
             parity="1" if s.parity else "0",
+            exclude_taxes="1" if s.exclude_taxes else "0",
             medicare="1" if s.medicare else "0",
             ss_case=s.ss_case,
             ss_spousal="1" if s.ss_spousal else "0",

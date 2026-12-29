@@ -38,6 +38,7 @@ SINK = Scenario(
     round_to=D("0.01"),
     federal_index=D("0.025"),
     parity=True,
+    exclude_taxes=True,
     single_year=2046,
     people=(Person(1962, rmd_start_age=75, qcd_offset=D("123.45")), Person(1965, death_age=80)),
     accounts=(

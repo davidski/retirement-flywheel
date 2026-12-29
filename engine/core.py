@@ -127,6 +127,7 @@ class Scenario:
     withdrawal_order: tuple[str, ...] | None = None  # account names; None = IRAs then Roths
     round_to: Decimal = D(100)  # SPEC 3.2; 0.01 = exact cents
     federal_index: Decimal = D(0)  # indexing rate after the last data year (SPEC 8.1)
+    exclude_taxes: bool = False  # SPEC 8 item 7: no income tax in any year, both scenarios
     parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P2, P4-P11
     single_year: int | None = None  # year a survivor files single; None = the year after the first death (SPEC 3)
     ss: tuple[SSBenefit, ...] = ()  # Social Security, one per person (SPEC 5.1)
@@ -472,6 +473,8 @@ def project(s: Scenario, data_for=None) -> Projection:
             )
             if st:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
                 tax = replace(tax, state=st, total=tax.total + st.tax)
+            if s.exclude_taxes:  # SPEC 8 item 7: every income tax is 0; the return lines stay
+                tax = replace(tax, ordinary_tax=D(0), qd_tax=D(0), niit=D(0), total=D(0), state=replace(tax.state, tax=D(0)))
             return W - left, take, earn_t, earn, interest, qd, tax, te, undist
 
         W, iters, out = D(0), 0, None

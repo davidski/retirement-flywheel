@@ -4,6 +4,7 @@
   <dl>
   {% for it in strip %}<div><dt>{{ it.label }}</dt><dd{% if it.bad %} class="bad"{% endif %}>{{ it.value }}</dd></div>{% endfor %}
   {% set c = s.conversions %}<div class="case"><dt>Roth conversions</dt><dd>{{ "Calculated" if c and c.schedule else "By year" if c and c.entered|selectattr(1)|list else "Off" }}</dd></div>
+  {% if s.exclude_taxes %}<div><dt>Income taxes</dt><dd class="bad">Excluded</dd></div>{% endif %}
   <div><dt>Social Security</dt><dd>{{ {'primary': 'Primary', 'alternate': 'Alternate', 'none': 'None'}[s.ss_case] }}</dd></div>
   </dl>
   {% if stale %}<p class="stale" role="status">Showing the last inputs that worked. Fix the highlighted inputs in Setup.</p>{% endif %}
