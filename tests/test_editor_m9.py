@@ -604,7 +604,9 @@ def test_the_withdrawal_order_refuses_a_repeat_or_an_account_not_in_the_plan():
     v = form.DEFAULTS | dict(wo_custom="1", wo1="IRA 1", wo2="Roth 1", wo3="IRA 1")
     assert form.build(v).errors == {"wo3": "IRA 1 is listed twice"}
     assert form.build(v | dict(wo3="Inherited 1")).errors == {"wo3": "Inherited 1 is not in the plan"}
-    assert form.build(v | dict(auto="0")).scenario.withdrawal_order is None  # hidden with automatic withdrawals off: it does not block
+    hidden = form.DEFAULTS | dict(auto="0", people="1", wo_custom="1", wo1="Roth 2", wo2="Roth 1", wo3="IRA 2", wo4="IRA 1", wo5="Roth 1")
+    b = form.build(hidden)  # hidden with automatic withdrawals off: bad slots are dropped, the valid ones kept in order
+    assert not b.errors and b.scenario.withdrawal_order == ("Roth 1", "IRA 1")
 
 
 def test_a_scenario_with_a_custom_withdrawal_order_opens_editable_with_the_order_shown(tmp_path):

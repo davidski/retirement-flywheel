@@ -972,7 +972,7 @@ def build(v: dict[str, str]) -> Built:
                 p._fail(k, f"{name} is listed twice")
         order = tuple(n for _, n in picked)
         if v["auto"] != "1" and any(k in p.err for k in WO_KEYS):  # hidden with automatic withdrawals off: it must not block the plan
-            order = None
+            order = tuple(n for k, n in picked if k not in p.err)  # keep the valid picks, in order
             for k in WO_KEYS:
                 p.err.pop(k, None)
     if p.err:
