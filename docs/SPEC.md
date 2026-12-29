@@ -905,6 +905,47 @@ Not reproduced from RPM: results storage slots, the Summary and AA Summary
 pages, the conversion verdict text, the plan/baseline waterfall and the Social
 Security breakeven. Scenario save, clone and diff replace them.
 
+### 9.5 Conversion sweep
+
+Milestone 7, beyond RPM. Runs the plan once per fill target (7.6.1) and sets each
+run against the baseline (9.1), to see which target does best on a chosen
+measure. A sweep changes nothing in the scenario.
+
+- **Targets**: "no fill" (the plan with no conversions at all), and a list of
+  fill targets. Default: the top of each federal bracket with a top, 10, 12, 22,
+  24, 32 and 35%. Optional: the IRMAA tiers 0 to 4 (6.1; they need the Medicare
+  inputs). The `aca` and `agi` kinds are not swept.
+- **Each run** is the plan with its conversions replaced: the same source IRA
+  and conversion account, no entered or calculated amounts (so no floor), and
+  the fill, over one age range shared by every run. Everything else is the
+  plan's, including its Social Security override and base-only withdrawal
+  adjustments. The baseline is projected once. The default age range follows
+  the plan's own conversions: a fill's range; a calculated schedule's; for
+  entered amounts the owner's ages in the first and last year with an amount;
+  with none, the first plan year to the horizon. The caller may give another.
+- **Measures**, each for the run and as run minus baseline, in present value
+  (9.2) except the counts. The sweep is not part of RPM parity: it uses the
+  9.2 conventions and the 10-year heirs' projection (9.3) whatever the
+  `parity` switch says.
+  1. Ending portfolio, present value.
+  2. Lifetime tax including the Medicare surcharge: federal, state and IRMAA
+     (6.1), present value of the sum.
+  3. After-tax income, present value.
+  4. Heirs' tax: 9.3's discounted sum, which stands at the plan's end,
+     divided by the 9.2 factor for N years (rounded once).
+  5. Net of heirs' tax: 1 minus 4.
+  6. Years with a Medicare surcharge (IRMAA above 0).
+  7. Years without the ACA credit: years with a benchmark premium (6.2) and a
+     credit of 0 (0 without the ACA inputs). A difference from the baseline is
+     the years the conversions cost.
+- **Best**: for a chosen measure, the run with the highest 1, 3 or 5, or the
+  lowest 2, 4, 6 or 7 (the first in the list on a tie). It is a ranking of
+  the measure alone: it does not weigh one measure against another, and the
+  sweep says nothing about the plan's other years.
+- A target the plan cannot use (an IRMAA tier without the Medicare inputs, a
+  rate with no top) is refused, not skipped. Runs are independent: the cost is
+  one projection with fill trials (7.6.1) per target.
+
 ## 10. Reference data
 
 Tax brackets, deductions, IRMAA tiers, RMD and life-expectancy tables (Uniform
@@ -945,8 +986,10 @@ proof of concept used by its author.
   conversions** (one editable amount per year, and on each row where the
   ordinary taxable income and the conversion fall in the federal brackets, the
   top rate, room left in that bracket, AGI and the source IRA and Roth year-end
-  balances); **Year detail** (one year at a time: money in, money out and the
-  net to the taxable account; each account's start, flows, earnings, tax and
+  balances); **Sweep** (9.5: one fill target per row against the baseline,
+  a chart of one measure, run by a button; "Use this" sets the plan's
+  conversions to that target); **Year detail** (one year at a time: money in,
+  money out and the net to the taxable account; each account's start, flows, earnings, tax and
   end; the tax-return lines); **Results** (year table with switchable column
   sets; a chart picker over one shared chart: portfolio balance with the
   baseline, balances by account stacked, income and expenses, federal and
@@ -963,7 +1006,10 @@ proof of concept used by its author.
   claiming age, cut and cut year per person), and a case selector: Primary,
   Alternate or None (no Social Security at all). As in RPM, the baseline always
   uses the primary set. The year-by-year conversion amounts are entered
-  conversions (7.6); a calculated schedule stays available in Setup.
+  conversions (7.6); a calculated schedule stays available in Setup, and so
+  does a fill to the top of a federal bracket or to an IRMAA tier (7.6.1) over
+  an age range, the form's way to set a fill (the sweep's "Use this" sets it).
+  The aca and agi kinds have no form input yet.
 - **Editor scope for the proof of concept**: the demo's inputs plus income
   streams, inherited IRAs, both Social Security cases, and returns and
   allocation (4.2 to 4.4: asset-class returns, a mix per account, rebalancing,

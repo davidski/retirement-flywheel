@@ -1,0 +1,113 @@
+"""Conversion sweep (SPEC 9.5): the plan once per fill target, each run against the baseline. No I/O."""
+
+from dataclasses import dataclass, replace
+from decimal import Decimal
+
+from .compare import Settings, _sub, derive_baseline, figures, present_value, summarize
+from .conversions import Fill
+from .core import Projection, Scenario, project
+from .tax import rnd
+
+D = Decimal
+
+# (kind, level); kind None = no fill, the plan with no conversions. Brackets: the ordinary rate, irmaa: the tier (7.6.1).
+Target = tuple[str | None, Decimal]
+NO_FILL: Target = (None, D(0))
+BRACKET_TARGETS: tuple[Target, ...] = tuple(("bracket", D(r) / 100) for r in (10, 12, 22, 24, 32, 35))
+IRMAA_TARGETS: tuple[Target, ...] = tuple(("irmaa", D(t)) for t in range(5))
+DEFAULT_TARGETS: tuple[Target, ...] = (NO_FILL, *BRACKET_TARGETS)
+
+HIGHER_IS_BETTER = {  # Outcome field -> whether more is better (SPEC 9.5)
+    "ending": True,
+    "taxes": False,
+    "after_tax": True,
+    "heirs_tax": False,
+    "net": True,
+    "irmaa_years": False,
+    "aca_years": False,
+}
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """The measures of 9.5 for one run, present value (the counts are years)."""
+
+    ending: Decimal
+    taxes: Decimal  # federal + state + IRMAA
+    after_tax: Decimal
+    heirs_tax: Decimal
+    net: Decimal  # ending - heirs_tax
+    irmaa_years: int
+    aca_years: int
+
+
+@dataclass(frozen=True)
+class SweepRow:
+    target: Target
+    plan: Outcome
+    diff: Outcome  # plan minus baseline
+
+
+@dataclass(frozen=True)
+class Sweep:
+    baseline: Outcome
+    rows: tuple[SweepRow, ...]
+    start_age: int  # the source IRA owner's ages the fills ran over
+    end_age: int | None
+
+    def best(self, measure: str) -> SweepRow:
+        """The first row with the best value of `measure` (SPEC 9.5)."""
+        pick = max if HIGHER_IS_BETTER[measure] else min
+        return pick(self.rows, key=lambda r: getattr(r.diff, measure))
+
+
+def outcome(s: Scenario, proj: Projection, settings: Settings, data_for=None) -> Outcome:
+    """SPEC 9.5's measures of one projection, on the non-parity conventions of 9.2 and 9.3."""
+    sm, _ = summarize(s, proj, settings, False, data_for)
+    flow = (1 + s.inflation) * (1 + settings.discount_rate)
+    figs = [figures(r) for r in proj.rows]
+    heirs = rnd(sm.heirs_tax / flow ** len(figs), s.round_to)
+    return Outcome(
+        sm.ending_pv,
+        present_value([f.taxes + f.irmaa for f in figs], flow, s.round_to),
+        sm.after_tax_income_pv,
+        heirs,
+        sm.ending_pv - heirs,
+        sum(f.irmaa > 0 for f in figs),
+        sum(r.aca is not None and r.aca.benchmark > 0 and r.aca.credit == 0 for r in proj.rows),
+    )
+
+
+def default_ages(s: Scenario) -> tuple[int, int | None]:
+    """SPEC 9.5: the age range of the plan's own conversions (the source IRA owner's), else the whole plan."""
+    c = s.conversions
+    if c.fill:
+        return c.fill.start_age, c.fill.end_age
+    if c.schedule:
+        return c.schedule.start_age, c.schedule.end_age
+    birth = s.people[next(a.owner for a in s.accounts if a.name == c.source)].birth_year
+    years = [y for y, a in c.entered if a]
+    return (min(years) - birth, max(years) - birth) if years else (0, None)
+
+
+def sweep(
+    plan: Scenario,
+    settings: Settings | None = None,
+    targets: tuple[Target, ...] = DEFAULT_TARGETS,
+    ages: tuple[int, int | None] | None = None,
+    data_for=None,
+) -> Sweep:
+    """Project the plan once per target (its conversions replaced by that fill) and the baseline once."""
+    if plan.conversions is None:
+        raise ValueError("the plan has no conversion accounts")
+    settings = settings or Settings()
+    start, end = ages or default_ages(plan)
+    base = derive_baseline(plan)
+    base_out = outcome(base, project(base, data_for), settings, data_for)
+    rows = []
+    for kind, value in targets:
+        c = replace(plan.conversions, entered=(), schedule=None, fill=Fill(kind, value, start, end) if kind else None)
+        s = replace(plan, conversions=c)
+        out = outcome(s, project(s, data_for), settings, data_for)
+        rows.append(SweepRow((kind, value), out, _sub(out, base_out)))
+    return Sweep(base_out, tuple(rows), start, end)

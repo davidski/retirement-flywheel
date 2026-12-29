@@ -1,0 +1,128 @@
+"""Conversion sweep (SPEC 9.5). Synthetic households; the 12% case is hand-checked from data/2026.toml (see test_fill.py)."""
+
+import dataclasses
+from decimal import Decimal as D
+
+import pytest
+
+from engine import Account, IncomeStream, MedicareConfig, Person, Scenario, derive_baseline, project
+from engine.compare import Settings
+from engine.conversions import Conversions, Fill, Schedule
+from engine.medicare import AcaConfig
+from engine.sweep import BRACKET_TARGETS, DEFAULT_TARGETS, IRMAA_TARGETS, NO_FILL, Outcome, Sweep, SweepRow, default_ages, outcome, sweep
+
+
+def scen(years=1, born=1960, ira=600000, conv=None, **kw):
+    """One person, 66 in 2026 by default, a traditional IRA and a conversion account, no returns, no spending."""
+    base = dict(
+        start_year=2026,
+        years=years,
+        people=(Person(born),),
+        accounts=(Account("ira", "ira", D(ira), D(0)), Account("conv", "roth", D(0), D(0))),
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        conversions=Conversions("ira", "conv", **(conv or {})),
+    )
+    return Scenario(**{**base, **kw})
+
+
+def row(sw, kind, value):
+    return next(r for r in sw.rows if r.target == (kind, D(value)))
+
+
+def test_default_targets():
+    assert DEFAULT_TARGETS == (NO_FILL, *BRACKET_TARGETS)
+    assert [v for _, v in BRACKET_TARGETS] == [D("0.10"), D("0.12"), D("0.22"), D("0.24"), D("0.32"), D("0.35")]
+    assert [v for _, v in IRMAA_TARGETS] == [0, 1, 2, 3, 4]
+
+
+def test_hand_checked_12_percent_row():
+    # Fill to 12%: converts 74,600 (taxable 50,400, the top of the 12% bracket). Federal tax 10% x 12,400 + 12% x 38,000 = 5,800.
+    # One year at 3% real discount, no inflation: PV = x / 1.03, rounded to 100.
+    sw = sweep(scen(), targets=(NO_FILL, ("bracket", D("0.12"))))
+    base = sw.baseline
+    assert (base.ending, base.taxes, base.irmaa_years, base.aca_years) == (D(679600), D(0), 0, 0)  # 700,000 / 1.03 = 679,611.65
+    assert base.heirs_tax == D(116500)  # IRA 600,000 drawn 60,000 a year at 20%, year-10 sum 120,000, /1.03
+    r = row(sw, "bracket", "0.12")
+    assert r.plan.ending == D(674000)  # (700,000 - 5,800) / 1.03 = 673,980.58
+    assert r.plan.taxes == D(5600) and r.diff.taxes == D(5600)  # 5,800 / 1.03 = 5,631.07
+    assert r.diff.ending == D(-5600)
+    assert r.plan.heirs_tax < base.heirs_tax and r.diff.net == r.diff.ending - r.diff.heirs_tax  # the IRA left to the heirs shrank
+    assert r.plan.net == r.plan.ending - r.plan.heirs_tax
+    assert row(sw, None, 0).diff == Outcome(*[0] * 7)  # no fill, nothing to differ from the baseline
+
+
+def test_each_row_is_the_plan_run_with_that_fill():
+    s = scen(years=3)
+    s = dataclasses.replace(s, medicare=MedicareConfig())
+    sw = sweep(s, targets=DEFAULT_TARGETS + IRMAA_TARGETS[:2], ages=(66, 68))
+    assert (sw.start_age, sw.end_age) == (66, 68)
+    st = Settings()
+    for r in sw.rows:
+        kind, value = r.target
+        c = dataclasses.replace(s.conversions, fill=Fill(kind, value, 66, 68) if kind else None)
+        run = dataclasses.replace(s, conversions=c)
+        assert r.plan == outcome(run, project(run), st)
+    assert sw.baseline == outcome(derive_baseline(s), project(derive_baseline(s)), st)
+
+
+def test_entered_and_calculated_amounts_are_replaced_not_a_floor():
+    t = (("bracket", D("0.12")),)
+    plain = sweep(scen(years=3), targets=t)
+    for conv in (dict(entered=((2026, D(200000)), (2027, D(10000)))), dict(schedule=Schedule(D(150000), D(0), 66, 68))):
+        assert sweep(scen(years=3, conv=conv), targets=t, ages=(0, None)).rows == plain.rows
+
+
+def test_default_ages_follow_the_plans_own_conversions():
+    assert default_ages(scen()) == (0, None)
+    assert default_ages(scen(conv=dict(fill=Fill("bracket", D("0.22"), 62, 70)))) == (62, 70)
+    assert default_ages(scen(conv=dict(schedule=Schedule(D(1), D(0), 65, None)))) == (65, None)
+    # born 1960: 2026 -> 66, 2028 -> 68; a zero amount is not a conversion
+    assert default_ages(scen(conv=dict(entered=((2026, D(1)), (2027, D(0)), (2028, D(5)), (2030, D(0)))))) == (66, 68)
+
+
+def test_best_goes_the_way_each_measure_is_better_first_on_ties():
+    def o(**kw):
+        return Outcome(*[kw.get(f.name, 0) for f in dataclasses.fields(Outcome)])
+
+    rows = tuple(
+        SweepRow((k, D(v)), o(), o(ending=e, taxes=t))
+        for k, v, e, t in ((None, 0, 5, 9), ("bracket", "0.1", 8, 3), ("bracket", "0.12", 8, 3), ("bracket", "0.22", 1, 7))
+    )
+    sw = Sweep(o(), rows, 0, None)
+    assert sw.best("ending").target == ("bracket", D("0.1"))  # tie with 12%: the first
+    assert sw.best("taxes").target == ("bracket", D("0.1"))  # lower is better
+    assert sw.best("heirs_tax").target == (None, D(0))  # all equal: the first
+
+
+def test_refusals():
+    with pytest.raises(ValueError, match="conversion"):
+        sweep(dataclasses.replace(scen(), conversions=None))
+    with pytest.raises(ValueError):  # an IRMAA tier needs the Medicare inputs
+        sweep(scen(), targets=(("irmaa", D(1)),))
+    with pytest.raises(ValueError):  # the top rate has no top
+        sweep(scen(), targets=(("bracket", D("0.37")),))
+
+
+def test_surcharge_years_come_two_years_after_the_conversion():
+    # Converting to the top of the 24% bracket puts MAGI over tier 0: the surcharge is charged two years later.
+    s = scen(years=4, medicare=MedicareConfig())
+    sw = sweep(s, targets=(("bracket", D("0.24")),), ages=(66, 66))
+    assert sw.baseline.irmaa_years == 0
+    assert sw.rows[0].plan.irmaa_years == 1 and sw.rows[0].diff.irmaa_years == 1  # converted at 66 (2026), charged in 2028
+    assert sw.rows[0].diff.taxes > 0
+
+
+def test_aca_years_without_the_credit():
+    # Single, 62: a 30,000 pension keeps ACA MAGI near 190% of the 15,650 guideline, so the baseline gets the credit every year.
+    # Filling to the 12% bracket in the first year takes MAGI over 400% (62,600): that year's credit is lost.
+    s = scen(
+        years=3,
+        born=1964,
+        medicare=MedicareConfig(aca=AcaConfig((D(9000),))),
+        incomes=(IncomeStream("pension", D(30000), D(0), 0, None, 0),),
+    )
+    sw = sweep(s, targets=(("bracket", D("0.12")),), ages=(62, 62))
+    assert sw.baseline.aca_years == 0
+    assert sw.rows[0].plan.aca_years == 1 and sw.rows[0].diff.aca_years == 1
