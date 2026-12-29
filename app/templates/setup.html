@@ -25,15 +25,16 @@
 </table></div>
 {% endmacro %}
 {% macro addrow(pre, what) %}{% if ROWS(v, pre) < MAX_ROWS %}<p><button type="button" hx-post="/s/{{ name|slug }}/addrow?add={{ pre }}" class="btn" aria-label="Add row: {{ what }}">Add row</button></p>{% endif %}{% endmacro %}
+{% macro rm(pre, i, what) %}<td><button type="button" hx-post="/s/{{ name|slug }}/removerow?remove={{ pre }}&amp;row={{ i }}" class="btn rm" aria-label="Remove {{ what }} {{ i }}" title="Remove">×</button></td>{% endmacro %}
 {% macro brtable(pre, caption, where="") %}
-<div class="scroll"><table>
+<div class="scroll"><table class="rows">
   <caption>{{ caption }}</caption>
-  <thead><tr><th scope="col">Row</th><th scope="col">Taxable income over $</th><th scope="col">Rate %</th></tr></thead>
+  <thead><tr><th scope="col">Row</th><th scope="col">Taxable income over $</th><th scope="col">Rate %</th><td></td></tr></thead>
   <tbody>
   {% for i in range(1, ROWS(v, pre) + 1) %}
   <tr><th scope="row">{{ i }}</th>
     {% if i == 1 %}<td>0</td>{% else %}{{ cell("%s%d_lo" % (pre, i), "Lower bound of row %d, %s" % (i, caption), money=True) }}{% endif %}
-    {{ cell("%s%d_rate" % (pre, i), "Rate of row %d, %s" % (i, caption)) }}</tr>
+    {{ cell("%s%d_rate" % (pre, i), "Rate of row %d, %s" % (i, caption)) }}{{ rm(pre, i, "row of " ~ caption ~ where ~ ", row") }}</tr>
   {% endfor %}
   </tbody>
 </table></div>
@@ -75,7 +76,6 @@
 <details open class="sect" id="s-plan"><summary><span>Plan</span></summary><fieldset><legend class="sr-only">Plan</legend>
   {{ fld("start_year", "Start year") }}{{ fld("years", "Years", ph="1 to 40") }}{{ sel("round_to", "Round to", ((("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")) if v.round_to in ("1", "10", "100", "1000") else ((v.round_to, "$" ~ v.round_to), ("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")))) }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
-  {{ chk("auto", "Withdraw automatically", "Keeps the taxable account at its minimum.") }}
   {{ chk("exclude_taxes", "Exclude income taxes", "Federal, capital gains, NIIT and state tax are all 0.") }}
 </fieldset></details>
 
@@ -86,8 +86,11 @@
 
 <details open class="sect tall" id="s-accounts"><summary><span>Accounts and balances</span></summary><fieldset><legend class="sr-only">Accounts and balances</legend>
   {{ fld("taxable_balance", "Taxable balance", "$") }}{{ fld("taxable_return", "Taxable return", "%", "when-acct") }}
-  {{ fld("qualified_share", "Qualified share", "%") }}{{ fld("taxable_minimum", "Taxable minimum", "$") }}
-  <p class="note">The qualified share of taxable earnings is taxed as qualified dividends. The minimum is what automatic withdrawals keep in the taxable account.</p>
+  {{ fld("qualified_share", "Qualified share", "%") }}
+  <p class="note">The qualified share of taxable earnings is taxed as qualified dividends.</p>
+  {{ chk("auto", "Withdraw automatically", "Keeps the taxable account at its minimum.") }}
+  <div class="when-auto">{{ fld("taxable_minimum", "Taxable minimum", "$") }}
+  <p class="note">What automatic withdrawals keep in the taxable account.</p></div>
   <table class="accts">
     <caption class="sr-only">IRA and Roth accounts</caption>
     <thead><tr><th scope="col">Account</th><th scope="col">Balance $</th><th scope="col" class="when-acct">Return %</th><th scope="col">Owner</th></tr></thead>
@@ -116,29 +119,29 @@
   </fieldset></details>
   <details class="sect" id="s-steps"><summary><span>Expense steps</span><span class="sum" id="sum-steps">{{ sums.steps }}</span></summary><fieldset><legend class="sr-only">Expense steps</legend>
     <p class="note">A permanent change in living expenses in the year person 1 reaches the age: 10 means 10% more, -20 means 20% less. A row with no age or change is left out.</p>
-    <div class="scroll"><table>
+    <div class="scroll"><table class="rows">
       <caption class="sr-only">Expense steps</caption>
-      <thead><tr><th scope="col">Step</th><th scope="col">Person 1's age</th><th scope="col">Change %</th></tr></thead>
-      <tbody>{% for i in range(1, ROWS(v, "step") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("step%d_age" % i, "Age of step %d" % i) }}{{ cell("step%d_pct" % i, "Change of step %d" % i) }}</tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">Step</th><th scope="col">Person 1's age</th><th scope="col">Change %</th><td></td></tr></thead>
+      <tbody>{% for i in range(1, ROWS(v, "step") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("step%d_age" % i, "Age of step %d" % i) }}{{ cell("step%d_pct" % i, "Change of step %d" % i) }}{{ rm("step", i, "step") }}</tr>{% endfor %}</tbody>
     </table></div>
     {{ addrow("step", "Expense steps") }}
   </fieldset></details>
   <details class="sect" id="s-temps"><summary><span>Temporary expenses</span><span class="sum" id="sum-temps">{{ sums.temps }}</span></summary><fieldset><legend class="sr-only">Temporary expenses</legend>
     <p class="note">A flat amount a year, not inflated, added to living expenses from the first year through the last year. A row with nothing in it is left out.</p>
-    <div class="scroll"><table>
+    <div class="scroll"><table class="rows">
       <caption class="sr-only">Temporary expenses</caption>
-      <thead><tr><th scope="col">Expense</th><th scope="col">Amount per year</th><th scope="col">First year</th><th scope="col">Last year</th></tr></thead>
-      <tbody>{% for i in range(1, ROWS(v, "temp") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("temp%d_amount" % i, "Amount of temporary expense %d" % i, money=True) }}{{ cell("temp%d_start" % i, "First year of temporary expense %d" % i) }}{{ cell("temp%d_end" % i, "Last year of temporary expense %d" % i) }}</tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">Expense</th><th scope="col">Amount per year</th><th scope="col">First year</th><th scope="col">Last year</th><td></td></tr></thead>
+      <tbody>{% for i in range(1, ROWS(v, "temp") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("temp%d_amount" % i, "Amount of temporary expense %d" % i, money=True) }}{{ cell("temp%d_start" % i, "First year of temporary expense %d" % i) }}{{ cell("temp%d_end" % i, "Last year of temporary expense %d" % i) }}{{ rm("temp", i, "temporary expense") }}</tr>{% endfor %}</tbody>
     </table></div>
     {{ addrow("temp", "Temporary expenses") }}
   </fieldset></details>
   <details class="sect" id="s-adjs"><summary><span>One-off adjustments</span><span class="sum" id="sum-adjs">{{ sums.adjs }}</span></summary><fieldset><legend class="sr-only">One-off adjustments</legend>
     <p class="note">An amount for one year, in that year's dollars, one row a year; negative amounts allowed. An expense adjustment adds to that year's expenses only. An AGI adjustment adds to that year's ordinary income without being cash. A row with no year or amount is left out.</p>
     {% for pre, caption, what in (("xadj", "Expense adjustments", "Expense"), ("aadj", "AGI adjustments", "AGI")) %}
-    <div class="scroll"><table>
+    <div class="scroll"><table class="rows">
       <caption>{{ caption }}</caption>
-      <thead><tr><th scope="col">Row</th><th scope="col">Year</th><th scope="col">Amount</th></tr></thead>
-      <tbody>{% for i in range(1, ROWS(v, pre) + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("%s%d_year" % (pre, i), "Year of %s adjustment %d" % (what|lower, i)) }}{{ cell("%s%d_amount" % (pre, i), "Amount of %s adjustment %d" % (what|lower, i), money=True) }}</tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">Row</th><th scope="col">Year</th><th scope="col">Amount</th><td></td></tr></thead>
+      <tbody>{% for i in range(1, ROWS(v, pre) + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("%s%d_year" % (pre, i), "Year of %s adjustment %d" % (what|lower, i)) }}{{ cell("%s%d_amount" % (pre, i), "Amount of %s adjustment %d" % (what|lower, i), money=True) }}{{ rm(pre, i, what|lower ~ " adjustment") }}</tr>{% endfor %}</tbody>
     </table></div>
     {{ addrow(pre, caption) }}
     {% endfor %}

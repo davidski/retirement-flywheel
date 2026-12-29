@@ -1125,7 +1125,7 @@ proof of concept used by its author.
   conversion-account withdrawals entered by year (7.6), QCDs (7.5), cash events
   (5.4) and the SPIA (5.3). State brackets, IRA contributions, step changes,
   temporary expenses and the itemized deduction (milestone 9), a second state, each person's Social Security COLA, FRA, extra benefit and current benefit, one-off expense and AGI adjustments, and the year federal tax on Social Security ends have fields too. Expense steps, temporary expenses, bracket rows and each adjustment table start with
-  4, 4, 12 and 2 rows; Add row gives one more (a button that posts the current fields to `/s/<name>/addrow` and sends the page to the new row), up to 40. A scenario
+  4, 4, 12 and 2 rows; Add row gives one more (a button that posts the current fields to `/s/<name>/addrow` and sends the page to the new row), up to 40; each row has a Remove button (the same post to `/s/<name>/removerow`) that deletes it and moves the later rows up, and a table at its starting rows clears the last row instead. Withdraw automatically sits with the taxable balance, and Taxable minimum shows only while it is on. A scenario
   the editor cannot show exactly opens read-only: Results, Detail and Compare
   work; Setup, Roth conversions and Conversion sweep show why it cannot be
   edited, and every edit is refused. It is never half shown.

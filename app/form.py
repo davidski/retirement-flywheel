@@ -351,6 +351,24 @@ def add_row(v: dict[str, str], pre: str) -> str | None:
     return f"{pre}{n}_{ROWS[pre][0][0]}"
 
 
+def remove_row(v: dict[str, str], pre: str, i: int) -> bool:
+    """Delete row `i` of a numbered table and move the later rows up. The last row goes, unless the table is at its starting
+    rows, when it is cleared instead. False if there is no such row. A bracket table's first bound stays 0."""
+    n, fields = rows(v, pre), ROWS[pre][0]
+    if not 1 <= i <= n:
+        return False
+    for j in range(i, n):
+        v.update({f"{pre}{j}_{f}": v[f"{pre}{j + 1}_{f}"] for f in fields})
+    for f in fields:
+        if n > ROWS[pre][1]:
+            del v[f"{pre}{n}_{f}"]
+        else:
+            v[f"{pre}{n}_{f}"] = ""
+    if f"{pre}1_lo" in v:
+        v[f"{pre}1_lo"] = "0"
+    return True
+
+
 def accepts(key: str) -> bool:
     m = ROW_KEY.fullmatch(key)
     return (

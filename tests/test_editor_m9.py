@@ -406,6 +406,40 @@ def test_the_add_row_button_adds_a_row_to_the_page(tmp_path):
     assert store.load("Imported", folder=c.app.folder)[0].steps[-1] == (85, D("-0.1"))
 
 
+def test_remove_row_moves_later_rows_up_and_never_goes_below_the_start():
+    v = dict(form.DEFAULTS) | {"step1_age": "70", "step2_age": "75", "step3_age": "80", "step4_age": "85"}
+    form.add_row(v, "step")
+    v["step5_age"] = "90"
+    assert form.remove_row(v, "step", 2) and form.rows(v, "step") == 5 - 1
+    assert [v[f"step{i}_age"] for i in range(1, 5)] == ["70", "80", "85", "90"] and "step5_age" not in v
+    assert form.remove_row(v, "step", 1) and form.rows(v, "step") == form.STEP_SLOTS  # at the start: the last row is cleared
+    assert [v[f"step{i}_age"] for i in range(1, 5)] == ["80", "85", "90", ""]
+    assert not form.remove_row(v, "step", 5) and not form.remove_row(v, "step", 0)
+    v["sb2_lo"] = "10000"
+    form.remove_row(v, "sb", 1)
+    assert v["sb1_lo"] == "0"  # the first bracket still starts at 0
+
+
+def test_the_remove_button_deletes_a_row_and_a_blank_one_leaves_a_clean_draft_clean(tmp_path):
+    s, settings = imported()
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    store.save("Imported", s, settings, folder=c.app.folder)
+    page = c.get("/s/imported/setup").text
+    assert (
+        'aria-label="Remove step 3"' in page
+        and "removerow?remove=temp&amp;row=1" in page
+        and 'aria-label="Remove agi adjustment 2"' in page
+    )
+    c.post("/s/imported/addrow?add=step", data={})
+    r = c.post("/s/imported/removerow?remove=step&row=5", data={})
+    assert r.headers["HX-Redirect"] == "/s/imported/setup#f-step4_pct" and not c.app.drafts["Imported"].dirty
+    r = c.post("/s/imported/removerow?remove=temp&row=1", data={"_tab": "setup", "temp1_amount": "5", "temp2_amount": "7"})
+    d = c.app.drafts["Imported"]
+    assert d.values["temp1_amount"] == "7" and d.values["temp2_amount"] == "" and d.dirty  # row 2 moved up; a real change
+    for q in ("remove=nope&row=1", "remove=step", "remove=step&row=x", "remove=step&row=9"):
+        assert c.post(f"/s/imported/removerow?{q}", data={}).status_code == 422
+
+
 def test_add_row_applies_the_fields_sent_with_it(tmp_path):
     s, settings = imported()
     c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
