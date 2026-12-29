@@ -676,7 +676,7 @@ def test_a_baseline_claiming_age_replaces_the_plans_in_the_baseline_only_and_rou
     s = b.scenario
     assert s.ss_baseline == (replace(s.ss[0], claim_age=66), s.ss[1])  # person 2 blank: keeps the plan's age
     v = form.values_of(s, b.settings)
-    assert (v["ssb1_age"], v["ssb2_age"]) == ("66", "67")  # the baseline shows every age it uses
+    assert (v["ssb1_age"], v["ssb2_age"]) == ("66", "")  # an age equal to the plan's stays blank
     again = form.build(v)
     assert (again.scenario, again.settings) == (s, b.settings) and form.values_of(*(again.scenario, again.settings)) == v
     assert loads(dumps(s, b.settings)) == (s, b.settings)
@@ -714,3 +714,21 @@ def test_a_baseline_claiming_age_before_the_age_reached_is_refused_but_a_started
 def test_person_twos_baseline_age_is_not_read_in_a_one_person_plan():
     b = form.build(form.DEFAULTS | {"people": "1", "ssb2_age": "abc"})
     assert not b.errors and b.scenario.ss_baseline is None
+
+
+def test_a_blank_baseline_age_keeps_following_the_plan_after_a_save_and_reopen():
+    s = form.build(form.DEFAULTS | {"ssb1_age": "66"}).scenario
+    v = form.values_of(s, form.build(form.DEFAULTS).settings)
+    moved = form.build(v | {"ssp2_age": "70"}).scenario
+    assert moved.ss_baseline[1].claim_age == 70 and moved.ss_baseline[0].claim_age == 66  # person 2 still follows the plan
+    same = form.build(form.DEFAULTS | {"ssb1_age": "67", "ssb2_age": "67"}).scenario  # set to the plan's own ages
+    assert same.ss_baseline is None
+    explicit = replace(same, ss_baseline=same.ss)  # a file with a baseline equal to the plan's still opens editable, as none
+    assert form.build(form.values_of(explicit, form.build(form.DEFAULTS).settings)).scenario == same
+
+
+def test_a_baseline_age_needs_a_primary_benefit_for_that_person():
+    none = form.DEFAULTS | {"ssp2_pia": "0", "ssb2_age": "66"}
+    assert form.build(none).errors == {"ssb2_age": "Needs a benefit entered"}
+    assert not form.build(none | {"ssp2_current": "1000"}).errors  # a started benefit counts
+    assert not form.build(none | {"ssb2_age": ""}).errors

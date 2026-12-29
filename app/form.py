@@ -904,11 +904,15 @@ def build(v: dict[str, str]) -> Built:
 
     ss, ss_cut, ss_alt, ss_alt_cut = benefits("p"), cut("p"), benefits("a"), cut("a")
     base_age = {i: p.whole(f"ssb{i}_age", 62, 70, blank_ok=True) for i in (1, 2)[:n]}  # blank: the plan's claiming age
+    for i, age in base_age.items():
+        if age and i - 1 not in {b.owner for b in ss}:
+            p._fail(f"ssb{i}_age", "Needs a benefit entered")
     for b in ss:
         age, born = base_age[b.owner + 1], ppl[b.owner][0]
         if age and b.current is None and start and born and age < start - born:  # a started benefit ignores its claiming age
             p._fail(f"ssb{b.owner + 1}_age", f"Already past {age} in {start}; use a later age")
-    ss_baseline = tuple(replace(b, claim_age=base_age[b.owner + 1] or b.claim_age) for b in ss) if any(base_age.values()) else None
+    ss_baseline = tuple(replace(b, claim_age=base_age[b.owner + 1] or b.claim_age) for b in ss)
+    ss_baseline = None if ss_baseline == ss else ss_baseline  # the same as the plan's is no override
     if v["ss_spousal"] == "1" and n < 2:
         p._fail("ss_spousal", "Needs two people")
 
@@ -1336,8 +1340,10 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             for b in bens:
                 v[f"ss{tag}{b.owner + 1}_pia"], v[f"ss{tag}{b.owner + 1}_age"] = txt(b.pia), str(b.claim_age)
             if tag == "p":
+                same = {x.owner: x.claim_age for x in s.ss}
                 for b in s.ss_baseline or ():  # any other difference from `ss` fails the build comparison below
-                    v[f"ssb{b.owner + 1}_age"] = str(b.claim_age)
+                    if same.get(b.owner) != b.claim_age:  # an age equal to the plan's stays blank: it follows the plan
+                        v[f"ssb{b.owner + 1}_age"] = str(b.claim_age)
             v[f"ss{tag}_cut"], v[f"ss{tag}_cut_year"] = (pct(ct[0]), str(ct[1])) if ct else ("", "")
         for slot in SLOTS:
             v[f"{slot}_amount"] = "0"
@@ -1389,7 +1395,11 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
                 )
             v.update({f"cwd_{y}": txt(a) for y, a in c.withdrawals})
         b = build(v)
-        canon = replace(s, base_withdrawal_adjust=tuple(sorted(s.base_withdrawal_adjust, key=lambda t: t[:2])))  # the engine ignores order
+        canon = replace(
+            s,
+            base_withdrawal_adjust=tuple(sorted(s.base_withdrawal_adjust, key=lambda t: t[:2])),  # the engine ignores order
+            ss_baseline=None if s.ss_baseline == s.ss else s.ss_baseline,  # and treats a baseline equal to the plan's as none
+        )
         if b.scenario != canon or b.settings != st:
             raise ValueError(why)
         return v
