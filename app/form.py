@@ -38,15 +38,20 @@ CONV_YEAR = re.compile(r"(?:conv|cwd)_\d{4}")  # per-year grid cells: conversion
 # The mix table's rows: input slug, engine account name, label. Only the taxable row has a tax-exempt cell (SPEC 4.2).
 MIX_ROWS = (
     ("tx", "taxable", "Taxable"),
-    ("p1_ira", "P1 IRA", "Person 1 IRA"),
-    ("p1_roth", "P1 Roth", "Person 1 Roth"),
-    ("p2_ira", "P2 IRA", "Person 2 IRA"),
-    ("p2_roth", "P2 Roth", "Person 2 Roth"),
+    ("p1_ira", "IRA 1", "IRA 1"),
+    ("p1_roth", "Roth 1", "Roth 1"),
+    ("p2_ira", "IRA 2", "IRA 2"),
+    ("p2_roth", "Roth 2", "Roth 2"),
+    ("conv", "Conversion Roth", "Conversion Roth (if in use)"),
     ("inh1", "Inherited 1", "Inherited IRA 1 (if in use)"),
     ("inh2", "Inherited 2", "Inherited IRA 2 (if in use)"),
 )
 # Scheduled withdrawals (SPEC 7.2): two schedules per IRA and Roth, one per inherited IRA. Slots are numbered from 1.
-WD_ROWS = tuple((slug, name, label, 1 if slug.startswith("inh") else 2) for slug, name, label in MIX_ROWS[1:])
+WD_ROWS = tuple((slug, name, label, 1 if slug.startswith("inh") else 2) for slug, name, label in MIX_ROWS[1:] if slug != "conv")
+# IRA and Roth slots, like RPM's IRA 1/2 and Roth 1/2: any slot may belong to either person. The input slugs keep their
+# historical p1_/p2_ names: p2_ira is IRA 2, whoever owns it.
+ACCOUNT_SLOTS = (("p1_ira", "IRA 1", "ira"), ("p1_roth", "Roth 1", "roth"), ("p2_ira", "IRA 2", "ira"), ("p2_roth", "Roth 2", "roth"))
+SLOT_NAME = {slug: name for slug, name, _ in ACCOUNT_SLOTS} | {"conv": "Conversion Roth"}
 QCD_SOURCES = tuple(row for row in MIX_ROWS if row[0] in ("p1_ira", "p2_ira", "inh1", "inh2"))  # traditional and inherited IRAs (SPEC 7.5)
 QCD_SLOTS, EVENT_SLOTS, LABEL_MAX = 4, 6, 120
 
@@ -106,7 +111,10 @@ def _defaults() -> dict[str, str]:
         "ssa_cut": "21",
         "ssa_cut_year": "2033",
         "conv_mode": "entered",
-        "conv_owner": "1",
+        "conv_source": "p1_ira",
+        "conv_target": "p1_roth",
+        "conv_balance": "0",
+        "conv_return": "5",
         "conv_amount": "40000",
         "conv_change": "0",
         "conv_from": "65",
@@ -127,6 +135,8 @@ def _defaults() -> dict[str, str]:
         "heirs_discount": "",
         "heirs_age": "50",
     }
+    for slug, _, _ in ACCOUNT_SLOTS:
+        v[f"{slug}_owner"] = slug[1]
     for k in (1, 2):
         v.update({f"inh{k}_balance": "0", f"inh{k}_owner": "1", f"inh{k}_rate": "5", f"inh{k}_year": "2024", f"inh{k}_rule": "ten_year"})
     for slot in SLOTS:
@@ -193,14 +203,26 @@ CHECKBOXES = (
 )
 FILL_KINDS = ("bracket", "irmaa", "aca", "agi")
 FILL_RATES = ("10", "12", "22", "24", "32", "35")  # an ordinary rate with a top (SPEC 7.6.1: the top rate is refused)
-CONV_KEYS = ("conv_mode", "conv_owner", "conv_amount", "conv_change", "conv_from", "conv_to")  # the Roth conversions tab owns these
+CONV_KEYS = (
+    "conv_mode",
+    "conv_source",
+    "conv_target",
+    "conv_balance",
+    "conv_return",
+    "conv_amount",
+    "conv_change",
+    "conv_from",
+    "conv_to",
+)  # the Roth conversions tab owns these
 CHOICES = {
     "people": ("1", "2"),
     "ret_method": ("a", "c"),
     "rebal": ("o", "t-r", "r-t"),
     "ss_case": ("primary", "alternate", "none"),
     "conv_mode": ("entered", "schedule", "none"),
-    "conv_owner": ("1", "2"),
+    "conv_source": ("p1_ira", "p2_ira"),
+    "conv_target": ("p1_roth", "p2_roth", "conv"),
+    **{f"{slug}_owner": ("1", "2") for slug, _, _ in ACCOUNT_SLOTS},
     "fill_kind": FILL_KINDS,
     "fill_bracket": FILL_RATES,
     "fill_irmaa": ("0", "1", "2", "3", "4"),
@@ -231,6 +253,11 @@ PERSON2 = {  # person 2 as a one-person scenario reopens: blank, not the example
 
 def accepts(key: str) -> bool:
     return key in DEFAULTS or bool(CONV_YEAR.fullmatch(key))
+
+
+def conv_accounts(v: dict[str, str]) -> tuple[str, str]:
+    """The conversion's source and target account names as the Roth conversions tab sets them."""
+    return SLOT_NAME[v["conv_source"]], SLOT_NAME[v["conv_target"]]
 
 
 def is_conv_key(key: str) -> bool:
@@ -378,14 +405,14 @@ def _withdrawals(p: _Parse, v: dict[str, str], n: int, names: set[str]) -> dict[
     because the conversion falls between them (3.1) and the engine numbers them in order. Person 2's rows are hidden in a one-person plan."""
     out = {}
     for slug, name, _, count in WD_ROWS:
-        if slug.startswith("p2") and n < 2:
-            continue
         row, gap = [], False
         for i in range(1, count + 1):
             k = f"wd_{slug}_{i}_"
             if all(v[k + f].strip() == "" for f in ("amount", "start", "end")):
                 gap = True
                 continue
+            if name in SLOT_NAME.values() and name not in names:
+                break  # the slot's owner is not in the plan: its rows are not read
             if name not in names:
                 p._fail(k + "amount", "This inherited IRA has no balance")
             elif gap:
@@ -412,7 +439,7 @@ def _qcds(p: _Parse, v: dict[str, str], names: set[str]) -> tuple[Qcd, ...]:
         name, label = by_slug[v[k + "source"]]
         amount, start, years = p.dec(k + "amount"), p.whole(k + "start", 0, MAX_AGE), p.whole(k + "years", 1, MAX_AGE)
         if name not in names:
-            p._fail(k + "source", "Person 2 is not in the plan" if "P2" in name else "This inherited IRA has no balance")
+            p._fail(k + "source", f"{name} is not in the plan" if name in SLOT_NAME.values() else "This inherited IRA has no balance")
         elif None not in (amount, start, years):
             out.append(Qcd(name, start, amount, years))
     return tuple(out)
@@ -436,13 +463,17 @@ def _events(p: _Parse, v: dict[str, str], n: int) -> tuple[Event, ...]:
     return tuple(out)
 
 
-def _spia(p: _Parse, v: dict[str, str], n: int) -> Spia | None:
+def _spia(p: _Parse, v: dict[str, str], n: int, accounts: list[Account]) -> Spia | None:
     """SPEC 5.3 inputs, read only while the annuity is on. The exclusion ratio is taxable-funded only, so it is hidden (and not read) otherwise."""
     if v["spia"] != "1":
         return None
     who, funding = int(v["spia_annuitant"]), v["spia_funding"]
     if who > n:
         p._fail("spia_annuitant", "Person 2 is not in the plan")
+    slots = {name for _, name, _ in ACCOUNT_SLOTS}
+    fund = next((a.name for a in accounts if a.name in slots and a.kind == funding and a.owner == who - 1), None)
+    if funding != "taxable" and fund is None and who <= n:
+        p._fail("spia_funding", f"The annuitant has no {'IRA' if funding == 'ira' else 'Roth'} in the plan")
     price = p.dec("spia_price")
     if price == 0:
         p._fail("spia_price", "Enter a price above 0")
@@ -459,7 +490,7 @@ def _spia(p: _Parse, v: dict[str, str], n: int) -> Spia | None:
         return None
     return Spia(
         price,
-        "taxable" if funding == "taxable" else f"P{who} {'IRA' if funding == 'ira' else 'Roth'}",
+        "taxable" if funding == "taxable" else fund,
         buy,
         start,
         income,
@@ -489,9 +520,18 @@ def build(v: dict[str, str]) -> Built:
     inflation = p.pct("inflation", -10, 50)
 
     accounts = []
-    for i in (1, 2)[:n]:
-        for kind, label in (("ira", "IRA"), ("roth", "Roth")):
-            accounts.append(Account(f"P{i} {label}", kind, p.dec(f"p{i}_{kind}") or D(0), p.pct(f"p{i}_{kind}_return") or D(0), i - 1))
+    for slug, name, kind in ACCOUNT_SLOTS:  # a slot is in the plan when its owner is (RPM: any account, either person)
+        owner = int(v[f"{slug}_owner"])
+        if owner <= n:
+            accounts.append(Account(name, kind, p.dec(slug) or D(0), p.pct(f"{slug}_return") or D(0), owner - 1))
+    mode, fill_on = v["conv_mode"], v["fill"] == "1"
+    years_in_plan = range(start or 2027, (start or 2027) + (years or 1))
+    wds = [(y, a) for y in years_in_plan if v.get(f"cwd_{y}", "").strip() and (a := p.dec(f"cwd_{y}")) is not None]  # withdrawals: any mode
+    conv_on = mode != "none" or fill_on or wds
+    by_name = {a.name: a for a in accounts}
+    src = by_name.get(SLOT_NAME[v["conv_source"]])
+    if conv_on and v["conv_target"] == "conv" and src:  # a separate account for converted dollars (RPM's Roth Conversion)
+        accounts.append(Account("Conversion Roth", "roth", p.dec("conv_balance") or D(0), p.pct("conv_return") or D(0), src.owner))
     for k in (1, 2):
         bal = p.dec(f"inh{k}_balance")
         if bal:
@@ -515,7 +555,7 @@ def build(v: dict[str, str]) -> Built:
     names = {a.name for a in accounts}
     wd = _withdrawals(p, v, n, names)
     accounts = [replace(a, withdrawals=wd[a.name]) if a.name in wd else a for a in accounts]
-    qcds, events, spia = _qcds(p, v, names), _events(p, v, n), _spia(p, v, n)
+    qcds, events, spia = _qcds(p, v, names), _events(p, v, n), _spia(p, v, n, accounts)
     alloc = _allocation(p, v, names)
 
     def benefits(tag):
@@ -557,14 +597,18 @@ def build(v: dict[str, str]) -> Built:
         incomes.append(IncomeStream(slot[:-1], amount, p.pct(f"{slot}_change", -50, 50) or D(0), s0 or 0, s1, owner - 1))
 
     conv = None
-    mode, fill_on = v["conv_mode"], v["fill"] == "1"
-    years_in_plan = range(start or 2027, (start or 2027) + (years or 1))
-    wds = [(y, a) for y in years_in_plan if v.get(f"cwd_{y}", "").strip() and (a := p.dec(f"cwd_{y}")) is not None]  # withdrawals: any mode
-    if mode != "none" or fill_on or wds:
-        o = int(v["conv_owner"])
+    if conv_on:
+        tgt = by_name.get(SLOT_NAME[v["conv_target"]]) if v["conv_target"] != "conv" else src  # the conversion Roth takes src's owner
         sched, entered = None, []
-        if o > n:
-            p._fail("conv_owner", "Person 2 is not in the plan")
+        if src is None:
+            p._fail("conv_source", f"{SLOT_NAME[v['conv_source']]} is not in the plan")
+        elif tgt is None:
+            p._fail("conv_target", f"{SLOT_NAME[v['conv_target']]} is not in the plan")
+        elif tgt.owner != src.owner:
+            p._fail("conv_target", f"{SLOT_NAME[v['conv_target']]} belongs to the other person: a conversion stays with the IRA's owner")
+        ok = "conv_source" not in p.err and "conv_target" not in p.err
+        if not ok:
+            pass
         elif mode == "schedule":
             a, ch = p.dec("conv_amount"), p.pct("conv_change")
             f0, t0 = p.whole("conv_from", 0, 120), p.whole("conv_to", 0, 120, blank_ok=True)
@@ -577,9 +621,11 @@ def build(v: dict[str, str]) -> Built:
                 a = p.dec(f"conv_{y}") if v.get(f"conv_{y}", "").strip() else None
                 if a:
                     entered.append((y, a))
-        fill = _fill(p, v) if fill_on and o <= n else None
+        fill = _fill(p, v) if fill_on and ok else None
         if not p.err:
-            conv = Conversions(f"P{o} IRA", f"P{o} Roth", entered=tuple(entered), schedule=sched, withdrawals=tuple(wds), fill=fill)
+            conv = Conversions(
+                src.name, SLOT_NAME[v["conv_target"]], entered=tuple(entered), schedule=sched, withdrawals=tuple(wds), fill=fill
+            )
 
     state = p.pct("state_rate", 0, 20)
     heirs_age = p.whole("heirs_age", 0, 120)
@@ -816,9 +862,9 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             v.update(PERSON2)
         for i, pe in enumerate(s.people, 1):
             v[f"p{i}_birth"], v[f"p{i}_death"] = str(pe.birth_year), "" if pe.death_age is None else str(pe.death_age)
-            for kind, label in (("ira", "IRA"), ("roth", "Roth")):
-                a = acct[f"P{i} {label}"]
-                v[f"p{i}_{kind}"], v[f"p{i}_{kind}_return"] = txt(a.balance), pct(a.rate)
+        for slug, name, _ in ACCOUNT_SLOTS:
+            if a := acct.get(name):
+                v.update({slug: txt(a.balance), f"{slug}_return": pct(a.rate), f"{slug}_owner": str(a.owner + 1)})
         for a in (a for a in s.accounts if a.inherited):
             k = int(a.name.removeprefix("Inherited "))  # the slot is in the name (build names slot k "Inherited k"), not the order
             v.update(
@@ -857,7 +903,10 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             v.update(_alloc_values(s.allocation))
         v["conv_mode"] = "none"
         if c := s.conversions:
-            v["conv_owner"] = str(acct[c.source].owner + 1)
+            slug_of = {name: slug for slug, name in SLOT_NAME.items()}
+            v.update(conv_source=slug_of[c.source], conv_target=slug_of[c.target])
+            if cr := acct.get("Conversion Roth"):
+                v.update(conv_balance=txt(cr.balance), conv_return=pct(cr.rate))
             if c.schedule:
                 sc = c.schedule
                 v.update(

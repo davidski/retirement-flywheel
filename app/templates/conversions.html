@@ -15,7 +15,9 @@
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="conversions">
 <div class="copts">
   <div>
-  {{ sel("conv_owner", "Convert from", (("1", "Person 1's IRA"),) + ((("2", "Person 2's IRA" if v.people == "2" else "Person 2's IRA (not in the plan)"),) if v.people == "2" or errors.conv_owner else ())) }}
+  {{ sel("conv_source", "Convert from", (("p1_ira", "IRA 1"), ("p2_ira", "IRA 2"))) }}
+  {{ sel("conv_target", "Into", (("p1_roth", "Roth 1"), ("p2_roth", "Roth 2"), ("conv", "A separate conversion Roth"))) }}
+  {% if v.conv_target == "conv" %}{{ fld("conv_balance", "Conversion Roth balance", "$") }}{{ fld("conv_return", "Conversion Roth return", "%") }}{% endif %}
   {% if mode == "schedule" %}
   {{ fld("conv_amount", "First amount", "$") }}{{ fld("conv_change", "Yearly change", "%") }}
   {{ fld("conv_from", "From age") }}{{ fld("conv_to", "To age (blank for the end of the plan)") }}

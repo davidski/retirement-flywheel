@@ -378,11 +378,11 @@ def conversion_notes(s: Scenario, warnings: list) -> tuple[list[dict], dict[int,
     return notes.notes(s, warnings, notes.CONVERSION_KINDS)
 
 
-def conversion_rows(s: Scenario, rows: list[YearRow], owner: int = 1) -> list[dict]:
+def conversion_rows(s: Scenario, rows: list[YearRow], accounts: tuple[str, str] = ("IRA 1", "Roth 1")) -> list[dict]:
     """Nominal figures per year for the conversions grid: where the conversion sits in the federal brackets.
-    `owner` names the accounts when the plan has no conversions (withdrawals alone also need none)."""
+    `accounts` (source, target) names the accounts when the plan has no conversions (withdrawals alone also need none)."""
     c = s.conversions
-    src, tgt = (c.source, c.target) if c else (f"P{owner} IRA", f"P{owner} Roth")
+    src, tgt = (c.source, c.target) if c else accounts
     out = []
     for r in rows:
         br = brackets(s, r.year, r.household.mfj)

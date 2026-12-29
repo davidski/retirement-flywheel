@@ -362,8 +362,8 @@ def create_app(folder=None) -> App:
     def conv_ctx(ctx):
         """What the Roth conversions tab and its grid need."""
         if ctx["sh"]:
-            ctx["owner"] = min(int(ctx["v"]["conv_owner"]), len(ctx["s"].people))  # a missing person's accounts are never shown
-            ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, ctx["owner"])
+            ctx["conv_names"] = form.conv_accounts(ctx["v"])
+            ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, ctx["conv_names"])
             ctx["mode"] = ctx["v"]["conv_mode"]
             ctx["note_lines"], ctx["notes"] = views.conversion_notes(ctx["s"], ctx["cmp"].plan.warnings)
         return ctx
@@ -393,9 +393,12 @@ def create_app(folder=None) -> App:
             return page(request, "sweep.html", **ctx)
         s, settings = ctx["s"], ctx["sh"].settings
         c = s.conversions
-        if c is None:  # conversions are off: sweep from the owner the Setup form names
-            o = min(int(ctx["v"]["conv_owner"]), len(s.people))
-            c = Conversions(f"P{o} IRA", f"P{o} Roth")
+        if c is None:  # conversions are off: sweep between the accounts the conversions tab names
+            src, tgt = form.conv_accounts(ctx["v"])
+            names = {a.name: a for a in s.accounts}
+            if tgt == "Conversion Roth" or src not in names or tgt not in names or names[src].owner != names[tgt].owner:
+                src, tgt = "IRA 1", next((a.name for a in s.accounts if a.kind == "roth" and a.owner == names["IRA 1"].owner), "Roth 1")
+            c = Conversions(src, tgt)
             s = replace(s, conversions=c)
         ctx["now"] = sweep.default_ages(s)
         if request.method == "POST":

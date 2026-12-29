@@ -14,6 +14,7 @@ from .compare import Settings
 from .core import Scenario
 
 FORMAT, VERSION = "flywheel-scenario", 1
+OLD_NAMES = {"P1 IRA": "IRA 1", "P1 Roth": "Roth 1", "P2 IRA": "IRA 2", "P2 Roth": "Roth 2"}
 MAX_DIGITS = 64  # longest decimal string `loads` accepts
 
 
@@ -117,6 +118,17 @@ def _no_constants(name):
     raise ValueError(f"not allowed: {name}")
 
 
+def _renamed(x):
+    """Every string and object key equal to an old account name, renamed (names are referenced across the scenario)."""
+    if isinstance(x, str):
+        return OLD_NAMES.get(x, x)
+    if isinstance(x, list):
+        return [_renamed(y) for y in x]
+    if isinstance(x, dict):
+        return {OLD_NAMES.get(k, k): _renamed(y) for k, y in x.items()}
+    return x
+
+
 def loads(text: str) -> tuple[Scenario, Settings]:
     """Parse a file written by `dumps`. Every failure is a ValueError."""
     try:
@@ -135,4 +147,6 @@ def loads(text: str) -> tuple[Scenario, Settings]:
         if moved is not None and sc.get("aca") is not None:
             raise ValueError("scenario: aca is given twice (scenario.aca and scenario.medicare.aca)")
         sc["aca"] = sc.get("aca") if moved is None else moved
+    if isinstance(sc, dict) and any(isinstance(a, dict) and a.get("name") in OLD_NAMES for a in sc.get("accounts") or ()):
+        sc = _renamed(sc)  # files from before the RPM account layout: the editor's per-person names
     return from_data(Scenario, sc, "scenario"), from_data(Settings, doc.get("settings", {}), "settings")

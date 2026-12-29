@@ -143,13 +143,13 @@ sums of rounded years).
 
 ## 4. Accounts
 
-| Account                          | Owner               | Notes                                                                                                                |
-| -------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Taxable                          | joint               | Earnings split into taxable interest/dividends, qualified dividends/LTCG, tax-exempt, and undistributed growth (4.4) |
-| Traditional IRA (one per person) | person              | 401(k)s and IRAs pooled; all contributions assumed deductible                                                        |
-| Roth IRA (one per person)        | person              |                                                                                                                      |
-| Roth conversion account          | person who converts | Receives all conversions; own return; may have an opening balance                                                    |
-| Inherited IRA (up to two)        | person              | 10-year rule or life-expectancy stretch (7.4)                                                                        |
+| Account                        | Owner               | Notes                                                                                                                |
+| ------------------------------ | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Taxable                        | joint               | Earnings split into taxable interest/dividends, qualified dividends/LTCG, tax-exempt, and undistributed growth (4.4) |
+| Traditional IRA (IRA 1, IRA 2) | either person       | 401(k)s and IRAs pooled; all contributions assumed deductible. As in RPM, either slot may belong to either person    |
+| Roth IRA (Roth 1, Roth 2)      | either person       |                                                                                                                      |
+| Roth conversion account        | person who converts | Optional: conversions go into it or into a Roth of the same owner; own return; may have an opening balance           |
+| Inherited IRA (up to two)      | person              | 10-year rule or life-expectancy stretch (7.4)                                                                        |
 
 ### 4.1 Earnings convention
 
@@ -1146,12 +1146,21 @@ proof of concept used by its author.
    when set: SPIA, QCDs, asset sales and expenditures, the alternative SS
    block, a second state, future federal rate changes, base-case withdrawal
    adjustments, and benefits already started.
-9. Editor coverage for imports: fields for IRA and Roth contributions,
-   expense steps, temporary expenses, state brackets and the itemized
-   deduction, as general as the engine (one row of each is RPM's case), and
-   RPM's account layout (a second IRA or Roth per person, a separate
-   conversion account) so that an imported workbook can be edited. See
-   [docs/research/editor.md](research/editor.md).
+9. Editor coverage for imports, so that an imported workbook can be edited.
+   See [docs/research/editor.md](research/editor.md).
+   - Done: RPM's account layout. The editor has IRA 1, IRA 2, Roth 1 and Roth
+     2, each owned by either person (a slot whose owner is not in the plan is
+     left out), and conversions pick a source IRA and a target: a Roth of the
+     same owner or a separate Conversion Roth. Files saved with the old
+     per-person names (`P1 IRA` and so on) are renamed when loaded.
+   - To do: fields for IRA and Roth contributions, expense steps, temporary
+     expenses, state brackets and the itemized deduction, as general as the
+     engine (one row of each is RPM's case).
+   - To do, found by importing the milestone 6 cases: the state's base
+     (state AGI or taxable income), deduction, exemption, escalation and
+     income shares; a Social Security COLA apart from inflation, and
+     first-year months; the federal indexing rate; an inherited IRA's first
+     RMD age and 10-year schedule.
 
 ## 13. Open questions
 
