@@ -11,12 +11,14 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<div class="sticky">
 <header class="top">
   <h1><a href="https://github.com/davidski" rel="noopener noreferrer">Retirement Flywheel</a> <a class="tagline" href="https://www.bogleheads.org/wiki/Retiree_Portfolio_Model" rel="noopener noreferrer">a tribute to RPM</a></h1>
   <a class="home" href="/">All scenarios</a>
   {% block header %}{% endblock %}
 </header>
 {% block strip %}{% endblock %}
+</div>
 {% if show_notice %}
 <section class="notice" aria-label="Before you start">
   <p>Retirement Flywheel is a projection, not financial or tax advice. Your scenarios stay on this computer, in <code>{{ folder }}</code>; nothing is sent anywhere. The only outside request this page makes is for its typeface, from Bunny Fonts.</p>
