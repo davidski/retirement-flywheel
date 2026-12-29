@@ -605,6 +605,12 @@ def test_only_the_tab_row_is_pinned_and_the_strip_holds_deltas_only(opened):
     assert "scroll-padding-top: calc(var(--tabs-h)" in css and "height: var(--tabs-h)" in css  # one height drives both
 
 
+def test_a_short_page_keeps_the_footer_at_the_bottom_of_the_viewport():
+    css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
+    body, main = re.search(r"\bbody \{([^}]*)\}", css).group(1), re.search(r"\bmain \{([^}]*)\}", css).group(1)
+    assert "display: flex" in body and "flex-direction: column" in body and "min-height: 100dvh" in body and "flex: 1" in main
+
+
 def test_save_state_is_a_clear_indicator(opened):
     state = lambda text: re.search(r'<span id="save-state"[^>]*class="state (\w+)"', text).group(1)
     assert state(opened.get(f"/s/{NAME}/setup").text) == "clean"
