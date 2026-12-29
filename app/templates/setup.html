@@ -3,8 +3,8 @@
 {% macro age(key, label) %}
 <td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><span class="age"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="range" min="62" max="70" step="1" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] or 67 }}" aria-describedby="err-{{ key }}"><output for="f-{{ key }}" aria-hidden="true">{{ v[key] or 67 }}</output></span><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
-{% macro cell(key, label, money=False) %}
-<td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false"{% if money %} data-money{% endif %} class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
+{% macro cell(key, label, money=False, cls="") %}
+<td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false"{% if money %} data-money{% endif %} class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
 {% macro selcell(key, label, options) %}
 <td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><select id="f-{{ key }}" name="{{ key }}" aria-describedby="err-{{ key }}">{% for val, text in options %}<option value="{{ val }}"{% if v[key] == val %} selected{% endif %}>{{ text }}</option>{% endfor %}</select><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
@@ -52,10 +52,16 @@
   {{ fld("taxable_balance", "Taxable balance", "$") }}{{ fld("taxable_return", "Taxable return", "%", "when-acct") }}
   {{ fld("qualified_share", "Qualified share", "%") }}{{ fld("taxable_minimum", "Taxable minimum", "$") }}
   <p class="note">The qualified share of taxable earnings is taxed as qualified dividends. The minimum is what automatic withdrawals keep in the taxable account.</p>
-  {% for slug, label in (("p1_ira", "IRA 1"), ("p1_roth", "Roth 1"), ("p2_ira", "IRA 2"), ("p2_roth", "Roth 2")) %}
-  {{ fld(slug, label, "$") }}{{ fld(slug ~ "_return", label ~ " return", "%", "when-acct") }}{{ sel(slug ~ "_owner", label ~ " owner", (("1", "Person 1"), ("2", "Person 2" if v.people == "2" else "Person 2 (not in the plan)"))) }}
-  {% endfor %}
-  <p class="note">Like RPM, any account can belong to either person. An account whose owner is not in the plan is left out.</p>
+  <table class="accts">
+    <caption class="sr-only">IRA and Roth accounts</caption>
+    <thead><tr><th scope="col">Account</th><th scope="col">Balance $</th><th scope="col" class="when-acct">Return %</th><th scope="col">Owner</th></tr></thead>
+    <tbody>
+    {% for slug, label in (("p1_ira", "IRA 1"), ("p1_roth", "Roth 1"), ("p2_ira", "IRA 2"), ("p2_roth", "Roth 2")) %}
+    <tr><th scope="row">{{ label }}</th>{{ cell(slug, label ~ " balance", money=True) }}{{ cell(slug ~ "_return", label ~ " return", cls="when-acct") }}{{ selcell(slug ~ "_owner", label ~ " owner", (("1", "Person 1"), ("2", "Person 2" if v.people == "2" else "Person 2 (not in plan)"))) }}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">Any account can belong to either person. An account whose owner is not in the plan is left out.</p>
 </fieldset></details>
 
 <details open class="sect" id="s-spending"><summary><span>Spending and state tax</span></summary><fieldset><legend class="sr-only">Spending and state tax</legend>
