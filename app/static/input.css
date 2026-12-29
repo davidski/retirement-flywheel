@@ -190,6 +190,7 @@
   .setup:has(#f-people option[value="1"]:checked) select:not(#f-people) option[value="2"],
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
   .setup:has(#f-aca:not(:checked)) .when-aca,
+  .setup:has(#f-auto:not(:checked)) .when-auto,
   .setup:has(#f-base_premiums:not(:checked)) .when-base,
   .setup:has(#f-heirs_pattern option[value=even]:checked) .when-rmd,
   .setup:has(#f-state_method option[value=none]:checked) .when-state,
@@ -229,6 +230,8 @@
   table.second { margin-top: 26px; }
   .cols th[scope=row] { min-width: 11rem; }
   table.convs td input.amt, td input.amt { width: 7.5rem; }
+  table.rows th, table.rows td { padding: 4px 4px; } table.rows input.amt { width: 4.5rem; } table.rows input.amt[data-money] { width: 7.5rem; }  /* years, ages and percents are short; the Add row tables fit the Spending column */
+  table.rows .rm { padding: 0 8px; }
   .age { display: flex; align-items: center; gap: 8px; width: 7.5rem; } .age input { flex: 1; min-width: 0; accent-color: var(--color-plan); } .age output { width: 2ch; font-variant-numeric: tabular-nums; }
   table.lib { width: 100%; max-width: 70rem; margin-bottom: 20px; }
   table.lib td, table.lib th { text-align: left; }

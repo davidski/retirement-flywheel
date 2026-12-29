@@ -589,6 +589,25 @@ def create_app(folder=None) -> App:
         d.rebuild()
         return Response(headers={"HX-Redirect": f"/s/{store.slug(name)}/setup#f-{key}"} if key else {})
 
+    async def removerow(request):
+        """The current setup fields, then row `row` of a numbered table deleted, as addrow does. A draft that was clean stays
+        clean when the deletion leaves the scenario as it was (a blank row)."""
+        name = name_of(request)
+        d, f = editable(request, name), await body(request)
+        pre, row = request.query_params.get("remove"), request.query_params.get("row", "")
+        if pre not in form.ROWS or not row.isdigit():
+            raise HTTPException(422)
+        old, was_clean = d.built, not d.dirty
+        apply(d, f)
+        if not form.remove_row(d.values, pre, int(row)):
+            raise HTTPException(422)
+        d.rebuild()
+        if was_clean and old.scenario and (d.built.scenario, d.built.settings) == (old.scenario, old.settings):
+            d.saved = dict(d.values)
+        key = f"{pre}{min(int(row), form.rows(d.values, pre))}_{form.ROWS[pre][0][-1]}"
+        # the anchor is already on the stale page, so the redirect alone would not reload it
+        return Response(headers={"HX-Redirect": f"/s/{store.slug(name)}/setup#f-{key}", "HX-Refresh": "true"})
+
     async def save(request):
         name = name_of(request)
         d = editable(request, name)
@@ -667,6 +686,7 @@ def create_app(folder=None) -> App:
         Route("/s/{name}/delete", delete, methods=["POST"]),
         Route("/s/{name}/edit", edit, methods=["POST"]),
         Route("/s/{name}/addrow", addrow, methods=["POST"]),
+        Route("/s/{name}/removerow", removerow, methods=["POST"]),
         Route("/s/{name}/save", save, methods=["POST"]),
         Route("/s/{name}/dollars", dollars, methods=["POST"]),
         Route("/s/{name}/conversions/mode", conv_mode, methods=["POST"]),
