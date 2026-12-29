@@ -1263,8 +1263,15 @@ proof of concept used by its author.
      IRA 1 and IRA 2, blank for none. A withdrawal the IRA does not have is refused
      on the field; the other accounts have no such column. They no longer open
      read-only.
-   - Still read-only: the Social Security baseline, a state's AGI adjustments
-     (no import sets them), and lists past 40 rows. The import does not
+   - Done: the Social Security baseline (9.1): a "Baseline claiming age" row in Social
+     Security, one optional age (62-70) per person, blank for the plan's. Any set gives the
+     primary benefits with those claiming ages; all blank gives none. A started benefit
+     ignores it. A baseline that differs from the primary benefits in anything but claiming
+     ages still opens read-only.
+   - Still read-only: a state's AGI adjustments
+     (no import sets them). A list past 40 rows also opens read-only; it is a
+     limit, not planned work: a plan has at most 40 years and no import makes
+     a longer list. The import does not
      reproduce V11 (RPM reads the first state's deduction choice for the
      second): the second state keeps its own.
 

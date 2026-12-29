@@ -153,6 +153,8 @@ def _defaults() -> dict[str, str]:
         "ssp1_age": "67",
         "ssp2_pia": "24000",
         "ssp2_age": "67",
+        "ssb1_age": "",  # baseline claiming age (SPEC 9.1): blank = the plan's
+        "ssb2_age": "",
         "ssp_cut": "",
         "ssp_cut_year": "",
         "ssa1_pia": "36000",
@@ -342,6 +344,7 @@ PERSON2 = {  # person 2 as a one-person scenario reopens: blank, not the example
     "p2_ira": "0",
     "p2_roth": "0",
     "ssp2_pia": "0",
+    "ssb2_age": "",
     "ssa2_pia": "0",
     "earned2_amount": "0",
     "ss_spousal": "0",
@@ -900,6 +903,16 @@ def build(v: dict[str, str]) -> Built:
         return (c, y) if c and y else None
 
     ss, ss_cut, ss_alt, ss_alt_cut = benefits("p"), cut("p"), benefits("a"), cut("a")
+    base_age = {i: p.whole(f"ssb{i}_age", 62, 70, blank_ok=True) for i in (1, 2)[:n]}  # blank: the plan's claiming age
+    for i, age in base_age.items():
+        if age and i - 1 not in {b.owner for b in ss}:
+            p._fail(f"ssb{i}_age", "Needs a benefit entered")
+    for b in ss:
+        age, born = base_age[b.owner + 1], ppl[b.owner][0]
+        if age and b.current is None and start and born and age < start - born:  # a started benefit ignores its claiming age
+            p._fail(f"ssb{b.owner + 1}_age", f"Already past {age} in {start}; use a later age")
+    ss_baseline = tuple(replace(b, claim_age=base_age[b.owner + 1] or b.claim_age) for b in ss)
+    ss_baseline = None if ss_baseline == ss else ss_baseline  # the same as the plan's is no override
     if v["ss_spousal"] == "1" and n < 2:
         p._fail("ss_spousal", "Needs two people")
 
@@ -1034,6 +1047,7 @@ def build(v: dict[str, str]) -> Built:
             ss=ss,
             ss_spousal=v["ss_spousal"] == "1",
             ss_cut=ss_cut,
+            ss_baseline=ss_baseline,
             ss_tax_ends=ss_tax_ends,
             single_year=single_year,
             ss_alt=ss_alt,
@@ -1255,7 +1269,7 @@ def _plan_values(s: Scenario) -> dict[str, str]:
 
 def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
-    why = "This scenario uses inputs the editor cannot show yet, such as the Social Security baseline, a state's AGI adjustments, or more than 40 rows of an input."
+    why = "This scenario uses inputs the editor cannot show yet, such as a Social Security baseline that differs from the plan in more than claiming ages, or a state's AGI adjustments."
     try:
         v = {k: x for k, x in DEFAULTS.items() if not CONV_YEAR.fullmatch(k)}
         acct = {a.name: a for a in s.accounts}
@@ -1325,6 +1339,11 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
                 v[f"ss{tag}{i}_pia"] = "0"
             for b in bens:
                 v[f"ss{tag}{b.owner + 1}_pia"], v[f"ss{tag}{b.owner + 1}_age"] = txt(b.pia), str(b.claim_age)
+            if tag == "p":
+                same = {x.owner: x.claim_age for x in s.ss}
+                for b in s.ss_baseline or ():  # any other difference from `ss` fails the build comparison below
+                    if same.get(b.owner) != b.claim_age:  # an age equal to the plan's stays blank: it follows the plan
+                        v[f"ssb{b.owner + 1}_age"] = str(b.claim_age)
             v[f"ss{tag}_cut"], v[f"ss{tag}_cut_year"] = (pct(ct[0]), str(ct[1])) if ct else ("", "")
         for slot in SLOTS:
             v[f"{slot}_amount"] = "0"
@@ -1376,7 +1395,11 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
                 )
             v.update({f"cwd_{y}": txt(a) for y, a in c.withdrawals})
         b = build(v)
-        canon = replace(s, base_withdrawal_adjust=tuple(sorted(s.base_withdrawal_adjust, key=lambda t: t[:2])))  # the engine ignores order
+        canon = replace(
+            s,
+            base_withdrawal_adjust=tuple(sorted(s.base_withdrawal_adjust, key=lambda t: t[:2])),  # the engine ignores order
+            ss_baseline=None if s.ss_baseline == s.ss else s.ss_baseline,  # and treats a baseline equal to the plan's as none
+        )
         if b.scenario != canon or b.settings != st:
             raise ValueError(why)
         return v
