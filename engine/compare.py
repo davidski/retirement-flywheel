@@ -52,6 +52,8 @@ class Figures:
     rmd: Decimal  # the owners' IRAs, gross of QCDs
     inherited_rmd: Decimal
     conversion: Decimal
+    aca_credit: Decimal = D(0)  # premium tax credit (SPEC 6.2)
+    aca_premium: Decimal = D(0)  # net premium after the credit
 
     @property
     def taxes(self) -> Decimal:
@@ -74,6 +76,8 @@ class Summary:
     rmds: Decimal  # the owners' IRAs
     inherited_rmds: Decimal
     heirs_tax: Decimal  # one year of heirs' tax (9.3); see Comparison.heirs_benefit for the sign
+    aca_credit: Decimal = D(0)  # lifetime premium tax credit (SPEC 6.2)
+    aca_premium: Decimal = D(0)  # lifetime net premium
 
     @property
     def taxes(self) -> Decimal:
@@ -162,6 +166,8 @@ def figures(row: YearRow) -> Figures:
         rmd=row.rmd - row.inherited_rmd,
         inherited_rmd=row.inherited_rmd,
         conversion=row.conversion,
+        aca_credit=row.aca.credit if row.aca else D(0),
+        aca_premium=row.aca.premium if row.aca else D(0),
     )
 
 
@@ -224,6 +230,8 @@ def summarize(s: Scenario, proj: Projection, settings: Settings | None = None, p
         rmds=total("rmd"),
         inherited_rmds=total("inherited_rmd"),
         heirs_tax=heirs.total,
+        aca_credit=total("aca_credit"),
+        aca_premium=total("aca_premium"),
     ), heirs
 
 
