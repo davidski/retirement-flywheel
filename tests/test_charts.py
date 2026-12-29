@@ -133,3 +133,9 @@ def test_expense_share_is_none_without_a_start_balance():
     plan = [{"age": 65 + i, "year": 2027 + i, "expense_share": D("0.04") if i != 1 else None} for i in range(3)]
     ch = views.chart("expense_share", None, None, None, plan, plan)
     assert [r[-1] for r in ch.rows] == ["4.0%", "—", "4.0%"]
+
+
+def test_a_one_year_run_between_gaps_is_a_dot_in_the_series_colour():
+    svg = charts.rate(AGES, YEARS, [0.02, None, 0.03, None, 0.04, 0.05], name="x").svg
+    assert svg.count("<circle") == 1 and 'class="ch-plan ch-dot"' in svg and svg.count('<polyline points="') == 1
+    assert charts.rate(AGES, YEARS, [0.02, 0.03, 0.04, 0.03, 0.02, 0.01], name="x").svg.count("<circle") == 0

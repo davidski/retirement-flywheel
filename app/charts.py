@@ -159,14 +159,20 @@ def _svg(ages, years, panels: list[Panel], label, bars=False, rm=R, marks=(), ax
 
 
 def _line(f, vals, cls):
-    """A polyline; a None value is a gap, so the line breaks there. ponytail: a run of one year draws nothing, add a dot if it matters."""
+    """A polyline; a None value is a gap, so the line breaks there, and a run of one year is a dot."""
     runs, run = [], []
-    for i, v in enumerate(vals):
+    for i, v in enumerate(vals + [None]):
         if v is None:
             runs, run = runs + [run], []
         else:
-            run.append(f"{f.x(i):.1f},{f.y(v):.1f}")
-    return "".join(f'<polyline points="{" ".join(r)}" class="{cls}"/>' for r in [*runs, run] if len(r) > 1)
+            run.append((f.x(i), f.y(v)))
+    return "".join(
+        f'<polyline points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in r)}" class="{cls}"/>'
+        if len(r) > 1
+        else f'<circle cx="{r[0][0]:.1f}" cy="{r[0][1]:.1f}" r="3.5" class="{cls} ch-dot"/>'
+        for r in runs
+        if r
+    )
 
 
 def _step(f, vals, cls):
