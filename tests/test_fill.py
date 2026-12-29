@@ -254,3 +254,28 @@ def test_no_cap_warning_when_the_ira_is_empty():
     assert [w for w in project(s).warnings if "fill limited" in w] == [
         "2026: fill limited to 30000, all the ira can convert; the target has room left"
     ]
+
+
+def test_fill_search_candidates_stay_on_the_grid_above_an_off_grid_floor():
+    """Review finding: an existing 0.50 conversion with a $1 grid and room for 2.00 must give 2.00, not 1.50."""
+    from decimal import Decimal as D
+
+    from engine.conversions import fill_search
+
+    limit = D(2)
+    g = fill_search(D(1))
+    x = next(g)
+    try:
+        while True:
+            c = max(x, D("0.5"))  # the conversion is never below the entered amount
+            x = g.send((c <= limit, c, limit - c))
+    except StopIteration as e:
+        assert e.value == "ok"
+    assert max(x, D("0.5")) == D(2)
+
+
+def test_trials_do_not_compound_living_expenses():
+    """Review finding: each fill trial re-applied inflation to the year's living expenses."""
+    plain = scen(None, years=4, living_expenses=D(40000), inflation=D("0.03"), conversions=None)
+    filled = scen(Fill("bracket", D("0.12")), years=4, living_expenses=D(40000), inflation=D("0.03"))
+    assert [r.living_expenses for r in project(filled).rows] == [r.living_expenses for r in project(plain).rows]

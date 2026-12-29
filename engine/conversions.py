@@ -212,6 +212,7 @@ def fill_search(step: Decimal):
     ok, lo, m_lo = yield D(0)
     if not ok:
         return "over"
+    lo = lo // step * step  # onto the grid: an entered amount off it must not shift every later candidate
     probe = lo + max(step, up(m_lo))
     ok, c, m = yield probe
     if ok and c < probe:
