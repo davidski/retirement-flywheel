@@ -451,7 +451,9 @@ def project(s: Scenario, data_for=None) -> Projection:
                 te, undist, qd, interest = al.split(income, te, s.qualified_share, r)
             dist = sum((taxed_rmd[nm] + sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
             dist += conv_total + sum(qcd_tax.values())  # IRA distributions and conversions, net of excluded QCDs (8.2)
-            ira = dist - sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))  # IRA contributions deducted
+            ira = dist - (  # IRA contributions deducted; parity V21/P15: never
+                D(0) if s.parity else sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))
+            )
             ordinary = ira + interest + hy.ordinary + sp.taxable
             ltcg = qd + ev.ltcg
             hy.ss_taxable = h.taxable_ss(hy, ordinary + ltcg + te)  # SPEC 8 step 2: provisional income

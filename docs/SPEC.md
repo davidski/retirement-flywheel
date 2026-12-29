@@ -939,6 +939,9 @@ circularity decision (8.3) requires. Each has a test.
   residual account (IRA 1) therefore holds less of the stock target and earns
   less. Without parity the account stays outside the total until year end and
   earns nothing (7.4).
+- **P15. Traditional IRA contributions are not deducted.** The contribution is
+  paid from taxable cash but stays in AGI, state AGI and the tax (8 item 1).
+  Without parity it is deducted. [conv Q6; ss S19]
 
 ### 14b. Documented divergences
 
@@ -1000,7 +1003,8 @@ Social Security and income:
 - **V20.** RPM accepts claiming ages under 62 (no reduction) and floors
   fractional ages; its first-year months factor also scales the additional
   benefit. [ss S4, S12]
-- **V21.** RPM never deducts traditional IRA contributions. [conv Q6; ss S19]
+- **V21.** RPM never deducts traditional IRA contributions. Parity reproduces it
+  (P15). [conv Q6; ss S19]
 - **V22.** RPM starts a contribution only if its start age equals a plan age,
   so a past start age never starts. [loop Q6; conv Q6]
 - **V23.** RPM's first plan year pays a pension or other income stream even if

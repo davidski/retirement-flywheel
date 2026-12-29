@@ -604,3 +604,24 @@ def test_p14_inherited_ira_arriving_in_plan_is_counted_in_the_stock_target_under
         # on: total 157,000, target 78,500; inh holds 50,000 stock, IRA 1 the other 28,500: 2,850 + 4% x 78,500
         assert (on.earnings["inh"], on.earnings["ira1"]) == (0, D(5990)), mode
         assert on.end["inh"] == off.end["inh"] == 50000, mode
+
+
+def test_p15_traditional_ira_contributions_are_not_deducted_under_parity():
+    """P15 (V21): with parity, a traditional IRA contribution is not deducted from AGI, so AGI is the other income;
+    without it, AGI is 5,000 lower. A Roth contribution never was."""
+    s = Scenario(
+        start_year=2026,
+        years=1,
+        round_to=D("0.01"),
+        people=(Person(1960),),
+        accounts=(
+            Account("ira1", "ira", D(100000), D(0), contribution=Contribution(D(5000))),
+            Account("roth1", "roth", D(10000), D(0), contribution=Contribution(D(1000))),
+        ),
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        incomes=(IncomeStream("other", D(50000)),),
+    )
+    assert project(s).rows[0].tax.agi == 45000
+    assert project(dataclasses.replace(s, parity=True)).rows[0].tax.agi == 50000
