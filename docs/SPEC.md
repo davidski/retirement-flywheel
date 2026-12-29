@@ -1042,15 +1042,14 @@ Updating to a new year is a data change, not a code change.
 - `engine/`: pure Python library. Input: a scenario (validated with dataclasses
   or Pydantic). Output: a per-year table. No I/O except reading the reference
   data in `data/<year>.toml`; no web code.
-- `app/`: local web app, a proof of concept for now. See 11.1.
+- `app/`: local web app. See 11.1.
 - Scenarios are stored as JSON files in a user folder.
 - Tests: hand-checked unit tests per rule (for example a known Pub. 915
   worksheet), plus golden tests on synthetic households.
 
 ### 11.1 Web app
 
-Audience: an open-source successor to RPM for Bogleheads users; for now a
-proof of concept used by its author.
+Audience: an open-source successor to RPM for Bogleheads users.
 
 - **Run**: `uv run flywheel` from a clone, or
   `uvx --from git+https://github.com/davidski/retirement-flywheel flywheel`. Not published to
@@ -1115,7 +1114,7 @@ proof of concept used by its author.
   (with an ACA estimate). "Use this" sets the fill fields (on, kind, level, the
   swept ages; an AGI row keeps the plan's yearly change) and the
   amounts mode to none, so no set amounts act as a floor.
-- **Editor scope for the proof of concept**: the demo's inputs plus income
+- **Editor scope**: the demo's inputs plus income
   streams, inherited IRAs, both Social Security cases, returns and
   allocation (4.2 to 4.4: asset-class returns, a mix per account, rebalancing,
   the glide path and the taxable-earnings split), scheduled withdrawals (7.2),
