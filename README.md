@@ -6,8 +6,9 @@
 Retirement Flywheel projects a household's finances year by year: balances,
 income, federal and state taxes, required minimum distributions (RMDs), Social
 Security timing, and Roth conversion what-ifs. Each plan is compared with a
-baseline, the same plan without conversions, so you can see what a conversion
-schedule gains or costs in present value.
+baseline: the same plan with no Roth conversions and the primary Social
+Security benefits. You see what a conversion schedule gains or costs in
+present value.
 
 ![Results tab for a sample couple: portfolio balance of the plan against the no-conversion baseline, with Social Security and first-RMD markers, above the year-by-year table](docs/images/results.png)
 
@@ -15,36 +16,50 @@ schedule gains or costs in present value.
 
 ## Features
 
-- **Taxes** - Federal ordinary and capital-gains brackets, the 65+ and senior
-  deductions, NIIT, taxation of Social Security, and a flat state rate.
+- **Taxes** - Federal brackets for ordinary income and long-term capital
+  gains, the additional standard deduction for people 65 and older, the
+  temporary senior deduction, net investment income tax (NIIT), tax on Social
+  Security benefits, and a flat state tax rate.
 - **Accounts** - Taxable, traditional IRA, and Roth accounts for one or two
   people, with asset-class returns, rebalancing, and an allocation change age.
 - **Income** - Social Security with claiming-age choices and spousal benefits,
-  pensions, other income, earned income, and a single-premium immediate annuity.
+  pensions, other income, and earned income.
 - **Withdrawals** - RMDs, up to two inherited IRAs (10-year rule or stretch),
-  QCDs, and scheduled and automatic withdrawals.
+  and automatic withdrawals to keep the taxable account at its minimum.
 - **Roth conversions** - Entered year by year or calculated from a first
   amount, yearly change, and age range.
 - **Medicare** - IRMAA surcharges, with the two-year income lookback.
-- **Comparison** - Present-value summary against the baseline, the heirs' tax
-  benefit, a comparison with another scenario, and CSV export of the year table.
+- **Comparison** - Present-value summary against the baseline, an estimate of
+  the heirs' tax saved in the year after the plan ends, a comparison with
+  another scenario covering the same years, and CSV export of the year table.
 
-The full rules are in the [specification](docs/SPEC.md).
+The engine also models single-premium immediate annuities, QCDs, scheduled
+withdrawals, and cash events. You can't enter these in the app yet. The full
+rules are in the [specification](docs/SPEC.md).
 
 ## Getting started
 
 ### Requirements
 
 - [`uv`](https://docs.astral.sh/uv/) (for example, `brew install uv`).
+- Python 3.12 or later. `uv` installs it for you if needed.
 
 ### Run the app
 
-Run the app from a source checkout:
+From a source checkout, start the app. It opens `http://127.0.0.1:8765` in
+your browser:
 
 ```sh
-uv run flywheel                  # http://127.0.0.1:8765, opens your browser
+uv run flywheel
+```
+
+To use another port and open the browser yourself, run this instead:
+
+```sh
 uv run flywheel --port 9000 --no-browser
 ```
+
+Press Ctrl+C in the terminal to stop the server.
 
 Or run it without a checkout:
 
@@ -81,15 +96,22 @@ To get new tax years, update your copy:
 - From a source checkout, run `git pull`.
 - With `uvx`, add `--refresh` to the command once to fetch the latest version.
 
-Years after the last data file are projected by indexing. You set the
-federal indexing rate; a rate of 0 freezes every indexed figure. Some figures,
-such as Social Security and NIIT thresholds, are not indexed. See
+Years after the last data file are projected by indexing. Federal brackets
+and deductions grow with the **Inflation** rate you set in Setup; a rate of 0
+freezes them. IRMAA tiers and state figures follow their own rules, and some
+figures, such as Social Security and NIIT thresholds, are not indexed. See
 [indexing after the last data year](docs/SPEC.md#81-indexing-after-the-last-data-year)
 for the full list.
 
-To add a tax year yourself, copy the latest file to `data/<year>.toml`, update
-each value from the cited source, and run `just test`. A law change that adds
-a new kind of rule, rather than new amounts, needs a code change.
+To add a tax year yourself in a source checkout:
+
+1. Copy the latest file to `data/<year>.toml`, for example `data/2028.toml`.
+2. Set `year` in the copy to match the file name.
+3. Update each value and its source citation from that year's publications.
+4. Run `just test`.
+
+A law change that adds a new kind of rule, rather than new amounts, needs a
+code change.
 
 ## Parity mode
 
@@ -97,17 +119,17 @@ Retirement Flywheel is derived from RPM (Retiree Portfolio Model) v27. Where
 RPM differs from tax law or first principles, Retirement Flywheel follows the
 law by default. These differences are called quirks.
 
-Parity mode reproduces RPM's quirks as faithfully as possible, so your results
-match RPM's. It's useful for checking a plan against an existing RPM workbook.
-For planning, leave it off.
+Parity mode reproduces RPM's quirks as faithfully as possible, so you can
+check a plan against an existing RPM workbook. For planning, leave it off.
+Results can still differ, because some differences have no switch.
 
-To turn it on, select **Reproduce RPM quirk** in the Plan section of the Setup
-tab.
+To turn it on, select **Reproduce RPM v27 quirks (parity mode)** in the Plan
+section of the Setup tab. The switch turns on every reproduced quirk at once.
 
 Review the [list of reproduced quirks](docs/SPEC.md#14a-reproduced-behind-parity)
-to decide whether you want each behavior. Differences that Retirement Flywheel
-fixes without a switch are listed under
-[documented divergences](docs/SPEC.md#14b-documented-divergences).
+to decide whether you want each behavior. Differences that remain are listed
+under [documented divergences](docs/SPEC.md#14b-documented-divergences) and
+[RPM data differences](docs/SPEC.md#14c-known-rpm-v27-data-differences).
 
 ## Develop
 
@@ -118,8 +140,26 @@ just setup    # once: fetch the pinned Tailwind standalone CLI into .tools/
 just css      # rebuild app/static/app.css (committed); add --watch while editing templates
 ```
 
+`just setup` downloads the Tailwind build for Apple silicon Macs. On Linux or
+an Intel Mac, change the download name and SHA-256 in `.justfile` first.
+
 Never commit spreadsheets or real household data. Tests and examples use
 synthetic households only.
+
+## About
+
+### Acknowledgments
+
+Retirement Flywheel wouldn't exist without RPM and its creator, BigFoot48.
+Over many years he has built, refined, and freely shared RPM, and patiently
+answered questions from everyone who used it. His careful modeling of taxes,
+RMDs, Social Security, and Roth conversions is the foundation this project
+stands on. Thank you, BigFoot.
+
+Thanks also to the [Bogleheads community](https://www.bogleheads.org/), whose
+questions, bug reports, and discussion in the
+[RPM forum thread](https://www.bogleheads.org/forum/viewtopic.php?t=97352)
+helped shape the model.
 
 ### AI disclosure
 
