@@ -301,7 +301,8 @@ def create_app(folder=None) -> App:
     def conv_ctx(ctx):
         """What the Roth conversions tab and its grid need."""
         if ctx["sh"]:
-            ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, int(ctx["v"]["conv_owner"]))
+            ctx["owner"] = min(int(ctx["v"]["conv_owner"]), len(ctx["s"].people))  # a missing person's accounts are never shown
+            ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, ctx["owner"])
             ctx["mode"] = ctx["v"]["conv_mode"]
             ctx["note_lines"], ctx["notes"] = views.conversion_notes(ctx["s"], ctx["cmp"].plan.warnings)
         return ctx

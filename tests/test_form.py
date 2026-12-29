@@ -757,3 +757,14 @@ def test_engine_warnings_carry_their_data_and_keep_their_text():
         and over[0].data["measure"] > over[0].data["limit"] == 1000
     )
     assert over[0] == f"2027: fill target already exceeded with no fill ({over[0].data['measure']} over 1000)"
+
+
+def test_a_missing_conversion_owner_is_an_error_only_when_conversions_or_withdrawals_exist():
+    quiet = form.build(values(people="1", conv_owner="2", conv_mode="none"))
+    assert not quiet.errors and quiet.scenario.conversions is None  # nothing to place: person 1 is used silently
+    for over in (dict(conv_mode="entered"), dict(cwd_2030="5"), dict(fill="1")):
+        assert (
+            form.build(values(people="1", conv_owner="2", **{"conv_mode": "none", **over})).errors.get("conv_owner")
+            == "Person 2 is not in the plan"
+        )
+    assert [r["source"] is not None for r in views.conversion_rows(quiet.scenario, quiet.cmp.plan.rows, 1)][0]

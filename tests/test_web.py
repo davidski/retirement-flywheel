@@ -851,3 +851,15 @@ def test_a_clean_grid_has_no_warning_markers(opened):
 def test_warning_styles_follow_the_palette_in_both_themes():
     css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
     assert "tr.warned" in css and ".wmark" in css and ".wpop" in css and "var(--color-bad)" in css.split(".wmark")[1].split("}")[0]
+
+
+def test_a_one_person_plan_never_shows_person_2_accounts_on_the_conversions_tab(opened):
+    edit(opened, people="1", conv_owner="2", conv_mode="none", fill="0")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert (
+        "Person 2" not in html and "P2 " not in html and "Withdraw<br>from P1 Roth" in html and "Person 1&#39;s IRA" in html
+    )  # silently person 1
+    assert "Person 2&#39;s IRA" in (edit(opened, people="2").text + opened.get(f"/s/{NAME}/conversions").text)  # two people: both offered
+    edit(opened, people="1", conv_owner="2", cwd_2030="5")  # a withdrawal needs the account: a message, and the choice stays visible to fix
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert "Person 2 is not in the plan" in html and "(not in the plan)" in html
