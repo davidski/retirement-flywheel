@@ -106,6 +106,7 @@ def create_app(folder=None) -> App:
         DATA_YEARS=sorted(int(p.stem) for p in DATA_DIR.glob("*.toml")),
         MIX_ROWS=form.MIX_ROWS,
         WD_ROWS=form.WD_ROWS,
+        BASE_ADJ_SLUGS=form.BASE_ADJ_SLUGS,
         QCD_SLOTS=form.QCD_SLOTS,
         QCD_OPTIONS=tuple((slug, label) for slug, _, label in form.QCD_SOURCES),
         EVENT_SLOTS=form.EVENT_SLOTS,

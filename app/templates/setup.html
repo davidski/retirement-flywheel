@@ -274,15 +274,16 @@
 </fieldset></details>
 
 <details class="sect wide" id="s-withdrawals"><summary><span>Scheduled withdrawals</span><span class="sum" id="sum-withdrawals">{{ sums.withdrawals }}</span></summary><fieldset><legend class="sr-only">Scheduled withdrawals</legend>
-  <p class="note">Up to two schedules for each IRA and Roth, one for each inherited IRA. Amounts are per year, in first-year dollars, and grow by the yearly change. Ages are the owner's; a blank start age means from the first year and a blank end age means to the end of the plan. They are paid on top of RMDs and go to the taxable account. Leave a row blank to leave it out; fill in the first withdrawal of an account before its second, because a Roth conversion falls between them.</p>
+  <p class="note">Up to two schedules for each IRA and Roth, one for each inherited IRA. Amounts are per year, in first-year dollars, and grow by the yearly change. Ages are the owner's; a blank start age means from the first year and a blank end age means to the end of the plan. They are paid on top of RMDs and go to the taxable account. Leave a row blank to leave it out; fill in the first withdrawal of an account before its second, because a Roth conversion falls between them. The baseline adjustment, for your own IRAs only, is an amount added to that withdrawal in the baseline and not in the plan (negative to cut it, never below 0); blank for none, and only for a withdrawal you have filled in.</p>
   <div class="scroll"><table>
     <caption class="sr-only">Scheduled withdrawals by account</caption>
-    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
+    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th><th scope="col">Baseline adjustment</th></tr></thead>
     <tbody>
     {% for slug, name, label, count in WD_ROWS %}{% for i in range(1, count + 1) %}
     {% set k = "wd_%s_%d_" % (slug, i) %}{% set what = label ~ (", withdrawal %d" % i if count > 1 else "") %}
     <tr><th scope="row">{{ what }}</th>
       {{ cell(k ~ "amount", "Amount of " ~ what, money=True) }}{{ cell(k ~ "change", "Yearly change of " ~ what) }}{{ cell(k ~ "start", "Start age of " ~ what) }}{{ cell(k ~ "end", "End age of " ~ what) }}
+      {% if slug in BASE_ADJ_SLUGS %}{{ cell(k ~ "badj", "Baseline adjustment of " ~ what, money=True) }}{% else %}<td><span aria-hidden="true">–</span><span class="sr-only">No baseline adjustment for this account</span></td>{% endif %}
     </tr>
     {% endfor %}{% endfor %}
     </tbody>

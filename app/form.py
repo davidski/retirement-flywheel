@@ -51,6 +51,7 @@ MIX_ROWS = (
 )
 # Scheduled withdrawals (SPEC 7.2): two schedules per IRA and Roth, one per inherited IRA. Slots are numbered from 1.
 WD_ROWS = tuple((slug, name, label, 1 if slug.startswith("inh") else 2) for slug, name, label in MIX_ROWS[1:] if slug != "conv")
+BASE_ADJ_SLUGS = ("p1_ira", "p2_ira")  # traditional IRAs: the only accounts with a baseline-only withdrawal adjustment (SPEC 9.1)
 # IRA and Roth slots, like RPM's IRA 1/2 and Roth 1/2: any slot may belong to either person. The input slugs keep their
 # historical p1_/p2_ names: p2_ira is IRA 2, whoever owns it.
 ACCOUNT_SLOTS = (("p1_ira", "IRA 1", "ira"), ("p1_roth", "Roth 1", "roth"), ("p2_ira", "IRA 2", "ira"), ("p2_roth", "Roth 2", "roth"))
@@ -232,6 +233,8 @@ def _defaults() -> dict[str, str]:
     for slug, _, _, count in WD_ROWS:  # a blank amount, start and end age leave the slot out
         for i in range(1, count + 1):
             v.update({f"wd_{slug}_{i}_amount": "", f"wd_{slug}_{i}_change": "0", f"wd_{slug}_{i}_start": "", f"wd_{slug}_{i}_end": ""})
+            if slug in BASE_ADJ_SLUGS:
+                v[f"wd_{slug}_{i}_badj"] = ""
     for i in range(1, QCD_SLOTS + 1):
         v.update({f"qcd{i}_source": "p1_ira", f"qcd{i}_start": "", f"qcd{i}_amount": "", f"qcd{i}_years": ""})
     v.update(p1_qcd_offset="0", p2_qcd_offset="0")
@@ -559,6 +562,25 @@ def _withdrawals(p: _Parse, v: dict[str, str], n: int, names: set[str]) -> dict[
     return out
 
 
+def _base_adjust(
+    p: _Parse, v: dict[str, str], wd: dict[str, tuple[Withdrawal, ...]], names: set[str]
+) -> tuple[tuple[str, int, Decimal], ...]:
+    """SPEC 9.1 baseline-only amounts, one per scheduled withdrawal of a traditional IRA: blank = none, may be negative. An IRA whose
+    owner is not in the plan is not read."""
+    out = []
+    for slug, name, _, count in WD_ROWS:
+        for i in range(1, count + 1):
+            k = f"wd_{slug}_{i}_badj"
+            if slug not in BASE_ADJ_SLUGS or name not in names or v[k].strip() == "":
+                continue
+            amount = p.dec(k, -BIG)
+            if amount is not None and i > len(wd.get(name, ())):
+                p._fail(k, "This IRA has no such withdrawal")
+            elif amount is not None:
+                out.append((name, i - 1, amount))
+    return tuple(out)
+
+
 def _qcds(p: _Parse, v: dict[str, str], names: set[str]) -> tuple[Qcd, ...]:
     """SPEC 7.5 streams. A slot with no amount, age or years is left out."""
     out = []
@@ -820,6 +842,7 @@ def build(v: dict[str, str]) -> Built:
     names = {a.name for a in accounts}
     wd = _withdrawals(p, v, n, names)
     accounts = [replace(a, withdrawals=wd[a.name]) if a.name in wd else a for a in accounts]
+    base_adj = _base_adjust(p, v, wd, names)
     qcds, events, spia = _qcds(p, v, names), _events(p, v, n), _spia(p, v, n, accounts)
     alloc = _allocation(p, v, names)
 
@@ -987,6 +1010,7 @@ def build(v: dict[str, str]) -> Built:
             inflation=inflation,
             auto_withdrawals=v["auto"] == "1",
             withdrawal_order=order,
+            base_withdrawal_adjust=base_adj,
             round_to=round_to,
             federal_index=inflation if fed_index is None else fed_index,
             steps=steps,
@@ -1103,6 +1127,14 @@ def _feature_values(s: Scenario) -> dict[str, str]:
                 raise ValueError("more withdrawals than slots")
             v.update({k + "amount": txt(w.amount), k + "change": pct(w.change), k + "start": str(w.start_age) if w.start_age else ""})
             v[k + "end"] = "" if w.end_age is None else str(w.end_age)
+    if list(s.base_withdrawal_adjust) != sorted(
+        s.base_withdrawal_adjust, key=lambda t: t[:2]
+    ):  # the form lists them by IRA, then withdrawal
+        raise ValueError("base withdrawal adjustments out of order")
+    for name, i, x in s.base_withdrawal_adjust:
+        if (k := f"wd_{slug_of[name]}_{i + 1}_badj") not in DEFAULTS:
+            raise ValueError("no slot for a base withdrawal adjustment")
+        v[k] = txt(x)
     if len(s.qcds) > QCD_SLOTS or len(s.events) > EVENT_SLOTS:
         raise ValueError("more streams or events than rows")
     for i, q in enumerate(s.qcds, 1):
@@ -1218,7 +1250,7 @@ def _plan_values(s: Scenario) -> dict[str, str]:
 
 def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
-    why = "This scenario uses inputs the editor cannot show yet, such as the Social Security baseline, base withdrawal adjustments, a state's AGI adjustments, or more than 40 rows of an input."
+    why = "This scenario uses inputs the editor cannot show yet, such as the Social Security baseline, a state's AGI adjustments, or more than 40 rows of an input."
     try:
         v = {k: x for k, x in DEFAULTS.items() if not CONV_YEAR.fullmatch(k)}
         acct = {a.name: a for a in s.accounts}
