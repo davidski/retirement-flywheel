@@ -432,7 +432,7 @@ def sweep(names: list[str], vals: list[float], fmt, best: int | None, higher: bo
             edge = "start" if best == 0 else "end" if best == n - 1 else "middle"
             x = f.xb(best) + (-bw / 2 if edge == "start" else bw / 2 if edge == "end" else 0)
             out.append(
-                f'<text x="{x:.1f}" y="{f.y(v) + (-8 if v > 0 else 18):.1f}" text-anchor="{edge}" class="ch-ml ch-bl">'
+                f'<text x="{x:.1f}" y="{f.y(v) + (-8 if v >= 0 else 18):.1f}" text-anchor="{edge}" class="ch-ml ch-bl">'
                 f"Best: {escape(names[best])}, {fmt(v)}</text>"
             )
         return "".join(out)
@@ -444,7 +444,9 @@ def sweep(names: list[str], vals: list[float], fmt, best: int | None, higher: bo
         return labels + f'<text x="{W - f.rm}" y="{f.bot + B - 2}" text-anchor="end" class="ch-ax">Fill target</text>'
 
     lo, hi = min(0, *vals), max(0, *vals)
-    lo, hi = (lo * 1.15, hi) if best is not None and vals[best] < 0 else (lo, hi * 1.15)  # room for the best bar's label
+    lo, hi = (
+        (lo * 1.15, hi) if best is not None and vals[best] < 0 else (lo, max(hi * 1.15, (hi - lo) * 0.12))
+    )  # room for the best bar's label
     label = f"{what}, plan minus baseline, by fill target." + (f" Best: {names[best]}, {fmt(vals[best])}." if best is not None else "")
     svg = _svg(range(n), range(n), [Panel(lo, hi, draw, 330 - T - B, f"{what}, plan minus baseline", fmt)], label, axis=axis)
     return Chart(
