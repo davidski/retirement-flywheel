@@ -100,6 +100,18 @@ def test_move_and_escalation_runs_from_year_one_for_both_states():
     assert state_schedule((), None, 2026, 4, R) == []
 
 
+def test_couple_deduction_and_exemption_chain_as_household_totals():
+    s = StateRules("T", flat_rate=D("0.05"), standard_deduction=D(1000), exemption=D(500), escalation=D("0.03"))
+    sch = state_schedule((s,), None, 2026, 5, R, [2, 2, 2, 1, 1])
+    # total x 1.03, nearest 50; the filing-count change rescales before rounding:
+    # deduction 2,000 -> 2,060 -> 2,050 -> 2,111.5 -> 2,100 -> 1,081.5 -> 1,100 (single) -> 1,133 -> 1,150
+    # exemption 1,000 -> 1,030 -> 1,050 -> 1,081.5 -> 1,100 -> 566.5 -> 550 (single) -> 566.5 -> 550
+    assert [y.standard_deduction * c for y, c in zip(sch, [2, 2, 2, 1, 1])] == [2000, 2050, 2100, 1100, 1150]
+    assert [y.exemption * c for y, c in zip(sch, [2, 2, 2, 1, 1])] == [1000, 1050, 1100, 550, 550]
+    # per person then x2 would give 2,100 in year 2 (1,000 -> 1,050 each); count 1 throughout is the old chain
+    assert [y.standard_deduction for y in state_schedule((s,), None, 2026, 3, R)] == [1000, 1050, 1100]
+
+
 def scenario(**kw):
     base = dict(
         start_year=2026,

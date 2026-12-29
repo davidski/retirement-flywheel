@@ -451,7 +451,7 @@ Per person:
   added at the end of that year, with no RMD or earnings that year; scheduled
   withdrawals and automatic withdrawals may draw it that year. The balance
   entered is the balance at that point. In `t-r` and `r-t` it is outside the
-  rebalancing portfolio that year (parity: P4).
+  rebalancing portfolio that year and earns nothing, in every mode.
 - Stretch: RMD = start balance ÷ factor. The factor is the Single Life
   expectancy at the first RMD age (the owner's age in the year after the
   inheritance), less 1 for each later year. Below 1, the whole balance is paid.
@@ -622,6 +622,11 @@ Federal, per year:
 - A state escalation rate indexes deduction, exemption and bracket tops from
   plan year 2. Each state escalates from plan year 1 whether or not it is the
   current state, each year from the prior year's rounded figure (3.2).
+  Deduction and exemption escalate as one household total, not per person: the
+  year-1 total is the per-person figure times the year's count, and each later
+  year is the prior total times the escalation, nearest $50. When filing turns
+  single, the total is rescaled by the change in count (1/2) before rounding.
+  Single filers: unchanged. [tax R23]
 - State tax uses the same year's federal figures; no separate loop. It is
   paid from the taxable account like federal tax and is part of the tax that
   sizes automatic withdrawals (7.7, 8.3).
@@ -889,8 +894,7 @@ circularity decision (8.3) requires. Each has a test.
 - **P4. Inherited-IRA year counting.** The inheritance year counts as year 1 of
   the 10-year schedule. Arriving in the plan, the account skips entry 1 and
   empties one year early; inherited in plan year 1, it opens with its balance
-  and pays entry 1 that year. In `t-r` and `r-t`, an account arriving in the
-  plan earns a full year in its arrival year (none in `o`).
+  and pays entry 1 that year.
   [conv R24, R26, Q11; rebal Q4]
 - **P5. IRA 1 is the uncapped residual in rebalancing.** IRA 1 takes the rest
   of the stock target even above its balance, so its non-stock dollars can go
@@ -914,6 +918,16 @@ circularity decision (8.3) requires. Each has a test.
   that starts later, and any additional benefit, is never cut. [ss R8, S1]
 - **P11. No senior-deduction phase-out.** The OBBBA 65+ deduction is the full
   amount at any MAGI. [tax R8, Q-T3]
+- **P12. Inherited IRA held from year 1 counted twice in rebalancing.** In
+  `t-r` and `r-t`, plan year 1, an inherited IRA that opens with its balance
+  enters the rebalancing as that balance and again as an equal inflow: its
+  earnings double, and the portfolio total behind the stock target is too large
+  by the balance, which shifts the residual account's earnings. [rebal R6]
+- **P13. Automatic withdrawal sized in one pass.** The withdrawal is sized once,
+  from taxable earnings computed without it and without the year's IRA
+  contributions in the average; the taxable account then earns on the funded
+  balance as usual. Without parity the engine iterates to a fixed point (8.3).
+  [loop R7]
 
 ### 14b. Documented divergences
 
@@ -1048,7 +1062,8 @@ Not reproduced: Retirement Flywheel uses the figures in `data/`. The parity chec
 figures instead.
 
 - **D1.** RPM v27's single-filer brackets for its first year (2027) are the 2026
-  IRS brackets (10% to $12,400, 12% to $50,400, ...). Its standard deduction,
+  IRS brackets (10% to $12,400, 12% to $50,400, ...); its married brackets are
+  2027 figures. Its standard deduction,
   65+ addition and LTCG thresholds are 2027 figures. Its tax factors year cell
   still reads 2026.
 - **D2.** RPM grants the OBBBA 65+ deduction in its first three plan years by
@@ -1056,8 +1071,9 @@ figures instead.
   [tax R8, Q-T3]
 - **D3.** RPM's claiming factors are rounded to three decimals (86.7%, 93.3%;
   spousal similar), not exact fractions. Only FRA 66 and 67 exist. [ss R2, S3]
-- **D4.** RPM uses its IRMAA table (labelled 2026) unindexed for its first plan
-  year. [medicare R9]
+- **D4.** RPM's IRMAA table (labelled 2026) holds 2027 values: it is unindexed
+  for the first plan year and indexed from plan year 2. [medicare R9]
 - **D5.** RPM projects every federal figure from one first-year set; Retirement Flywheel uses
   each published year's file and indexes only after the last one. For parity,
   load RPM's first-year set as the only data year. [tax R1]
+- **Q1.** RPM's MFJ standard deduction is 2 x the single chain, rounded to 50.

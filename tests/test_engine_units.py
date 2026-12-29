@@ -54,9 +54,9 @@ def test_solver_non_convergence_warns(monkeypatch):
 def test_parity_sizes_with_prior_year_tax():
     p = project(dataclasses.replace(GOLDEN, parity=True))
     r27, r28 = p.rows[1:]
-    # 2027 sizes with 2026's tax (0): W = 5,000 + 9,200 - 300 earnings = 13,900, then pays 900 of tax
-    assert r27.automatic == D(13900) and r27.tax.total == D(900)
-    assert r27.end["taxable"] == D(4100)
+    # 2027 sizes with 2026's tax (0), and (P13) without the 300 the funded balance earns: W = 5,000 + 9,200
+    assert r27.automatic == D(14200) and r27.tax.total == D(900)
+    assert r27.end["taxable"] == D(4400)
     assert any(w.startswith("2027") and "below its minimum" in w for w in p.warnings)
     assert r28.automatic < D(66600)  # sized with 2027's tax of 900, not 2028's own
 
@@ -222,3 +222,26 @@ def test_review_round2_boundaries():
         dataclasses.replace(BASE, accounts=(Account("ira", "ira", D(1), D(0), withdrawals=(w, w, w)),))
     s = dataclasses.replace(BASE, accounts=(ira,), withdrawal_order=(), auto_withdrawals=True, living_expenses=D(5000))
     assert all(row.automatic == 0 for row in project(s).rows)  # empty order draws nothing
+
+
+def test_p13_parity_sizes_in_one_pass_without_the_withdrawal_or_ira_contributions():
+    # taxable 10,000 at 10%, living 9,000, an IRA contribution of 1,000, minimum 1,000; taxes off
+    from engine.conversions import Contribution
+
+    s = dataclasses.replace(
+        BASE,
+        years=1,
+        taxable_balance=D(10000),
+        taxable_return=D("0.10"),
+        taxable_minimum=D(1000),
+        living_expenses=D(9000),
+        exclude_taxes=True,
+        auto_withdrawals=True,
+        accounts=(Account("ira", "ira", D(50000), D(0), contribution=Contribution(D(1000))),),
+    )
+    off = project(s).rows[0]
+    assert off.automatic == D("476.19")  # fixed point: W = 1,000 - 5% x (10,000 + W)
+    # one pass: the contribution is left out of the average, so it is 5% x (10,000 + 1,000) = 550; W = 1,000 - 550
+    on = project(dataclasses.replace(s, parity=True)).rows[0]
+    assert (on.automatic, on.iterations) == (D(450), 1)
+    assert on.earnings["taxable"] == D("522.50") and on.end["taxable"] == D("972.50")  # the funded balance still earns
