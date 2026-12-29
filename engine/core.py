@@ -22,7 +22,7 @@ from .conversions import (
 from .events import Event, EventYear, Spia, SpiaState, SpiaYear, events_for
 from .household import Household, HouseholdYear, valid_household
 from .income import IncomeStream, SSBenefit, valid_income
-from .medicare import Medicare, MedicareConfig, MedicareYear
+from .medicare import AcaYear, Medicare, MedicareConfig, MedicareYear
 from .state import StateRules, state_schedule, state_tax, valid_states
 from .tax import Tax, federal_tax, rnd, year_data
 
@@ -186,6 +186,7 @@ class Scenario:
             )
             and all(p.birth_year <= self.start_year for p in self.people)
             and all(e.person < len(self.people) for e in self.events)
+            and (self.medicare is None or self.medicare.aca is None or len(self.medicare.aca.benchmark) == len(self.people))  # SPEC 6.2
             and (self.spia is None or (self.spia.annuitant < len(self.people) and self.spia.kind(self.accounts) is not None))
             and (self.allocation is None or self.allocation.valid_for(names))
             and all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people)
@@ -237,6 +238,7 @@ class YearRow:
     undistributed: Decimal = D(0)  # taxable earnings never taxed (4.4)
     qcd_taxable: Decimal = D(0)  # QCD not excluded because of contributions after 70 1/2 (7.5)
     flows: dict[str, Decimal] | None = None  # net flow per account before earnings and tax: end = start + flows + earnings (- tax)
+    aca: AcaYear | None = None  # premium tax credit estimate (SPEC 6.2); the net premium also leaves taxable when `in_expenses`
 
 
 @dataclass
@@ -499,18 +501,22 @@ def project(s: Scenario, data_for=None) -> Projection:
                 tax = replace(tax, state=st, total=tax.total + st.tax)
             if s.exclude_taxes:  # SPEC 8 item 7: every income tax is 0; the return lines stay
                 tax = replace(tax, ordinary_tax=D(0), qd_tax=D(0), niit=D(0), total=D(0), state=replace(tax.state, tax=D(0)))
-            return W - left, take, earn_t, earn, interest, qd, tax, te, undist
+            nontaxable_ss = sum(hy.ss, D(0)) - hy.ss_taxable  # ACA MAGI adds it (6.2)
+            aca = med.aca(year, ages, hy.alive, 2 if hy.mfj else 1, tax.agi, te, nontaxable_ss) if med else None
+            return W - left, take, earn_t, earn, interest, qd, tax, te, undist, aca
 
+        paid = lambda a: a.premium if a and s.medicare.aca.in_expenses else D(0)  # the net ACA premium, an expense (6.2)
         W, iters, out = D(0), 0, None
         out = settle(W)
         if s.auto_withdrawals and s.parity:  # P13: one pass, earnings without W and without IRA contributions
-            need = s.taxable_minimum - (cash + settle(D(0), sum(contrib.values()), sizing=True)[2] - prior_tax)
+            z = settle(D(0), sum(contrib.values()), sizing=True)
+            need = s.taxable_minimum - (cash + z[2] - prior_tax - paid(z[9]))
             W, iters = r(min(max(D(0), need), capacity)), 1
             out = settle(W)
         elif s.auto_withdrawals:
             for iters in range(1, MAX_ITER + 1):  # noqa: B007 (read after the loop)
                 sizing_tax = prior_tax if s.parity else out[6].total  # parity: P1, prior year's tax, 0 in year 1
-                need = s.taxable_minimum - (cash + out[2] - sizing_tax)  # shortfall before W's own cash
+                need = s.taxable_minimum - (cash + out[2] - sizing_tax - paid(out[9]))  # shortfall before W's own cash
                 new = r(min(max(D(0), need), capacity))
                 done = abs(new - W) <= TOL  # rounded steps: equal when Round_To > 1 (SPEC 8.3)
                 W = new
@@ -519,10 +525,10 @@ def project(s: Scenario, data_for=None) -> Projection:
                     break
             else:
                 warns.append(f"{year}: automatic withdrawal did not converge in {MAX_ITER} iterations")
-        paid_auto, take, earn_t, earn, interest, qd, tax, te, undist = out
+        paid_auto, take, earn_t, earn, interest, qd, tax, te, undist, aca = out
 
         # Step 9: tax is paid from the taxable account; end balances.
-        end = {"taxable": r(cash + paid_auto + earn_t - tax.total)}
+        end = {"taxable": r(cash + paid_auto + earn_t - tax.total - paid(aca))}
         end.update({name: r(avail[name] - take.get(name, D(0)) + earn[name]) for name in accts})
         if s.auto_withdrawals and end["taxable"] < s.taxable_minimum - max(TOL, s.round_to):
             warns.append(f"{year}: taxable ends at {end['taxable']}, below its minimum {s.taxable_minimum}")
@@ -563,6 +569,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 undist,
                 sum(qcd_tax.values(), D(0)),
                 {"taxable": cash + paid_auto - taxable, **{nm: avail[nm] - take.get(nm, D(0)) - bal[nm] for nm in accts}},
+                aca,
             )
         )
         prev_taxable = taxable

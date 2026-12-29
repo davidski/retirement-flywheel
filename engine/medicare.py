@@ -13,6 +13,29 @@ ACA_LOW, ACA_HIGH = D(1), D(4)  # 100% and 400% of the poverty guideline (SPEC 6
 
 
 @dataclass(frozen=True)
+class AcaConfig:
+    """Premium tax credit inputs (SPEC 6.2). The Scenario checks the person counts."""
+
+    benchmark: tuple[Decimal, ...]  # per person: annual second-lowest-cost silver premium in plan year 1; 0 = not on the marketplace
+    growth: Decimal = D(0)  # yearly escalation of each person's benchmark
+    entered: tuple[
+        tuple[int, int, Decimal], ...
+    ] = ()  # (year, person, annual benchmark): replaces that year's figure, later years grow from it
+    in_expenses: bool = False  # the net premium is a living expense; off: reported only
+
+    def __post_init__(self):
+        keys = [(y, i) for y, i, _ in self.entered]
+        if not (
+            len(self.benchmark) in (1, 2)
+            and all(b >= 0 for b in self.benchmark)
+            and self.growth > -1
+            and len(set(keys)) == len(keys)
+            and all(0 <= i < len(self.benchmark) and a >= 0 for _, i, a in self.entered)
+        ):
+            raise ValueError(f"invalid aca config: {self}")
+
+
+@dataclass(frozen=True)
 class MedicareConfig:
     """Medicare inputs (SPEC 6, 6.1). A Scenario with `medicare=None` models none of it."""
 
@@ -22,6 +45,7 @@ class MedicareConfig:
     base_premiums: bool = False  # separate base Part B/D premium line; off = assumed inside living expenses
     irmaa_in_expenses: bool = True  # off: the surcharge is reported only
     excluded_foreign_income: tuple[tuple[int, Decimal], ...] = ()  # (year, amount) added to Medicare MAGI
+    aca: AcaConfig | None = None  # premium tax credit estimate (SPEC 6.2); None = flags only
 
     def __post_init__(self):
         years = [y for y, _ in self.excluded_foreign_income]
@@ -101,6 +125,34 @@ def aca_flags(year, ages, alive, size, magi, nontaxable_ss, index_rate) -> tuple
     return tuple(a <= 64 and live and ACA_LOW * g < aca_magi < ACA_HIGH * g for a, live in zip(ages, alive))
 
 
+@lru_cache
+def applicable_percentage(year: int, pct_of_poverty: Decimal) -> Decimal | None:
+    """SPEC 6.2: the year's IRC 36B(b)(3)(A)(i) table, rising in a straight line from a tier's initial to its final
+    percentage (a fraction); None below 100% or above the cliff. After the last data year: the last table."""
+    a = load_year(min(year, _last_year()))["aca"]
+    lo = a["aca_tier_from"]
+    if not 100 <= pct_of_poverty <= a["aca_cliff"]:
+        return None
+    i = max(j for j, x in enumerate(lo) if pct_of_poverty >= x)
+    top = lo[i + 1] if i + 1 < len(lo) else a["aca_cliff"]
+    start, end = a["aca_initial"][i], a["aca_final"][i]
+    return (start + (end - start) * (pct_of_poverty - lo[i]) / (top - lo[i])) / 100
+
+
+@dataclass(frozen=True)
+class AcaYear:
+    benchmark: Decimal  # covered people's annual benchmark premium
+    credit: Decimal  # premium tax credit
+    premium: Decimal  # net: benchmark - credit
+
+
+def aca_credit(year, size, aca_magi, benchmark, index_rate, round_to) -> AcaYear:
+    """SPEC 6.2: credit = benchmark - applicable percentage x ACA MAGI (rounded), not below 0; none outside 100%-400%."""
+    pct = applicable_percentage(year, aca_magi * 100 / poverty_guideline(year, size, index_rate)) if benchmark else None
+    credit = D(0) if pct is None else max(D(0), benchmark - rnd(pct * aca_magi, round_to))
+    return AcaYear(benchmark, credit, benchmark - credit)
+
+
 @dataclass(frozen=True)
 class IrmaaYear:
     irmaa: Decimal  # annual surcharge, all enrolled people
@@ -131,6 +183,7 @@ class Medicare:
         self.first_year, self.parity = first_year, parity
         self.magi: dict[int, Decimal] = {}
         self.tier: dict[int, int] = {}
+        self.bench: dict[int, tuple[Decimal, ...]] = {}  # per person, by year (SPEC 6.2)
 
     def begin(self, year, ages, deaths, joint) -> IrmaaYear:
         """Surcharge and base premiums for `year`. `deaths` is each person's death year or None; `joint` is
@@ -147,6 +200,11 @@ class Medicare:
         else:
             tier = tier_of(t.mfj if joint else t.single, lookback)
         self.tier[year] = tier
+        if c.aca:
+            prev, fixed = self.bench.get(year - 1), {(y, i): x for y, i, x in c.aca.entered}
+            self.bench[year] = tuple(
+                fixed.get((year, i), r(b) if prev is None else r(prev[i] * (1 + c.aca.growth))) for i, b in enumerate(c.aca.benchmark)
+            )
         monthly = sum(t.inc_b[:tier]) + (sum(t.inc_d[:tier]) if c.part_d else D(0))
         irmaa = D(0) if self.parity and enrolled != 2 else r(monthly * enrolled * MONTHS)  # parity: P2
         premiums = D(0)
@@ -155,10 +213,19 @@ class Medicare:
             premiums = r((t.base_b + part_d) * enrolled * MONTHS)
         return IrmaaYear(irmaa, premiums, tier, lookback, enrolled)
 
+    def year_magi(self, year, agi, tax_exempt) -> Decimal:
+        return medicare_magi(agi, tax_exempt, dict(self.cfg.excluded_foreign_income).get(year, D(0)), self.round_to)
+
+    def aca(self, year, ages, alive, size, agi, tax_exempt, nontaxable_ss) -> AcaYear | None:
+        """The year's credit (SPEC 6.2) for the people aged 64 or under and alive; needs `begin` for the year."""
+        if not self.cfg.aca:
+            return None
+        covered = sum((b for b, a, live in zip(self.bench[year], ages, alive) if a <= 64 and live), D(0))
+        return aca_credit(year, size, self.year_magi(year, agi, tax_exempt) + nontaxable_ss, covered, self.index_rate, self.round_to)
+
     def end(self, year, ages, alive, size, y: IrmaaYear, agi, tax_exempt=D(0), nontaxable_ss=D(0)) -> MedicareYear:
         """Store the year's Medicare MAGI (SPEC 3.1 step 10) and flag ACA years (SPEC 6.2)."""
-        foreign = dict(self.cfg.excluded_foreign_income).get(year, D(0))
-        magi = medicare_magi(agi, tax_exempt, foreign, self.round_to)
+        magi = self.year_magi(year, agi, tax_exempt)
         self.magi[year] = magi
         aca = aca_flags(year, ages, alive, size, magi, nontaxable_ss, self.index_rate)
         return MedicareYear(y.irmaa, y.premiums, y.tier, y.lookback_magi, y.enrolled, magi, aca)

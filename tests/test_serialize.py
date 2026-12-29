@@ -9,6 +9,7 @@ import pytest
 
 from app import store
 from engine import (
+    AcaConfig,
     Account,
     Allocation,
     ClassReturns,
@@ -106,7 +107,9 @@ SINK = Scenario(
     state_move_year=2032,
     conversions=Conversions("ira1", "conv", entered=((2026, D("1000.5")), (2027, D(2000))), withdrawals=((2030, D(500)),)),
     qcds=(Qcd("ira1", 71, D(1000), 3),),
-    medicare=MedicareConfig((D(1), D(2)), True, D(30), True, False, ((2030, D(100)),)),
+    medicare=MedicareConfig(
+        (D(1), D(2)), True, D(30), True, False, ((2030, D(100)),), AcaConfig((D(9000), D(0)), D("0.05"), ((2030, 0, D(11000)),), True)
+    ),
     spia=Spia(D(20000), "ira2", 70, 71, D(1500), 90, D("0.02"), D(0), 1, D("0.5")),
     events=(Event(70, 1, D(5000), D(1000), D(200), "gift"), Event(75)),
     itemized=D(30000),

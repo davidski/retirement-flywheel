@@ -92,7 +92,8 @@ Each year, for each scenario, in this order:
    step 6 earnings average (4.1), so steps 6 to 8 are solved together; the
    listed order is only the order of presentation.
 8. Federal and state tax on the year's income.
-9. Tax is paid from the taxable account in the same year. End balances.
+9. Tax is paid from the taxable account in the same year, and so is the net ACA
+   premium when it counts as an expense (6.2). End balances.
 10. The year's Medicare MAGI is stored for the IRMAA test two years later.
 
 All income, withdrawals, RMDs and event cash land in the taxable account.
@@ -118,7 +119,8 @@ Rounded to `Round_To`:
   SPIA payment;
 - contributions, scheduled and automatic withdrawals, RMDs, conversions, QCDs;
 - living expenses (after inflation, step change and IRMAA, before temporary
-  expenses); the IRMAA surcharge; Medicare MAGI; the SPIA exclusion;
+  expenses); the IRMAA surcharge; Medicare MAGI; the SPIA exclusion; each
+  person's ACA benchmark premium and the expected contribution (6.2);
 - in the Social Security worksheet: half of benefits, and the final taxable
   amounts;
 - the total deduction; the tax in each ordinary bracket; LTCG tax at 15% (not
@@ -360,6 +362,7 @@ Per person:
   standard Part B premium from reference data, indexed after the last data year
   to $0.10, plus an input monthly Part D premium in plan-year-1 dollars).
 - Option: exclude income taxes (all federal and state tax set to 0).
+- Option: the net ACA premium after the premium tax credit (6.2).
 
 ### 6.1 IRMAA
 
@@ -396,8 +399,49 @@ Per person:
 - Guideline from reference data: the one in force for that year's marketplace
   coverage (the prior year's HHS figure); indexed after the last data year by
   the federal indexing rate, to the nearest $10.
-- v1 reports eligible years only (as RPM). A dollar premium-tax-credit
-  estimate is post-parity (section 12, milestone 7).
+- The flags are RPM's. They report eligible years only.
+
+**Premium tax credit estimate** (milestone 7, beyond RPM; off unless the
+Medicare inputs carry an ACA block, so it changes no existing result). Inputs:
+
+- A benchmark premium per person: the annual premium of that person's
+  second-lowest-cost silver plan in plan year 1, a yearly escalation rate, and
+  optional entered amounts for single (year, person) pairs. An entered amount
+  replaces that year's figure, and later years grow from it; each figure is
+  rounded (3.2). 0 for a person means no marketplace coverage (employer plan,
+  already on Medicare).
+- Option (default off): the net premium is a living expense.
+
+Per year, the covered people are those aged 64 or under and alive. Medicare
+age is a whole-year approximation: the year a person reaches 65 has no
+credit, as the flag (and IRMAA, 6.1) treat it, so someone turning 65 mid-year
+loses the part-year credit. The year's benchmark is the covered people's sum.
+
+- Poverty line, household size and ACA MAGI are the flag's (above). The
+  income ratio is ACA MAGI ÷ the guideline.
+- Eligible: the ratio is at least 100% and at most 400% (IRC 36B(c)(1)(A); the
+  flag's strict inequalities differ at the exact edge only). Above 400% the
+  credit is 0, all at once (the cliff); so is a benchmark of 0.
+- Applicable percentage: from the Section 36B(b)(3)(A)(i) table in the year's
+  reference data. Each tier has an initial and a final percentage; within a
+  tier the percentage rises in a straight line from initial at the tier's
+  lower bound to final at the next tier's lower bound. Form 8962's rounding of
+  the income ratio to a whole percent is not modeled.
+- Expected contribution = applicable percentage × ACA MAGI, rounded (3.2).
+  Credit = benchmark − contribution, not below 0. Net premium = benchmark −
+  credit: the household buys the benchmark plan, and takes the whole credit as
+  it falls due (no advance payments, no repayment cap). For another plan, scale
+  the benchmark input; the credit then shifts with it.
+- The year uses the table and guideline of the year's data file. After the
+  last data year the table is held at the last year's figures, not indexed
+  (8.1): the table moves with premium growth against income growth, which this
+  model has no input for. A change of law is a data change (10).
+- With the option on, the net premium is paid from the taxable account like
+  tax: it is not in the year's earnings average (4.1), and counts in the
+  shortfall that sizes automatic withdrawals (7.7, 8.3). Off, it is reported
+  only. Both the credit and the net premium are reported either way.
+- Reported: per year, the benchmark, credit and net premium; in the summary,
+  lifetime credit and lifetime net premium.
 
 ## 7. Withdrawals, contributions and conversions
 
@@ -598,7 +642,8 @@ Federal, per year:
   ordinary bracket tops, LTCG thresholds, the ACA poverty guideline, the QCD
   limit (the last data year's limit compounded, to the nearest $1,000).
 - Not indexed: Social Security thresholds, NIIT thresholds and rate, the OBBBA
-  amount, RMD and life-expectancy tables.
+  amount, RMD and life-expectancy tables, the ACA applicable-percentage table
+  (held at the last data year's, 6.2).
 - IRMAA tiers use the living-expense inflation rate (6.1). State figures use
   their own rate (8.2).
 - A rate of 0 freezes every indexed federal figure. Rounding: 3.2.
@@ -641,7 +686,8 @@ Earnings exclude same-year taxes (4.1), so tax never feeds back into earnings.
 The only loop is automatic withdrawals (7.7): they are sized to cover the
 year's shortfall, which includes the year's tax and the taxable account's
 earnings, both of which depend on the withdrawals. The solve covers earnings
-as well as tax: each trial withdrawal is evaluated for earnings, tax and
+as well as tax, and the net ACA premium (6.2, a function of AGI) when it counts as
+an expense: each trial withdrawal is evaluated for earnings, tax, premium and
 shortfall together.
 
 - Default: solve each year exactly by fixed-point iteration on the withdrawal
@@ -652,7 +698,9 @@ shortfall together.
   ends as a non-convergence warning after 50 iterations.
   Never depend on spreadsheet-style iterative calculation.
 - `parity`: size the shortfall with the prior year's total tax, 0 in year 1
-  (P1). The taxable account may then end below its minimum.
+  (P1). The taxable account may then end below its minimum. The net ACA premium is
+  not an RPM figure: it is always the year's own, at the automatic withdrawal being
+  tried (in P13's single pass, at none).
 
 Not modeled in v1: AMT, deduction phase-outs other than the OBBBA 65+
 deduction's, credits, early-withdrawal
@@ -703,7 +751,8 @@ Per year, per scenario:
   Security; inheritances and sales; expenditures, SPIA purchases and QCDs;
   living expenses; taxes. Transfers between accounts are not changes.
 - Income by source; AGI, Medicare MAGI, taxable income; federal (ordinary,
-  LTCG, NIIT) and state tax; IRMAA surcharge and tier; ACA flags.
+  LTCG, NIIT) and state tax; IRMAA surcharge and tier; ACA flags; ACA benchmark premium, premium tax
+  credit and net premium (6.2).
 - Average federal rate = federal tax ÷ taxable income (0 if none). Marginal
   rate = rate of the highest ordinary bracket with income.
 - After-tax income = earnings of all accounts + Social Security + SPIA
@@ -716,7 +765,8 @@ Per year, per scenario:
 
 Summary: ending portfolio (nominal and present value), lifetime taxes (federal
 including NIIT, state, total; present value of the total), lifetime IRMAA
-surcharges (reported next to taxes, not in them), lifetime after-tax income
+surcharges (reported next to taxes, not in them), lifetime ACA premium tax
+credit and net premium (only with the ACA inputs, 6.2), lifetime after-tax income
 (nominal and present value), lifetime RMDs from the owners' IRAs (inherited
 IRAs separate), the heirs' tax benefit, and the number of years the plan's
 portfolio ends above and below the baseline's. Each is shown for both cases and
@@ -769,7 +819,7 @@ Security breakeven. Scenario save, clone and diff replace them.
 Tax brackets, deductions, IRMAA tiers, RMD and life-expectancy tables (Uniform
 Lifetime, Joint Life, Single Life), Social Security bend points and claiming
 factors, NIIT and Social Security thresholds, OBBBA amounts, the SALT cap, QCD
-limits and the ACA poverty guideline live in versioned data files
+limits, the ACA poverty guideline and applicable-percentage table live in versioned data files
 (`data/<year>.toml`), one per tax year. Each value cites its source URL.
 Updating to a new year is a data change, not a code change.
 

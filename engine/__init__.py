@@ -5,7 +5,7 @@ from .events import Event, Spia
 from .household import Household, HouseholdYear
 from .income import IncomeStream, SSBenefit, taxable_ss
 from .inherited import Inherited
-from .medicare import MedicareConfig, aca_years
+from .medicare import AcaConfig, AcaYear, MedicareConfig, aca_years
 from .state import StateRules, StateTax, state_tax
 from .tax import Tax, federal_tax, load_year, rnd, year_data
 
@@ -20,6 +20,8 @@ __all__ = [
     "HouseholdYear",
     "IncomeStream",
     "Inherited",
+    "AcaConfig",
+    "AcaYear",
     "MedicareConfig",
     "Mix",
     "Person",
