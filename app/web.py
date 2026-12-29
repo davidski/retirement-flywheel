@@ -9,6 +9,7 @@ import re
 import tempfile
 import zipfile
 from dataclasses import dataclass, replace
+from datetime import datetime
 from email import policy as email_policy
 from email.parser import BytesParser
 from pathlib import Path
@@ -250,8 +251,21 @@ def create_app(folder=None) -> App:
     # ---- library ------------------------------------------------------------------------------------------
 
     async def library(request):
+        """The welcome page. Its intro says what the notice says, so it shows no notice and counts as seeing it."""
         first_run(request)
-        return page(request, "library.html", names=store.names(pick(request)))
+        d = pick(request)
+        rows = []
+        for n in store.names(d):
+            meta = "Saved " + datetime.fromtimestamp(store._path(n, d).stat().st_mtime).strftime("%b %-d, %Y")
+            try:
+                s, _ = store.load(n, folder=d)
+                meta += f" · {s.start_year}–{s.start_year + s.years - 1}"
+            except (ValueError, OSError):
+                pass  # an unreadable file still lists; opening it shows the problem
+            rows.append((n, meta))
+        r = page(request, "library.html", rows=rows, names=[n for n, _ in rows], show_notice=False)
+        r.set_cookie("flywheel_notice", "1", max_age=365 * 86400, samesite="strict")
+        return r
 
     async def new(request):
         f = await body(request)
