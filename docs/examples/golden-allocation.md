@@ -4,7 +4,7 @@ Synthetic household. Test: `tests/test_golden_allocation.py`. Single person born
 1966 (age 60 in 2026), plan 2026-2028, `Round_To` = $0.01, `parity` off, no
 inflation, no automatic withdrawals. Covers SPEC 4.2 (class returns, glide path
 at age 62), 4.3 (`r-t`: surplus stock cut from the end of the order, then a
-shortfall filled by headroom) and 4.4 (tax-exempt, undistributed, qualified).
+shortfall filled by headroom), and 4.4 (tax-exempt, undistributed, qualified).
 
 ## Inputs
 

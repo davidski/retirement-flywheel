@@ -8,8 +8,8 @@ I traced the formulas in column F (first year) and column G (second year). I spo
 
 ### A. Global conventions
 
-1. **Everything rounds to the nearest `Round_To`** (Setup I28, shipped 100). Rounding is applied to each line item and to each year's opening balance (Details rows 8-18). Conversion amounts, RMDs, contributions and withdrawals are rounded. Each balance is rounded again when carried to the next year, so rounding compounds. Retirement Flywheel parity needs the same rounding at the same points.
-2. **Account balances roll forward in rows 9, 10, 12, 13, 15, 16 and 18 (opening) and 262-272 (closing).**
+1. **Everything rounds to the nearest `Round_To`** (Setup I28, shipped 100). Rounding is applied to each line item and to each year's opening balance (Details rows 8-18). Conversion amounts, RMDs, contributions, and withdrawals are rounded. Each balance is rounded again when carried to the next year, so rounding compounds. Retirement Flywheel parity needs the same rounding at the same points.
+2. **Account balances roll forward in rows 9, 10, 12, 13, 15, 16, and 18 (opening) and 262-272 (closing).**
    - Opening balance of year N is the closing balance of year N-1, rounded.
    - Year 1 opens with the Setup balances: E65 IRA 1, E66 IRA 2, E67 Roth 1, E68 Roth 2.
    - After the last model year the columns zero out.
@@ -29,7 +29,7 @@ I traced the formulas in column F (first year) and column G (second year). I spo
 
 4. **The feature is off unless Setup E28 ("Include Roth conversions?") = `y`.** Shipped value is `n`.
    - Off: row 133 is 0 in the plan case, so plan = baseline for conversions.
-   - Base never has conversion rows (Base rows 128-135 are empty). Base shares all RMD, QCD, contribution and inherited-IRA logic.
+   - Base never has conversion rows (Base rows 128-135 are empty). Base shares all RMD, QCD, contribution, and inherited-IRA logic.
    - The entry tables below still compute with the switch off, but are not applied.
 5. **Two methods, picked by Setup E329:** `e` = entered yearly amounts (shipped), `c` = calculated. Row 133 takes row 128 (entered) or row 130 (calculated). Withdrawals from the conversion account (row 134) switch the same way, between row 129 and row 131.
 6. **Only IRA 1 can convert.** IRA 2 has no conversion line (rows 10, 264 do not subtract conversions). The Readme says so too.
@@ -74,7 +74,7 @@ I traced the formulas in column F (first year) and column G (second year). I spo
     - The ULT table has no rows below 72 (rows hold `-`), so a start age below 72 breaks (#VALUE!).
 15. **Whose age.** Owner y / s (Setup F46 / F47) selects Your age (row 4) or Spouse age (row 5).
 16. **Formula.** RMD = opening balance (the prior closing balance, as in rule 2) / Uniform Lifetime factor at the owner's age that year. Year 1 uses the Setup balance.
-    - It does NOT depend on this year's contributions, conversions or withdrawals.
+    - It does NOT depend on this year's contributions, conversions, or withdrawals.
     - It is paid when age >= start age. There is no April-1 deferral and no double RMD year.
     - The owner must be alive that year: age <= end age (Setup H41 / H42; the typed end age at F41 / F42, else the model-end age).
     - The RMD is zero if last year's (opening + ad-hoc withdrawals + RMD) <= 0.
@@ -188,7 +188,7 @@ I traced the formulas in column F (first year) and column G (second year). I spo
 2. **IRA 1 only.** IRA 2 cannot convert. Conversions continue after the IRA 1 owner dies (limit is the end of the model).
 3. **Year-1 conversion is uncapped.** F128 / F130 pay the entered/start amount whenever the IRA 1 balance after RMD is positive, even if it exceeds that balance; later years are capped. `c` mode also pays the full start amount in its start year, uncapped (that year can drive IRA 1 negative).
 4. **Calculated method with a blank end age converts only the start year** (the "unlimited" end that row 345 supports is not honored by row 130). Year 1 also ignores the end age, and a start age earlier than the first model age converts in year 1 without escalating for elapsed years.
-5. **Entered withdrawals from the conversion account (rows 129).** The "not enough balance" branch sums the opening balance with an empty cell instead of the year's conversion, and the test uses the entered conversion rather than what was actually converted. It can over- or under-withdraw.
+5. **Entered withdrawals from the conversion account (row 129).** The "not enough balance" branch sums the opening balance with an empty cell instead of the year's conversion, and the test uses the entered conversion rather than what was actually converted. It can over- or under-withdraw.
 6. **IRA contributions are not deducted from AGI.** The Spec (section 4) says "assumed deductible". RPM leaves AGI untouched on contribution (only the user-input adjustment row 181 can change it), and also does not track basis. The Spec statement matches the Readme's "all IRAs assumed deductible when funded" only for later withdrawals. Also: contributions occur only if the start age >= the first-year age; a start age already passed means they never start; no limits.
 7. **RMD factor above 109 / start age below 72.** Ages over 109 reuse 3.7 (IRS table goes to 2.0 at 120+). A start age below 72 produces #VALUE!. Year-1 lookups cap at age 90 (factor 12.2).
 8. **After a death, the RMD runs on the dead owner's notional age** (and for `a`, Table I at that same age), not the survivor's age. Spec section 3 says RMDs are "recalculated on the survivor's age"; RPM does not do that. Setup G47 (IRA 2 method) is never read; G46 drives both.
@@ -216,4 +216,4 @@ I traced the formulas in column F (first year) and column G (second year). I spo
 6. Quirk 1 (dead E69 input), quirk 5 (entered withdrawal cap) and quirk 9 (copy-paste rows) look like real bugs; confirm whether to reproduce, or fix and document as divergences.
 7. QCD source: RPM treats it as funding-check only. Does Retirement Flywheel want the source IRA reduced (law) while keeping RPM parity behind a switch?
 8. Conversions after the IRA 1 owner dies: RPM keeps converting; should Retirement Flywheel stop or move the account to the survivor?
-9. Roth 5-year rule, penalty and IRA basis are not modeled; Spec already lists these as out of scope.
+9. Roth 5-year rule, penalty, and IRA basis are not modeled; Spec already lists these as out of scope.

@@ -10,11 +10,11 @@ The workbook ships with E77 = `o`, so its cached Details numbers are the `o` cas
 1. Setup E77 (named Keep_AA) is a three-way list: `o`, `t-r`, `r-t`. Setup E78 (named AA_Setting) turns it into a number: `o` or blank gives 0, `t-r` gives 1, and **anything else gives 2 (r-t)**.
 2. Setting 0 (`o`): each account earns on its own fixed blended rate. Details/Base rows 22-27 give that rate, and rows 28-38 apply it to the account's average balance. The whole-portfolio allocation drifts after year 1. Setup J88 warns "portfolio allocation not maintained after first year".
 3. Setting 1 or 2: Details/Base rows 28, 29, 30, 32, 33, 35, 36, 38 skip the rate rows. They look up the year in the Rebal-Details_T-R / R-T sheets (Base: Rebal-Base_*). They take the earnings column for that account. Columns are AE taxable, AF IRA1, AG IRA2, AH IRA1-inherited, AI IRA2-inherited, AJ Roth1, AK Roth2, AL Roth-conversion. Then they round again to Round_To.
-4. In Base, row 38 (Roth conversion) and its balance row 18 do not exist, because Base has no conversions. Rows 28-30, 32-33 and 35-36 are wired the same way.
+4. In Base, row 38 (Roth conversion) and its balance row 18 do not exist, because Base has no conversions. Rows 28-30, 32-33, and 35-36 are wired the same way.
 5. The AA_* sheets and the Rebal-* sheets are the same engine with the same formulas. Two differences:
    - The Details and Base twins differ only by the flag in A5 (1 reads Details, 0 reads Base).
    - AA_* sheets hard-code every flow column (taxable net change, IRA/Roth contributions, withdrawals, RMDs, conversions) to 0. Rebal-* sheets pull the real flows.
-   So AA_* is "beginning-of-year allocation, ignoring flows". It feeds only the display page AA Summary, never the projection. Nothing in Details, Base, Summary or Results reads AA_*. Only Details/Base rows 28-38 read Rebal-*.
+   So AA_* is "beginning-of-year allocation, ignoring flows". It feeds only the display page AA Summary, never the projection. Nothing in Details, Base, Summary, or Results reads AA_*. Only Details/Base rows 28-38 read Rebal-*.
 
 ### B. Class returns and allocation inputs (settings 1 and 2)
 
@@ -23,7 +23,7 @@ The workbook ships with E77 = `o`, so its cached Details numbers are the `o` cas
    - Setup shows alerts when the tax-exempt or money-market allocations are not 0 (G87, B91, B104, G100, G113, G88). It does not block the calculation.
    - The account's own stock percentage (E91:E96, post-change E104:E109) is used only as a desired stock share for that account.
 8. The rebalancing sheets use the class rates and ignore Use_Class (E76). With E76 = `a` (account method) and E77 ≠ `o`, rows 22-27 still show the per-account rates, but earnings use the class engine.
-9. The portfolio target is Setup E99 (stock share, named Stock_Alloc_BegTar) from the start. From the glide-path age on it is E112 (Stock_Alloc_ChgTar). The target's bond, tax-exempt and money-market entries (F99:H99, F112:H112) are not read.
+9. The portfolio target is Setup E99 (stock share, named Stock_Alloc_BegTar) from the start. From the glide-path age on it is E112 (Stock_Alloc_ChgTar). The target's bond, tax-exempt, and money-market entries (F99:H99, F112:H112) are not read.
 10. Glide path: Change_Age is Setup E102 (0 or blank means no change). A year is "changed" when **your** age that year (Rebal column B, taken from the Summary sheet) is at least Change_Age. From that year on:
     - the portfolio target switches to E112;
     - each account's desired stock share switches to its post-change input (E104:E109);
@@ -53,7 +53,7 @@ All amounts are the first thing computed for the year, on balances at the start 
 
 15. The t-r sheet is the same machine with the order changed. The order is Taxable, Roth1, Roth2, Roth-conversion, IRA2, inherited IRA1, inherited IRA2, then IRA1 (remainder), with the same caps.
 
-16. Account flows (contributions, withdrawals, RMDs, conversions) are split into stock and bond by the account's desired stock share, not by the allocated start mix. A stock flow can not exceed the stock held (outflow clamp).
+16. Account flows (contributions, withdrawals, RMDs, conversions) are split into stock and bond by the account's desired stock share, not by the allocated start mix. A stock flow cannot exceed the stock held (outflow clamp).
 
     - Exception: the taxable flow in r-t is capped by what remains of the target.
     - The Roth-conversion account's flow (conversion in plus withdrawal out) has no outflow clamp.
@@ -119,7 +119,7 @@ All amounts are the first thing computed for the year, on balances at the start 
 2. Start balances (rounded to Round_To) are read into the Rebal sheet by ID lookups on Details/Base column AW.
 3. Rebal: total V, target Z, desired stock, shortfall/headroom, ordered stock assignment, flow split, per-class average balances, per-account earnings, rounding.
 4. Details/Base rows 28-38 look up the earnings for the year. Row 139/148: taxable net funds = earnings + other taxable flows − expenses − taxes.
-5. Rows 169-171, 205: tax-exempt, unrealized and LTCG parts of taxable earnings, then AGI and tax.
+5. Rows 169-171, 205: tax-exempt, unrealized, and LTCG parts of taxable earnings, then AGI and tax.
 6. Next year's start balance = this start + earnings + flows − taxes (taxable), rounded to Round_To. There is no intra-year compounding.
 
 ## Worked example (shipped file, Rebal-Details_R-T, plan year 1, age 62)
@@ -151,7 +151,7 @@ All amounts are the first thing computed for the year, on balances at the start 
 ## Open questions
 
 1. What does RPM do if Change_Age is not an age in the plan (outside the age row)? Setup AB102 does an exact MATCH, so J104:J109 error out. I did not trace whether this propagates into Details. The Rebal sheets do not use AB102.
-2. Whether the display-only J104:J109 matter for any output. I found none, but did not trace Results and Summary column by column. A scan of formulas shows only Setup, Details, Base and AA Summary reference the allocation settings or Rebal/AA sheets.
+2. Whether the display-only J104:J109 matter for any output. I found none, but did not trace Results and Summary column by column. A scan of formulas shows only Setup, Details, Base, and AA Summary reference the allocation settings or Rebal/AA sheets.
 3. Settings 1/2 run for at most 40 plan years (Rebal rows 8-47, lookup range D8:AL47, exact year match). Longer plans would fail the lookup.
 4. Whether to reproduce the check columns (AC/AD) as engine assertions. They are 0 in the example.
 5. Not a question: the workbook's data validation lists E77 as `o, t-r, r-t` and E76 as `a, c`.

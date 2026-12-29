@@ -1,4 +1,4 @@
-# RPM v27 behavior: Medicare/IRMAA, ACA, SPIA, one-time events, allocation and taxable-earnings split
+# RPM v27 behavior: Medicare/IRMAA, ACA, SPIA, one-time events, allocation, and taxable-earnings split
 
 Researcher: medicare topic. Source: RPM v27.0 workbook only (read-only). Cell references are to the sheet named in each
 item; "TT" = Tax Tables, "Det" = Details, "Base" = Base. Det and Base share the same row layout, and rows are years across
@@ -77,7 +77,7 @@ The workbook rounds almost every dollar line to the nearest `Round_To` (Setup I2
 
 14. **RPM v27 does not estimate a credit amount.** There are no ACA inputs on Setup.
     - Details rows 287 (you) and 288 (spouse) are 1/0 flags, "years eligible", fed from TT rows 91/92.
-    - Setup E186 shows only "N years qualify". Base shows "not calculated". Nothing flows into taxes, expenses or balances.
+    - Setup E186 shows only "N years qualify". Base shows "not calculated". Nothing flows into taxes, expenses, or balances.
 15. **Flag test.** A person is flagged in a year if:
     - their age in the plan row is 64 or under, **and**
     - the ACA MAGI (Det row 285 = AGI + non-taxable SS + tax-exempt interest + foreign income, the same year, no lag) is strictly above 100% of the poverty guideline and strictly below 400% of it.
@@ -104,7 +104,7 @@ The workbook rounds almost every dollar line to the nearest `Round_To` (Setup I2
     - Example values: 100,000, taxable, buy at 79, start at 78, income 9,000, COLA 0, exclusion 0.75. The example starts payments a year **before** the purchase age.
     - Validation on G151 asks for start >= purchase age, but nothing enforces it. N149 says to enter the income with the buy age if the purchase was in an earlier year.
 19. **Purchase (Det rows 84 / 96 / 127; Base the same).**
-    - In the year when **your** age equals the purchase age, the price leaves the chosen account. Only the Full and Base cases both include the SPIA.
+    - In the year when **your** age equals the purchase age, the price leaves the chosen account. Full and Base both include the SPIA.
     - The purchase happens only if the price is not more than that account's **start-of-year** balance. Otherwise the purchase is silently set to 0 (Setup B154/B155 warn about this).
     - Taxable purchase: counted with special events in Det row 85, so cash flows earn the half-year convention in that year (1D rule 31).
     - IRA purchase: counted in the IRA 1 end-of-year and earnings base but **not** as an IRA distribution (Det rows 175-176 exclude it), so it is not taxed.
@@ -138,7 +138,7 @@ The workbook rounds almost every dollar line to the nearest `Round_To` (Setup I2
     - Sales and expenditures match **your** age.
     - Inheritances match the inheritor's age: "you" or "spouse", chosen by Setup F48 (inheritance 1) and F49 (inheritance 2).
     - There is no alive-check. An event at an age reached after the person's end age but within the plan still fires.
-26. **Cash inheritance, sale proceeds and expenditures** are added (or subtracted for expenditures) in one taxable-account line (Det row 85) as a nominal amount. There is no inflation, no tax and no basis on any of them.
+26. **Cash inheritance, sale proceeds, and expenditures** are added (or subtracted for expenditures) in one taxable-account line (Det row 85) as a nominal amount. There is no inflation, no tax, and no basis on any of them.
     - Sale cash is treated as already net.
     - The Setup helper at L240-L243 only grows a today's-dollar estimate to the event age: today's amount x (1 + escalation rate)^(event age - your age). It does not feed the model.
     - A user can enter taxable capital gains for a sale on a Details **input row** (row 206, "User input LTCG"). That row adds the amount to taxable-account cash (Det 136, 139) **and** taxes it as LTCG. It is also summed with the asset sale lines in the event summary (Det 250).
@@ -150,13 +150,13 @@ The workbook rounds almost every dollar line to the nearest `Round_To` (Setup I2
 29. **Return method (Setup E76).**
     - "a": one nominal return per account (E81:E86 for taxable, IRA 1, IRA 2, Roth 1, Roth 2, Roth conversion; shipped 7%, 5.5%, 5%, 5%, 4.5%, 5%).
     - "c": each account's return comes from its asset-class mix and the four class returns (G81:G84, shipped stocks 7.5%, bonds 4.5%, tax-exempt 3%, money market/other 1.5%).
-    - Class return per account = weighted sum, rounded to 3 decimals (0.1%). The money-market share is whatever is left after stocks, bonds and tax-exempt, also rounded to 3 decimals.
+    - Class return per account = weighted sum, rounded to 3 decimals (0.1%). The money-market share is whatever is left after stocks, bonds, and tax-exempt, also rounded to 3 decimals.
     - Tax-exempt share is entered only for the taxable account. For IRAs and Roths, the formula ignores a tax-exempt entry while still deducting it from the money-market remainder (quirk F3).
 30. **Inherited-IRA return mapping (Det rows 23-24, 32-33).** Inherited IRA 1 earns IRA 1's return. Inherited IRA 2 earns IRA 2's return.
 31. **Earnings convention in the original method (Setup E77 = "o").**
     - Each account earns (start balance + start balance adjusted for the year's flows before earnings and taxes) / 2 x rate. Details:
-      - Taxable: flows are the SS, SPIA taxable income, other income, contributions, withdrawals/RMDs, auto withdrawals, special events, QCD and living expenses (Det 482-506). Taxes are left out (comment in Det says doing otherwise would be circular).
-      - IRA 1: contributions, entered withdrawals, RMD, SPIA purchase and conversion (but not auto withdrawals and not IRA SPIA income).
+      - Taxable: flows are the SS, SPIA taxable income, other income, contributions, withdrawals/RMDs, auto withdrawals, special events, QCD, and living expenses (Det 482-506). Taxes are left out (comment in Det says doing otherwise would be circular).
+      - IRA 1: contributions, entered withdrawals, RMD, SPIA purchase, and conversion (but not auto withdrawals and not IRA SPIA income).
       - IRA 2, Roth, inherited: their own flow lines.
     - Earnings are rounded to $100. If the post-flow balance is zero or negative, earnings are 0.
     - Each account's rate for the year is the account-level rate (Det rows 22-27).
@@ -196,7 +196,7 @@ The workbook rounds almost every dollar line to the nearest `Round_To` (Setup I2
     - The same fraction is applied every year to (taxable earnings less tax-exempt earnings), rounded to $100.
     - The reduction is never taxed later. There is no deferred-gain realization in the plan.
 40. **Qualified dividends / LTCG share (Det row 205).** A second fraction, from Setup E277 / net growth (rounded to 2 decimals, F277), times (taxable earnings less tax-exempt earnings), rounded to $100, gives the year's LTCG/qualified amount (plus any user-input LTCG, Det 206). The remaining taxable earnings are ordinary interest/dividends. Ordinary taxable income subtracts the whole LTCG amount (Det 192).
-41. **State tax** gets the LTCG (Det 222), tax-exempt (Det 224) amounts scaled by the Setup state percents.
+41. **State tax** gets the LTCG (Det 222) and tax-exempt (Det 224) amounts scaled by the Setup state percents.
 
 ---
 

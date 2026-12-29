@@ -153,7 +153,7 @@ The ending portfolio uses t = 3. The sum is rounded once, to $1. Powers: 1.0506,
 ## Heirs' tax benefit under the 10-year rule (SPEC 9.3)
 
 The IRA's end-of-2028 balance is drawn over 2029-2038 at an even pattern (balance / years left), earning the IRA's 5%
-on the 4.1 average. The taxable account is stepped up (no tax); the conversion account is Roth (none). Tax is 20% of
+on the SPEC 4.1 average. The taxable account is stepped up (no tax); the conversion account is Roth (none). Tax is 20% of
 each draw, discounted to the end of 2028 at 2% (the scenario's inflation) and summed. Plan, year 1: draw 635,610 / 10 =
 63,561; earnings 5% × (635,610 + 572,049) / 2 = 30,191.475 → 30,191; balance 602,240. Year 2: 602,240 / 9 = 66,915.6 →
 66,916. Tax each year: 20% × draw (12,712; 13,383; ...; year 10 empties the account with 105,428 → 21,086).

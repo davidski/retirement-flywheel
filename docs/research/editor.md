@@ -42,7 +42,7 @@ first row of each.
 
 ## The account layout (done)
 
-RPM has fixed accounts IRA 1, IRA 2, Roth 1, Roth 2 and a separate Roth Conversion account, and any IRA
+RPM has fixed accounts IRA 1, IRA 2, Roth 1, Roth 2, and a separate Roth Conversion account, and any IRA
 can belong to either person (F46:F47). The editor now has the same four slots, each with an owner, and
 an optional Conversion Roth as the conversion target. The importer maps RPM's accounts one to one, so
 results are unchanged (P5-P7 rebalancing and IRA 1-only conversions keep working under parity).
@@ -51,7 +51,7 @@ results are unchanged (P5-P7 rebalancing and IRA 1-only conversions keep working
 
 With the account layout in place, these still keep each case read-only:
 
-- State tax: the base (`a` = state AGI, else taxable income), deduction, exemption, escalation and the
+- State tax: the base (`a` = state AGI, else taxable income), deduction, exemption, escalation, and the
   income shares (Setup E286:E292, E295:E297). The editor has only a flat rate on state AGI.
 - Social Security: RPM's one COLA (E129) apart from inflation, and the first-year months (J127:J128).
   The editor uses inflation as the COLA.
