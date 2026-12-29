@@ -146,25 +146,25 @@ Cell references are `Sheet!Cell`. Column F is the first plan year, F..AS are 40 
 
 ## Inputs
 
-| Input | Setup cell (name) | Default / example | Notes |
-|---|---|---|---|
-| Include Roth conversions? | E28 (Include_Roth) | n | Plan only. Base never converts. |
-| Use alternative SS benefits? | E29 (SS_Comparison) | n | Plan only. Base always default benefits. |
-| Exclude income taxes? | E32 (Exclude_Taxes) | n | Both cases. |
-| Test future tax rate changes? | E33 (Tax_Rates_Alt) | n | Both cases (see C7). |
-| Round results to nearest | I28 (Round_To) | 100 | Applied at every line, not only at display. |
-| Min. taxable account balance | I29 (Taxable_Min) | 10,000 | Used only by auto-withdrawals. |
-| Use auto withdrawals? | I30 (Automate) | n | Both cases except Roth-conversion auto draws. |
-| PV discount rate | I31 (Discount_Rate) | 3% | Nominal rate for the NPV rows. |
-| Inflation | F173 (Inflation) | 2% | Also used for the PV of the ending portfolio (G64:G71). |
-| Base IRA withdrawal adjustments | E221, E222, E224 (tIRA_Withdr_Base1-3) | 0, 0, 0 | + increases base withdrawals, − decreases. Must be 0 if the plan has no matching withdrawal. |
-| First year, years to forecast | E39, E40 | 2027, 30 | Maximum 40 years. |
-| Heirs' tax rate | **Results!N193** (Tax_Est) | 20% | Typed on Results, not Setup. |
-| Heirs' RMD factor | **Results!N195** (RMD_Est) | 14.8 | Typed on Results, not Setup. |
-| Heirs' return rates | Setup J81:J86 | derived | Late-period rate or beginning rate (see rule 19). |
-| Taxable-account growth split (Taxable_Adj1-4) | E273:E277 | 10,000 / 2,000 / 2,000 / 1,000 | Produces Taxable_Tax_Rate (G276) and Taxable_LTCG_Adj (F277). |
-| Summary display units | Summary!W2 (Sum_Rnd) | 1000 | 1000 or 100. |
-| Stored results / storage slots | Setup G501:J845 | 4 slots | Macro-filled values only. |
+| Input                                         | Setup cell (name)                      | Default / example              | Notes                                                                                        |
+| --------------------------------------------- | -------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
+| Include Roth conversions?                     | E28 (Include_Roth)                     | n                              | Plan only. Base never converts.                                                              |
+| Use alternative SS benefits?                  | E29 (SS_Comparison)                    | n                              | Plan only. Base always default benefits.                                                     |
+| Exclude income taxes?                         | E32 (Exclude_Taxes)                    | n                              | Both cases.                                                                                  |
+| Test future tax rate changes?                 | E33 (Tax_Rates_Alt)                    | n                              | Both cases (see C7).                                                                         |
+| Round results to nearest                      | I28 (Round_To)                         | 100                            | Applied at every line, not only at display.                                                  |
+| Min. taxable account balance                  | I29 (Taxable_Min)                      | 10,000                         | Used only by auto-withdrawals.                                                               |
+| Use auto withdrawals?                         | I30 (Automate)                         | n                              | Both cases except Roth-conversion auto draws.                                                |
+| PV discount rate                              | I31 (Discount_Rate)                    | 3%                             | Nominal rate for the NPV rows.                                                               |
+| Inflation                                     | F173 (Inflation)                       | 2%                             | Also used for the PV of the ending portfolio (G64:G71).                                      |
+| Base IRA withdrawal adjustments               | E221, E222, E224 (tIRA_Withdr_Base1-3) | 0, 0, 0                        | + increases base withdrawals, − decreases. Must be 0 if the plan has no matching withdrawal. |
+| First year, years to forecast                 | E39, E40                               | 2027, 30                       | Maximum 40 years.                                                                            |
+| Heirs' tax rate                               | **Results!N193** (Tax_Est)             | 20%                            | Typed on Results, not Setup.                                                                 |
+| Heirs' RMD factor                             | **Results!N195** (RMD_Est)             | 14.8                           | Typed on Results, not Setup.                                                                 |
+| Heirs' return rates                           | Setup J81:J86                          | derived                        | Late-period rate or beginning rate (see rule 19).                                            |
+| Taxable-account growth split (Taxable_Adj1-4) | E273:E277                              | 10,000 / 2,000 / 2,000 / 1,000 | Produces Taxable_Tax_Rate (G276) and Taxable_LTCG_Adj (F277).                                |
+| Summary display units                         | Summary!W2 (Sum_Rnd)                   | 1000                           | 1000 or 100.                                                                                 |
+| Stored results / storage slots                | Setup G501:J845                        | 4 slots                        | Macro-filled values only.                                                                    |
 
 ## Order of operations (per year, as it matters for outputs)
 

@@ -5,11 +5,13 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 ## Rules
 
 ### A. Calendar, flags and rounding
+
 1. Year 1 is `First_Year` (Setup E39); `Total_Years` (E40) is 1-40. Row 278 is a 1/0 "year is in the forecast" flag (year − first year ≤ Total_Years − 1). Start balances, contributions, expenses and several other rows are multiplied by this flag. Every column after the last plan year therefore starts at zero. Nothing is liquidated at the end (see rule 35).
 2. Almost every dollar line is rounded to `Round_To` (Setup I28, example/recommended 100) with "round half up to a multiple". This covers each year's start balance, earnings, withdrawals, RMDs, expenses and each tax bracket. A few rows round to whole dollars (rows 262-273 end balances, row 19). The next year's start balance (row 8-18) is re-rounded to `Round_To`, so rounding is cumulative and path-dependent. A $1 rounding option is allowed. Tax-bracket rounding is capped at $100 (Setup H28 note).
 3. Everything is annual, nominal, "Your"-age driven. Age ranges for contributions, withdrawals, conversions, temporary expenses and events are all in **Your** age. Only the inheritance event and RMD ownership can use Spouse age.
 
 ### B. Year flow: one acyclic pass
+
 4. For each year the model works from this year's start balances (row 8 taxable, 9-10 IRAs, 12-13 inherited IRAs, 15-16 Roths, 18 conversion Roth). Year t+1's start equals year t's end balance (rows 262-272), rounded.
 5. **There is no iteration and no circular reference.** The workbook has no iterative calc enabled, and the sheet has an explicit developer note (rows 482-489 col C) saying the taxable earnings calc leaves out current-year tax to avoid circularity and that current-year earnings are "slightly overstated". The circle is cut in three places:
    - (a) Taxable earnings (row 28) are computed from the pre-tax balance path (row 504). Current-year taxes never feed current-year earnings.
@@ -27,6 +29,7 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
    Row 273 is the total. A check cell (D273) flags an error if start total + net yearly change ≠ end total.
 
 ### C. Earnings convention (all accounts)
+
 8. Earnings = rate × average of (start balance) and (start + that year's flows before earnings and tax), rounded. This matches SPEC §4 for the taxable account. Flows enter the average at full weight, i.e. half-year earnings.
    - **Taxable** (row 28; detail rows 479-513): flows included are SS, taxable SPIA income, other income (pensions/wages), IRA/Roth contributions (negative), manual and auto IRA withdrawals, RMDs (both IRAs and inherited), inherited-IRA withdrawals and auto, Roth withdrawals (existing, conversion, and both autos), special events/annuity purchase/QCD, and living expenses. Excluded: federal/state tax (rule 6) and user-input LTCG (row 136, which is added to cash but not to the earnings average).
    - **IRA 1** (row 29): start, plus contributions, manual withdrawals, RMD, SPIA purchase, minus conversions. Excluded: auto withdrawals and the SPIA income that is credited back to the IRA.
@@ -38,6 +41,7 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 11. When `AA_Setting` (Setup E78) is 1 or 2 (rebalancing methods t-r / r-t), the earnings in rows 28-38 come from a lookup into `Rebal-Details_*` / `Rebal-Base_*` sheets instead of the average formula. Those sheets read this sheet's "net change before earnings + taxes" lines. **I did not trace these sheets**; see Open questions.
 
 ### D. Contributions, withdrawals, conversions
+
 12. **Contributions** (IRA 1 row 87, IRA 2 row 98, Roth 1 row 120; Setup E199:H201). Amount `Add` in the start-age year, then each later year = prior year amount × (1 + yearly change), re-rounded each year, until end age (blank end age = to the plan end). They are paid from the taxable account (rows 74-77). There are no Roth 2 contributions. Contributions start only if the start age *equals* an age in the plan (see Quirk 6).
 13. **Manual IRA withdrawals**: IRA 1 has two schedules (#1 row 88, #2 row 89), IRA 2 has one (row 99). Each pays the schedule amount × growth^(years since the first year paid), capped at what is "available". The year-1 amount is not capped (see Quirk 5). They are income (taxable) and are deposited into the taxable account. **They do not count toward the RMD**: RMD is taken in addition (Setup D203 comment; Details rows 94/102 are separate).
 14. **Roth withdrawals**: Roth 1 has two schedules (rows 121-122), Roth 2 one (row 124). They are capped at available balance, never taxed, and go to taxable. Escalation works as in rule 13. A blank end age means no end.
@@ -51,6 +55,7 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 19. The first-year withdrawal row for IRA 1 requires a positive start balance for IRA 1 (row 88/89/99 first column test `tIRA_Begin>0` / `tIRA_Begin2>0`).
 
 ### E. Automatic withdrawals and minimum taxable balance
+
 20. Off by default (`Automate`, Setup I30 = "n"). When "y", rows 95, 103, 116, 117, 126, 135 pull from retirement accounts to refill the taxable account.
 21. **Trigger and amount**: deficit = `Taxable_Min` − (start taxable balance + "taxable changes excluding automatic", row 335). If the deficit is positive, withdraw that amount in this order, each account drained to zero before the next: IRA 1 → IRA 2 → Inherited IRA 1 → Inherited IRA 2 → Roth 1 → conversion Roth. (The Setup comment lists "Traditional IRAs, Inherited IRAs, Roth IRA 1, Roth Conversion IRA (Full case only)".) **Roth 2 is never auto-withdrawn.** Each account is limited by its own "available for automatic" amount (rows 351, 362, 377-378, 394, 413), which includes this year's earnings.
 22. Row 335 is a *hand-built subset* of the real taxable-account change: earnings excl. auto, SS, other income, events+QCD, IRA 1/IRA 2 contributions, IRA withdrawals/RMDs, inherited RMD/withdrawals, Roth withdrawals, conversion withdrawals, living expenses, and **minus last year's total tax** (row 334). See Quirks 3-4 for what it leaves out.
@@ -58,6 +63,7 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 24. Auto withdrawals are taxable income (IRA rows added to AGI row 175/177) except Roth ones. They are included in the taxable earnings average (row 504) but not in the retirement accounts' earnings (rule 5b).
 
 ### F. Expenses
+
 25. Year-1 expenses = `Living_Expenses` (Setup E173, "first year, excluding income taxes") + IRMAA estimate (if `IRMAA_Incl` = "y", Setup E185) + temporary expenses. **Year 1 is not inflated.**
 26. Year t ≥ 2: (prior year's living expense, with the prior year's temporary expense and prior year's IRMAA removed) × (1 + `Inflation`, Setup F173); then × (1 + `Expense_Change`, Setup H173) **only in the single year where Your age = `Expense_Chg_Year`** (Setup G173; it is an age, not a year, despite the name); then add the year's own IRMAA; round to `Round_To`; then add the year's temporary expense. Because each year builds on the prior year, the step change is permanent, and it is a one-time ×(1+x) at that age.
 27. **Temporary expenses** (Setup E177:G177): a flat amount per year for ages start..end inclusive, **not inflated and not subject to the step change**, added after rounding (row 141).
@@ -67,11 +73,13 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 31. IRMAA uses MAGI from two years earlier (row 286, Tax Tables rows 62/65; Base rows 75/78). If `IRMAA_Incl` is "n" the estimate is reported but not charged to the plan.
 
 ### G. Income into the loop
+
 32. SS, pensions, other income, SPIA income (taxable account) go to the taxable account in the year received (rows 61, 62, 70). SPIA income from IRA 1 or Roth 1 is *credited back to that IRA/Roth*, not paid out as cash (rows 63, 64, row 263/269 include them); it is still taxed in AGI for IRA SPIA (row 173) and not for Roth.
 33. **RMDs** (rows 92-102): RMD for year t = start-of-year balance (row 9/10) ÷ distribution period from the Tax Tables uniform lifetime table (default) for the owner's age that year, starting at `IRA_RMD_Age` (Setup E46/E47, example 73). The full RMD is deposited in the taxable account in the same year. After the owner's end age the surviving spouse is the beneficiary and uses her/his age (rows 563/564, default table or single-life "alternative"; method in Setup G46/G47). Year 1 has no beneficiary term. RMD is skipped from year 2 if last year's start + withdrawals + RMD was ≤ 0. A QCD reduces the *taxable* RMD income (row 179) and is paid out of the taxable account (row 137 is negative cash).
 34. Inheritance (IRA) arrives at the **end** of the year of the inheritance age and starts earning/RMD in the next year, except when the inheritance age is the first plan year (then it is a start balance, rows 12-13 and 105-106). Cash inheritance, asset sale, special expenditure and SPIA purchase from taxable hit row 85 and are half-year-weighted in taxable earnings.
 
 ### H. End of plan and present value
+
 35. The last plan year's end balance is the plan's ending balance (`E8:E19` = INDEX into the row at `Total_Years`). No liquidation tax, no step-up, no sale of the taxable account. Heirs' effect is calculated on the Results sheet (`Heir_benefit` = Results L199). That is outside my topic and I did not trace it.
 36. **Present value, two different mechanisms**:
     - (i) Setup G64:G71 "Current Dollars" = ending balance ÷ (1 + **expense Inflation**, Setup F173)^`Total_Years`. It does *not* use the PV discount rate.
@@ -80,6 +88,7 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 37. Stop condition: if any account's year-end balance is negative the model flags it (row 20, C11/C14/C17/C19 "Negative Balance!", count in `Negative_Full` = Details AT20, Setup H72 monitor). It does not stop, floor, or borrow; the taxable account just goes negative. A negative taxable balance does not accrue overdraft interest in year 1 but may from year 2 (Quirk 2).
 
 ### I. Base vs Details
+
 38. Base (sheet `Base`) is a second full copy of the same engine with the same row layout (rows 1-636 map one-to-one; I compared columns F and G row-by-row). It runs the plan with **no Roth conversions**, **default (non-alternative) SS**, and the **base-case IRA-withdrawal adjustments**. Differences found in formulas:
     - Rows 18, 38, 128-135, 345-346, 409-418 (conversion Roth) are empty in Base. IRA 1 availability in Base has no conversion step.
     - SS rows 44-48, 55-59 (alternative claiming) are empty; Base rows 49/60 always use the default benefit.
@@ -93,39 +102,40 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 
 ## Inputs (Setup cells; example values are the workbook's sample, not defaults unless stated)
 
-| Input | Setup cell | Example / default |
-|---|---|---|
-| First year / years to forecast | E39 / E40 | 2027 / 30 (1-40) |
-| Your age / Spouse age (blank = single) | E41 / E42 | 62 / 61 |
-| Model end ages (death) | F41:H42 | Your 85-91, Spouse 90 |
-| Round results to nearest | I28 | 100 (recommended) |
-| Min. taxable balance (auto withdrawals) | I29 | 10,000 (recommended; blank → 0) |
-| Use auto withdrawals? | I30 | "n" (stated default) |
-| PV discount rate | I31 | 3% (real) |
-| Exclude income taxes? | E32 | "n" |
-| Include Roth conversions / alt SS | E28 / E29 | "n" / "n" |
-| Beginning balances: taxable, IRA 1/2, Roth 1/2, conversion | E64:E69 | 200k / 500k / 200k / 75k / 25k / 0 |
-| Return method (a = account, c = class) | E76 | c |
-| Allocation maintenance (o, t-r, r-t) / summary selector | E77 / E78 (0,1,2) | o / 0 |
-| Account returns / class rates / allocations / change age + new allocation | E81:E86, G81:G84, E91:H96, E102 + E104:H109 | see sheet; change at age 80 |
-| Living expenses, inflation, step age, step % | E173, F173, G173, H173 | 70,000, 2%, age 80, +20% |
-| Temporary expense: amount, start age, end age | E177, F177, G177 | 5,000, 62-66 |
-| IRMAA: include in expenses | E185 | "y" |
-| IRA contributions: amount, yearly change, start, end (IRA 1, IRA 2, Roth 1) | E199:H201 | IRA 2: 6,500 age 62-70; Roth 1: 1,000, +10%/yr, 62-65 |
-| IRA 1 withdrawals #1, #2 | E205:H206 | 40,000 +3%/yr 62-69; 10,000 −10%/yr 70-75 |
-| IRA 2 withdrawal | E208:H208 | none |
-| Base-case adjustments, IRA 1 (#1, #2), IRA 2 | E221:H222, E224:H224 | 0 |
-| Existing Roth withdrawals: Roth 1 (two), Roth 2 | E211:H213 | Roth 1 30,000 at 80 and 10,000 at 80; Roth 2 5,000 +10%/yr 70-75 |
-| Inherited IRA withdrawals (IRA 1, IRA 2) | E216:H217 | 4,000 at 77-79; 1,000 +10% at 78-80 |
-| RMD start age and owner, IRA 1 / IRA 2 | E46:F47 (method G46:G47) | 73 / 73 |
-| RMD table (default / optional) | Tax Tables C314 | d |
-| Roth conversion method, start amount, escalation, start/end age | E329, E332:E335 | e; 15,000, 9.5%, 62-70 |
-| Roth withdrawals (calculated method) | F332:F335 | 10,000, +50%, 75-76 |
-| Entered conversions / withdrawals by year | C344:D383 | sample amounts |
-| Events: inheritance, asset sale, expenditure, SPIA | E241:I245, E150:I152 | inheritor, ages, amounts per sheet |
-| Details-only free-entry rows (not on Setup) | Details rows 143, 181, 206, 225, 283, 301 | blank |
+| Input                                                                       | Setup cell                                  | Example / default                                                |
+| --------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- |
+| First year / years to forecast                                              | E39 / E40                                   | 2027 / 30 (1-40)                                                 |
+| Your age / Spouse age (blank = single)                                      | E41 / E42                                   | 62 / 61                                                          |
+| Model end ages (death)                                                      | F41:H42                                     | Your 85-91, Spouse 90                                            |
+| Round results to nearest                                                    | I28                                         | 100 (recommended)                                                |
+| Min. taxable balance (auto withdrawals)                                     | I29                                         | 10,000 (recommended; blank → 0)                                  |
+| Use auto withdrawals?                                                       | I30                                         | "n" (stated default)                                             |
+| PV discount rate                                                            | I31                                         | 3% (real)                                                        |
+| Exclude income taxes?                                                       | E32                                         | "n"                                                              |
+| Include Roth conversions / alt SS                                           | E28 / E29                                   | "n" / "n"                                                        |
+| Beginning balances: taxable, IRA 1/2, Roth 1/2, conversion                  | E64:E69                                     | 200k / 500k / 200k / 75k / 25k / 0                               |
+| Return method (a = account, c = class)                                      | E76                                         | c                                                                |
+| Allocation maintenance (o, t-r, r-t) / summary selector                     | E77 / E78 (0,1,2)                           | o / 0                                                            |
+| Account returns / class rates / allocations / change age + new allocation   | E81:E86, G81:G84, E91:H96, E102 + E104:H109 | see sheet; change at age 80                                      |
+| Living expenses, inflation, step age, step %                                | E173, F173, G173, H173                      | 70,000, 2%, age 80, +20%                                         |
+| Temporary expense: amount, start age, end age                               | E177, F177, G177                            | 5,000, 62-66                                                     |
+| IRMAA: include in expenses                                                  | E185                                        | "y"                                                              |
+| IRA contributions: amount, yearly change, start, end (IRA 1, IRA 2, Roth 1) | E199:H201                                   | IRA 2: 6,500 age 62-70; Roth 1: 1,000, +10%/yr, 62-65            |
+| IRA 1 withdrawals #1, #2                                                    | E205:H206                                   | 40,000 +3%/yr 62-69; 10,000 −10%/yr 70-75                        |
+| IRA 2 withdrawal                                                            | E208:H208                                   | none                                                             |
+| Base-case adjustments, IRA 1 (#1, #2), IRA 2                                | E221:H222, E224:H224                        | 0                                                                |
+| Existing Roth withdrawals: Roth 1 (two), Roth 2                             | E211:H213                                   | Roth 1 30,000 at 80 and 10,000 at 80; Roth 2 5,000 +10%/yr 70-75 |
+| Inherited IRA withdrawals (IRA 1, IRA 2)                                    | E216:H217                                   | 4,000 at 77-79; 1,000 +10% at 78-80                              |
+| RMD start age and owner, IRA 1 / IRA 2                                      | E46:F47 (method G46:G47)                    | 73 / 73                                                          |
+| RMD table (default / optional)                                              | Tax Tables C314                             | d                                                                |
+| Roth conversion method, start amount, escalation, start/end age             | E329, E332:E335                             | e; 15,000, 9.5%, 62-70                                           |
+| Roth withdrawals (calculated method)                                        | F332:F335                                   | 10,000, +50%, 75-76                                              |
+| Entered conversions / withdrawals by year                                   | C344:D383                                   | sample amounts                                                   |
+| Events: inheritance, asset sale, expenditure, SPIA                          | E241:I245, E150:I152                        | inheritor, ages, amounts per sheet                               |
+| Details-only free-entry rows (not on Setup)                                 | Details rows 143, 181, 206, 225, 283, 301   | blank                                                            |
 
 ## Order of operations (one year, cell rows)
+
 1. Start balances: row 8 (taxable), 9-10 (IRAs), 12-13 (inherited IRAs), 15-16 (Roths), 18 (conversion Roth). Row 19 total.
 2. Rates for the year (rows 22-27).
 3. Contributions (87, 98, 120).
@@ -141,6 +151,7 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 13. Net funds to taxable (row 148 = 139 − living expenses − taxes). Ending balances (rows 262-273). Next year's start = this year's end, rounded.
 
 ## Candidate quirks (RPM does X; first principles/law says Y)
+
 1. **Taxable earnings ignore same-year tax, and auto-withdrawal tax lags one year** (rules 5-6). It is documented in the sheet, but a faithful reimplementation must reproduce the lag (use prior year tax, zero in year 1) and the exclusion of taxes from the average, even though a proper solver would iterate. SPEC §8's "fixed-point loop" would give *different* numbers than RPM. If Retirement Flywheel solves the circle exactly for parity runs, flag that results differ from RPM by roughly (tax × rate / 2) per year on the taxable account.
 2. **Zero-earnings guard is inconsistent between year 1 and later years** (row 28 F vs G+). Year 1: zero earnings if start + net changes ≤ 0. Year 2+: zero only if *last year's start balance* was 0 and this year's end-before-earnings ≤ 0; otherwise earnings are computed on the average even if the end-before-earnings balance is negative, which can give negative earnings (an overdraft charged at the account's return rate) or positive earnings on a positive average. It looks like the test meant to use this year's start balance (G8=0), not F8. IRA/Roth rows use "last year's and this year's start both 0, or end ≤ 0 ⇒ zero", so those are consistent except year 1.
 3. **Auto-withdrawal sizing leaves out cash items** (row 335): taxable SPIA income (row 62), user-input LTCG (row 136), and Roth 1 contributions (row 76) are in the true taxable change (row 139/77) but not in the subtotal in rows 319-334. With a taxable-account SPIA, the automatic withdrawal is *over*-sized by that income; with Roth contributions, *under*-sized.
@@ -159,6 +170,7 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 16. **RMD guard looks at a stale composite** (row 562 G: skip if *last year's* start + manual withdrawals + RMD ≤ 0). It ignores last year's conversions, auto withdrawals and earnings. If an IRA was emptied only by conversions/auto, this guard does not trip, but the zero start balance gives a zero RMD anyway. Low impact.
 
 ## Open questions
+
 1. **Rebalancing sheets** (`Rebal-Details_T-R/R-T`, `Rebal-Base_*`, `AA Summary`) replace rows 28-38 when `AA_Setting` ≠ 0. I only confirmed that they read "net change before earnings + taxes" lines from this sheet by column index (Details col AW). Whether they use the same half-year averaging is not verified; likely another researcher's topic.
 2. **Exact rule for IRA SPIA purchase size check** (row 96 compares price to *this year's start* balance of IRA 1; Readme C374 says the taxable check was fixed to use the current-year start). Not fully traced for Roth.
 3. **Does `Taxable_Tax_Rate` (Setup G276, example 0.75) feed back into the cash balance?** Row 171 reduces AGI by that share of net taxable earnings, but the full earnings are still added to the cash balance (row 139). I treat this as a tax-side rule (someone else's topic) and not as a balance rule.
@@ -168,6 +180,7 @@ Source: `Retiree Portfolio Model v27.0.xlsm` (read-only). Sheets read: Details (
 7. **Zero-start-year edge cases** for the "first year with start age earlier than first plan age" behavior in withdrawals (Quirk 5/6) were derived from formula reading only, not from a perturbed run. I did not run a recalculation, since I may only read the file; cached values were used for the numeric spot-checks listed under the "Taxable year-1 earnings, year-2 expenses, tax lag" examples above.
 
 ## Worked spot checks from cached values (example household)
+
 - Year 1 taxable earnings: start 200,000; net changes before earnings and tax (row 504) = −22,500 (other income 20,000 + IRA 1 withdrawal 40,000 − contributions 7,500 − living expenses 75,000); average (200,000 + 177,500)/2 × 5% = 9,437.5, shown as 9,400 (rounded to 100).
 - Year 2 living expenses: (75,000 − 5,000 temp) × 1.02 = 71,400, + 5,000 temp = 76,400 (matches).
 - Tax lag cell: year 2's row 334 shows −4,800, the same as year 1's row 145 total tax (4,800).

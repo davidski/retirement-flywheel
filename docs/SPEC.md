@@ -141,13 +141,13 @@ sums of rounded years).
 
 ## 4. Accounts
 
-| Account | Owner | Notes |
-|---|---|---|
-| Taxable | joint | Earnings split into taxable interest/dividends, qualified dividends/LTCG, tax-exempt, and undistributed growth (4.4) |
-| Traditional IRA (one per person) | person | 401(k)s and IRAs pooled; all contributions assumed deductible |
-| Roth IRA (one per person) | person | |
-| Roth conversion account | person who converts | Receives all conversions; own return; may have an opening balance |
-| Inherited IRA (up to two) | person | 10-year rule or life-expectancy stretch (7.4) |
+| Account                          | Owner               | Notes                                                                                                                |
+| -------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Taxable                          | joint               | Earnings split into taxable interest/dividends, qualified dividends/LTCG, tax-exempt, and undistributed growth (4.4) |
+| Traditional IRA (one per person) | person              | 401(k)s and IRAs pooled; all contributions assumed deductible                                                        |
+| Roth IRA (one per person)        | person              |                                                                                                                      |
+| Roth conversion account          | person who converts | Receives all conversions; own return; may have an opening balance                                                    |
+| Inherited IRA (up to two)        | person              | 10-year rule or life-expectancy stretch (7.4)                                                                        |
 
 ### 4.1 Earnings convention
 

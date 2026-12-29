@@ -102,31 +102,31 @@ Cell values quoted are the cached values of the example household shipped in the
 
 ## Inputs (Setup cell, default in the shipped file)
 
-| Input | Cell | Default |
-|---|---|---|
-| Filing status m/s | S!E262 | m |
-| Single-rate start (calc) / override year | S!E263 / S!E264 | formula (2051 here) / blank |
-| Itemized: first-year amount / yearly change / end age | S!E267 / E268 / E269 | 25,000 / 5% / 68 |
-| Escalate federal factors? | S!H267 | y |
-| Tax-factor inflation rate | TT!D10 (not Setup) | 3.2% |
-| First-year federal factors (std deduction, 65+ additions, brackets, LTCG, NIIT) | TT!D11:D13, F-col rows 112-226 | 2027 file values |
-| OBBB amount / threshold / phase-out rate | TT!D14 / C14 / E14 | 6,000 / 75,000 / 0 |
-| NIIT escalation | TT!F161 | 0 |
-| Round results to | S!I28 | 100 |
-| Extra exemption count / start age / end age | S!AC262 / AC263 / AC264 | blank |
-| Exclude income taxes? | S!E32 | n |
-| Test future tax rate changes? | S!E33 | n |
-| New ordinary rates, married / single; change year (married / single) | S!E318:E324 / H318:H324; S!F318 / I318 | listed in rule 18; 2025 |
-| Year federal tax on SS ends | S!E135 | blank |
-| State method (bracket/percent) | S!E281 | bracket |
-| Percent rate, state 1 / 2; move age | S!E283 / G283; H283 | 1% / 2%; 84 |
-| SS taxed? (y/n) | S!E286 / G286 | n / y |
-| Pension 1 / LTCG / tax-exempt / IRA inclusion fractions | S!E287:E290; G287:G290 | 1,0.5,1,1 / 0.5,0,0,1 |
-| State escalation | S!E291 / G291 | 2% / 2% |
-| Percent base (a = AGI) | S!E292 / G292 | a / a |
-| State deduction i/s; standard deduction; personal exemption | S!E295:E297; G295:G297 | i,5,000,2,000 / s,6,000,4,000 |
-| State brackets (rate, limit) | S!E299:F301; G299:H301 | 2% to 10,000, 3% to 30,000, 4% above / 5% to 25,000, 7% to 80,000, 8% above |
-| User adjustments (Details sheet input rows) | Details rows 181 (AGI), 206 (LTCG), 225 (state AGI), 283 (MAGI), 301 (NIIT) | blank |
+| Input                                                                           | Cell                                                                        | Default                                                                     |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Filing status m/s                                                               | S!E262                                                                      | m                                                                           |
+| Single-rate start (calc) / override year                                        | S!E263 / S!E264                                                             | formula (2051 here) / blank                                                 |
+| Itemized: first-year amount / yearly change / end age                           | S!E267 / E268 / E269                                                        | 25,000 / 5% / 68                                                            |
+| Escalate federal factors?                                                       | S!H267                                                                      | y                                                                           |
+| Tax-factor inflation rate                                                       | TT!D10 (not Setup)                                                          | 3.2%                                                                        |
+| First-year federal factors (std deduction, 65+ additions, brackets, LTCG, NIIT) | TT!D11:D13, F-col rows 112-226                                              | 2027 file values                                                            |
+| OBBB amount / threshold / phase-out rate                                        | TT!D14 / C14 / E14                                                          | 6,000 / 75,000 / 0                                                          |
+| NIIT escalation                                                                 | TT!F161                                                                     | 0                                                                           |
+| Round results to                                                                | S!I28                                                                       | 100                                                                         |
+| Extra exemption count / start age / end age                                     | S!AC262 / AC263 / AC264                                                     | blank                                                                       |
+| Exclude income taxes?                                                           | S!E32                                                                       | n                                                                           |
+| Test future tax rate changes?                                                   | S!E33                                                                       | n                                                                           |
+| New ordinary rates, married / single; change year (married / single)            | S!E318:E324 / H318:H324; S!F318 / I318                                      | listed in rule 18; 2025                                                     |
+| Year federal tax on SS ends                                                     | S!E135                                                                      | blank                                                                       |
+| State method (bracket/percent)                                                  | S!E281                                                                      | bracket                                                                     |
+| Percent rate, state 1 / 2; move age                                             | S!E283 / G283; H283                                                         | 1% / 2%; 84                                                                 |
+| SS taxed? (y/n)                                                                 | S!E286 / G286                                                               | n / y                                                                       |
+| Pension 1 / LTCG / tax-exempt / IRA inclusion fractions                         | S!E287:E290; G287:G290                                                      | 1,0.5,1,1 / 0.5,0,0,1                                                       |
+| State escalation                                                                | S!E291 / G291                                                               | 2% / 2%                                                                     |
+| Percent base (a = AGI)                                                          | S!E292 / G292                                                               | a / a                                                                       |
+| State deduction i/s; standard deduction; personal exemption                     | S!E295:E297; G295:G297                                                      | i,5,000,2,000 / s,6,000,4,000                                               |
+| State brackets (rate, limit)                                                    | S!E299:F301; G299:H301                                                      | 2% to 10,000, 3% to 30,000, 4% above / 5% to 25,000, 7% to 80,000, 8% above |
+| User adjustments (Details sheet input rows)                                     | Details rows 181 (AGI), 206 (LTCG), 225 (state AGI), 283 (MAGI), 301 (NIIT) | blank                                                                       |
 
 ## Order of operations within a plan year (Details, same for Base)
 

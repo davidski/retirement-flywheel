@@ -13,6 +13,7 @@ dev = [
     "pytest",
     "httpx2>=2.18.4",
     "ruff==0.17.8",
+    "rumdl==0.4.2",
 ]
 
 [build-system]
