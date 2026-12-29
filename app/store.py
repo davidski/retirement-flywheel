@@ -13,11 +13,13 @@ MAX_BYTES = 1 << 20
 
 
 def default_dir() -> Path:
-    """$FLYWHEEL_SCENARIOS, else ~/.flywheel/scenarios; the pre-rename names still work when only they exist."""
-    env = os.environ.get("FLYWHEEL_SCENARIOS") or os.environ.get("RPMNG_SCENARIOS")
-    if env:
+    """$FLYWHEEL_SCENARIOS; else $XDG_DATA_HOME/flywheel/scenarios (XDG default ~/.local/share). A pre-rename
+    ~/.rpmng/scenarios (or $RPMNG_SCENARIOS) is still used while the new folder does not exist."""
+    if env := os.environ.get("FLYWHEEL_SCENARIOS") or os.environ.get("RPMNG_SCENARIOS"):
         return Path(env)
-    new, old = Path.home() / ".flywheel" / "scenarios", Path.home() / ".rpmng" / "scenarios"
+    xdg = os.environ.get("XDG_DATA_HOME", "")
+    base = Path(xdg) if os.path.isabs(xdg) else Path.home() / ".local" / "share"  # XDG: a relative value is ignored
+    new, old = base / "flywheel" / "scenarios", Path.home() / ".rpmng" / "scenarios"
     return old if old.is_dir() and not new.exists() else new
 
 

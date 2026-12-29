@@ -647,6 +647,9 @@ gains, cost basis of sold assets.
 A **scenario** is a complete input set. The core comparison is
 *baseline* (no conversions, default claiming ages) vs *plan*. Users can save,
 name, clone and diff scenarios.
+Saved scenarios are JSON files in `$XDG_DATA_HOME/flywheel/scenarios`
+(default `~/.local/share/flywheel/scenarios`), or in `$FLYWHEEL_SCENARIOS`; pages
+show the folder with `~` for the home directory.
 
 ### 9.1 Baseline
 

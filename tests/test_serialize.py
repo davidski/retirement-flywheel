@@ -353,17 +353,23 @@ def test_store_refuses_a_scenario_too_large_to_load(tmp_path):
     assert path.read_text() == before and [p.name for p in tmp_path.iterdir()] == ["big.json"]
 
 
-def test_default_dir_prefers_new_name_and_falls_back_to_old(tmp_path, monkeypatch):
+def test_default_dir_follows_xdg_and_falls_back_to_old(tmp_path, monkeypatch):
     from app.store import default_dir
 
-    monkeypatch.delenv("FLYWHEEL_SCENARIOS", raising=False)
-    monkeypatch.delenv("RPMNG_SCENARIOS", raising=False)
+    for k in ("FLYWHEEL_SCENARIOS", "RPMNG_SCENARIOS", "XDG_DATA_HOME"):
+        monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    assert default_dir() == tmp_path / ".flywheel" / "scenarios"
+    new = tmp_path / ".local" / "share" / "flywheel" / "scenarios"
+    assert default_dir() == new
+    monkeypatch.setenv("XDG_DATA_HOME", "relative/ignored")
+    assert default_dir() == new
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    assert default_dir() == tmp_path / "data" / "flywheel" / "scenarios"
+    monkeypatch.delenv("XDG_DATA_HOME")
     (tmp_path / ".rpmng" / "scenarios").mkdir(parents=True)
     assert default_dir() == tmp_path / ".rpmng" / "scenarios"
-    (tmp_path / ".flywheel" / "scenarios").mkdir(parents=True)
-    assert default_dir() == tmp_path / ".flywheel" / "scenarios"
+    new.mkdir(parents=True)
+    assert default_dir() == new
     monkeypatch.setenv("FLYWHEEL_SCENARIOS", str(tmp_path / "x"))
     assert default_dir() == tmp_path / "x"
 
@@ -374,5 +380,5 @@ def test_pages_show_the_folder_with_a_tilde(tmp_path, monkeypatch):
     from app.web import shown
 
     monkeypatch.setenv("HOME", str(tmp_path))
-    assert shown(tmp_path / ".flywheel" / "scenarios") == "~/.flywheel/scenarios"
+    assert shown(tmp_path / ".local" / "share" / "flywheel" / "scenarios") == "~/.local/share/flywheel/scenarios"
     assert shown(Path("/srv/plans")) == "/srv/plans"

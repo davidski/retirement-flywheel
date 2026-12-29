@@ -17,7 +17,7 @@ uv run flywheel --port 9000 --no-browser
 uvx --from git+https://github.com/<owner>/retirement-flywheel flywheel
 ```
 
-Scenarios are JSON files in `~/.flywheel/scenarios` (override with `FLYWHEEL_SCENARIOS`; an existing `~/.rpmng/scenarios` is still used). The server listens on
+Scenarios are JSON files in `$XDG_DATA_HOME/flywheel/scenarios`, by default `~/.local/share/flywheel/scenarios` (override with `FLYWHEEL_SCENARIOS`; an existing `~/.rpmng/scenarios` is still used until the new folder exists). The server listens on
 127.0.0.1 only. The one outside request is the typeface, from Bunny Fonts.
 
 ## Develop
