@@ -1255,7 +1255,7 @@ def _plan_values(s: Scenario) -> dict[str, str]:
 
 def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
-    why = "This scenario uses inputs the editor cannot show yet, such as the Social Security baseline, a state's AGI adjustments, or more than 40 rows of an input."
+    why = "This scenario uses inputs the editor cannot show yet, such as the Social Security baseline or a state's AGI adjustments."
     try:
         v = {k: x for k, x in DEFAULTS.items() if not CONV_YEAR.fullmatch(k)}
         acct = {a.name: a for a in s.accounts}
