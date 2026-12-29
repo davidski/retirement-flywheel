@@ -5,7 +5,7 @@
 
 Retirement Flywheel projects a household's finances year by year: balances,
 income, federal and state taxes, required minimum distributions (RMDs), Social
-Security timing and Roth conversion what-ifs. Each plan is compared with a
+Security timing, and Roth conversion what-ifs. Each plan is compared with a
 baseline, the same plan without conversions, so you can see what a conversion
 schedule gains or costs in present value.
 
@@ -17,14 +17,14 @@ schedule gains or costs in present value.
 
 - **Taxes** - Federal ordinary and capital-gains brackets, the 65+ and senior
   deductions, NIIT, taxation of Social Security, and a flat state rate.
-- **Accounts** - Taxable, traditional IRA and Roth accounts for one or two
-  people, with asset-class returns, rebalancing and an allocation change age.
+- **Accounts** - Taxable, traditional IRA, and Roth accounts for one or two
+  people, with asset-class returns, rebalancing, and an allocation change age.
 - **Income** - Social Security with claiming-age choices and spousal benefits,
-  pensions, other income, earned income and a single-premium immediate annuity.
+  pensions, other income, earned income, and a single-premium immediate annuity.
 - **Withdrawals** - RMDs, up to two inherited IRAs (10-year rule or stretch),
-  QCDs, scheduled and automatic withdrawals.
+  QCDs, and scheduled and automatic withdrawals.
 - **Roth conversions** - Entered year by year or calculated from a first
-  amount, yearly change and age range.
+  amount, yearly change, and age range.
 - **Medicare** - IRMAA surcharges, with the two-year income lookback.
 - **Comparison** - Present-value summary against the baseline, the heirs' tax
   benefit, a comparison with another scenario, and CSV export of the year table.
@@ -56,7 +56,7 @@ On first run the app creates an example couple to explore. Edit it, or create
 your own scenario from **All scenarios**. Results recalculate as you type;
 click **Save** to keep your changes.
 
-![Setup tab for the example couple: plan, household, spending, Medicare, inherited IRA and Roth conversion inputs](docs/images/setup.png)
+![Setup tab for the example couple: plan, household, spending, Medicare, inherited IRA, and Roth conversion inputs](docs/images/setup.png)
 
 *The Setup tab for the same example.*
 
@@ -125,11 +125,11 @@ synthetic households only.
 
 AI was used to extract the logic from the RPM v27 spreadsheet and reimplement
 it as code. I've worked with the agents to verify correctness, steer the
-design and keep the slop down. Always review financial guidance from the internet carefully, human or otherwise!
+design, and keep the slop down. Always review financial guidance from the internet carefully, human or otherwise!
 
 ### Contact
 
-Use issues for questions, bugs and feature requests so others can benefit.
+Use issues for questions, bugs, and feature requests so others can benefit.
 Email [code@deadheaven.com](mailto:code@deadheaven.com) about private or sensitive matters. Never post your
 financial information to GitHub!
 
