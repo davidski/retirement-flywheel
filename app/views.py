@@ -12,7 +12,9 @@ from decimal import Decimal
 
 from app import charts
 from app.form import _year_data
-from engine import Scenario, YearRow, rnd
+from engine import Scenario, YearRow, rnd, sweep
+from engine.compare import _sub
+from engine.medicare import ACA_HIGH, ACA_LOW, poverty_guideline
 
 D = Decimal
 ZERO = D(0)
@@ -52,6 +54,8 @@ def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
         guaranteed = sum(h.ss, ZERO) + h.ordinary + (r.spia.payment if r.spia else ZERO)
         start, end = sum(r.start.values(), ZERO), sum(r.end.values(), ZERO)
         spend = r.living_expenses + r.temporary_expenses
+        aca = r.aca
+        aca_paid = aca.premium if aca and s.medicare.aca.in_expenses else ZERO
         out.append(
             {
                 "year": r.year,
@@ -78,6 +82,10 @@ def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
                 "temporary": d(r.temporary_expenses),
                 "irmaa_paid": d(irmaa_in),
                 "premiums": d(r.medicare.premiums if r.medicare else ZERO),
+                "aca_benchmark": d(aca.benchmark if aca else ZERO),
+                "aca_credit": d(aca.credit if aca else ZERO),
+                "aca_premium": d(aca.premium if aca else ZERO),
+                "aca_paid": d(aca_paid),
                 "agi": d(t.agi),
                 "taxable_income": d(t.taxable_income),
                 "federal": d(fed),
@@ -88,7 +96,7 @@ def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
                 "tier": r.medicare.tier if r.medicare else 0,
                 "avg_rate": fed / t.taxable_income if t.taxable_income > 0 else ZERO,
                 "marginal": marginal(s, r),
-                "wrate": (spend + t.total - guaranteed - r.interest - r.qualified_dividends) / start if start > 0 else ZERO,
+                "wrate": (spend + aca_paid + t.total - guaranteed - r.interest - r.qualified_dividends) / start if start > 0 else ZERO,
                 "net_taxable": d(r.end["taxable"] - r.start["taxable"]),
             }
         )
@@ -116,7 +124,8 @@ def column_sets(s: Scenario) -> dict[str, tuple[str, list[tuple[str, str, str]]]
     names = [k for k in ("taxable", *(a.name for a in s.accounts))]
     pretty = lambda k: "Taxable" if k == "taxable" else k
     first = [("year", "Year", "text"), ("ages", "Ages", "text")]
-    return {
+    aca = s.medicare and s.medicare.aca
+    sets = {
         "overview": (
             "Overview",
             first
@@ -158,6 +167,19 @@ def column_sets(s: Scenario) -> dict[str, tuple[str, list[tuple[str, str, str]]]
         ),
         "accounts": ("Accounts", first + [(f"acct_end:{k}", f"{pretty(k)}, end", "money") for k in names] + [("end", "Total", "money")]),
     }
+    if aca:  # SPEC 6.2: the premium tax credit estimate, reported whether or not the net premium is an expense
+        sets["health"] = (
+            "Health insurance",
+            first
+            + [
+                ("aca_benchmark", "ACA benchmark premium", "money"),
+                ("aca_credit", "ACA premium tax credit", "money"),
+                ("aca_premium", "ACA net premium", "money"),
+                ("irmaa", "IRMAA", "money"),
+                ("premiums", "Base Medicare premiums", "money"),
+            ],
+        )
+    return sets
 
 
 def year_table(s: Scenario, plan: list[dict], base: list[dict], which: str) -> Table:
@@ -221,6 +243,7 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         ("Temporary expenses", f["temporary"]),
         ("Medicare surcharge (IRMAA)", f["irmaa_paid"]),
         ("Medicare premiums", f["premiums"]),
+        ("ACA net premium", f["aca_paid"]),
         ("Federal tax", f["federal"]),
         ("State tax", f["state"]),
         ("Contributions to accounts", d(r.contributions)),
@@ -267,10 +290,65 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         "walk": walk,
         "tax_lines": ret,
         "irmaa_tier": r.medicare.tier if r.medicare else None,
+        "aca": aca_lines(s, r, f),
     }
 
 
+def aca_lines(s: Scenario, r: YearRow, f: dict) -> list[tuple[str, Decimal]] | None:
+    """SPEC 6.2 per year: the covered people's benchmark premium, the credit and the net premium. None when ACA is off."""
+    if not r.aca:
+        return None
+    paid = "paid as an expense" if s.medicare.aca.in_expenses else "reported only"
+    return [
+        ("ACA benchmark premium", f["aca_benchmark"]),
+        ("ACA premium tax credit", f["aca_credit"]),
+        (f"ACA net premium ({paid})", f["aca_premium"]),
+    ]
+
+
+def conv_summary(s: Scenario) -> str:
+    """One sentence for Setup: how the conversions are set. The inputs live on the Roth conversions tab."""
+    c = s.conversions
+    if not c:
+        return "No conversions are planned."
+    who = f"Person {int(c.source[1])}'s" if len(s.people) > 1 else "Your"
+    parts = []
+    if c.entered:
+        total = sum((a for _, a in c.entered), ZERO)
+        parts.append(f"{len(c.entered)} amounts entered by year, ${round(total):,} in all")
+    if sc := c.schedule:
+        ends = f"to {sc.end_age}" if sc.end_age is not None else "to the end of the plan"
+        parts.append(f"${round(sc.amount):,} a year from age {sc.start_age} {ends}, changing {sc.change * 100:.1f}% a year")
+    if f := c.fill:
+        goal = {
+            "bracket": f"the top of the {f.value * 100:.0f}% bracket",
+            "irmaa": "no Medicare surcharge" if f.value == 0 else f"IRMAA tier {int(f.value)}",
+            "aca": f"{f.value * 100:.0f}% of the poverty guideline (ACA)",
+            "agi": f"an AGI of ${round(f.value):,}" + (f", changing {f.change * 100:.1f}% a year" if f.change else ""),
+        }[f.kind]
+        parts.append(f"fill to {goal}, ages {f.start_age} {'to ' + str(f.end_age) if f.end_age is not None else 'to the end of the plan'}")
+    body = "; ".join(parts) if parts else "no amounts set"
+    return f"{who} IRA to Roth: {body}." + (
+        " With a fill, each year converts the larger of the amount and the fill." if f and len(parts) > 1 else ""
+    )
+
+
 # --- Roth conversions ----------------------------------------------------------------------------------------
+
+
+def aca_marks(s: Scenario, r: YearRow, ot: Decimal, dom: Decimal) -> list[tuple[float, str]]:
+    """Where the ACA's 100% and 400% lines fall on the bar, which is ordinary taxable income. The ACA MAGI is that income
+    plus a gap the year's deduction and non-taxable Social Security fix, so each line moves one for one with a conversion:
+    an estimate (taxable Social Security can bend it). Only in years someone aged 64 or under is alive and on the plan."""
+    cfg = s.medicare and s.medicare.aca
+    h = r.household
+    if not (cfg and r.medicare and any(r.year - p.birth_year <= 64 and live for p, live in zip(s.people, h.alive))):
+        return []
+    size = 2 if h.mfj else 1
+    gap = ot - (r.medicare.magi + sum(h.ss, ZERO) - h.ss_taxable)
+    guide = poverty_guideline(r.year, size, s.federal_index)
+    marks = [(float((mult * guide + gap) / dom), f"{int(mult * 100)}% of the poverty guideline") for mult in (ACA_LOW, ACA_HIGH)]
+    return [m for m in marks if 0 <= m[0] <= 1]
 
 
 def conversion_rows(s: Scenario, rows: list[YearRow]) -> list[dict]:
@@ -302,6 +380,7 @@ def conversion_rows(s: Scenario, rows: list[YearRow]) -> list[dict]:
                 "bar_conv": float(min(conv, max(dom - other, ZERO)) / dom),
                 "over": ot > dom,
                 "ticks": [(float(lo / dom), rate) for lo, rate in br[1:4]],
+                "aca_marks": aca_marks(s, r, ot, dom),
             }
         )
     return out
@@ -354,7 +433,11 @@ def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list
                 "Interest and dividends": fl("interest"),
                 "Withdrawals and RMDs": [float(f["rmd"] + f["scheduled"] + f["automatic"]) for f in plan],
             },
-            {"Living expenses": [float(f["spending"] + f["irmaa_paid"]) for f in plan], "Taxes": fl("taxes")},
+            {
+                "Living expenses": [float(f["spending"] + f["irmaa_paid"]) for f in plan],
+                **({"ACA net premium": fl("aca_paid")} if any(f["aca_paid"] for f in plan) else {}),
+                "Taxes": fl("taxes"),
+            },
         )
     if which == "taxes":
         return charts.taxes(ages, years, fl("federal"), fl("state"), fl("avg_rate"), fl("marginal"))
@@ -398,8 +481,113 @@ def summary_rows(cmp) -> list[tuple[str, str, str, str]]:
         ("After-tax income, lifetime", "after_tax_income"),
         ("After-tax income, present value", "after_tax_income_pv"),
         ("RMDs from your IRAs, lifetime", "rmds"),
-        ("Heirs' tax, the year after the plan", "heirs_tax"),
+        (
+            "Heirs' tax on the IRAs, drawn over 10 years after the plan, present value"
+            if cmp.plan_heirs.years
+            else "Heirs' tax, one-year estimate (RPM parity)",
+            "heirs_tax",
+        ),
     ]
+    if p.aca_credit or p.aca_premium or b.aca_credit or b.aca_premium:  # SPEC 6.2: shown only when the ACA estimate is on
+        rows += [("ACA premium tax credit, lifetime", "aca_credit"), ("ACA net premium, lifetime", "aca_premium")]
     return [
         (a, f(getattr(p, k)), f(getattr(b, k)), signed(getattr(d, k)) if getattr(d, k) is not None else "not available") for a, k in rows
     ]
+
+
+# --- Sweep -----------------------------------------------------------------------------------------------------
+
+SWEEP_MEASURES = {  # Outcome field -> (name, unit); years are counts, the rest present value (SPEC 9.5)
+    "ending": ("Ending portfolio", "$"),
+    "taxes": ("Lifetime tax with Medicare surcharges", "$"),
+    "after_tax": ("After-tax income", "$"),
+    "heirs_tax": ("Heirs' tax", "$"),
+    "net": ("Ending portfolio less heirs' tax", "$"),
+    "irmaa_years": ("Years with a Medicare surcharge", "years"),
+    "aca_years": ("Years without the ACA credit", "years"),
+}
+
+
+def sweep_measures(s: Scenario) -> dict[str, tuple[str, str]]:
+    """The measures that mean something for this plan: the Medicare and ACA counts need their inputs."""
+    return {
+        k: m
+        for k, m in SWEEP_MEASURES.items()
+        if (k != "irmaa_years" or s.medicare) and (k != "aca_years" or (s.medicare and s.medicare.aca))
+    }
+
+
+def target_key(t: sweep.Target) -> str:
+    """A target as a form value: "none", "bracket:0.22", "irmaa:2"."""
+    return "none" if t[0] is None else f"{t[0]}:{t[1].normalize():f}"
+
+
+def target_of(key: str) -> sweep.Target | None:
+    return next((t for t in sweep.BRACKET_TARGETS + sweep.IRMAA_TARGETS if target_key(t) == key), None)
+
+
+def target_names(t: sweep.Target) -> tuple[str, str]:
+    """(short, long) names: a chart axis label and a table row heading."""
+    kind, v = t
+    if kind is None:
+        return "No fill", "No conversions"
+    if kind == "bracket":
+        return f"{v * 100:.0f}%", f"Top of the {v * 100:.0f}% bracket"
+    return f"Tier {v}", f"Medicare tier {v}" + (" (no surcharge)" if v == 0 else "")
+
+
+def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int]) -> dict:
+    """Rows, charts and the baseline line for the Sweep tab. `current` is the plan as it stands (its outcome and fill warnings), for its own row
+    when no target is the plan (entered amounts, a calculated schedule, a fill over other ages)."""
+    measures = sweep_measures(s)
+    c = s.conversions
+    f = c.fill if c else None
+    mine = None  # the target the plan already is: the same fill over the same ages, or no conversions at all
+    if f and (f.start_age, f.end_age) == (sw.start_age, sw.end_age) and not (c.schedule or any(a for _, a in c.entered)):  # no floor
+        mine = (f.kind, f.value)
+    elif c and not (f or c.schedule or any(a for _, a in c.entered)):
+        mine = sweep.NO_FILL
+    best = {}
+    for m in measures:
+        vals = [getattr(r.diff, m) for r in sw.rows]
+        if len(set(vals)) > 1:  # a measure no target moves has no best
+            best[m] = sw.best(m).target
+    cells = lambda d: [(signed(getattr(d, m)), bool(getattr(d, m)) and (getattr(d, m) > 0) != sweep.HIGHER_IS_BETTER[m]) for m in measures]
+    rows = [
+        dict(
+            key=target_key(r.target),
+            name=target_names(r.target)[0],
+            long=target_names(r.target)[1],
+            warnings=r.warnings,
+            cells=cells(r.diff),
+            best=[m for m, t in best.items() if t == r.target],
+            current=r.target == mine,
+        )
+        for r in sw.rows
+    ]
+    if mine is None:
+        rows.insert(
+            0,
+            dict(
+                key=None,
+                name="Current plan",
+                long="The plan as it stands",
+                cells=cells(_sub(current[0], sw.baseline)),
+                warnings=current[1],
+                best=[],
+                current=True,
+            ),
+        )
+    money_fmt = lambda x: charts.money(x)
+    years_fmt = lambda x: f"{'−' if x < 0 else ''}{abs(x):g}"
+    names = [r["name"] for r in rows if r["key"]]
+    out = {}
+    for m, (what, unit) in measures.items():
+        vals = [float(getattr(r.diff, m)) for r in sw.rows]
+        i = next((i for i, r in enumerate(sw.rows) if best.get(m) == r.target), None)
+        out[m] = charts.sweep(names, vals, money_fmt if unit == "$" else years_fmt, i, sweep.HIGHER_IS_BETTER[m], what)
+    b = sw.baseline
+    line = (
+        f"Baseline: ending portfolio {b.ending:,}, lifetime tax {b.taxes:,}, after-tax income {b.after_tax:,}, heirs' tax {b.heirs_tax:,}."
+    )
+    return dict(measures=measures, rows=rows, charts=out, baseline=line, start_age=sw.start_age, end_age=sw.end_age)

@@ -8,7 +8,7 @@ from dataclasses import dataclass, fields, replace
 from decimal import Decimal
 
 from .core import Projection, Scenario, YearRow, _bad_type, project
-from .tax import rnd
+from .tax import rnd, year_data
 
 D = Decimal
 
@@ -19,10 +19,13 @@ class Settings:
 
     discount_rate: Decimal = D("0.03")  # real rate (SPEC 9.2); parity P3 applies it as if nominal
     heirs_rate: Decimal = D("0.20")  # flat heirs' tax rate
-    heirs_divisor: Decimal = D("14.8")  # heirs' RMD divisor for the traditional IRAs
+    heirs_divisor: Decimal = D("14.8")  # the one-year estimate's RMD divisor: used only under parity (9.3)
     heirs_returns: tuple[
         tuple[str, Decimal], ...
-    ] = ()  # account or "taxable" -> heirs' return; default: its final-year rate. Only the taxable one feeds a tax (9.3)
+    ] = ()  # account or "taxable" -> heirs' return; default: its final-year rate. Feeds the 10-year draw-down (9.3)
+    heirs_pattern: str = "even"  # 10-year draw-down: "even" (balance / years left) or "rmd" (Single Life, the rest in year 10)
+    heirs_discount: Decimal | None = None  # rate that discounts the heirs' tax to the plan's end; None = the scenario's inflation
+    heirs_age: int = 50  # "rmd" pattern: the heirs' age in the first year after the plan
 
     def __post_init__(self):
         names = [n for n, _ in self.heirs_returns]
@@ -30,6 +33,9 @@ class Settings:
             self.discount_rate > -1
             and 0 <= self.heirs_rate <= 1
             and self.heirs_divisor > 0
+            and self.heirs_pattern in ("even", "rmd")
+            and (self.heirs_discount is None or self.heirs_discount > -1)
+            and 0 <= self.heirs_age <= 120
             and len(set(names)) == len(names)
             and all(x > -1 for _, x in self.heirs_returns)
         ):
@@ -52,6 +58,8 @@ class Figures:
     rmd: Decimal  # the owners' IRAs, gross of QCDs
     inherited_rmd: Decimal
     conversion: Decimal
+    aca_credit: Decimal = D(0)  # premium tax credit (SPEC 6.2)
+    aca_premium: Decimal = D(0)  # net premium after the credit
 
     @property
     def taxes(self) -> Decimal:
@@ -73,7 +81,9 @@ class Summary:
     after_tax_income_pv: Decimal
     rmds: Decimal  # the owners' IRAs
     inherited_rmds: Decimal
-    heirs_tax: Decimal  # one year of heirs' tax (9.3); see Comparison.heirs_benefit for the sign
+    heirs_tax: Decimal  # heirs' tax (9.3): present value of the 10-year projection, or one year under parity; see Comparison.heirs_benefit for the sign
+    aca_credit: Decimal = D(0)  # lifetime premium tax credit (SPEC 6.2)
+    aca_premium: Decimal = D(0)  # lifetime net premium
 
     @property
     def taxes(self) -> Decimal:
@@ -81,8 +91,19 @@ class Summary:
 
 
 @dataclass(frozen=True)
+class HeirsYear:
+    """One year of the heirs' 10-year draw-down (SPEC 9.3), all traditional and inherited IRAs together."""
+
+    n: int  # 1 = the year after the plan
+    start: Decimal  # balance at the start of the year
+    draw: Decimal
+    tax: Decimal  # draw x heirs' rate, not discounted
+
+
+@dataclass(frozen=True)
 class Heirs:
-    """SPEC 9.3 working for one case."""
+    """SPEC 9.3 working for one case. Under the 10-year projection the taxable account bears no tax (basis step-up),
+    `ira_rmd` is the first year's draw, `ira_tax` is the discounted sum and `years` holds the schedule."""
 
     taxable_balance: Decimal
     taxable_return: Decimal
@@ -91,6 +112,7 @@ class Heirs:
     ira_balance: Decimal  # both people's IRAs plus inherited IRAs
     ira_rmd: Decimal
     ira_tax: Decimal
+    years: tuple[HeirsYear, ...] = ()
 
     @property
     def total(self) -> Decimal:
@@ -137,7 +159,7 @@ def derive_baseline(plan: Scenario) -> Scenario:
     return replace(
         plan,
         accounts=accounts,
-        conversions=c and replace(c, entered=(), schedule=None),
+        conversions=c and replace(c, entered=(), schedule=None, fill=None),
         ss=plan.ss if plan.ss_baseline is None else plan.ss_baseline,
         ss_baseline=None,
         ss_case="primary",
@@ -162,6 +184,8 @@ def figures(row: YearRow) -> Figures:
         rmd=row.rmd - row.inherited_rmd,
         inherited_rmd=row.inherited_rmd,
         conversion=row.conversion,
+        aca_credit=row.aca.credit if row.aca else D(0),
+        aca_premium=row.aca.premium if row.aca else D(0),
     )
 
 
@@ -181,14 +205,19 @@ def present_value(series, factor: Decimal, round_to: Decimal) -> Decimal:
     return rnd(sum((x / factor**t for t, x in enumerate(series, 1)), D(0)), round_to)
 
 
-def heirs_tax(s: Scenario, last: YearRow, settings: Settings) -> Heirs:
-    """SPEC 9.3, from the end balances of the final plan year; each step rounds (3.2). The traditional IRAs
-    (inherited included) are one pool, as in RPM. A negative balance counts as 0."""
-    r = lambda x: rnd(x, s.round_to)
+def _heirs_rates(s: Scenario, last: YearRow, settings: Settings) -> dict:
+    """Each account's heirs' return: its final-year rate (the allocation's mix-weighted one) unless entered."""
     rates = {"taxable": s.taxable_return, **{a.name: a.rate for a in s.accounts}}
     if s.allocation:
         rates = s.allocation.rates(last.age, rates)
-    rate = {**rates, **dict(settings.heirs_returns)}["taxable"]
+    return {**rates, **dict(settings.heirs_returns)}
+
+
+def heirs_tax(s: Scenario, last: YearRow, settings: Settings) -> Heirs:
+    """SPEC 9.3 under parity: one year of heirs' tax from the end balances of the final plan year; each step
+    rounds (3.2). The traditional IRAs (inherited included) are one pool, as in RPM. A negative balance counts as 0."""
+    r = lambda x: rnd(x, s.round_to)
+    rate = _heirs_rates(s, last, settings)["taxable"]
     taxable = max(D(0), last.end["taxable"])
     earnings = r(taxable * rate)
     ira = sum((max(D(0), last.end[a.name]) for a in s.accounts if a.kind == "ira"), D(0))
@@ -198,10 +227,42 @@ def heirs_tax(s: Scenario, last: YearRow, settings: Settings) -> Heirs:
     )
 
 
-def summarize(s: Scenario, proj: Projection, settings: Settings | None = None, parity: bool | None = None) -> tuple[Summary, Heirs]:
+HEIRS_YEARS = 10
+
+
+def heirs_projection(s: Scenario, last: YearRow, settings: Settings, single_life: dict | None = None) -> Heirs:
+    """SPEC 9.3: the heirs draw every traditional and inherited IRA over 10 years, each account growing at its
+    heirs' return (4.1's average); tax is the flat rate on each year's draws, discounted to the plan's end.
+    `single_life` (age -> factor) is needed for the "rmd" pattern."""
+    r = lambda x: rnd(x, s.round_to)
+    rates = _heirs_rates(s, last, settings)
+    bal = {a.name: max(D(0), last.end[a.name]) for a in s.accounts if a.kind == "ira"}
+    first = settings.heirs_age
+    years = []
+    for k in range(1, HEIRS_YEARS + 1):
+        if k == HEIRS_YEARS:
+            draw = dict(bal)
+        elif settings.heirs_pattern == "even":
+            draw = {n: r(b / (HEIRS_YEARS + 1 - k)) for n, b in bal.items()}
+        else:  # the Single Life factor at the heirs' first-year age, less 1 each later year (as 7.4's stretch)
+            f = single_life[str(min(first, 120))] - (k - 1)
+            draw = {n: b if f < 1 else min(b, r(b / f)) for n, b in bal.items()}
+        total = sum(draw.values(), D(0))
+        years.append(HeirsYear(k, sum(bal.values(), D(0)), total, r(total * settings.heirs_rate)))
+        bal = {n: b - draw[n] + (r(rates[n] * (2 * b - draw[n]) / 2) if b > draw[n] else D(0)) for n, b in bal.items()}
+    disc = s.inflation if settings.heirs_discount is None else settings.heirs_discount
+    tax = present_value([y.tax for y in years], 1 + disc, s.round_to)
+    start = years[0].start
+    return Heirs(max(D(0), last.end["taxable"]), rates["taxable"], D(0), D(0), start, years[0].draw, tax, tuple(years))
+
+
+def summarize(
+    s: Scenario, proj: Projection, settings: Settings | None = None, parity: bool | None = None, data_for=None
+) -> tuple[Summary, Heirs]:
     """Lifetime figures of one projection. PV (SPEC 9.2): divide year t by ((1 + inflation) x (1 + discount rate))^t,
     t = N for the ending portfolio. `parity` (default `s.parity`) is P3: flows at the discount rate alone, the
-    ending portfolio by inflation alone, and no ending PV for the baseline (see `compare`)."""
+    ending portfolio by inflation alone, and no ending PV for the baseline (see `compare`). Parity also keeps
+    RPM's one-year heirs' estimate; otherwise the heirs' tax is the 10-year projection (9.3)."""
     settings = settings or Settings()
     parity = s.parity if parity is None else parity
     figs = [figures(r) for r in proj.rows]
@@ -209,7 +270,14 @@ def summarize(s: Scenario, proj: Projection, settings: Settings | None = None, p
     flow = disc if parity else up * disc
     pv = lambda xs: present_value(xs, flow, s.round_to)
     total = lambda name: sum((getattr(f, name) for f in figs), D(0))
-    heirs = heirs_tax(s, proj.rows[-1], settings)
+    last = proj.rows[-1]
+    if parity:
+        heirs = heirs_tax(s, last, settings)
+    else:
+        table = None
+        if settings.heirs_pattern == "rmd":  # reference data is needed only for the Single Life factors
+            table = (data_for or (lambda y: year_data(y, s.federal_index, s.round_to)))(last.year)["inherited"]["single_life"]
+        heirs = heirs_projection(s, last, settings, table)
     ending = figs[-1].end
     return Summary(
         ending=ending,
@@ -224,6 +292,8 @@ def summarize(s: Scenario, proj: Projection, settings: Settings | None = None, p
         rmds=total("rmd"),
         inherited_rmds=total("inherited_rmd"),
         heirs_tax=heirs.total,
+        aca_credit=total("aca_credit"),
+        aca_premium=total("aca_premium"),
     ), heirs
 
 
@@ -245,8 +315,8 @@ def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings
     pp, bp = project(plan, data_for), project(base, data_for)
     if len(pp.rows) != len(bp.rows):  # a death age ends a plan early (SPEC 3)
         raise ValueError(f"scenarios project different numbers of years: {len(pp.rows)} and {len(bp.rows)}")
-    ps, ph = summarize(plan, pp, settings, plan.parity)
-    bs, bh = summarize(base, bp, settings, plan.parity)
+    ps, ph = summarize(plan, pp, settings, plan.parity, data_for)
+    bs, bh = summarize(base, bp, settings, plan.parity, data_for)
     if plan.parity:  # P3: the ending portfolio's PV exists for the plan only
         bs = replace(bs, ending_pv=None)
 

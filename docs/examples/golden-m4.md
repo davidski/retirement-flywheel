@@ -12,19 +12,19 @@ pays NIIT, an IRMAA surcharge two years later, and each summary metric (SPEC 9.2
 
 ## Inputs
 
-| Input                          | Value                                                                                                        |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| Filing status                  | single, born 1953 (age 73 in 2026; RMD start age 73, Uniform factors 26.5, 25.5, 24.6)                       |
-| Plan                           | 2026, 2027, 2028                                                                                             |
-| Traditional IRA, Dec 31 2025   | $900,000, 5% return                                                                                          |
-| Conversion account             | $0, 5% return                                                                                                |
-| Taxable account, start of 2026 | $400,000, 3% return, all of it ordinary interest (qualified share 0)                                         |
-| Living expenses                | $60,000 in 2026, inflation 2% (61,200; 62,424)                                                               |
-| Conversions (plan only)        | 2026: 200,000; 2027: 50,000; 2028: 30,000                                                                    |
-| State                          | flat 5% of federal AGI, no deduction or exemption                                                            |
-| Medicare                       | on: IRMAA from two years earlier, added to living expenses; prior-year MAGIs 0, so no surcharge in 2026-2027 |
-| Output settings                | real discount rate 3%, heirs' tax rate 20%, heirs' divisor 14.8                                              |
-| `Round_To`                     | $1; federal indexing rate 0; `parity` off                                                                    |
+| Input                          | Value                                                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Filing status                  | single, born 1953 (age 73 in 2026; RMD start age 73, Uniform factors 26.5, 25.5, 24.6)                                                     |
+| Plan                           | 2026, 2027, 2028                                                                                                                           |
+| Traditional IRA, Dec 31 2025   | $900,000, 5% return                                                                                                                        |
+| Conversion account             | $0, 5% return                                                                                                                              |
+| Taxable account, start of 2026 | $400,000, 3% return, all of it ordinary interest (qualified share 0)                                                                       |
+| Living expenses                | $60,000 in 2026, inflation 2% (61,200; 62,424)                                                                                             |
+| Conversions (plan only)        | 2026: 200,000; 2027: 50,000; 2028: 30,000                                                                                                  |
+| State                          | flat 5% of federal AGI, no deduction or exemption                                                                                          |
+| Medicare                       | on: IRMAA from two years earlier, added to living expenses; prior-year MAGIs 0, so no surcharge in 2026-2027                               |
+| Output settings                | real discount rate 3%, heirs' tax rate 20%, heirs' divisor 14.8 (one-year estimate), draw-down `even`, heirs' discount rate = inflation 2% |
+| `Round_To`                     | $1; federal indexing rate 0; `parity` off                                                                                                  |
 
 ## Figures used
 
@@ -150,9 +150,27 @@ The ending portfolio uses t = 3. The sum is rounded once, to $1. Powers: 1.0506,
 | Total taxes PV      | plan 61,951 / 1.0506 + 12,716 / 1.10376036 + 7,803 / 1.159610634216 = 58,967.26 + 11,520.62 + 6,728.98 = 77,216.86; baseline 4,380.35 + 4,281.73 + 4,236.77 = 12,898.85 |    77,217 |    12,899 |          64,318 |
 | After-tax income PV | plan −5,892.82 + 37,423.88 + 39,558.11 = 71,089.17; baseline 48,694.08 + 46,148.60 + 43,624.13 = 138,466.81                                                             |    71,089 |   138,467 |         −67,378 |
 
-## Heirs' tax benefit (SPEC 9.3)
+## Heirs' tax benefit under the 10-year rule (SPEC 9.3)
 
-One year of heirs' tax on the end-of-2028 balances, 20% rate, divisor 14.8. The taxable return is the 3% of 2028;
+The IRA's end-of-2028 balance is drawn over 2029-2038 at an even pattern (balance / years left), earning the IRA's 5%
+on the 4.1 average. The taxable account is stepped up (no tax); the conversion account is Roth (none). Tax is 20% of
+each draw, discounted to the end of 2028 at 2% (the scenario's inflation) and summed. Plan, year 1: draw 635,610 / 10 =
+63,561; earnings 5% × (635,610 + 572,049) / 2 = 30,191.475 → 30,191; balance 602,240. Year 2: 602,240 / 9 = 66,915.6 →
+66,916. Tax each year: 20% × draw (12,712; 13,383; ...; year 10 empties the account with 105,428 → 21,086).
+
+|                                 |             Plan |         Baseline |
+| ------------------------------- | ---------------: | ---------------: |
+| IRA balance, end of 2028        |          635,610 |          926,772 |
+| Year 1 draw → tax               |  63,561 → 12,712 |  92,677 → 18,535 |
+| Year 10 draw → tax              | 105,428 → 21,086 | 153,724 → 30,745 |
+| Tax discounted at 2% and summed |          145,819 |          212,617 |
+
+**Heirs' benefit** = 212,617 − 145,819 = **66,798**. The `rmd` pattern (heirs aged 50, Single Life 36.2 less 1 a year,
+the rest in year 10) gives 157,402 and 229,502 (benefit 72,100). Tests: `tests/test_compare.py`.
+
+## Heirs' tax benefit, one-year estimate (SPEC 9.3, parity P17)
+
+Under `parity` the heirs' tax is RPM's one-year estimate on the end-of-2028 balances, 20% rate, divisor 14.8. The taxable return is the 3% of 2028;
 the share of its earnings that is qualified or LTCG is 0. Each step is rounded to $1. The conversion account is a Roth
 account and bears no tax. The IRA is the only traditional account.
 

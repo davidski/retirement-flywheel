@@ -9,8 +9,9 @@ import pytest
 from test_golden_m4 import S as GOLDEN
 
 from engine import Account, Allocation, ClassReturns, Inherited, Mix, Person, Scenario, SSBenefit, Withdrawal, project
-from engine.compare import Settings, compare, derive_baseline, figures, heirs_tax, present_value, summarize
+from engine.compare import Settings, compare, derive_baseline, figures, heirs_projection, heirs_tax, present_value, summarize
 from engine.conversions import Conversions, Schedule
+from engine.tax import year_data
 
 r1 = lambda x: x.quantize(D(1), ROUND_HALF_UP)  # Round_To $1, halves away from zero
 
@@ -214,9 +215,92 @@ def test_heirs_benefit_sign_and_settings_checks():
         dict(heirs_returns=(("a", D(0)), ("a", D(0)))),
         dict(heirs_rate=0.2),
         dict(heirs_returns=(("a", 0.1),)),
+        dict(heirs_pattern="fast"),
+        dict(heirs_discount=D(-1)),
+        dict(heirs_discount=0.02),
+        dict(heirs_age=121),
     ):
         with pytest.raises(ValueError):
             Settings(**bad)
+
+
+# --- heirs' tax under the 10-year rule (SPEC 9.3) --------------------------------------------------------
+
+NO_GROWTH = (("taxable", D(0)), ("ira", D(0)), ("inh", D(0)))
+SINGLE_LIFE = year_data(2026)["inherited"]["single_life"]
+H10 = dataclasses.replace(HEIRS, inflation=D("0.02"))  # Round_To $1
+
+
+def test_heirs_even_draw_down_and_discounting():
+    # 100,000 + 50,000 inherited, no growth: 15,000 a year for 10 years, tax 20% = 3,000 a year, empty after year 10
+    st = Settings(heirs_returns=NO_GROWTH, heirs_discount=D("0.05"))
+    h = heirs_projection(H10, last(ira=D(100000), inh=D(50000)), st)
+    assert [(y.n, y.start, y.draw, y.tax) for y in h.years][:2] == [(1, 150000, 15000, 3000), (2, 135000, 15000, 3000)]
+    assert h.years[-1].draw == h.years[-1].start == 15000 and sum(y.draw for y in h.years) == 150000
+    # discounted to the plan's end: 3,000 x (1/1.05 + ... + 1/1.05^10) = 3,000 x 7.7217349 = 23,165.2
+    assert (h.ira_balance, h.ira_rmd, h.ira_tax, h.total) == (150000, 15000, 23165, 23165)
+    # the default discount rate is the scenario's inflation (2%): 3,000 x 8.9825851 = 26,947.8
+    assert heirs_projection(H10, last(ira=D(100000), inh=D(50000)), Settings(heirs_returns=NO_GROWTH)).ira_tax == 26948
+    assert (
+        heirs_projection(H10, last(ira=D(100000), inh=D(50000)), Settings(heirs_returns=NO_GROWTH, heirs_discount=D("0.02"))).ira_tax
+        == 26948
+    )
+    # a discount of 0 sums the tax
+    assert heirs_projection(H10, last(ira=D(100000), inh=D(50000)), Settings(heirs_returns=NO_GROWTH, heirs_discount=D(0))).ira_tax == 30000
+
+
+def test_heirs_balances_grow_at_each_accounts_heirs_return():
+    # IRA 100,000 at 10%, the inherited IRA 0. Year 1: draw 10,000; earns 10% x (100,000 + 90,000) / 2 = 9,500 (4.1);
+    # 99,500. Year 2: draw 99,500 / 9 = 11,055.6 -> 11,056; earns 10% x (99,500 + 88,444) / 2 = 9,397.2 -> 9,397; 97,841.
+    st = Settings(heirs_returns=(("ira", D("0.10")), ("inh", D(0))), heirs_discount=D(0))
+    h = heirs_projection(H10, last(ira=D(100000)), st)
+    assert [(y.start, y.draw, y.tax) for y in h.years[:3]] == [(100000, 10000, 2000), (99500, 11056, 2211), (97841, 12230, 2446)]
+    assert h.years[-1].draw == h.years[-1].start  # year 10 empties every account
+    # each account has its own return: the inherited 10,000 at 20% draws 1,000, earns 20% x (10,000 + 9,000) / 2 = 1,900, so 10,900
+    st2 = Settings(heirs_returns=(("ira", D("0.10")), ("inh", D("0.20"))), heirs_discount=D(0))
+    assert heirs_projection(H10, last(ira=D(100000), inh=D(10000)), st2).years[1].start == 99500 + 10900
+
+
+def test_heirs_rmd_pattern_uses_single_life_then_the_rest_in_year_10():
+    # age 50 in the first year after the plan: factor 36.2, then 35.2, ...; no growth, 100,000
+    st = Settings(heirs_returns=NO_GROWTH, heirs_pattern="rmd", heirs_age=50, heirs_discount=D(0))
+    h = heirs_projection(H10, last(ira=D(100000)), st, SINGLE_LIFE)
+    # 100,000 / 36.2 = 2,762.4 -> 2,762; 97,238 / 35.2 = 2,762.4 -> 2,762; 94,476 / 34.2 = 2,762.5 -> 2,762
+    assert [y.draw for y in h.years[:3]] == [2762, 2762, 2762]
+    assert h.years[-1].draw == h.years[-1].start > h.years[-2].draw * 20  # the rest is left for year 10
+    assert sum(y.draw for y in h.years) == 100000
+    # a younger heir draws less early; an even draw would be 10,000
+    young = heirs_projection(H10, last(ira=D(100000)), Settings(heirs_returns=NO_GROWTH, heirs_pattern="rmd", heirs_age=20), SINGLE_LIFE)
+    assert young.years[0].draw == 1538  # 100,000 / 65.0
+    # past the table's end (120, factor 1.0) the whole balance goes in year 1
+    old = heirs_projection(H10, last(ira=D(100000)), Settings(heirs_returns=NO_GROWTH, heirs_pattern="rmd", heirs_age=120), SINGLE_LIFE)
+    assert (old.years[0].draw, old.years[1].draw) == (100000, 0)
+
+
+def test_heirs_taxable_account_is_stepped_up_and_roth_bears_no_tax():
+    h = heirs_projection(H10, last(taxable=D(900000), roth=D(900000), conv=D(900000)), Settings())
+    assert (h.taxable_balance, h.taxable_tax, h.ira_balance, h.ira_tax, h.total) == (900000, 0, 0, 0, 0)
+    assert all(y.tax == 0 for y in h.years)
+    # a negative IRA balance counts as 0
+    assert heirs_projection(H10, last(ira=D(-5000), inh=D(1000)), Settings(heirs_returns=NO_GROWTH)).ira_balance == 1000
+
+
+def test_summarize_projects_unless_parity_and_rmd_reads_the_table():
+    p = project(GOLDEN)
+    ten, h10 = summarize(GOLDEN, p, Settings(heirs_pattern="even"), parity=False)
+    one, h1 = summarize(GOLDEN, p, Settings(), parity=True)
+    assert one.heirs_tax == h1.total == 10062 and not h1.years  # RPM's one-year estimate, unchanged
+    # worked in docs/examples/golden-m4.md: 635,610 / 10 = 63,561 in year 1; 20% = 12,712 tax
+    assert (ten.heirs_tax, h10.total, h10.taxable_tax) == (145819, 145819, 0) and h10.years[0].tax == 12712
+    _, hr = summarize(GOLDEN, p, Settings(heirs_pattern="rmd"), parity=False)  # table via the default data
+    assert (hr.ira_rmd, hr.total) == (17558, 157402)  # 635,610 / 36.2 at age 50
+
+
+def test_compare_heirs_benefit_under_the_projection():
+    c = compare(GOLDEN)
+    assert c.plan_heirs.total == 145819 and c.baseline_heirs.total == 212617
+    assert c.heirs_benefit == 66798 == -c.diff.heirs_tax
+    assert compare(dataclasses.replace(GOLDEN, parity=True)).plan_heirs.years == ()  # parity: the one-year estimate
 
 
 # --- summary and comparison ---------------------------------------------------------------------------

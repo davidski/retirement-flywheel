@@ -6,7 +6,7 @@
   --color-ink: #1F2B33;
   --color-rule: #D3DCDF;
   --color-plan: #1D6A86;
-  --color-base: #8C9399;
+  --color-base: #767E85;
   --color-bad: #8A3A68;
   --color-mute: #4B5A63;
   --font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
@@ -15,26 +15,26 @@
 /* Surfaces and series colours, plus the dark palette (system preference, SPEC 11.1 quality floor: AA contrast in both). */
 :root {
   color-scheme: light dark;
-  --color-surface: #fff; --color-field: #fff; --color-field-line: #8E9CA3; --color-hover: #E8EEEC;
-  --color-notice: #E8EEEC; --color-primary-hover: #33444F; --color-other: #9DB8C3;
-  --s0: #1D6A86; --s1: #B5792B; --s2: #8A3A68; --s3: #4F8A6A; --s4: #6B6FA8; --s5: #5A6872;
+  --color-surface: #fff; --color-field: #fff; --color-field-line: #6F7E86; --color-hover: #E8EEEC;
+  --color-notice: #E8EEEC; --color-primary-hover: #33444F; --color-other: #6F95A6;
+  --s0: #1D6A86; --s1: #B88132; --s2: #8A3A68; --s3: #5A9A77; --s4: #4F54A0; --s5: #7C8A94;  /* alternate dark and light so neighbours differ in lightness, not only hue */
 }
 /* Dark: chosen in the footer, or the system preference while Appearance is System. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme=light]) {
     --color-paper: #12191E; --color-ink: #DDE5E9; --color-rule: #2E3C44; --color-plan: #6DB7D4;
     --color-base: #8E979E; --color-bad: #E39BC3; --color-mute: #A3B1B8;
-    --color-surface: #1A232A; --color-field: #0E1418; --color-field-line: #53656F; --color-hover: #22303A;
-    --color-notice: #1C2830; --color-primary-hover: #C2CED4; --color-other: #4F6C79;
-    --s0: #6DB7D4; --s1: #DDA65C; --s2: #E39BC3; --s3: #7DC09A; --s4: #A3A7E3; --s5: #93A2AC;
+    --color-surface: #1A232A; --color-field: #0E1418; --color-field-line: #6B7F8A; --color-hover: #22303A;
+    --color-notice: #1C2830; --color-primary-hover: #C2CED4; --color-other: #4F7F93;
+    --s0: #3F8FB0; --s1: #E5B56C; --s2: #C46A9C; --s3: #8FD0A8; --s4: #7378C8; --s5: #B4C0C8;
   }
 }
 :root[data-theme=dark] {
   --color-paper: #12191E; --color-ink: #DDE5E9; --color-rule: #2E3C44; --color-plan: #6DB7D4;
   --color-base: #8E979E; --color-bad: #E39BC3; --color-mute: #A3B1B8;
-  --color-surface: #1A232A; --color-field: #0E1418; --color-field-line: #53656F; --color-hover: #22303A;
-  --color-notice: #1C2830; --color-primary-hover: #C2CED4; --color-other: #4F6C79;
-  --s0: #6DB7D4; --s1: #DDA65C; --s2: #E39BC3; --s3: #7DC09A; --s4: #A3A7E3; --s5: #93A2AC;
+  --color-surface: #1A232A; --color-field: #0E1418; --color-field-line: #6B7F8A; --color-hover: #22303A;
+  --color-notice: #1C2830; --color-primary-hover: #C2CED4; --color-other: #4F7F93;
+  --s0: #3F8FB0; --s1: #E5B56C; --s2: #C46A9C; --s3: #8FD0A8; --s4: #7378C8; --s5: #B4C0C8;
 }
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] { color-scheme: dark; }
@@ -155,7 +155,9 @@
   .setup:has(#f-people option[value="1"]:checked) .only-two,
   .setup:has(#f-people option[value="1"]:checked) select:not(#f-people) option[value="2"],
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
-  .setup:has(#f-base_premiums:not(:checked)) .when-base { display: none; }
+  .setup:has(#f-aca:not(:checked)) .when-aca,
+  .setup:has(#f-base_premiums:not(:checked)) .when-base,
+  .setup:has(#f-heirs_pattern option[value=even]:checked) .when-rmd { display: none; }
   .setup:has(#f-people option[value="1"]:checked) .only-two-col { visibility: collapse; }
   .setup:has(#f-ret_method option[value=c]:checked) .when-acct { opacity: .55; }
   .scroll.when-glide { margin-top: 22px; }
@@ -190,11 +192,25 @@
   /* conversions */
   .bar { width: 300px; height: 16px; overflow: visible; vertical-align: middle; }
   .bar-bg { fill: var(--color-surface); stroke: var(--color-rule); }
-  .bar-other { fill: var(--color-other); }
+  .bar-other { fill: var(--color-other); stroke: color-mix(in srgb, var(--color-ink) 30%, transparent); }
   .bar-conv { fill: var(--color-plan); }
   .bar-tick { stroke: var(--color-ink); stroke-width: 1; }
   .over { margin-left: 6px; color: var(--color-bad); font-size: .9rem; }
-  .modes { display: flex; gap: 10px; margin-bottom: 12px; }
+  .modes { display: flex; margin-bottom: 12px; }  /* a segmented control: the pressed segment is the mode in use */
+  .modes button { border-radius: 0; margin-left: -1px; }
+  .modes form:first-child button { border-radius: 3px 0 0 3px; margin-left: 0; }
+  .modes form:last-child button { border-radius: 0 3px 3px 0; }
+  .modes button[aria-pressed=true] { background: var(--color-ink); color: var(--color-paper); }
+  .bar-aca { stroke: var(--color-bad); stroke-width: 2; stroke-dasharray: 3 2; }
+  .sw-aca { width: 3px; height: 14px; background: var(--color-bad); }
+  .copts { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 0 44px; margin-bottom: 14px; max-width: 64rem; }
+  .fillbox { border-top: 2px solid var(--color-ink); padding-top: 6px; }
+  .convform:has(#f-fill:not(:checked)) .when-fill,
+  .convform:not(:has(#f-fill_kind option[value=bracket]:checked)) .k-bracket,
+  .convform:not(:has(#f-fill_kind option[value=irmaa]:checked)) .k-irmaa,
+  .convform:not(:has(#f-fill_kind option[value=aca]:checked)) .k-aca,
+  .convform:not(:has(#f-fill_kind option[value=agi]:checked)) .k-agi { display: none; }
+  .conv-sum { margin: 4px 0 2px; max-width: 46ch; }
   .key { display: flex; flex-wrap: wrap; gap: 4px 22px; list-style: none; padding: 0; margin: 4px 0 10px; font-size: .93rem; color: var(--color-mute); }
   .sw { display: inline-block; width: 14px; height: 11px; margin-right: 7px; vertical-align: middle; }
   .sw-other { background: var(--color-other); } .sw-conv { background: var(--color-plan); }
@@ -219,6 +235,11 @@
   .ch-ax { font-size: 12px; fill: var(--color-mute); }
   .ch-ax2 { font-size: 11px; fill: var(--color-mute); }
   .ch-area { fill: var(--color-plan); opacity: .12; }
+  .ch-area-pos { fill: var(--color-plan); opacity: .28; } .ch-area-neg { fill: var(--color-bad); opacity: .28; }
+  .ch-bad { fill: none; stroke: var(--color-bad); stroke-width: 2.5; }
+  .ch-zero { stroke: var(--color-ink); stroke-width: 1.25; }
+  .ch-pt { font-size: 13px; font-weight: 700; fill: var(--color-ink); }
+  .ch-dl { font-size: 12px; fill: var(--color-ink); }
   .ch-plan { fill: none; stroke: var(--color-plan); stroke-width: 2.5; }
   .ch-base { fill: none; stroke: var(--color-base); stroke-width: 2; stroke-dasharray: 6 5; }
   .ch-mark { stroke: var(--color-ink); stroke-width: 1; opacity: .45; }
@@ -235,4 +256,45 @@
   .k-spend { border-top: 3px solid var(--color-ink); }
   .k-marg { border-top: 3px solid var(--color-bad); }
   .k-avg { border-top: 3px dotted var(--color-ink); height: 0 !important; width: 22px !important; vertical-align: middle; }
+
+  /* sweep: the measure radios pick the chart and the best row with :has, so a pick needs no new run */
+  .sweepform { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 4px; }
+  .sweepform input.age2 { width: 5rem; }
+  .chkl { display: inline-flex; gap: 6px; align-items: center; }
+  .sweep .measure { flex-wrap: wrap; gap: 6px 22px; margin: 4px 0 8px; }
+  .sweep .measure legend { font-weight: 700; }
+  .mchart, .btag { display: none; }
+  .sweep:has(#m-ending:checked) .mchart.m-ending,
+  .sweep:has(#m-taxes:checked) .mchart.m-taxes,
+  .sweep:has(#m-after_tax:checked) .mchart.m-after_tax,
+  .sweep:has(#m-heirs_tax:checked) .mchart.m-heirs_tax,
+  .sweep:has(#m-net:checked) .mchart.m-net,
+  .sweep:has(#m-irmaa_years:checked) .mchart.m-irmaa_years,
+  .sweep:has(#m-aca_years:checked) .mchart.m-aca_years { display: block; }
+  .sweep:has(#m-ending:checked) .btag.m-ending,
+  .sweep:has(#m-taxes:checked) .btag.m-taxes,
+  .sweep:has(#m-after_tax:checked) .btag.m-after_tax,
+  .sweep:has(#m-heirs_tax:checked) .btag.m-heirs_tax,
+  .sweep:has(#m-net:checked) .btag.m-net,
+  .sweep:has(#m-irmaa_years:checked) .btag.m-irmaa_years,
+  .sweep:has(#m-aca_years:checked) .btag.m-aca_years { display: inline; }
+  .sweep:has(#m-ending:checked) tr[data-best~=ending],
+  .sweep:has(#m-taxes:checked) tr[data-best~=taxes],
+  .sweep:has(#m-after_tax:checked) tr[data-best~=after_tax],
+  .sweep:has(#m-heirs_tax:checked) tr[data-best~=heirs_tax],
+  .sweep:has(#m-net:checked) tr[data-best~=net],
+  .sweep:has(#m-irmaa_years:checked) tr[data-best~=irmaa_years],
+  .sweep:has(#m-aca_years:checked) tr[data-best~=aca_years] { background: var(--color-hover); font-weight: 700; }
+  .tag, .btag { font-size: .85rem; font-weight: 400; color: var(--color-mute); border: 1px solid var(--color-rule); border-radius: 2px; padding: 0 5px; white-space: nowrap; }
+  .btag { color: var(--color-ink); border-color: var(--color-ink); font-weight: 700; }
+  table.sweeptab th, table.sweeptab td { white-space: nowrap; }
+  table.sweeptab thead th { white-space: normal; max-width: 11rem; }
+  table.sweeptab td form { margin: 0; }
+  table.sweeptab td button { padding: 2px 10px; }
+  table.sweeptab td button:disabled { opacity: .5; cursor: default; }
+  .ch-good { fill: var(--color-plan); }
+  .ch-worse { fill: var(--color-bad); }
+  .ch-best { stroke: var(--color-ink); stroke-width: 3; }
+  .ch-bl { font-weight: 700; font-size: 14px; }
+  .sw-good { background: var(--color-plan); } .sw-worse { background: var(--color-bad); }
 }

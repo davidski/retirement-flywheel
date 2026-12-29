@@ -1,0 +1,67 @@
+"""Chart rules (SPEC 11.1): one y-axis per panel, area and stacked charts start at zero, negatives drawn below a zero rule."""
+
+import re
+
+from app import charts
+
+AGES = list(range(65, 71))
+YEARS = [2027 + i for i in range(6)]
+
+
+def ytick_labels(svg):
+    return re.findall(r'class="ch-ax">([^<]*)</text>', svg)
+
+
+def test_no_second_axis_machinery_is_left():
+    assert not hasattr(charts.Frame(AGES, YEARS, 0, 1), "right") and not hasattr(charts.Frame, "yr")
+    assert "right axis" not in str(charts.taxes(AGES, YEARS, [1e3] * 6, [1e2] * 6, [0.1] * 6, [0.12] * 6).key)
+
+
+def test_taxes_is_two_aligned_panels_with_the_year_axis_once():
+    ch = charts.taxes(AGES, YEARS, [9e3] * 6, [1e3] * 6, [0.08] * 6, [0.12, 0.12, 0.22, 0.22, 0.12, 0.12])
+    assert ch.svg.count("Tax paid") == 1 and ch.svg.count("Federal rates") == 1
+    assert ch.svg.count('class="ch-tick"') == len(AGES)  # one tick row, under the lower panel
+    assert ch.svg.count('class="ch-marg"') == 2  # the step line and its direct label's swatch
+    assert "Marginal 22.0%" not in ch.svg and "Marginal 12.0%" in ch.svg  # labelled at the line end, not in a legend
+    assert [c for c in ch.rows[2] if "%" in c] == ["8.0%", "22.0%"]  # the table keeps the rates
+
+
+def test_balance_starts_at_zero_fills_to_zero_and_adds_a_difference_panel():
+    plan, base = [1.60e6, 1.62e6, 1.65e6, 1.70e6, 1.72e6, 1.75e6], [1.61e6, 1.63e6, 1.64e6, 1.66e6, 1.70e6, 1.71e6]
+    ch = charts.balance(AGES, YEARS, plan, base, [])
+    assert "$0" in ytick_labels(ch.svg) and ch.svg.count("Plan minus baseline") == 1
+    f = charts.Frame(AGES, YEARS, 0, max(plan + base) * 1.04, h=230)  # the main panel's frame
+    area = re.search(r'<polygon points="([^"]*)" class="ch-area"', ch.svg).group(1).split()
+    assert area[0].endswith(f",{f.y(0):.1f}") and area[-1].endswith(f",{f.y(0):.1f}")  # the area is filled to $0
+    assert "ch-area-pos" in ch.svg and "ch-area-neg" in ch.svg
+    assert ch.rows[0][-1] == "−$10k"  # plan minus baseline, year 1
+
+
+def test_balance_below_zero_gets_a_zero_rule():
+    ch = charts.balance(AGES, YEARS, [5e4, 2e4, -3e4, -6e4, -9e4, -1e5], [5e4] * 6, [])
+    assert "−$100k" in ytick_labels(ch.svg) and 'class="ch-zero"' in ch.svg
+
+
+def test_stacked_draws_negatives_below_zero_and_totals_them():
+    ch = charts.stacked(AGES, YEARS, {"Taxable": [-2e4, -1e4, 0, 1e4, 2e4, 3e4], "IRA": [1e5] * 6})
+    assert 'class="ch-zero"' in ch.svg and any(t.startswith("−") for t in ytick_labels(ch.svg))
+    assert ch.svg.count("<polygon") == 3  # IRA, Taxable above zero, Taxable below zero
+    assert ch.rows[0][-1] == "$80k"  # the table's Total includes the negative, as the picture does
+
+
+def test_stacked_without_negatives_starts_at_zero_with_no_zero_rule():
+    ch = charts.stacked(AGES, YEARS, {"A": [1e4] * 6, "B": [2e4] * 6})
+    assert ytick_labels(ch.svg)[0] == "$0" and 'class="ch-zero"' not in ch.svg
+    assert ">B</text>" in ch.svg  # direct label at the right end
+
+
+def test_cashflow_draws_negative_income_below_zero():
+    ch = charts.cashflow(AGES, YEARS, {"Social Security": [3e4] * 6, "Other": [-5e3] * 6}, {"Taxes": [1e4] * 6})
+    assert 'class="ch-zero"' in ch.svg and any(t.startswith("−") for t in ytick_labels(ch.svg))
+    assert ch.svg.count("<rect") >= 12  # a bar for each source and year, the negative ones below the rule
+
+
+def test_balance_all_negative_keeps_zero_in_range():
+    """Review finding: with every balance negative the range excluded 0, where the area closes."""
+    ch = charts.balance(AGES, YEARS, [-4e5] * 6, [-4e5] * 6, [])
+    assert {"−$400k", "−$200k"} <= set(ytick_labels(ch.svg))  # the main panel spans down from 0

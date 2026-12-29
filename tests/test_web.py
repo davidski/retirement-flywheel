@@ -312,3 +312,200 @@ def test_appearance_switch_overrides_the_system_setting(opened):
     assert 'data-theme="system"' in opened.get("/").text
     r = opened.post("/theme", data={"theme": "light"}, headers={"referer": "http://evil.example/x"}, follow_redirects=False)
     assert r.headers["location"] == "/x"  # only the path is kept
+
+
+def test_setup_has_the_heirs_settings(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    for key in ("heirs_rate", "heirs_divisor", "heirs_pattern", "heirs_age", "heirs_discount"):
+        assert f'name="{key}"' in html
+    assert 'option value="rmd"' in html and 'class="fld when-rmd"' in html
+
+
+def fill_on(c, **kw):
+    return edit(c, "conversions", fill="1", **kw)
+
+
+def test_conversions_tab_has_the_fill_controls_and_the_mode_in_use(opened):
+    html = opened.get(f"/s/{NAME}/conversions").text
+    for key in (
+        "fill",
+        "fill_kind",
+        "fill_bracket",
+        "fill_irmaa",
+        "fill_aca",
+        "fill_agi",
+        "fill_change",
+        "fill_from",
+        "fill_to",
+        "conv_owner",
+    ):
+        assert f'name="{key}"' in html
+    assert 'aria-pressed="true">Enter amounts by year' in html and 'name="conv_amount"' not in html  # schedule inputs only in that mode
+    opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "schedule"})
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert 'aria-pressed="true">Calculated schedule' in html and all(f'name="conv_{k}"' in html for k in ("amount", "change", "from", "to"))
+
+
+def test_fill_results_are_read_only_and_entered_amounts_become_floors(opened):
+    r = fill_on(opened, conv_mode="none", fill_from="65", fill_to="66")
+    assert 'name="conv_2027"' not in r.text and "Converted" not in r.text  # read-only, one column
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert "Fill to target" in opened.get(f"/s/{NAME}/results").text and 'name="conv_2027"' not in html
+    r = fill_on(opened, conv_mode="entered")
+    assert 'name="conv_2027"' in r.text and "Floor" in r.text and "Converted" in r.text
+    row = lambda y: int(
+        re.search(rf'name="conv_{y}".*?</td>\s*<td>([\d,]+)</td>', r.text, re.S).group(1).replace(",", "")
+    )  # converted column
+    assert row(2027) >= 40000
+
+
+def test_fill_message_shows_on_the_conversions_tab_not_in_setup(opened):
+    r = fill_on(opened, fill_from="70", fill_to="65")
+    assert 'hx-swap-oob="innerHTML:#err-fill_to"' in r.text and "Ends before it starts" in r.text
+    assert "Ends before it starts" in opened.get(f"/s/{NAME}/conversions").text
+    assert "Some Roth conversion inputs need fixing" in opened.get(f"/s/{NAME}/setup").text
+    assert "Ends before it starts" not in opened.get(f"/s/{NAME}/setup").text.split('id="conv-errors"')[0]
+
+
+def test_fill_kinds_that_need_medicare_say_so(opened):
+    edit(opened, medicare="0")
+    r = fill_on(opened, fill_kind="irmaa")
+    assert "needs the Medicare model" in r.text
+
+
+def test_mode_switch_with_a_fill_keeps_only_the_schedule_as_the_entered_start(opened):
+    edit(
+        opened,
+        conv_mode="schedule",
+        conv_amount="25000",
+        conv_from="65",
+        conv_to="66",
+        fill="1",
+        fill_from="65",
+        fill_to="70",
+        fill_bracket="24",
+    )
+    opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "entered"}, follow_redirects=False)
+    d = opened.app.drafts[EXAMPLE].values
+    assert d["conv_mode"] == "entered" and d["fill"] == "1" and d["conv_2027"] == "25000" and "conv_2029" not in d
+
+
+def test_setup_summarises_conversions_and_links_to_the_tab(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    assert "Edit on the Roth conversions tab" in html and "10 amounts entered by year" in html
+    for key in ("conv_mode", "conv_owner", "conv_amount", "conv_change", "conv_from", "conv_to"):
+        assert f'name="{key}"' not in html
+    fill_on(opened, conv_mode="none", fill_kind="agi", fill_agi="95000", fill_change="2", fill_from="65", fill_to="70")
+    assert "fill to an AGI of $95,000, changing 2.0% a year, ages 65 to 70" in opened.get(f"/s/{NAME}/setup").text
+    edit(opened, fill="0", conv_mode="none")
+    assert "No conversions are planned" in opened.get(f"/s/{NAME}/setup").text
+
+
+def test_setup_has_health_insurance_with_before_and_from_65(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    assert "Health insurance" in html and "Before 65: ACA" in html and "From 65: Medicare" in html and "Spending, Medicare" not in html
+    for key in ("aca", "aca_bench1", "aca_bench2", "aca_growth", "aca_expenses", "medicare", "magi_1"):
+        assert f'name="{key}"' in html
+    assert html.index("Before 65") < html.index("From 65")
+
+
+def aca_on(c, **kw):
+    return edit(c, aca="1", aca_expenses="1", **kw)
+
+
+def test_aca_shows_in_year_by_year_year_detail_and_compare(opened):
+    assert "health" not in opened.get(f"/s/{NAME}/results").text and "ACA" not in opened.get(f"/s/{NAME}/detail").text
+    aca_on(opened)
+    html = opened.get(f"/s/{NAME}/results?cols=health").text
+    assert "ACA premium tax credit" in html and "ACA net premium" in html and "Health insurance" in html
+    det = opened.get(f"/s/{NAME}/detail?y=2027").text
+    assert "ACA benchmark premium" in det and "ACA premium tax credit" in det and "ACA net premium (paid as an expense)" in det
+    assert "ACA premium tax credit, lifetime" in opened.get(f"/s/{NAME}/compare").text
+    assert 'name="aca"' in opened.get(f"/s/{NAME}/setup").text
+    edit(opened, aca_expenses="0")
+    assert "(reported only)" in opened.get(f"/s/{NAME}/detail?y=2027").text
+
+
+def test_aca_net_premium_is_a_money_out_line_that_keeps_the_year_adding_up(opened):
+    aca_on(opened)
+    s, cmp = opened.app.drafts[EXAMPLE].built.scenario, opened.app.drafts[EXAMPLE].built.cmp
+    dol = views.Dollars(True, s.inflation)
+    plan = views.figs(s, cmp.plan.rows, dol)
+    det = views.detail(s, cmp.plan.rows, plan, 0, dol)
+    paid = dict(det["out"])["ACA net premium"]
+    assert paid == cmp.plan.rows[0].aca.premium > 0
+    assert abs(det["total_in"] - det["total_out"] - det["net"]) <= 2  # rounding only, as the page says
+
+
+def test_aca_marks_draw_on_the_conversion_bars_only_while_someone_is_under_65(opened):
+    assert "bar-aca" not in opened.get(f"/s/{NAME}/conversions").text
+    aca_on(opened)
+    s, cmp = opened.app.drafts[EXAMPLE].built.scenario, opened.app.drafts[EXAMPLE].built.cmp
+    rows = views.conversion_rows(s, cmp.plan.rows)
+    assert rows[0]["aca_marks"] and all(0 <= x <= 1 for x, _ in rows[0]["aca_marks"])  # person 2 is 63 in 2027
+    assert rows[-1]["aca_marks"] == []  # both on Medicare
+    assert (
+        'class="bar-aca"' in opened.get(f"/s/{NAME}/conversions").text and "poverty guideline" in opened.get(f"/s/{NAME}/conversions").text
+    )
+
+
+def test_compare_labels_the_ten_year_heirs_tax(opened):
+    html = unescape(opened.get(f"/s/{NAME}/compare").text)
+    assert "Heirs' tax on the IRAs, drawn over 10 years after the plan, present value" in html and "Comparison with the baseline" in html
+    edit(opened, parity="1")
+    assert "one-year estimate (RPM parity)" in unescape(opened.get(f"/s/{NAME}/compare").text)
+    setup = unescape(opened.get(f"/s/{NAME}/setup").text)
+    assert "Heirs' tax rate" in setup and "10 years after the plan" in setup and "used only by the one-year estimate" in setup
+
+
+# ---- sweep (SPEC 9.5) ---------------------------------------------------------------------------------------------
+
+
+def sweep(c, **kw):
+    return c.post(f"/s/{NAME}/sweep", data=kw)
+
+
+def test_sweep_tab_waits_for_the_button(opened):
+    r = opened.get(f"/s/{NAME}/sweep")
+    assert r.status_code == 200 and "Run sweep" in r.text and "<svg" not in r.text.split('id="sweep-result"')[1]
+
+
+def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened):
+    r = sweep(opened)
+    body = r.text.split('id="sweep-result"')[1]
+    # the example has Medicare inputs but no ACA block: six measures (no "years without the ACA credit")
+    assert r.status_code == 200 and body.count('<div class="mchart') == 6 and "Years without the ACA credit" not in body
+    assert body.count(">Use this<") == 7 and "current plan" in body and ">best<" in body
+    assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
+    assert body.count("<tr") == 1 + 1 + 7  # header, the plan as it stands (entered amounts), 7 targets
+    assert body.count("Medicare tier") == 0 and "Medicare tier" in sweep(opened, irmaa="1").text
+
+
+def test_sweep_ages_are_checked(opened):
+    assert "From age: enter a whole number" in sweep(opened, **{"from": "x"}).text
+    assert "To age is before From age" in sweep(opened, **{"from": "70", "to": "65"}).text
+
+
+def test_use_this_sets_the_fill_fields_with_no_set_amounts_and_none_turns_the_fill_off(opened):
+    r = opened.post(f"/s/{NAME}/sweep/use", data={"target": "bracket:0.22", "from": "65", "to": "74"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].endswith("/conversions")
+    d = opened.app.drafts[EXAMPLE]
+    got = {k: d.values[k] for k in ("conv_mode", "fill", "fill_kind", "fill_bracket", "fill_from", "fill_to")}
+    assert got == dict(conv_mode="none", fill="1", fill_kind="bracket", fill_bracket="22", fill_from="65", fill_to="74")
+    c = d.built.scenario.conversions
+    assert c.fill.value == D("0.22") and not c.entered and c.schedule is None  # nothing acts as a floor
+    assert "Nothing else sets the amounts, so the fill alone does." in opened.get(f"/s/{NAME}/conversions").text
+    marked = sweep(opened, **{"from": "65", "to": "74"}).text  # the plan is now the 22% fill over these ages: that row is marked
+    assert marked.count("current plan") == 1 and "The plan as it stands" not in marked
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "irmaa:2", "from": "66", "to": ""})
+    assert (d.values["fill_kind"], d.values["fill_irmaa"], d.values["fill_to"]) == ("irmaa", "2", "") and d.built.cmp
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "none"})
+    assert d.values["fill"] == "0" and d.built.scenario.conversions is None
+    assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "bracket:0.99"}).status_code == 404
+
+
+def test_sweep_table_has_a_fill_warnings_column(opened):
+    body = sweep(opened).text.split('id="sweep-result"')[1]
+    assert "Fill warnings" in body
+    rows = re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S)
+    assert all('<td class="n">' in r for r in rows[1:])
