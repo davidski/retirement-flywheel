@@ -5,10 +5,23 @@ requires-python = ">=3.12"
 dependencies = []
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "pytest",
+    "ruff==0.17.8",
+]
 
 [tool.uv]
 package = false
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+extend-exclude = ["oracle", ".worktrees"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+# E731: lambdas as local helpers are house style. B008/B023: Decimal defaults and closures called within their loop iteration.
+ignore = ["E731", "B008", "B023", "B905"]
