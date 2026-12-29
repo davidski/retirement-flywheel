@@ -76,6 +76,16 @@
   .setup .narrow { columns: 3 22rem; column-gap: 44px; }
   .setup fieldset { break-inside: avoid; margin-bottom: 22px; }
   .setup .wide { margin-bottom: 22px; }
+  /* Under 1440 px: brand, scenario and controls on one row, the tabs on a second row; the strip flows left. */
+  @media (max-width: 1439px) {
+    .top { gap: 8px 20px; padding-top: 8px; }
+    .top .tabs { order: 10; flex-basis: 100%; margin: 0 -14px; }
+    .top .tabs a { min-height: 40px; }
+    .strip dl .case { margin-left: 0; border-left: 0; padding-left: 0; }
+    table.grid .bar { width: 220px; }
+    .chart .ch-ax, .chart .ch-ml { font-size: 14px; } .chart .ch-ax2 { font-size: 13px; }  /* charts scale down with the page */
+  }
+  .notice button { white-space: nowrap; }
   @media (max-width: 720px) { .top { gap: 10px; padding: 8px 14px; } main, .strip, .foot, .notice { padding-left: 14px; padding-right: 14px; } .ctl { margin-left: 0; } }
   fieldset { border: 0; border-top: 2px solid var(--color-ink); padding: 8px 0 0; margin: 0; min-width: 0; }
   legend { font-weight: 700; padding: 0 10px 0 0; }

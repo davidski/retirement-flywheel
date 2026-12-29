@@ -6,6 +6,7 @@
   <li>Marks: where the 12%, 22% and 24% brackets start. The bar ends where the 32% bracket starts.</li>
 </ul>
 <p class="sub">Figures here are in each year's own dollars, as the tax brackets are. {{ "Your amounts are entered the same way." if mode == "entered" }}</p>
+<div class="scroll">
 <table class="grid">
   <caption class="sr-only">Roth conversion by year, with where it falls in the federal brackets</caption>
   <thead><tr>
@@ -27,7 +28,7 @@
       {% else %}{{ r.conversion|money }}{% endif %}
     </td>
     <td class="l">
-      <svg class="bar" viewBox="0 0 300 16" role="img" aria-label="{{ r.ordinary|money }} other ordinary taxable income and {{ r.taxable_conversion|money }} of the {{ r.conversion|money }} conversion taxable{% if r.over %}, past the 32% bracket{% endif %}">
+      <svg class="bar" viewBox="0 0 300 16" preserveAspectRatio="none" role="img" aria-label="{{ r.ordinary|money }} other ordinary taxable income and {{ r.taxable_conversion|money }} of the {{ r.conversion|money }} conversion taxable{% if r.over %}, past the 32% bracket{% endif %}">
         <rect x="0" y="0" width="300" height="16" class="bar-bg"/>
         <rect x="0" y="0" width="{{ (r.bar_other * 300)|round(1) }}" height="16" class="bar-other"/>
         <rect x="{{ (r.bar_other * 300)|round(1) }}" y="0" width="{{ (r.bar_conv * 300)|round(1) }}" height="16" class="bar-conv"/>
@@ -40,4 +41,5 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
