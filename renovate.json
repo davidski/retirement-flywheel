@@ -9,7 +9,7 @@
   "minimumReleaseAgeBehaviour": "timestamp-required",
   "internalChecksFilter": "strict",
   "automerge": true,
-  "automergeStrategy": "merge-commit",
+  "automergeStrategy": "squash",
   "lockFileMaintenance": {
     "enabled": false
   },
