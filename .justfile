@@ -28,3 +28,7 @@ setup:
 # Rebuild app/static/app.css (committed). Add --watch while editing templates.
 css *args:
     .tools/tailwindcss -i app/static/input.css -o app/static/app.css --minify {{args}}
+
+# Compare federal tax against PolicyEngine-US on N seeded synthetic households (docs/VALIDATION.md)
+validate-pe n="300" seed="2026":
+    uv run --with policyengine-us python tests/external/policyengine_compare.py {{n}} {{seed}}

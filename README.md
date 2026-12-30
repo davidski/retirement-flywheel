@@ -37,7 +37,7 @@ financial or tax advice.
   the heirs' tax saved in the year after the plan ends, a comparison with
   another scenario covering the same years, and CSV export of the year table.
 
-The full rules are in the [specification](docs/SPEC.md).
+The full rules are in the [specification](docs/SPEC.md). How results have been checked against RPM and an independent tax model is in [VALIDATION.md](docs/VALIDATION.md).
 
 ## Getting started
 
