@@ -663,11 +663,22 @@ def create_app(folder=None) -> App:
         d = editable(request, name)
         if not d.built.cmp:
             return back(name, "setup", error="Fix the highlighted inputs before saving.")
+        path = store._path(name, pick(request))
+        try:  # ponytail: stat-then-replace leaves a millisecond race; fine for one local user
+            changed = path.stat().st_mtime_ns != d.mtime
+        except FileNotFoundError:
+            changed = True
+        if changed:
+            return back(
+                name,
+                "setup",
+                error=f"{path.name} changed on disk since you opened it. Use Save as to keep your edits, or Discard to load the file.",
+            )
         try:
-            store.save(name, d.built.scenario, d.built.settings, folder=pick(request))
+            path = store.save(name, d.built.scenario, d.built.settings, folder=pick(request))
         except (ValueError, OSError) as e:
             return back(name, "setup", error=f"Could not save: {e}")
-        d.saved = dict(d.values)
+        d.saved, d.mtime = dict(d.values), path.stat().st_mtime_ns
         return RedirectResponse(safe_next(request, (await body(request)).get("next")) or f"/s/{store.slug(name)}/setup", 303)
 
     async def save_as(request):
