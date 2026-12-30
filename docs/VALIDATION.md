@@ -22,14 +22,16 @@ came from. Years after the last data file are projected by indexing
 ## 2. Agreement with RPM v27
 
 RPM is the behavioral reference (SPEC section 2). Flywheel follows law where
-RPM departs from it. RPM behaviors that change results within the parity
-scope are reproduced only behind the engine's `parity` switch, and SPEC
-section 13 lists every such quirk and documented divergence.
+RPM departs from it. RPM's modeling choices that change results within the
+parity scope are reproduced only behind the engine's `parity` switch. Confirmed
+calculation or law errors are never reproduced; the golden runs put back the
+ones their cases reach with test-only code. SPEC section 13 lists both and the
+data differences.
 
 | Check                       | What it compares                                                                                       | Tolerance                                 | Test                                                  |
 | --------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------- | ----------------------------------------------------- |
 | Hand-worked golden examples | Every line of a synthetic household, worked by hand from the data files and SPEC                       | exact cents (or the example's `Round_To`) | `docs/examples/golden-*.md`, `tests/test_golden_*.py` |
-| RPM v27 golden runs         | Three synthetic households run through RPM v27. Only the outputs are stored, in `tests/golden_m6.json` | $100 per line                             | `tests/test_golden_m6.py`                             |
+| RPM v27 golden runs         | Four synthetic households run through RPM v27. Only the outputs are stored, in `tests/golden_m6.json`  | $100 per line                             | `tests/test_golden_m6.py`                             |
 | Parity quirks               | Each reproduced RPM quirk, with `parity` on and off                                                    | exact                                     | named in SPEC 13a                                     |
 
 The RPM workbook and any real household data stay outside the repository

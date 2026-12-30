@@ -4,13 +4,16 @@ Expected values are RPM's results for the same inputs, stored per field and year
 plan, "A/base" the baseline with no conversions and default SS; case C has no baseline). A field passes when the engine
 is within 100 (Round_To) in every year outside its KNOWN ranges. KNOWN lists every divergence from RPM explicitly, by
 case, field and year range, with its id; those years are skipped (see test_known_divergence), never tolerated silently.
-Id: R10 (RPM keeps a survivor's larger Social Security benefit on the deceased's row) moves no total. Cases A, C
-and T (A with t-r rebalancing) match RPM in every field and year; B matches except R10, the only KNOWN entry left.
+Id: R10 (RPM keeps a survivor's larger Social Security benefit on the deceased's row) moves no total. Cases A, C and T
+(A with t-r rebalancing) match RPM in every field and year, and B matches except R10, the only KNOWN entry left, but only
+with RPM's own errors put back (tests/rpm_errors.py: V21, V48, V53, V54), since the engine does not reproduce them even
+with parity on (SPEC 2, 13b).
 A KNOWN range in which the engine matches in every year fails test_known_divergence: delete it.
 
 The engine is fed RPM's own data figures rather than its per-year files: one first-year set indexed from year 1 at the
 federal indexing rate, 2026 single brackets with 2027 married brackets, deduction and thresholds, the married standard
-deduction at twice the single chain, and the IRMAA table of 2027 in plan year 1.
+deduction at twice the single chain, the IRMAA table of 2027 in plan year 1, and the senior deduction for the first
+three plan years with no phase-out (D2).
 """
 
 import copy
@@ -24,6 +27,7 @@ import flywheel.engine.medicare as med
 from flywheel.engine import load_year, project, rnd
 from flywheel.engine.compare import derive_baseline
 from tests.golden_m6_cases import cases, unexpected
+from tests.rpm_errors import rpm_errors
 
 TOL = D(100)
 FIFTY, HUNDRED = D(50), D(100)
@@ -40,6 +44,8 @@ def rpm_data_for(start_year, index, round_to):
         d = load_year(2027)
         d["federal"]["brackets"]["single"] = copy.deepcopy(load_year(2026)["federal"]["brackets"]["single"])
         d["year"] = start_year
+        sd = d["federal"]["senior_deduction"]  # D2: RPM grants it in the first three plan years, with a phase-out rate of 0
+        sd["phase_out_rate"], sd["first_year"], sd["last_year"] = D(0), start_year, start_year + 2
         return d
 
     def data_for(year):
@@ -78,6 +84,7 @@ def runs():
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(med, "medicare_table", lambda year, infl: orig(year + 1, infl))
         for key, s in cases().items():
+            s = rpm_errors(s, mp)
             data_for = rpm_data_for(s.start_year, s.federal_index, s.round_to)
             out[f"{key}/plan"] = project(s, data_for)
             if s.conversions:
@@ -140,6 +147,8 @@ FIELDS = {
 
 # ---- known divergences: (case/projection, field, first year, last year, id) -----------------------------------------
 # Years in a range are skipped, so a range can be wider than the years that actually differ; at least one must.
+# R10 is a presentation difference. The RPM errors the engine does not reproduce (SPEC 13b) are put back for these runs
+# by tests/rpm_errors.py, so they need no entries here.
 
 KNOWN = (
     # B: after person 2 dies RPM leaves the survivor's benefit on person 2's row; SS total and everything taxed are equal

@@ -193,4 +193,4 @@ With `parity` on, flows are discounted at the discount rate alone (1.03^t, as if
 divided by 1.02^3 = 1.061208 (inflation alone), and only the plan gets an ending PV. For the plan above: ending
 1,191,736 / 1.061208 = 1,122,999.45 → 1,122,999; total taxes PV 79,274 (baseline 13,419); after-tax income PV 74,905
 (baseline 143,975). The golden test computes these from the same projection with the P3 convention switched on
-(the engine's parity switch would also change IRMAA, quirk P2, which this example keeps off).
+(the engine's parity switch would also turn on other quirks, which this example keeps off).

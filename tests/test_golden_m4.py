@@ -101,7 +101,7 @@ def test_golden_m4_heirs_one_year_estimate_under_parity():
 
 
 def test_golden_m4_parity_p3_present_value():
-    """The P3 convention on the same projection (the switch itself would also turn on P2, so call summarize)."""
+    """The P3 convention on the same projection (the switch itself would also turn on P1, P13 and P16a, so call summarize)."""
     c = compare(S, settings=SETTINGS)
     ps, _ = summarize(S, c.plan, SETTINGS, parity=True)
     bs, _ = summarize(derive_baseline(S), c.baseline, SETTINGS, parity=True)

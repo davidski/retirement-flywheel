@@ -46,8 +46,9 @@ def test_exact_cents():
 
 
 def rpm_2026_brackets(year):
-    """D1: RPM v27 uses the 2026 single brackets in its first year (2027)."""
+    """D1: RPM v27 uses the 2026 single brackets in its first year (2027). D2: its senior-deduction phase-out rate is 0."""
     d = load_year(year)
+    d["federal"]["senior_deduction"]["phase_out_rate"] = D(0)
     d["federal"]["brackets"]["single"] = [
         [D(lo), D(rate)]
         for lo, rate in [[0, ".10"], [12400, ".12"], [50400, ".22"], [105700, ".24"], [201775, ".32"], [256225, ".35"], [640600, ".37"]]
@@ -55,11 +56,11 @@ def rpm_2026_brackets(year):
     return d
 
 
-def test_parity_rpm_v27():
-    r = row(dataclasses.replace(S, round_to=D(100), parity=True), rpm_2026_brackets)
+def test_rpm_v27_data():  # RPM's figures (D1, D2) alone reproduce its $3,300; no parity switch is needed
+    r = row(dataclasses.replace(S, round_to=D(100)), rpm_2026_brackets)
     t = r.tax
     assert r.qualified_dividends == D(32600) and r.interest == D(8200)
-    assert t.agi == D(80800) and t.deduction == D(24700)  # P11: full senior deduction
+    assert t.agi == D(80800) and t.deduction == D(24700)  # D2: full senior deduction (law: 24,352)
     assert t.taxable_income == D(56100) and t.ordinary_taxable == D(23500)
     assert t.ordinary_tax == D(2500)
     assert t.qd_tax == D(800)

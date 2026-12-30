@@ -116,16 +116,14 @@ class Allocation:
         return e, self.tax_exempt(age, start["taxable"], end_before["taxable"], e["taxable"], parity, r, te_reb)
 
     def tax_exempt(self, age, start, end_before, earn, parity, r, rebalanced=None):
-        """Tax-exempt earnings of the taxable account (4.4 step 1; P8, P9)."""
+        """Tax-exempt earnings of the taxable account (4.4 step 1; P8)."""
         if self.method == "a":
             return r(self.tax_exempt_share * max(D(0), earn))
         if end_before <= 0:
             return D(0)
         if rebalanced is not None and not parity:
             return rebalanced
-        a = self.mix("taxable", age).tax_exempt
-        b = self.mixes["taxable"].tax_exempt if parity else a  # P9: flows keep the first mix
-        return r(self.returns.tax_exempt * (2 * start * a + (end_before - start) * b) / 2)
+        return r(self.returns.tax_exempt * (start + end_before) / 2 * self.mix("taxable", age).tax_exempt)
 
     def split(self, income, te, qualified, r):
         """4.4: -> (tax-exempt, undistributed, qualified/LTCG, ordinary interest) of the taxable earnings."""
@@ -135,14 +133,11 @@ class Allocation:
         return te, undist, qd, rest - undist - qd
 
     def rebalance(self, age, start, end_before, kinds, parity, r):
-        """4.3: -> (earnings by account, taxable tax-exempt earnings). P5-P8 behind `parity`."""
+        """4.3: -> (earnings by account, taxable tax-exempt earnings). P6 and P8 behind `parity`."""
         main, short, residual = _orders(self.mode, kinds)
         mix = {n: self.mix(n, age) for n in start}
         flow = {n: end_before[n] - start[n] for n in start}
         fshare = {n: mix[n].stocks for n in start}  # stock share that splits an account's flows
-        inh = [n for n in start if kinds[n] == "inherited"]
-        if parity and len(inh) > 1 and residual:
-            fshare[inh[1]] = fshare[residual]  # P7
         counted = lambda n: not parity or n == "taxable"  # P6: only the taxable account's flows count
         target = max(D(0), sum(start.values()) + sum(flow[n] for n in start if counted(n))) * self._target(age)
         desired = {n: max(D(0), start[n]) * mix[n].stocks for n in start}
@@ -163,8 +158,7 @@ class Allocation:
             c = f if counted(n) else D(0)
             if n == residual:
                 held[n] = max(D(0), left - c)
-                if not parity:
-                    held[n] = min(held[n], max(D(0), start[n]))  # P5: uncapped in parity
+                held[n] = min(held[n], max(D(0), start[n]))
             else:
                 held[n] = max(D(0), min(adj[n], left - c))
             fstock[n] = max(f, -held[n])  # step 5: an outflow cannot exceed the stock held

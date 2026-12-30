@@ -1,3 +1,4 @@
+import copy
 import dataclasses
 from decimal import Decimal as D
 
@@ -73,14 +74,26 @@ def test_indexing_after_last_data_year():
     assert year_data(2029, D(0), D("0.01"))["federal"]["brackets"]["single"][2][0] == 52025
 
 
+def test_indexed_mfj_standard_deduction_is_twice_single():
+    """IRC 63(c)(2)(A), SPEC 13c D6: rounding each status to $50 separately drifts (3.2%: 17,150 single against 34,250
+    joint in 2028); the joint amount is twice the indexed single one in every year."""
+    for rate in (D("0.032"), D("0.037")):
+        for year in range(2028, 2041):
+            sd = year_data(year, rate, D(100))["federal"]["standard_deduction"]
+            assert sd["mfj"] == 2 * sd["single"], (rate, year)
+    assert year_data(2028, D("0.032"), D(100))["federal"]["standard_deduction"] == {"single": 17150, "mfj": 34300}
+
+
 def test_senior_deduction_phase_out_and_expiry():
     d27 = year_data(2027)
     on = federal_tax(d27, 75, D(80000), D(0), D(0), D("0.01"))
-    off = federal_tax(d27, 75, D(80000), D(0), D(0), D("0.01"), parity=True)
+    rpm = copy.deepcopy(d27)
+    rpm["federal"]["senior_deduction"]["phase_out_rate"] = D(0)  # D2: RPM's rate input is 0
+    off = federal_tax(rpm, 75, D(80000), D(0), D(0), D("0.01"))
     assert on.deduction == D(16600 + 2100) + D(6000) - D("0.06") * D(5000)
     assert off.deduction == D(16600 + 2100 + 6000)
     assert federal_tax(d27, 75, D(200000), D(0), D(0), D("0.01")).deduction == D(16600 + 2100)  # fully phased out
-    assert federal_tax(year_data(2029), 75, D(10000), D(0), D(0), D("0.01"), parity=True).deduction == D(16600 + 2100)
+    assert federal_tax(year_data(2029), 75, D(10000), D(0), D(0), D("0.01")).deduction == D(16600 + 2100)
     assert federal_tax(d27, 64, D(10000), D(0), D(0), D("0.01")).deduction == D(16600)
 
 

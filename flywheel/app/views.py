@@ -520,11 +520,7 @@ def cash_year(s: Scenario, r: YearRow) -> dict[tuple[str, str, str], Decimal]:
     start, end, earn = ({c: by(d, c) for c in GROUPS} for d in (r.start, r.end, r.earnings))
     h, ev, sp, cv = r.household, r.events, r.spia, s.conversions
     arrive = sum(
-        (
-            rnd(a.balance, s.round_to)
-            for a in s.accounts
-            if a.inherited and a.inherited.year == r.year and arrives(a, s.start_year, s.parity)
-        ),
+        (rnd(a.balance, s.round_to) for a in s.accounts if a.inherited and a.inherited.year == r.year and arrives(a, s.start_year)),
         ZERO,
     )  # an inherited IRA joins at the end of its year (SPEC 7.4)
     rmd = r.rmd - r.qcd_rmd  # the RMDs that reach the taxable account; a QCD pays the rest

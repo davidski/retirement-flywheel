@@ -88,8 +88,8 @@ def _index(d: dict, year: int, last: int, index_rate: Decimal, round_to: Decimal
     f, unit, up = d["federal"], min(round_to, HUNDRED), 1 + index_rate
     add65 = dict(f["additional_65"])
     for n in range(1, year - last + 1):
-        for k, v in f["standard_deduction"].items():
-            f["standard_deduction"][k] = rnd(v * up, FIFTY)
+        f["standard_deduction"]["single"] = rnd(f["standard_deduction"]["single"] * up, FIFTY)
+        f["standard_deduction"]["mfj"] = 2 * f["standard_deduction"]["single"]  # IRC 63(c)(2)(A): 200% of single
         for k, v in add65.items():
             f["additional_65"][k] = rnd(v * up**n, FIFTY)
         for status in ("single", "mfj"):
@@ -135,7 +135,6 @@ def federal_tax(
     qd: Decimal,
     nii: Decimal,
     round_to: Decimal,
-    parity: bool = False,
     *,
     mfj: bool = False,
     ages: tuple[int, ...] | None = None,
@@ -147,7 +146,7 @@ def federal_tax(
     distributions, ...); `qd` is qualified dividends/LTCG; `nii` is net investment income
     for NIIT (interest + qd). `itemized` replaces the standard deduction when larger (SPEC 8 step 3);
     `foreign` is excluded foreign income, in the senior-deduction, SALT-cap and NIIT MAGI. `state_tax` is the year's
-    state income tax, allocated to NII when itemizing (step 5). Parity = quirk P11 (no senior phase-out)."""
+    state income tax, allocated to NII when itemizing (step 5)."""
     r = lambda x: rnd(x, round_to)
     fed = d["federal"]
     agi = ordinary + qd
@@ -163,9 +162,8 @@ def federal_tax(
         sd = fed["senior_deduction"]
         if sd["first_year"] <= d["year"] <= sd["last_year"]:
             senior = sd["per_person"]
-            if not parity:  # MAGI = AGI + excluded foreign income; each person's amount is reduced
-                over = max(D(0), agi + foreign - sd["phase_out_threshold"][st])
-                senior = max(D(0), senior - sd["phase_out_rate"] * over)
+            over = max(D(0), agi + foreign - sd["phase_out_threshold"][st])  # MAGI = AGI + excluded foreign income
+            senior = max(D(0), senior - sd["phase_out_rate"] * over)  # each person's amount is reduced
             deduction += senior * n65
     deduction = r(deduction)
     taxable_income = max(D(0), agi - deduction)

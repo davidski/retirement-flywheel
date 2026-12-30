@@ -186,11 +186,9 @@ class MedicareYear:
 class Medicare:
     """Year-by-year IRMAA state: Medicare MAGI and filing-status history."""
 
-    def __init__(
-        self, cfg: MedicareConfig, inflation: Decimal, index_rate: Decimal, round_to: Decimal, first_year: int, parity: bool = False
-    ):
+    def __init__(self, cfg: MedicareConfig, inflation: Decimal, index_rate: Decimal, round_to: Decimal, first_year: int):
         self.cfg, self.inflation, self.index_rate, self.round_to = cfg, inflation, index_rate, round_to
-        self.first_year, self.parity = first_year, parity
+        self.first_year = first_year
         self.magi: dict[int, Decimal] = {}
         self.joint: dict[int, bool] = {}  # each year's filing status, for the return two years later
 
@@ -207,7 +205,7 @@ class Medicare:
             t.mfj if self.joint.get(year - 2, self.joint[self.first_year]) else t.single, lookback
         )  # the lookback return's status (SPEC 6.1)
         monthly = sum(t.inc_b[:tier]) + (sum(t.inc_d[:tier]) if c.part_d else D(0))
-        irmaa = D(0) if self.parity and enrolled != 2 else r(monthly * enrolled * MONTHS)  # parity: P2
+        irmaa = r(monthly * enrolled * MONTHS)
         premiums = D(0)
         if c.base_premiums:
             part_d = c.part_d_premium * (1 + self.inflation) ** n if c.part_d else D(0)
