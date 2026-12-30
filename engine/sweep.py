@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from .compare import Settings, _sub, derive_baseline, figures, present_value, summarize
-from .conversions import Fill
+from .conversions import Fill, fill_ok_for
 from .core import Projection, Scenario, project
 from .tax import rnd
 
@@ -128,8 +128,12 @@ def sweep(
     for kind, value in targets:
         own = plan.conversions.fill
         change = own.change if kind == "agi" and own else D(0)  # an AGI row keeps the plan's own yearly change
-        c = replace(plan.conversions, entered=(), schedule=None, fill=Fill(kind, value, start, end, change) if kind else None)
-        s = replace(plan, conversions=c)
+        fill = Fill(kind, value, start, end, change) if kind else None
+        if (
+            plan.law_change and kind == "bracket" and not fill_ok_for(plan, fill)
+        ):  # a bracket the law change removes (8 step 6): the rest still run
+            continue
+        s = replace(plan, conversions=replace(plan.conversions, entered=(), schedule=None, fill=fill))
         proj = project(s, data_for)
         out = outcome(s, proj, settings, data_for)
         rows.append(SweepRow((kind, value), out, _sub(out, base_out), fill_warnings(proj)))

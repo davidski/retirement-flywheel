@@ -27,18 +27,64 @@ def load_year(year: int) -> dict:
     return copy.deepcopy(_parse_year(year))
 
 
-def year_data(year: int, index_rate: Decimal = D(0), round_to: Decimal = HUNDRED) -> dict:
+@dataclass(frozen=True)
+class LawChange:
+    """A scheduled federal tax-law change (SPEC 8 step 6). From `year` on, the figures given replace the reference
+    figures, stated in `year`'s dollars and indexed from there (8.1). `()` and None keep the reference figure."""
+
+    year: int
+    rates: tuple[Decimal, ...] = ()  # the seven ordinary rates, both filing statuses
+    tops_single: tuple[Decimal, ...] = ()  # tops of ordinary brackets 1-6 (the seventh has none)
+    tops_mfj: tuple[Decimal, ...] = ()
+    deduction_single: Decimal | None = None  # standard deduction, before the 65+ additions
+    deduction_mfj: Decimal | None = None
+
+    def valid(self) -> bool:
+        tops = lambda t: len(t) in (0, 6) and all(0 < a < b for a, b in zip(t, t[1:])) and all(x > 0 for x in t)
+        return (
+            len(self.rates) in (0, 7)
+            and all(0 <= r < 1 for r in self.rates)
+            and tops(self.tops_single)
+            and tops(self.tops_mfj)
+            and all(x is None or x >= 0 for x in (self.deduction_single, self.deduction_mfj))
+        )
+
+
+def _apply_law(f: dict, law: LawChange, n: int, up: Decimal, unit: Decimal) -> None:
+    """Replace the federal figures with the law's, indexed `n` years from it by the same rounding as 8.1."""
+    for st, tops in (("single", law.tops_single), ("mfj", law.tops_mfj)):
+        rates = law.rates or [r for _, r in f["brackets"][st]]
+        los = [D(0), *tops] if tops else [lo for lo, _ in f["brackets"][st]]
+        for _ in range(n if tops else 0):  # kept tops are already indexed
+            los = [rnd(lo * up, unit) for lo in los]
+        f["brackets"][st] = [[lo, r] for lo, r in zip(los, rates)]
+    for st, x in (("single", law.deduction_single), ("mfj", law.deduction_mfj)):
+        if x is not None:
+            for _ in range(n):
+                x = rnd(x * up, FIFTY)
+            f["standard_deduction"][st] = x
+
+
+def year_data(year: int, index_rate: Decimal = D(0), round_to: Decimal = HUNDRED, law: LawChange | None = None) -> dict:
     """Reference data for `year`: its file if one exists, else the last file indexed (SPEC 8.1).
 
     Indexed: standard deduction, 65+ additions, ordinary bracket tops, LTCG thresholds.
     Not indexed: Social Security and NIIT thresholds, the OBBBA amount, RMD tables.
     Each year builds on the prior year's rounded figures, except the 65+ addition,
     which compounds the last data year's amount (SPEC 3.2).
+    A law change replaces its figures from its year on (8 step 6), in data years too.
     """
     last = max(int(p.stem) for p in DATA_DIR.glob("*.toml"))
     d = load_year(min(year, last))
-    if year <= last:
-        return d
+    if year > last:
+        _index(d, year, last, index_rate, round_to)
+    if law and year >= law.year:
+        _apply_law(d["federal"], law, year - law.year, 1 + index_rate, min(round_to, HUNDRED))
+    return d
+
+
+def _index(d: dict, year: int, last: int, index_rate: Decimal, round_to: Decimal) -> None:
+    """Index `d` (the last data year's figures, in place) to `year`."""
     f, unit, up = d["federal"], min(round_to, HUNDRED), 1 + index_rate
     add65 = dict(f["additional_65"])
     for n in range(1, year - last + 1):
@@ -55,7 +101,6 @@ def year_data(year: int, index_rate: Decimal = D(0), round_to: Decimal = HUNDRED
         else:
             sc["cap"] = sc["floor"]
     d["year"] = year
-    return d
 
 
 @dataclass(frozen=True)

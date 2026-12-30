@@ -16,6 +16,7 @@ from engine import (
     Event,
     IncomeStream,
     Inherited,
+    LawChange,
     MedicareConfig,
     Mix,
     Person,
@@ -134,6 +135,9 @@ SINK = Scenario(
     ss_alt=(SSBenefit(0, D(24000), 70),),
     ss_alt_cut=(D("0.2"), 2032),
     ss_case="alternate",
+    law_change=LawChange(
+        2030, (D("0.1"),) * 7, tuple(D(i * 10000) for i in range(1, 7)), tuple(D(i * 20000) for i in range(1, 7)), D(12000), D(24000)
+    ),
 )
 SINK2 = dataclasses.replace(  # the other conversion form, a stretch inherited IRA, a taxable-funded SPIA
     SINK,

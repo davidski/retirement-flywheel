@@ -571,7 +571,7 @@ def create_app(folder=None) -> App:
             if other:
                 try:
                     o_s, _ = store.load(other, folder=pick(request))
-                    same = (o_s.federal_index, o_s.round_to) == (s.federal_index, s.round_to)
+                    same = (o_s.federal_index, o_s.round_to, o_s.law_change) == (s.federal_index, s.round_to, s.law_change)
                     cmp = compare(s, o_s, ctx["sh"].settings, data_for=form.data_for(s) if same else None)
                     label = other
                 except FileNotFoundError:

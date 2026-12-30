@@ -646,7 +646,9 @@ gives exactly the same results as before.
   and tables (all indexed as in 8.1 and 6.1):
   1. `bracket`: the level is an ordinary rate (0.22). Ordinary taxable income
      (8 step 4) is at or under the top of the bracket with that rate: the lower
-     bound of the next bracket. The top rate has no top and is refused.
+     bound of the next bracket. The top rate has no top and is refused, and so is
+     a rate that lacks a top, in either filing status, in any plan year: a law change
+     (8 step 6) that replaces the rates refuses a target rate it removes.
   2. `irmaa`: the level is a tier from 0 (no surcharge) to 4. Medicare MAGI (6.1)
      stays in that tier or below: at or under the tier's threshold, and under
      the top tier's own start (6.1). The surcharge itself is charged two years
@@ -756,10 +758,24 @@ Federal, per year:
    below 0. The SALT cap (IRC 164(b)(7), data) is the year's cap less 30% of
    MAGI over its threshold, not below $10,000; cap and threshold grow 1% a year
    through 2029 by law, then the cap is $10,000.
-6. Indexing after the last published year: 8.1. A user can schedule a law
-   change (for example a sunset) from a given year: it replaces any reference
-   figures (rates, brackets, deductions) for that and later years, in both
-   scenarios.
+6. Indexing after the last published year: 8.1. A user can schedule one
+   federal law change (for example a sunset) from a given year, which must be
+   a plan year. It replaces these reference figures, and only these, for that
+   and every later year, in the plan and the baseline alike: the seven ordinary
+   rates (one set, both filing statuses); the six ordinary bracket tops of
+   each filing status (single and joint), which with the rates make the
+   brackets of step 4; and the standard deduction of each filing status
+   (before the 65+ additions). Rates and a status's tops are given whole or not
+   at all; each of the two deductions is optional on its own; a figure left
+   blank keeps its reference value, or its 8.1 indexing past the last data year.
+   Rates are at least 0 and under 100%; tops are above 0 and strictly rising.
+   The figures are in the change year's dollars, used as entered in that year.
+   Each later year indexes the replaced bracket tops (to Round_To, at most $100)
+   and standard deductions (to $50) from the prior year's rounded figures by
+   the federal rate (8.1), whether or not the year has a data file. Everything
+   else stays as it is: the 65+ additions, the LTCG thresholds, the senior
+   deduction, NIIT, the SALT cap, and Social Security's thresholds. RPM's version
+   replaces only the ordinary rates (V46).
 7. Exclude income taxes (off by default): every income tax is 0 in every year
    and in both scenarios: federal ordinary tax, the tax on qualified dividends
    and LTCG, NIIT, and state tax. Taxable income, AGI, and the other tax-return
@@ -781,6 +797,9 @@ Federal, per year:
 - IRMAA tiers use the living-expense inflation rate (6.1). State figures use
   their own rate (8.2).
 - A rate of 0 freezes every indexed federal figure. Rounding: 3.2.
+- A scheduled law change (8, step 6) starts its own chain: the bracket tops and
+  standard deductions it replaces index from the entered figures, not from the
+  data files, in every year after its own.
 
 ### 8.2 State
 
@@ -1199,7 +1218,9 @@ Audience: an open-source successor to RPM for Bogleheads users.
   taxable-earnings split), scheduled withdrawals (7.2), conversion-account
   withdrawals entered by year (7.6), QCDs (7.5), cash events (5.4), and the SPIA
   (5.3). State brackets, IRA contributions, step changes, temporary expenses
-  and the itemized deduction, a second state, each person's Social Security
+  and the itemized deduction, a second state, a scheduled federal law change
+  (8 step 6: a year, the seven rates, the bracket tops of each status, and the
+  two standard deductions, under Taxes; all blank for none), each person's Social Security
   COLA, FRA, extra benefit, and current benefit, one-off expense and AGI
   adjustments, the year federal tax on Social Security ends, each person's RMD
   start age (blank: the SECURE 2.0 age), and a "Spouse sole beneficiary" box on each
@@ -1561,6 +1582,12 @@ Earnings and outputs:
   item 7). [tax R14, R24, Q-T10; loop Q10]
 - **V45.** RPM's NIIT threshold test uses plain AGI. Retirement Flywheel adds
   excluded foreign income (IRC 1411(d); 8, step 5), in parity mode too. [tax 16]
+- **V46.** RPM's tax-law change option replaces only the seven ordinary rates,
+  separately for married and single, each from its own year (default 2025, before
+  the first plan year, so it does nothing until a later year is entered); the first
+  plan year never takes the new rate. Retirement Flywheel's replaces rates, bracket
+  tops, and standard deductions from one year, in every year it applies including
+  the first (8, step 6). The importer flags RPM's option as not imported. [tax 18, Q-T18]
 
 ### 13c. Known RPM v27 data differences
 

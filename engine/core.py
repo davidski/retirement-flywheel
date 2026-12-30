@@ -29,7 +29,7 @@ from .household import Household, HouseholdYear, valid_household
 from .income import IncomeStream, SSBenefit, valid_income
 from .medicare import Aca, AcaConfig, AcaYear, Medicare, MedicareConfig, MedicareYear, aca_magi, medicare_magi
 from .state import StateRules, state_schedule, state_tax, valid_states
-from .tax import Tax, federal_tax, rnd, year_data
+from .tax import LawChange, Tax, federal_tax, rnd, year_data
 from .warn import Warn
 
 D = Decimal
@@ -161,6 +161,7 @@ class Scenario:
     ss_alt_cut: tuple[Decimal, int] | None = None
     ss_case: str = "primary"  # which set the plan uses: "primary", "alternate" or "none"; the baseline is always primary
     taxable_basis: Decimal | None = None  # opening cost basis of the taxable account (SPEC 4.5); None = basis not tracked
+    law_change: LawChange | None = None  # scheduled federal tax-law change, in the plan and the baseline (SPEC 8 step 6)
 
     def __post_init__(self):
         if bad := _bad_type(self, Scenario, "scenario"):  # SPEC 11: validated at the boundary
@@ -183,6 +184,10 @@ class Scenario:
             and self.taxable_minimum >= 0
             and self.inflation > -1
             and self.federal_index > -1
+            and (
+                self.law_change is None
+                or (self.law_change.valid() and self.start_year <= self.law_change.year < self.start_year + self.years)
+            )
             and all(pct > -1 for _, pct in self.steps)
             and 0 <= self.qualified_share <= 1
             and self.taxable_balance >= 0
@@ -220,6 +225,10 @@ class Scenario:
         )
         if not ok:
             raise ValueError(f"invalid scenario: {self}")
+
+    def data(self, year: int) -> dict:
+        """The year's reference data under this scenario's indexing and law change (SPEC 8.1, 8 step 6)."""
+        return year_data(year, self.federal_index, self.round_to, self.law_change)
 
 
 @dataclass
@@ -299,7 +308,7 @@ def with_ss_case(s: Scenario) -> Scenario:
 def project(s: Scenario, data_for=None) -> Projection:
     s = with_ss_case(s)
     r = lambda x: rnd(x, s.round_to)
-    data_for = functools.cache(data_for or (lambda y: year_data(y, s.federal_index, s.round_to)))  # read-only within a run
+    data_for = functools.cache(data_for or s.data)  # read-only within a run
     accts = {a.name: a for a in s.accounts}
     conv_acct = s.conversions.target if s.conversions else None
     # SPEC 7.7 default: person 1 IRA, person 2 IRA, inherited IRAs, person 1 Roth, person 2 Roth, conversion account
