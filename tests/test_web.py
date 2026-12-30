@@ -2,7 +2,9 @@
 
 import csv
 import io
+import os
 import re
+from dataclasses import replace
 from decimal import Decimal as D
 from html import unescape
 from pathlib import Path
@@ -132,6 +134,18 @@ def test_edit_recalculates_but_does_not_save(opened):
     assert opened.post(f"/s/{NAME}/save", data={"next": f"/s/{NAME}/results"}).status_code == 200
     assert store.load(EXAMPLE, folder=opened.app.folder)[0].living_expenses == 120000
     assert "Saved" in edit(opened, living_expenses="120000").text
+
+
+def test_save_refuses_to_overwrite_a_file_changed_on_disk(opened):
+    edit(opened, living_expenses="120000")
+    path = store._path(EXAMPLE, opened.app.folder)
+    s, st = store.load(EXAMPLE, folder=opened.app.folder)
+    store.save(EXAMPLE, replace(s, living_expenses=D(95000)), st, folder=opened.app.folder)
+    os.utime(path, ns=(1, 1))  # a distinct mtime even on coarse-clock filesystems
+    r = opened.post(f"/s/{NAME}/save", follow_redirects=False)
+    assert "flywheel_error" in r.headers["set-cookie"]
+    assert store.load(EXAMPLE, folder=opened.app.folder)[0].living_expenses == 95000  # the other change survives
+    assert opened.app.drafts[EXAMPLE].dirty  # and so do the edits, for Save as
 
 
 def test_save_as_keeps_the_edits_under_a_new_name_and_restores_the_original(opened):
