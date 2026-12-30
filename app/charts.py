@@ -266,16 +266,6 @@ def _end_labels(f, items):
     )
 
 
-def _band_labels(f, names, bands):
-    """A label at the middle of each series' band in the last year (none if the band is empty there)."""
-    items = []
-    for j, (name, (plo, phi, nlo, nhi)) in enumerate(zip(names, bands)):
-        for lo, hi in ((plo[-1], phi[-1]), (nlo[-1], nhi[-1])):
-            if hi > lo:
-                items.append((f.y((lo + hi) / 2), name, f"f{j % 6}"))
-    return _end_labels(f, items)
-
-
 def _cols(ages, years, **named):
     """Table of named series: {header: (formatter, values)}."""
     headers = ["Age", "Year", *named]
@@ -321,7 +311,7 @@ def balance(ages, years, plan, base, marks, base_label="Baseline: the same plan 
 def stacked(ages, years, series: dict[str, list[float]]) -> Chart:
     names = list(series)
     bands, top, bottom = _bands(list(series.values()))
-    rm = _rm(names)
+    rm = R
 
     def draw(f):
         out = []
@@ -330,7 +320,7 @@ def stacked(ages, years, series: dict[str, list[float]]) -> Chart:
                 out.append(_poly(f, phi, plo, f"f{j % 6}"))
             if any(v < 0 for v in series[names[j]]):
                 out.append(_poly(f, nhi, nlo, f"f{j % 6}"))
-        return "".join(out) + _band_labels(f, names, bands)
+        return "".join(out)
 
     panel = Panel(min(bottom) * 1.04, max(top) * 1.04 or 1, draw)
     label = f"Balance of each account, stacked, ages {ages[0]} to {ages[-1]}. Data table below."
@@ -341,21 +331,18 @@ def stacked(ages, years, series: dict[str, list[float]]) -> Chart:
 
 def cashflow(ages, years, parts: dict[str, list[float]], out: dict[str, list[float]]) -> Chart:
     """Bars: money in by source. Line: living expenses and taxes together (what the household has to cover)."""
-    n, names = len(ages), list(parts)
+    parts = {k: v for k, v in parts.items() if any(v)}  # a source that is 0 every year is left out
+    n = len(ages)
     spend = [sum(o[i] for o in out.values()) for i in range(n)]
     bands, top, bottom = _bands(list(parts.values()))
-    rm = _rm([*names, "Expenses and taxes"])
+    rm = R
 
     def draw(f):
         bw = (W - L - f.rm) / n * 0.72
         body = "".join(
             _bars(f, phi, plo, f"f{j % 6}", bw) + _bars(f, nhi, nlo, f"f{j % 6}", bw) for j, (plo, phi, nlo, nhi) in enumerate(bands)
         )
-        body += '<polyline points="' + " ".join(f"{f.xb(i):.1f},{f.y(v):.1f}" for i, v in enumerate(spend)) + '" class="ch-spend"/>'
-        labels = [(f.y(spend[-1]), "Expenses and taxes", "ch-spend")]
-        for j, (plo, phi, nlo, nhi) in enumerate(bands):
-            labels += [(f.y((lo + hi) / 2), names[j], f"f{j % 6}") for lo, hi in ((plo[-1], phi[-1]), (nlo[-1], nhi[-1])) if hi > lo]
-        return body + _end_labels(f, labels)
+        return body + '<polyline points="' + " ".join(f"{f.xb(i):.1f},{f.y(v):.1f}" for i, v in enumerate(spend)) + '" class="ch-spend"/>'
 
     panel = Panel(min(*bottom, *spend, 0) * 1.04, max(*top, *spend, 0) * 1.04 or 1, draw)
     label = f"Money in by source against expenses and taxes, ages {ages[0]} to {ages[-1]}. Data table below."
@@ -384,8 +371,7 @@ def taxes(ages, years, federal: list[float], state: list[float], avg: list[float
 
     def dollars(f):
         bw = (W - L - f.rm) / n * 0.72
-        body = "".join(_bars(f, phi, plo, f"f{j}", bw) + _bars(f, nhi, nlo, f"f{j}", bw) for j, (plo, phi, nlo, nhi) in enumerate(bands))
-        return body + _band_labels(f, ["Federal tax", "State tax"], bands)
+        return "".join(_bars(f, phi, plo, f"f{j}", bw) + _bars(f, nhi, nlo, f"f{j}", bw) for j, (plo, phi, nlo, nhi) in enumerate(bands))
 
     def rates(f):
         lab = [(f.y(marg[-1]), f"Marginal {pc(marg[-1])}", "ch-marg"), (f.y(avg[-1]), f"Average {pc(avg[-1])}", "ch-avg")]
@@ -435,16 +421,16 @@ def rate(ages, years, plan: list[float], base: list[float] | None = None, name="
 
 
 def bars(ages, years, series: dict[str, list[float]], what: str) -> Chart:
-    """One stacked-bar panel of named dollar series (zero-based; negatives would hang below the zero rule), labelled at the
-    last year's bands, with a Total column in the table when there are several."""
+    """One stacked-bar panel of named dollar series (zero-based; negatives would hang below the zero rule), named in the key
+    under the chart, with a Total column in the table when there are several. A series that is 0 every year is left out."""
+    series = {k: v for k, v in series.items() if any(v)} or dict(list(series.items())[:1])
     names = list(series)
-    n, rm = len(ages), _rm(names)
+    n, rm = len(ages), R
     bands, top, bottom = _bands(list(series.values()))
 
     def draw(f):
         bw = (W - L - f.rm) / n * 0.72
-        body = "".join(_bars(f, phi, plo, f"f{j}", bw) + _bars(f, nhi, nlo, f"f{j}", bw) for j, (plo, phi, nlo, nhi) in enumerate(bands))
-        return body + _band_labels(f, names, bands)
+        return "".join(_bars(f, phi, plo, f"f{j}", bw) + _bars(f, nhi, nlo, f"f{j}", bw) for j, (plo, phi, nlo, nhi) in enumerate(bands))
 
     panel = Panel(min(bottom) * 1.04, max(top) * 1.04 or 1000, draw)  # all zero: a range of $1,000, not $1
     label = f"{what}, ages {ages[0]} to {ages[-1]}. Data table below."
