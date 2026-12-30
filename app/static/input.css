@@ -322,6 +322,7 @@
   .picker a:hover, .tabs2 nav a:hover { color: var(--color-ink); }
   .picker [aria-current], .tabs2 nav a[aria-current] { color: var(--color-ink); font-weight: 700; border-color: var(--color-plan); }
   .tabs2 { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+  .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 16px 32px; } .downloads h3 { grid-column: 1 / -1; margin-bottom: 0; } .downloads .btn { margin-bottom: 6px; }
   .fig { margin: 0 0 18px; }
   .chart { font-family: var(--font-sans); width: 100%; height: auto; display: block; }
   .alt summary { cursor: pointer; color: var(--color-plan); margin: 4px 0; }
