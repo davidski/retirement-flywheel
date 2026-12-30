@@ -60,8 +60,8 @@ document.addEventListener("click", (e) => {
 addEventListener("hashchange", () => { if (location.hash.startsWith("#f-") && !document.getElementById(location.hash.slice(1))) location.reload(); });
 for (let d = document.getElementById(location.hash.slice(1))?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
 
-// Setup: owner choices say "Person 2 (not in plan)" with one person; the label follows the People choice without a reload.
+// Setup: owner choices say "Person 2 (out)" with one person; the label follows the People choice without a reload.
 document.addEventListener("change", (e) => {
   if (e.target.id !== "f-people") return;
-  document.querySelectorAll('table.accts option[value="2"]').forEach((o) => { o.text = e.target.value === "2" ? "Person 2" : "Person 2 (not in plan)"; });
+  document.querySelectorAll('table.accts option[value="2"]').forEach((o) => { o.text = e.target.value === "2" ? "Person 2" : "Person 2 (out)"; });
 });
