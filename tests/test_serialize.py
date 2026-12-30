@@ -239,7 +239,7 @@ def doc(**over):
         (doc(start_year="2026"), "start_year: expected an integer"),
         (doc(parity=1), "parity: expected bool"),
         (doc(surprise=1), "unknown fields"),
-        (doc(years=0), "invalid scenario"),  # the dataclass's own validation
+        (doc(years=0), "invalid scenario: years: 1 to 40$"),  # the rule named, not the scenario dumped
         (doc(years=None), "years: expected an integer"),
         (doc(people=[]), "invalid scenario"),
         (doc(ss_cut=["0.2"]), "expected 2 items"),
