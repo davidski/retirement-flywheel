@@ -802,3 +802,8 @@ def test_strip_heirs_tax_matches_the_sweep_in_present_value():
     assert abs(D(heirs["value"].replace("+", "").replace(",", "")) + row.diff.heirs_tax) <= s.round_to
     nominal = next(x for x in views.strip(compare(plan, settings=st), plan, True, st) if x["label"].startswith("Heirs"))
     assert nominal["label"] == "Heirs' tax avoided, at plan end"
+
+
+def test_percentages_are_stored_to_two_decimals():
+    b = form.build(values(undist_share="88.95169788079840989893899947"))
+    assert b.errors == {} and b.scenario.allocation.undistributed_share == D("0.8895")

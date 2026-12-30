@@ -491,7 +491,7 @@ class _Parse:
 
     def pct(self, k, lo=-50, hi=100, blank_ok=False):
         d = self.opt(k, D(lo), D(hi)) if blank_ok else self.dec(k, D(lo), D(hi))
-        return None if d is None else d / 100
+        return None if d is None else d.quantize(D("0.01")) / 100  # percentages are stored to 2 decimals (12.345 -> 12.35 %)
 
 
 MAX_AGE = 999  # ages and spans: the engine sets no ceiling; with births from 1900 and 40-year plans no real value comes near

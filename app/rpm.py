@@ -102,8 +102,9 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     method, mode = str(cell("E76") or "a").strip().lower(), str(cell("E77") or "o").strip().lower()
     growth, exempt = num("E273"), num("E274")
     net = growth - exempt
-    qualified = num("E277") / net if net else D(0)
-    undistributed = 1 - num("E276") / net if net else D(0)
+    # RPM rounds both shares to 2 decimals before using them (Setup F277, G276)
+    qualified = (num("E277") / net).quantize(D("0.01")) if net else D(0)
+    undistributed = (1 - num("E276") / net).quantize(D("0.01")) if net else D(0)
     has_change = age("E102") is not None
     if method == "c":
 
@@ -127,7 +128,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     else:
         flag(method != "a", f"Setup!E76: unknown return method {method!r}; used account rates (a)")
         flag(has_change, "Setup!E102: an allocation change age applies only to method c; ignored")
-        te = exempt / growth if growth else D(0)
+        te = (exempt / growth).quantize(D("0.0001")) if growth else D(0)  # stored percentages keep 2 decimals
         allocation = Allocation(method="a", tax_exempt_share=te, undistributed_share=undistributed) if te or undistributed else None
 
     # accounts
