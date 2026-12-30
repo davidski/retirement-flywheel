@@ -201,13 +201,13 @@
       <tr><td></td><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th></tr>
     </thead>
     <tbody>
-      <tr><th scope="row">Benefit at full retirement age</th>
+      <tr><th scope="row">Benefit at standard monthly benefit age</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Benefit, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), money=True, cls="only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Claiming age</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), "only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Baseline claiming age</th>
         {% for i in (1, 2) %}{{ cell("ssb%d_age" % i, "Baseline claiming age, person %d" % i, cls="only-two" if i == 2 else "") }}{% endfor %}<td></td><td class="only-two"></td></tr>
-      {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Full retirement age", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False), ("current", "Current benefit per year, already started", True)) %}
+      {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Standard monthly benefit age", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False), ("current", "Current benefit per year, already started", True)) %}
       <tr><th scope="row">{{ label }}</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls="only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
       {% endfor %}
@@ -219,10 +219,10 @@
   </table>
   {{ chk("ss_spousal", "Add spousal top-ups", "Needs both benefits entered.") }}
   <p class="note"><strong>Benefits</strong> are per year, 0 for none, and grow by the person's cost-of-living adjustment (blank: the inflation rate) until claiming.</p>
-  <p class="note"><strong>First-year months</strong> are the months paid in the first benefit year, 12 for a full year. <strong>Full retirement age</strong> is years and months, such as 66y 6m; blank takes it from the birth year.</p>
+  <p class="note"><strong>First-year months</strong> are the months paid in the first benefit year, 12 for a full year. <strong>Standard monthly benefit age</strong> (formerly full retirement age) is years and months, such as 66y 6m; blank takes it from the birth year.</p>
   <p class="note"><strong>Baseline claiming age</strong> (62 to 70, whole years) is the age the baseline claims at; blank means the plan's age.</p>
   <p class="note"><strong>The extra benefit</strong> is paid outside the model's rules, in today's dollars, from the age in "from" (blank: now) to the age in "to" (blank: the end of the plan), and grows by the same adjustment.</p>
-  <p class="note"><strong>A current benefit</strong> is one already being paid: the yearly amount today, grown by the cost-of-living adjustment, paid for a full first year. The claiming ages and first-year months are then ignored, and the benefit at full retirement age is needed only for spousal top-ups. Leave it blank for a benefit not yet started.</p>
+  <p class="note"><strong>A current benefit</strong> is one already being paid: the yearly amount today, grown by the cost-of-living adjustment, paid for a full first year. The claiming ages and first-year months are then ignored, and the benefit at standard monthly benefit age is needed only for spousal top-ups. Leave it blank for a benefit not yet started.</p>
   <p class="note"><strong>A cut</strong> of 0 means none.</p>
 </fieldset></details>
 
