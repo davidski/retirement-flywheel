@@ -53,8 +53,8 @@
     </div>
     {{ sel(m ~ "state_deduction", "Deduction", (("standard", "Standard, per person"), ("itemized", "The federal itemized amount"))) }}
     {{ fld(m ~ "state_std", "Standard deduction per person", "$") }}{{ fld(m ~ "state_exempt", "Exemption per person", "$") }}
-    {{ fld(m ~ "state_escalation", "Escalation", "%", ph="inflation") }}
-    <p class="note">Escalation is the yearly rate that grows the deduction, exemption, and bracket bounds from the second year; blank follows inflation, 0 freezes them.</p>
+    {{ fld(m ~ "state_escalation", "Bracket growth", "%", ph="inflation") }}
+    <p class="note">Bracket growth is the yearly growth of the state brackets, deduction, and exemption from the second year; blank follows inflation, 0 freezes them.</p>
     <details class="sect" id="s-{{ m }}shares"><summary><span>Income the state taxes</span><span class="sum" id="sum-{{ m }}shares">{{ sums[m ~ "shares"] }}</span></summary><fieldset><legend class="sr-only">Income the state taxes</legend>
       <p class="note">The share of each part of federal AGI that the state includes. 100% leaves it as it is in federal AGI. Tax-exempt interest is outside federal AGI, so its share adds it back (default 0%).</p>
       {% for s, label in STREAM_LABELS.items() %}{% if s == "ss" %}{{ sel(m ~ "state_inc_ss", label, (("100", "Taxed"), ("0", "Not taxed"))) }}{% else %}{{ fld(m ~ "state_inc_" ~ s, label, "%") }}{% endif %}{% endfor %}
@@ -77,7 +77,7 @@
   {{ fld("start_year", "Start year") }}{{ fld("years", "Years", ph="1 to 40") }}{{ sel("round_to", "Round to", ((("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")) if v.round_to in ("1", "10", "100", "1000") else ((v.round_to, "$" ~ v.round_to), ("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")))) }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
   {{ fld("inflation", "Inflation", "%") }}
-  <p class="note">Inflation grows living expenses, and is the default for federal tax indexing, state escalation, Social Security cost-of-living adjustments, and the heirs' discount rate.</p>
+  <p class="note">Inflation grows living expenses, and is the default for federal and state bracket growth, Social Security cost-of-living adjustments, and the heirs' discount rate.</p>
 </fieldset></details>
 
 <details open class="sect" id="s-household"><summary><span>Household</span></summary><fieldset><legend class="sr-only">Household</legend>
@@ -108,8 +108,8 @@
 
 <details open class="sect" id="s-taxes"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>
   {{ chk("exclude_taxes", "Exclude income taxes", "Federal, capital gains, NIIT, and state tax are all 0.") }}
-  {{ fld("fed_index", "Tax indexing", "%", ph="inflation") }}
-  <p class="note">The yearly rate that federal brackets and deductions grow by after the last year of reference data; blank follows inflation.</p>
+  {{ fld("fed_index", "Bracket growth", "%", ph="inflation") }}
+  <p class="note">Bracket growth is the yearly growth of the federal brackets and deductions after the last year of tax data; blank follows inflation, 0 freezes them.</p>
   <h4>Itemized deduction</h4>
   {{ fld("itemized", "Itemized deduction", "$") }}{{ fld("itemized_change", "Yearly change", "%") }}{{ fld("itemized_end", "Last year", ph="none") }}
   <p class="note">First-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
