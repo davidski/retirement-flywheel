@@ -1,7 +1,7 @@
 {% extends "scen.html" %}
 {% from "_macros.html" import fld, sel, chk with context %}
-{% macro age(key, label) %}
-<td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><span class="age"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="range" min="62" max="70" step="1" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] or 67 }}" aria-describedby="err-{{ key }}"><output for="f-{{ key }}" aria-hidden="true">{{ v[key] or 67 }}</output></span><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
+{% macro age(key, label, cls="") %}
+<td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><span class="age"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="range" min="62" max="70" step="1" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] or 67 }}" aria-describedby="err-{{ key }}"><output for="f-{{ key }}" aria-hidden="true">{{ v[key] or 67 }}</output></span><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
 {% macro cell(key, label, money=False, cls="") %}
 <td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false"{% if money %} data-money{% endif %} class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
@@ -193,26 +193,26 @@
   <p class="note">The baseline always uses the primary benefits. Pick Alternate to run the plan with the other set (for example a cut), or None to leave Social Security out.</p>
   <table>
     <caption class="sr-only">Primary and alternate Social Security benefits</caption>
-    <colgroup><col><col><col class="only-two-col"><col><col class="only-two-col"></colgroup>
+    <col><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
     <thead>
-      <tr><td></td><th scope="colgroup" colspan="2">Primary</th><th scope="colgroup" colspan="2">Alternate</th></tr>
-      <tr><td></td><th scope="col">Person 1</th><th scope="col">Person 2</th><th scope="col">Person 1</th><th scope="col">Person 2</th></tr>
+      <tr><td></td><th scope="colgroup">Primary</th><td class="only-two"></td><th scope="colgroup">Alternate</th><td class="only-two"></td></tr>
+      <tr><td></td><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th></tr>
     </thead>
     <tbody>
       <tr><th scope="row">Benefit at full retirement age</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Benefit, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), money=True) }}{% endfor %}{% endfor %}</tr>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Benefit, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), money=True, cls="only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Claiming age</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i)) }}{% endfor %}{% endfor %}</tr>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), "only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Baseline claiming age</th>
-        {% for i in (1, 2) %}{{ cell("ssb%d_age" % i, "Baseline claiming age, person %d" % i) }}{% endfor %}<td colspan="2"></td></tr>
+        {% for i in (1, 2) %}{{ cell("ssb%d_age" % i, "Baseline claiming age, person %d" % i, cls="only-two" if i == 2 else "") }}{% endfor %}<td></td><td class="only-two"></td></tr>
       {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Full retirement age", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False), ("current", "Current benefit per year, already started", True)) %}
       <tr><th scope="row">{{ label }}</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money) }}{% endfor %}{% endfor %}</tr>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls="only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
       {% endfor %}
       <tr><th scope="row">Across-the-board cut</th>
-        <td colspan="2">{{ fld("ssp_cut", "Primary cut", "%", "bare") }}</td><td colspan="2">{{ fld("ssa_cut", "Alternate cut", "%", "bare") }}</td></tr>
+        <td>{{ fld("ssp_cut", "Primary cut", "%", "bare") }}</td><td class="only-two"></td><td>{{ fld("ssa_cut", "Alternate cut", "%", "bare") }}</td><td class="only-two"></td></tr>
       <tr><th scope="row">Cut starts in</th>
-        <td colspan="2">{{ fld("ssp_cut_year", "Primary cut year", "", "bare") }}</td><td colspan="2">{{ fld("ssa_cut_year", "Alternate cut year", "", "bare") }}</td></tr>
+        <td>{{ fld("ssp_cut_year", "Primary cut year", "", "bare") }}</td><td class="only-two"></td><td>{{ fld("ssa_cut_year", "Alternate cut year", "", "bare") }}</td><td class="only-two"></td></tr>
     </tbody>
   </table>
   {{ chk("ss_spousal", "Add spousal top-ups", "Needs both benefits entered.") }}
