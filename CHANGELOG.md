@@ -34,11 +34,7 @@
 
 ### Dependencies
 
-* **deps:** pin ghcr.io/astral-sh/uv docker tag to 864fec3 ([aea29f3](https://github.com/davidski/retirement-flywheel/commit/aea29f31f105487022bd3843cb1fb115fa6448c5))
-* **deps:** pin ghcr.io/astral-sh/uv docker tag to 864fec3 ([559cd89](https://github.com/davidski/retirement-flywheel/commit/559cd89cbc073c0d9735e9819d8bd2fe9b80eb82))
 * **deps:** pin ghcr.io/astral-sh/uv docker tag to 864fec3 ([#69](https://github.com/davidski/retirement-flywheel/issues/69)) ([aea29f3](https://github.com/davidski/retirement-flywheel/commit/aea29f31f105487022bd3843cb1fb115fa6448c5))
-* **deps:** update renovatebot/github-action action to v48.0.3 ([7259b01](https://github.com/davidski/retirement-flywheel/commit/7259b014d3391628a65cbb91dd16243cb93d069f))
-* **deps:** update renovatebot/github-action action to v48.0.3 ([48a6c59](https://github.com/davidski/retirement-flywheel/commit/48a6c59a079094a822e48428fa59dcbf0bca1b1e))
 * **deps:** update renovatebot/github-action action to v48.0.3 ([#70](https://github.com/davidski/retirement-flywheel/issues/70)) ([7259b01](https://github.com/davidski/retirement-flywheel/commit/7259b014d3391628a65cbb91dd16243cb93d069f))
 
 ## [0.2.0](https://github.com/davidski/retirement-flywheel/compare/v0.1.0...v0.2.0) (2026-12-30)
