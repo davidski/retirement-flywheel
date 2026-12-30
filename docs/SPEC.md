@@ -1097,8 +1097,7 @@ measure. A sweep changes nothing in the scenario.
 ## 10. Reference data
 
 Tax brackets, deductions, IRMAA tiers, RMD and life-expectancy tables (Uniform
-Lifetime, Joint Life, Single Life), Social Security bend points and claiming
-factors, NIIT and Social Security thresholds, OBBBA amounts, the SALT cap, QCD
+Lifetime, Joint Life, Single Life), Social Security claiming factors, NIIT and Social Security thresholds, OBBBA amounts, the SALT cap, QCD
 limits, and the ACA poverty guideline and applicable-percentage table live in
 versioned data files (`data/<year>.toml`), one per tax year. Each value cites
 its source URL.
