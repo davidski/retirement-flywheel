@@ -1,5 +1,6 @@
 """Multi-year projection (SPEC 3, 3.1, 4.1, 6, 7): one or two people, taxable + IRAs + Roths."""
 
+import functools
 import types
 import typing
 from dataclasses import dataclass, fields, is_dataclass, replace
@@ -298,7 +299,7 @@ def with_ss_case(s: Scenario) -> Scenario:
 def project(s: Scenario, data_for=None) -> Projection:
     s = with_ss_case(s)
     r = lambda x: rnd(x, s.round_to)
-    data_for = data_for or (lambda y: year_data(y, s.federal_index, s.round_to))
+    data_for = functools.cache(data_for or (lambda y: year_data(y, s.federal_index, s.round_to)))  # read-only within a run
     accts = {a.name: a for a in s.accounts}
     conv_acct = s.conversions.target if s.conversions else None
     # SPEC 7.7 default: person 1 IRA, person 2 IRA, inherited IRAs, person 1 Roth, person 2 Roth, conversion account
