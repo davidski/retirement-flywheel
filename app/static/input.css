@@ -89,6 +89,7 @@
   .top.home .mark { color: #6DB7D4; }
   .tagline, .cases { color: var(--color-mute); font-size: .9375rem; margin: 0; }
   .cases:empty { display: none; }
+  .top:not(.home) .tagline { display: none; }  /* only the splash page carries it; the header row needs the room */
   .cases { flex: 1 1 12rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* gives way so Save stays on the row */
   .back { padding-left: 18px; border-left: 1px solid var(--color-rule); white-space: nowrap; }
   .sname { font-weight: 500; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 18px; border-left: 1px solid var(--color-rule); }
