@@ -141,6 +141,13 @@ rounded figure unless noted:
 Not rounded: figures for a year that has a data file; lifetime totals (plain
 sums of rounded years).
 
+Rounding sets the plan's precision. Because every income amount is rounded
+where it is computed, the plan's MAGI can differ from what you will actually
+report by about half of `Round_To` for each amount that goes into it. When a
+plan aims just under a cliff (the ACA credit's 400% line, 6.2, or an IRMAA
+tier, 6.1), leave a margin of a few multiples of `Round_To`, or set `Round_To`
+to $0.01 (the web app's smallest choice is $1).
+
 ## 4. Accounts
 
 | Account                        | Owner               | Notes                                                                                                                |
