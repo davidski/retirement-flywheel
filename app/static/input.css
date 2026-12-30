@@ -279,6 +279,7 @@
   tr.errrow:not(:has(.err:not(:empty))) { display: none; }
   tr:has(+ tr.errrow .err:not(:empty)) > * { border-bottom: 0; }
   td .err { text-align: left; }
+  tr.errrow .err { contain: inline-size; }
   td .err:not(:empty)::before { content: "⚠\FE0E  " / ""; }
 
   /* conversions */
