@@ -351,13 +351,13 @@
   <div class="acct2">
   <div>
     {{ sel("ret_method", "Return method", (("a", "Per account"), ("c", "By asset class"))) }}
-    <p class="note">Per account uses the return typed next to each balance. By asset class gives each account a mix of four classes and its return is the mix-weighted class return, used exactly.</p>
+    <p class="note">Per account uses the return of each account in the table below. By asset class gives each account a mix of four classes and its return is the mix-weighted class return, used exactly.</p>
     <div class="scroll when-acct"><table>
       <caption>Return of each account</caption>
       <thead><tr><th scope="col">Account</th><th scope="col">Return %</th></tr></thead>
       <tbody>
       <tr><th scope="row">Taxable</th>{{ cell("taxable_return", "Taxable return") }}</tr>
-      {% for slug, label in (("p1_ira", "IRA 1"), ("p1_roth", "Roth 1"), ("p2_ira", "IRA 2"), ("p2_roth", "Roth 2"), ("inh1_rate", "Inherited IRA 1"), ("inh2_rate", "Inherited IRA 2")) %}
+      {% for slug, label in (("p1_ira", "IRA 1"), ("p1_roth", "Roth 1"), ("p2_ira", "IRA 2"), ("p2_roth", "Roth 2"), ("inh1_rate", "Inherited IRA 1 (if in use)"), ("inh2_rate", "Inherited IRA 2 (if in use)")) %}
       {% set key = slug if slug.startswith("inh") else slug ~ "_return" %}
       <tr><th scope="row">{{ label }}</th>{{ cell(key, label ~ " return") }}</tr>
       {% endfor %}

@@ -188,6 +188,7 @@
   .picker2 { margin-bottom: 12px; }
   /* Returns and allocation: the form's own state hides or dims what does not apply, with no script */
   .setup:has(#f-ret_method option[value=a]:checked) .when-class,
+  .setup:has(#f-ret_method option[value=c]:checked) .scroll.when-acct,
   .setup:has(#f-change_age:placeholder-shown) .when-glide,
   .setup:has(#f-people option[value="1"]:checked) .only-two,
   .setup:has(#f-people option[value="1"]:checked) select:not(#f-people) option[value="2"],
