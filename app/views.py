@@ -570,6 +570,20 @@ def cash_year(s: Scenario, r: YearRow) -> dict[tuple[str, str, str], Decimal]:
     return m
 
 
+def _absorb(q: dict, c: str, gap: int):
+    """Add a column's whole-dollar rounding gap to its Earnings move, or its Losses move when it has only that; the two
+    are netted into one only when the gap would take that move below zero."""
+    earn, loss = ("Earnings", "out", c), ("Losses", c, "out")
+    key, sign = (earn, 1) if q.get(earn) or not q.get(loss) else (loss, -1)
+    new = q.get(key, 0) + sign * gap
+    if new >= 0:
+        q.pop(key, None)
+        if new:
+            q[key] = new
+    else:
+        _move(q, "Earnings", "out", c, q.pop(earn, 0) - q.pop(loss, 0) + gap, "Losses")
+
+
 def cashflow(s: Scenario, rows: list[YearRow], dol: Dollars, year: int | None = None) -> dict:
     """The Cash flow tab (SPEC 11.1) for the whole plan or one year, in whole dollars of the view's dollars: the arrows
     and the balance table, which says the same in figures. Every column balances: start + in - out = end. In today's
@@ -593,8 +607,7 @@ def cashflow(s: Scenario, rows: list[YearRow], dol: Dollars, year: int | None = 
     flow = lambda c: sum((v for (_, a, b), v in q.items() if b == c), 0) - sum((v for (_, a, b), v in q.items() if a == c), 0)
     for c in GROUPS:  # whole dollars may be a few off; the column's earnings, the one move that is its own, take it up
         if gap := end[c] - start[c] - flow(c):
-            e = q.pop(("Earnings", "out", c), 0) - q.pop(("Losses", c, "out"), 0) + gap
-            _move(q, "Earnings", "out", c, e, "Losses")
+            _absorb(q, c, gap)
     table = [
         dict(name=GROUPS[c], start=start[c], into=sum(v for (_, a, b), v in q.items() if b == c), out=sum(v for (_, a, b), v in q.items() if a == c), end=end[c])
         for c in GROUPS

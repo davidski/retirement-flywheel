@@ -523,7 +523,7 @@ def create_app(folder=None) -> App:
         if ctx["sh"]:
             rows = ctx["cmp"].plan.rows
             want = request.query_params.get("year", "")
-            year = int(want) if want.isdigit() and int(want) in {r.year for r in rows} else None
+            year = next((r.year for r in rows if str(r.year) == want), None)  # by string: int() takes digits like "²" and "٣"
             ctx.update(cf=views.cashflow(ctx["s"], rows, ctx["dol"], year), year=year, years=[(r.year, r.age) for r in rows])
         return page(request, "cashflow.html", **ctx)
 

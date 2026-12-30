@@ -237,6 +237,28 @@ def test_cash_flow_columns_balance_and_every_move_is_named():
         assert abs(arrows[("Earnings", c)] - want) <= 3, c
 
 
+def test_rounding_gap_goes_to_the_move_that_exists_and_nets_only_when_it_must():
+    """A column with both Earnings and Losses keeps both when a whole-dollar gap is absorbed; the same gap does not
+    flip which of them is shown."""
+    both = lambda: {("Earnings", "out", "ira"): 100, ("Losses", "ira", "out"): 30}
+    for gap, want in (
+        (1, {("Earnings", "out", "ira"): 101, ("Losses", "ira", "out"): 30}),
+        (-1, {("Earnings", "out", "ira"): 99, ("Losses", "ira", "out"): 30}),
+    ):
+        q = both()
+        views._absorb(q, "ira", gap)
+        assert q == want
+    q = {("Losses", "ira", "out"): 30}  # only Losses: a positive gap eases it
+    views._absorb(q, "ira", 1)
+    assert q == {("Losses", "ira", "out"): 29}
+    q = {("Earnings", "out", "ira"): 1, ("Losses", "ira", "out"): 30}  # the gap would take Earnings below zero: net
+    views._absorb(q, "ira", -2)
+    assert q == {("Losses", "ira", "out"): 31}
+    q = {}  # neither: the gap is the move
+    views._absorb(q, "ira", -2)
+    assert q == {("Losses", "ira", "out"): 2}
+
+
 def test_conversion_rows_place_the_conversion_in_the_brackets():
     b = form.build(values(conv_2027="300000"))
     s = b.scenario

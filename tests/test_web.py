@@ -75,6 +75,9 @@ def test_cash_flow_shows_the_whole_plan_or_one_year_and_follows_the_dollars_togg
     one = opened.get(f"/s/{NAME}/cashflow?year=2031").text
     assert '<option value="2031" selected>' in one and "Whole plan, " not in one and "Inflation" not in one
     assert "Whole plan, 2027" in opened.get(f"/s/{NAME}/cashflow?year=1999").text  # an unknown year is the whole plan
+    for odd in ("²", "٢٠٣١", "+2031", " 2031"):  # digits or signs int() accepts or str.isdigit() passes: not a year
+        r = opened.get(f"/s/{NAME}/cashflow", params={"year": odd})
+        assert r.status_code == 200 and "Whole plan, 2027" in r.text, odd
     opened.post(f"/s/{NAME}/dollars", data={"mode": "nominal", "next": f"/s/{NAME}/cashflow?year=2031"})
     assert "nominal dollars" in opened.get(f"/s/{NAME}/cashflow?year=2031").text
     assert "Inflation" not in opened.get(f"/s/{NAME}/cashflow").text
