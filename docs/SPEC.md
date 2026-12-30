@@ -980,8 +980,9 @@ Per year, per scenario:
   Security; inheritances and sales; expenditures, SPIA purchases, and QCDs;
   living expenses; taxes. Transfers between accounts are not changes.
 - Income by source; AGI, Medicare MAGI, taxable income; federal (ordinary, LTCG,
-  NIIT) and state tax; IRMAA surcharge and tier; ACA flags; ACA benchmark
-  premium, premium tax credit and net premium (6.2).
+  NIIT) and state tax; IRMAA surcharge and tier; ACA flags (6.2; shown as
+  "ACA eligible" columns in Year by year, with the Medicare model on); ACA
+  benchmark premium, premium tax credit and net premium (6.2).
 - Average federal rate = federal tax ÷ taxable income (0 if none). Marginal
   rate = rate of the highest ordinary bracket with income.
 - After-tax income = earnings of all accounts + Social Security + SPIA
@@ -994,7 +995,8 @@ Per year, per scenario:
 
 Summary: ending portfolio (nominal and present value), lifetime taxes (federal
 including NIIT, state, total; present value of the total), lifetime IRMAA
-surcharges (reported next to taxes, not in them), lifetime ACA premium tax
+surcharges (reported next to taxes, not in them), each person's ACA-eligible
+years (the flags' count, plan and baseline; with the Medicare model on), lifetime ACA premium tax
 credit and net premium (only with the ACA inputs, 6.2), lifetime after-tax income
 (nominal and present value), lifetime RMDs from the owners' IRAs (inherited
 IRAs separate), the heirs' tax benefit (9.3), and the number of years the plan's
@@ -1208,7 +1210,9 @@ Audience: an open-source successor to RPM for Bogleheads users.
   insurance section holds the ACA estimate (6.2) under "Before 65", usable with
   the Medicare model off, and Medicare (6.1) under "From 65"; the ACA credit and
   net premium show as their own columns in Year by year and lines in Year
-  detail. The Conversion sweep tab's checkboxes add the IRMAA tiers (with the
+  detail. With the Medicare model on, the same tab adds an "ACA eligible" column
+  per person (Yes or blank, from the 6.2 flags), and the Compare tab's lifetime
+  figures add each person's ACA-eligible years for plan and baseline. The Conversion sweep tab's checkboxes add the IRMAA tiers (with the
   Medicare model) and the ACA limits (with an ACA estimate). "Use this" sets the
   fill fields (on, kind, level, the swept ages; an AGI row keeps the plan's
   yearly change) and the amounts mode to none, so no set amounts act as a floor.

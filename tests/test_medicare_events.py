@@ -3,7 +3,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, Event, MedicareConfig, Person, Scenario, Spia, Withdrawal, aca_years, project
+from engine import Account, Event, MedicareConfig, Person, Scenario, Spia, Withdrawal, aca_eligible_years, project
 from engine.medicare import Medicare, aca_flags, medicare_table, poverty_guideline, tier_of
 
 BASE = Scenario(
@@ -167,7 +167,7 @@ def test_aca_flags_band_and_guideline_indexing():
     ) == (False,)  # 4 x 15,650 = 62,600
 
 
-def test_aca_years_counts_in_a_projection():
+def test_aca_eligible_years_counts_in_a_projection():
     w = Withdrawal(D(30000), D(0), 60)  # 30,000 is between 100% and 400% of the guideline in 2026 and 2027
     s = dataclasses.replace(
         BASE,
@@ -178,8 +178,8 @@ def test_aca_years_counts_in_a_projection():
         accounts=(Account("ira", "ira", D(100000), D(0), withdrawals=(w,)),),
     )
     p = project(s)  # age 60-62; the IRA runs dry in year 4, but only 3 years are planned
-    assert [r.medicare.aca for r in p.rows] == [(True,)] * 3 and aca_years(p.rows) == (3,)
-    assert aca_years(project(dataclasses.replace(s, people=(Person(1953),))).rows) == (0,)  # 73: Medicare age
+    assert [r.medicare.aca for r in p.rows] == [(True,)] * 3 and aca_eligible_years(p.rows) == (3,)
+    assert aca_eligible_years(project(dataclasses.replace(s, people=(Person(1953),))).rows) == (0,)  # 73: Medicare age
 
 
 # --- SPIA -------------------------------------------------------------------------------------------

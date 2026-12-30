@@ -5,7 +5,7 @@ from .events import Event, Spia
 from .household import Household, HouseholdYear
 from .income import IncomeStream, SSBenefit, taxable_ss
 from .inherited import Inherited
-from .medicare import AcaConfig, AcaYear, MedicareConfig, aca_years
+from .medicare import AcaConfig, AcaYear, MedicareConfig, aca_eligible_years
 from .state import StateRules, StateTax, state_tax
 from .tax import LawChange, Tax, federal_tax, load_year, rnd, year_data
 
@@ -36,7 +36,7 @@ __all__ = [
     "Tax",
     "Withdrawal",
     "YearRow",
-    "aca_years",
+    "aca_eligible_years",
     "compare",
     "derive_baseline",
     "federal_tax",

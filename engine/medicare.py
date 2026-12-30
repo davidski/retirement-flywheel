@@ -245,7 +245,7 @@ class Aca:
         return aca_credit(year, size, magi, covered, self.index_rate, self.round_to)
 
 
-def aca_years(rows) -> tuple[int, ...]:
+def aca_eligible_years(rows) -> tuple[int, ...]:
     """Number of ACA-eligible years per person (SPEC 6.2: v1 reports the count only)."""
     rows = [r.medicare for r in rows if r.medicare]
     return tuple(sum(m.aca[i] for m in rows) for i in range(len(rows[0].aca))) if rows else ()

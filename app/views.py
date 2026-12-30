@@ -17,7 +17,7 @@ from app.form import _year_data
 from engine import Scenario, YearRow, rnd, sweep
 from engine.compare import _sub
 from engine.inherited import arrives
-from engine.medicare import ACA_HIGH, ACA_LOW, poverty_guideline
+from engine.medicare import ACA_HIGH, ACA_LOW, aca_eligible_years, poverty_guideline
 
 D = Decimal
 ZERO = D(0)
@@ -92,6 +92,7 @@ def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
                 "irmaa_paid": d(irmaa_in),
                 "premiums": d(r.medicare.premiums if r.medicare else ZERO),
                 "aca_benchmark": d(aca.benchmark if aca else ZERO),
+                **{f"aca_eligible_{i}": "Yes" if r.medicare and r.medicare.aca[i] else "" for i in range(len(s.people))},
                 "aca_credit": d(aca.credit if aca else ZERO),
                 "aca_premium": d(aca.premium if aca else ZERO),
                 "aca_paid": d(aca_paid),
@@ -189,7 +190,12 @@ def column_sets(s: Scenario) -> dict[str, tuple[str, list[tuple[str, str, str]]]
                 ("aca_credit", "ACA premium tax credit", "money"),
                 ("aca_premium", "ACA net premium", "money"),
             ]
-            + ([("irmaa", "IRMAA", "money"), ("premiums", "Base Medicare premiums", "money")] if s.medicare else []),
+            + (
+                [("irmaa", "IRMAA", "money"), ("premiums", "Base Medicare premiums", "money")]
+                + [(f"aca_eligible_{i}", f"ACA eligible{f', person {i + 1}' * (len(s.people) > 1)}", "text") for i in range(len(s.people))]
+                if s.medicare
+                else []
+            ),
         )
     return sets
 
@@ -809,9 +815,13 @@ def summary_rows(cmp) -> list[tuple[str, str, str, str]]:
     ]
     if p.aca_credit or p.aca_premium or b.aca_credit or b.aca_premium:  # SPEC 6.2: shown only when the ACA estimate is on
         rows += [("ACA premium tax credit, lifetime", "aca_credit"), ("ACA net premium, lifetime", "aca_premium")]
-    return [
+    out = [
         (a, f(getattr(p, k)), f(getattr(b, k)), signed(getattr(d, k)) if getattr(d, k) is not None else "not available") for a, k in rows
     ]
+    pe, be = aca_eligible_years(cmp.plan.rows), aca_eligible_years(cmp.baseline.rows)  # () without the Medicare model
+    for i, (x, y) in enumerate(zip(pe, be)):
+        out.append((f"ACA-eligible years (RPM flag){f', person {i + 1}' * (len(pe) > 1)}", f(x), f(y), signed(x - y)))
+    return out
 
 
 # --- Sweep -----------------------------------------------------------------------------------------------------
