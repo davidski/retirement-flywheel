@@ -180,7 +180,7 @@ class MedicareYear:
 
 
 class Medicare:
-    """Year-by-year IRMAA state: Medicare MAGI history and the tier held after a death."""
+    """Year-by-year IRMAA state: Medicare MAGI and filing-status history."""
 
     def __init__(
         self, cfg: MedicareConfig, inflation: Decimal, index_rate: Decimal, round_to: Decimal, first_year: int, parity: bool = False
@@ -188,7 +188,7 @@ class Medicare:
         self.cfg, self.inflation, self.index_rate, self.round_to = cfg, inflation, index_rate, round_to
         self.first_year, self.parity = first_year, parity
         self.magi: dict[int, Decimal] = {}
-        self.tier: dict[int, int] = {}
+        self.joint: dict[int, bool] = {}  # each year's filing status, for the return two years later
 
     def begin(self, year, ages, deaths, joint) -> IrmaaYear:
         """Surcharge and base premiums for `year`. `deaths` is each person's death year or None; `joint` is
@@ -198,13 +198,10 @@ class Medicare:
         enrolled = sum(a >= 65 and (d is None or year <= d) for a, d in zip(ages, deaths))
         n = year - self.first_year
         lookback = c.prior_magi[n] if n < 2 else self.magi[year - 2]
-        gone = [d for d in deaths if d is not None]
-        first_death = min(gone) if len(ages) == 2 and gone else None
-        if first_death is not None and first_death < year <= first_death + 2 and first_death in self.tier:
-            tier = self.tier[first_death]  # survivor keeps the death-year tier for two years (SPEC 6.1)
-        else:
-            tier = tier_of(t.mfj if joint else t.single, lookback)
-        self.tier[year] = tier
+        self.joint[year] = joint
+        tier = tier_of(
+            t.mfj if self.joint.get(year - 2, self.joint[self.first_year]) else t.single, lookback
+        )  # the lookback return's status (SPEC 6.1)
         monthly = sum(t.inc_b[:tier]) + (sum(t.inc_d[:tier]) if c.part_d else D(0))
         irmaa = D(0) if self.parity and enrolled != 2 else r(monthly * enrolled * MONTHS)  # parity: P2
         premiums = D(0)

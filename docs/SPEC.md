@@ -374,14 +374,18 @@ Per person:
 - The year's surcharge uses Medicare MAGI from two years earlier. Plan years 1
   and 2 use two entered prior-year MAGIs (blank = 0, no surcharge), in calendar
   order: the older year's applies to plan year 1.
-- Thresholds are single or joint by the year's filing status. A tier applies
+- Thresholds are single or joint by the filing status of the lookback year's
+  return (plan years 1 and 2: plan year 1's status, as the entered
+  MAGIs come from returns before the plan). A tier applies
   when MAGI is above its threshold (equal stays below; the top tier applies at
   or above its threshold, as CMS prints it). Tier increments add
   up, then × enrolled people × 12. The Part D increment is included when the
   scenario has Part D.
-- Every enrolled person pays (parity: P2). After a death the survivor keeps
-  the tier of the death year for the next two years (their lookback returns
-  were joint), then follows their own lookback MAGI and single thresholds.
+- Every enrolled person pays (parity: P2). After a death the survivor's
+  tiers follow each lookback return's status (section 3's single year). With
+  the default single year, the year after the death, the next two years use
+  joint thresholds on the prior year's and the death year's MAGI; later years
+  use single thresholds.
 - Tiers come from reference data as CMS prints them (each tier's total monthly
   surcharge); the code takes the increments. After the last data year
   thresholds and increments grow at the living-expense inflation rate. The
@@ -1364,7 +1368,7 @@ Couples and deaths:
   credits, and pays the smaller benefit for its start year after a death.
   [ss S10, S11]
 - **V7.** RPM picks joint or single IRMAA thresholds from the exemption count.
-  [medicare C2]
+  Ours come from the filing status of the lookback year's return. [medicare C2]
 - **V8.** RPM's ACA flag counts a dead person, ignores single status after a
   death, and leaves out benefits made untaxed by the "tax ends" year.
   [medicare C7, C8; ss S15]
