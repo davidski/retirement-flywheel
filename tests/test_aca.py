@@ -178,7 +178,13 @@ def test_eligible_years_shown_when_a_conversion_removes_them():
     assert [h for k, h, _ in views.column_sets(s)["health"][1] if k.startswith("aca_eligible")] == ["ACA eligible"]
     assert views.year_table(s, plan, views.figs(s, c.baseline.rows, dol), "health").rows[1][-1] == ""
     assert views.csv_text(s, plan, views.figs(s, c.baseline.rows, dol), dol).splitlines()[1].count("Yes") == 1
-    assert [r for r in views.summary_rows(c) if "ACA-eligible" in r[0]] == [("ACA-eligible years (RPM flag)", "2", "3", "−1")]
-    off = dataclasses.replace(s, medicare=None)  # no Medicare model: no flags, no column, no summary rows
-    assert not any(k.startswith("aca_eligible") for k, _, _ in views.column_sets(off)["health"][1])
-    assert not any("ACA-eligible" in r[0] for r in views.summary_rows(compare(off)))
+    assert [r for r in views.summary_rows(c, s) if "ACA-eligible" in r[0]] == [("ACA-eligible years (RPM flag)", "2", "3", "−1")]
+    # the flags do not depend on the Medicare model or the credit estimate
+    bare = dataclasses.replace(s, medicare=None, aca=None)
+    cb = compare(bare)
+    assert [f["aca_eligible_0"] for f in views.figs(bare, cb.plan.rows, dol)] == ["Yes", "", "Yes"]
+    assert [h for _, h, _ in views.column_sets(bare)["health"][1]] == ["Year", "Ages", "ACA eligible"]
+    assert [r for r in views.summary_rows(cb, bare) if "ACA-eligible" in r[0]] == [("ACA-eligible years (RPM flag)", "2", "3", "−1")]
+    old = dataclasses.replace(bare, people=(Person(1950),))  # 76: nobody can be flagged, so nothing is shown
+    assert "health" not in views.column_sets(old)
+    assert not any("ACA-eligible" in r[0] for r in views.summary_rows(compare(old), old))

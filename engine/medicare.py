@@ -124,7 +124,7 @@ def aca_magi(agi, tax_exempt, foreign, nontaxable_ss, round_to) -> Decimal:
 
 
 def aca_flags(year, ages, alive, size, magi, nontaxable_ss, index_rate) -> tuple[bool, ...]:
-    """Per person: aged 64 or under, alive, and ACA MAGI strictly between 100% and 400% of the guideline."""
+    """Per person: aged 64 or under, alive, and ACA MAGI (`magi` + `nontaxable_ss`) strictly between 100% and 400% of the guideline."""
     g = poverty_guideline(year, size, index_rate)
     aca_magi = magi + nontaxable_ss
     return tuple(a <= 64 and live and ACA_LOW * g < aca_magi < ACA_HIGH * g for a, live in zip(ages, alive))
@@ -181,7 +181,6 @@ class MedicareYear:
     lookback_magi: Decimal
     enrolled: int
     magi: Decimal  # this year's Medicare MAGI, the lookback for two years later
-    aca: tuple[bool, ...]  # per person
 
 
 class Medicare:
@@ -218,12 +217,11 @@ class Medicare:
     def year_magi(self, year, agi, tax_exempt) -> Decimal:
         return medicare_magi(agi, tax_exempt, dict(self.cfg.excluded_foreign_income).get(year, D(0)), self.round_to)
 
-    def end(self, year, ages, alive, size, y: IrmaaYear, agi, tax_exempt=D(0), nontaxable_ss=D(0)) -> MedicareYear:
-        """Store the year's Medicare MAGI (SPEC 3.1 step 10) and flag ACA years (SPEC 6.2)."""
+    def end(self, year, y: IrmaaYear, agi, tax_exempt=D(0)) -> MedicareYear:
+        """Store the year's Medicare MAGI (SPEC 3.1 step 10)."""
         magi = self.year_magi(year, agi, tax_exempt)
         self.magi[year] = magi
-        aca = aca_flags(year, ages, alive, size, magi, nontaxable_ss, self.index_rate)
-        return MedicareYear(y.irmaa, y.premiums, y.tier, y.lookback_magi, y.enrolled, magi, aca)
+        return MedicareYear(y.irmaa, y.premiums, y.tier, y.lookback_magi, y.enrolled, magi)
 
 
 class Aca:
@@ -247,5 +245,5 @@ class Aca:
 
 def aca_eligible_years(rows) -> tuple[int, ...]:
     """Number of ACA-eligible years per person (SPEC 6.2: v1 reports the count only)."""
-    rows = [r.medicare for r in rows if r.medicare]
-    return tuple(sum(m.aca[i] for m in rows) for i in range(len(rows[0].aca))) if rows else ()
+    rows = list(rows)
+    return tuple(sum(r.aca_eligible[i] for r in rows) for i in range(len(rows[0].aca_eligible))) if rows else ()

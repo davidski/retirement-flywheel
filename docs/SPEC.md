@@ -454,14 +454,17 @@ Per person:
 - Guideline from reference data: the one in force for that year's marketplace
   coverage (the prior year's HHS figure); indexed after the last data year by
   the federal indexing rate, to the nearest $10.
-- The flags are RPM's. They report eligible years only.
+- The flags are RPM's. They report eligible years only. They are computed every
+  year, whether or not the Medicare model is on (RPM computes them only with
+  its Medicare inputs): the excluded foreign income that Medicare MAGI adds is
+  a Medicare input row, so it is 0 without Medicare inputs.
 
 **Premium tax credit estimate** (beyond RPM; off unless the scenario carries an
 ACA block, `Scenario.aca`, so it changes no existing result). It needs no
 Medicare inputs: ACA MAGI is Medicare MAGI (6.1) plus non-taxable Social
 Security whether or not the Medicare model is on. The excluded foreign income
 that Medicare MAGI adds is a Medicare input row, so it is 0 without them. The
-flags above are part of the Medicare model and are reported with it. Scenario
+flags above do not depend on it, or on this block. Scenario
 files saved with the block inside the Medicare inputs (`medicare.aca`) load with
 it moved to `aca`. Inputs:
 
@@ -980,8 +983,8 @@ Per year, per scenario:
   Security; inheritances and sales; expenditures, SPIA purchases, and QCDs;
   living expenses; taxes. Transfers between accounts are not changes.
 - Income by source; AGI, Medicare MAGI, taxable income; federal (ordinary, LTCG,
-  NIIT) and state tax; IRMAA surcharge and tier; ACA flags (6.2; shown as
-  "ACA eligible" columns in Year by year, with the Medicare model on); ACA
+  NIIT) and state tax; IRMAA surcharge and tier; ACA flags (6.2, computed every year; shown as
+  "ACA eligible" columns in Year by year); ACA
   benchmark premium, premium tax credit and net premium (6.2).
 - Average federal rate = federal tax ÷ taxable income (0 if none). Marginal
   rate = rate of the highest ordinary bracket with income.
@@ -996,7 +999,8 @@ Per year, per scenario:
 Summary: ending portfolio (nominal and present value), lifetime taxes (federal
 including NIIT, state, total; present value of the total), lifetime IRMAA
 surcharges (reported next to taxes, not in them), each person's ACA-eligible
-years (the flags' count, plan and baseline; with the Medicare model on), lifetime ACA premium tax
+years (the flags' count, plan and baseline; shown when anyone is 64 or under in a plan
+year), lifetime ACA premium tax
 credit and net premium (only with the ACA inputs, 6.2), lifetime after-tax income
 (nominal and present value), lifetime RMDs from the owners' IRAs (inherited
 IRAs separate), the heirs' tax benefit (9.3), and the number of years the plan's
@@ -1210,9 +1214,11 @@ Audience: an open-source successor to RPM for Bogleheads users.
   insurance section holds the ACA estimate (6.2) under "Before 65", usable with
   the Medicare model off, and Medicare (6.1) under "From 65"; the ACA credit and
   net premium show as their own columns in Year by year and lines in Year
-  detail. With the Medicare model on, the same tab adds an "ACA eligible" column
-  per person (Yes or blank, from the 6.2 flags), and the Compare tab's lifetime
-  figures add each person's ACA-eligible years for plan and baseline. The Conversion sweep tab's checkboxes add the IRMAA tiers (with the
+  detail. The Health insurance tab also appears with the Medicare model on or when anyone is 64 or
+  under in a plan year. It then adds an "ACA eligible" column per person (Yes or
+  blank, from the 6.2 flags, with or without the Medicare model or an ACA estimate), and
+  the Compare tab's lifetime figures add each person's ACA-eligible years for plan and
+  baseline. The Conversion sweep tab's checkboxes add the IRMAA tiers (with the
   Medicare model) and the ACA limits (with an ACA estimate). "Use this" sets the
   fill fields (on, kind, level, the swept ages; an AGI row keeps the plan's
   yearly change) and the amounts mode to none, so no set amounts act as a floor.
@@ -1483,6 +1489,7 @@ Couples and deaths:
   Ours come from the filing status of the lookback year's return. [medicare C2]
 - **V8.** RPM's ACA flag counts a dead person, ignores single status after a
   death, and leaves out benefits made untaxed by the "tax ends" year.
+  The flags here are also computed without the Medicare model (6.2).
   [medicare C7, C8; ss S15]
 
 Taxes:
