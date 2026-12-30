@@ -65,3 +65,18 @@ document.addEventListener("change", (e) => {
   if (e.target.id !== "f-people") return;
   document.querySelectorAll('table.accts option[value="2"]').forEach((o) => { o.text = e.target.value === "2" ? "Person 2" : "Person 2 (out)"; });
 });
+
+// Setup: the prior-year MAGI boxes matter only when someone is 65 or older in the first two plan years (IRMAA looks back two
+// years). Hidden otherwise, never disabled, so a typed value is still saved; a box with an error always shows.
+const magiLookback = () => {
+  const box = document.getElementById("magi-lookback");
+  if (!box) return;
+  const n = (id) => parseInt(document.getElementById(id)?.value, 10), start = n("f-start_year");
+  const births = [n("f-p1_birth"), document.getElementById("f-people")?.value === "2" ? n("f-p2_birth") : NaN];
+  const needed = !start || births.some((b) => b + 65 <= start + 1) || !!box.querySelector(".err:not(:empty)");
+  box.hidden = !needed;
+};
+magiLookback();
+document.addEventListener("input", magiLookback);
+document.addEventListener("change", magiLookback);
+document.addEventListener("htmx:afterSettle", magiLookback);

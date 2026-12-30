@@ -241,9 +241,11 @@
   <div class="grp"><h4>From 65: Medicare</h4>
   {{ chk("medicare", "Model Medicare IRMAA surcharges") }}
   <div class="when-medicare">
+<div id="magi-lookback">
   {{ fld("magi_2", "Medicare MAGI, two years before", "$") }}
   {{ fld("magi_1", "Medicare MAGI, year before", "$") }}
   <p class="note">IRMAA looks back two years, so these set the surcharge for the first two plan years. 0 means no surcharge.</p>
+  </div>
   {{ chk("part_d", "Include the Part D surcharge") }}
   {{ chk("irmaa_in_expenses", "Pay surcharges as an expense", "Off: report them only.") }}
   {{ chk("base_premiums", "Show base premiums as an expense", "Parts B and D. Off: they are inside living expenses.") }}
