@@ -111,7 +111,7 @@ def test_survivor_tiers_follow_the_year_before_and_death_year_magi():
 
 
 def test_irmaa_is_charged_per_enrollee_in_parity_too():
-    """V47 (was P2): RPM charges nothing unless exactly two people are enrolled; the surcharge applies to a single
+    """V47: RPM charges nothing unless exactly two people are enrolled; the surcharge applies to a single
     filer, a couple with one enrolled, and a survivor."""
     m = med(prior_magi=(D(300000), D(300000)))
     two = m.begin(2026, [70, 70], [None, None], True).irmaa

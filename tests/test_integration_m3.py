@@ -550,7 +550,7 @@ def test_stress_couple_death_everything_on_conserves_balances():
 
 
 def test_inherited_ira_held_from_year_one_is_counted_once_in_parity_too():
-    """V53 (was P12): RPM counts an inherited IRA held from plan year 1 as start balance and again as an inflow in
+    """V53: RPM counts an inherited IRA held from plan year 1 as start balance and again as an inflow in
     the rebalancing; parity does not. Stocks earn 10%, bonds 4%; the inherited IRA (50,000, no RMD) is all stock,
     IRA 1 (100,000) 50/50, target 50%."""
     mixes = {"taxable": Mix(D("0.5"), D("0.5")), "ira1": Mix(D("0.5"), D("0.5")), "inh": Mix(D(1))}
@@ -577,7 +577,7 @@ def test_inherited_ira_held_from_year_one_is_counted_once_in_parity_too():
 
 
 def test_inherited_ira_arriving_in_plan_stays_outside_the_stock_target_in_parity_too():
-    """V54 (was P14): RPM counts an inherited IRA arriving at the end of 2027 in that year's rebalancing total at its
+    """V54: RPM counts an inherited IRA arriving at the end of 2027 in that year's rebalancing total at its
     arriving amount, then discards its earnings; parity does not. Stocks 10%, bonds 4%; IRA 1 (100,000) 50/50 earns
     7,000 in 2026 and starts 2027 at 107,000; the arriving IRA (50,000) is all stock; target 50%."""
     mixes = {"taxable": Mix(D("0.5"), D("0.5")), "ira1": Mix(D("0.5"), D("0.5")), "inh": Mix(D(1))}
@@ -605,7 +605,7 @@ def test_inherited_ira_arriving_in_plan_stays_outside_the_stock_target_in_parity
 
 
 def test_traditional_ira_contributions_are_deducted_in_parity_too():
-    """V21 (was P15): RPM leaves a traditional IRA contribution in AGI (50,000); it is deducted, so AGI is 5,000
+    """V21: RPM leaves a traditional IRA contribution in AGI (50,000); it is deducted, so AGI is 5,000
     lower. A Roth contribution never was."""
     s = Scenario(
         start_year=2026,
@@ -659,7 +659,7 @@ def test_p16a_automatic_withdrawals_stay_out_of_the_earnings_average_and_the_dra
 
 
 def test_inherited_scheduled_withdrawals_and_roth_spia_purchases_shrink_the_average_in_parity_too():
-    """V32 (was P16b): RPM's inherited IRA (10,000 at 10%, no RMD) earns on its start balance although 4,000 is
+    """V32: RPM's inherited IRA (10,000 at 10%, no RMD) earns on its start balance although 4,000 is
     withdrawn, and a Roth (100,000) on 100,000 although a 20,000 SPIA is bought from it; both averages shrink."""
     s = _p16(
         years=1,
@@ -675,7 +675,7 @@ def test_inherited_scheduled_withdrawals_and_roth_spia_purchases_shrink_the_aver
 
 
 def test_taxable_zero_earnings_test_ignores_last_years_start_balance_in_parity_too():
-    """V32 (was P16b): RPM's taxable account, from year 2, earns zero only if last year's start balance was 0 as well,
+    """V32: RPM's taxable account, from year 2, earns zero only if last year's start balance was 0 as well,
     so with a start of 1,000 it earns 10% x (-19,000 - 39,000) / 2 = -2,900 in year 2. Here it earns 0 whenever its
     end before earnings is <= 0 (living expenses 20,000 a year, 10% return)."""
     for start in (1000, 0):

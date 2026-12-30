@@ -62,7 +62,7 @@ def test_additional_benefit_has_cola_no_factor_and_an_end_age():
     assert ss_paid(s) == [0, D(1100), D(1210), 0]  # today's dollars grown 1 year to age 67; 2027-2028 only
 
 
-@pytest.mark.parametrize("parity", [False, True])  # RPM's P10 (V52: never cuts later starters) is not reproduced
+@pytest.mark.parametrize("parity", [False, True])  # RPM's V52 (never cuts later starters) is not reproduced
 def test_across_the_board_cut_reaches_later_starters_and_additional_benefits(parity):
     later, extra = D(18000), D(900)
     # 10% cut from 2028. Person 1 already runs then; person 2 starts in 2029 and has an additional benefit from 2027.

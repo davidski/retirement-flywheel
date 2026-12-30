@@ -98,7 +98,7 @@ def test_flows_count_against_the_target_and_outflows_are_limited_to_stock_held()
     assert e["roth"] == 0
 
 
-def test_ira1_residual_is_capped_at_its_balance_in_parity_too():  # V49 (was P5)
+def test_ira1_residual_is_capped_at_its_balance_in_parity_too():  # V49
     mixes = {"taxable": Mix(D(0), D(1)), "ira": Mix(D(0), D(1))}
     kinds = {"taxable": "taxable", "ira": "ira"}
     start, end = {"taxable": 1000, "ira": 1000}, {"taxable": 2000, "ira": 1000}  # 1,000 of bond inflow
@@ -128,7 +128,7 @@ def test_p6_r_t_caps_taxable_flow_stock_at_the_target_left_in_parity():
     assert stock_earnings(a, start, end, kinds)[0]["taxable"] == D("50.00")  # law: no cap, the flow stock is 1,000 (average 500)
 
 
-def test_inherited_ira_2_flows_use_its_own_share_in_parity_too():  # V50 (was P7)
+def test_inherited_ira_2_flows_use_its_own_share_in_parity_too():  # V50
     kinds = {"taxable": "taxable", "ira": "ira", "i1": "inherited", "i2": "inherited"}
     mixes = {"taxable": Mix(D(0), D(1)), "ira": Mix(D("0.8"), D("0.2")), "i1": Mix(D("0.2"), D("0.8")), "i2": Mix(D("0.2"), D("0.8"))}
     start = {n: 1000 for n in kinds}
@@ -147,7 +147,7 @@ def test_p8_rebalancing_all_non_stock_earns_bond_return_in_parity():
     assert p.rows[0].tax_exempt == D("855.00")
 
 
-def test_tax_exempt_flows_use_the_second_mix_after_the_change_age_in_parity_too():  # V51 (was P9)
+def test_tax_exempt_flows_use_the_second_mix_after_the_change_age_in_parity_too():  # V51
     a = Allocation(
         method="c",
         returns=ClassReturns(D(0), D(0), D("0.03"), D(0)),

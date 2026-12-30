@@ -90,7 +90,7 @@ def test_automatic_withdrawal_draws_arriving_balance_without_earnings():
     assert r.automatic == 4000 and r.earnings["h"] == 0 and r.end["h"] == 6000
 
 
-def test_arriving_in_plan_follows_the_deadline_in_parity_too():  # RPM's P4 (V48) is not reproduced
+def test_arriving_in_plan_follows_the_deadline_in_parity_too():  # RPM's V48 is not reproduced
     s = scen(h(balance=90000, year=2027), years=12)
     for parity in (False, True):
         e = ends(dataclasses.replace(s, parity=parity))

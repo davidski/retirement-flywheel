@@ -1596,16 +1596,16 @@ Earnings and outputs:
   tops, and standard deductions from one year, in every year it applies including
   the first (8, step 6). The importer flags RPM's option as not imported. [tax 18, Q-T18]
 
-Moved from 13a (where RPM departs from law or its own design):
+Medicare, inherited IRAs, rebalancing, and Social Security:
 
-- **V47.** (Was P2.) RPM charges IRMAA only when exactly two people are
+- **V47.** RPM charges IRMAA only when exactly two people are
   enrolled: `Tax Tables!F65` zeroes every year with one enrollee, so there is no
   surcharge for a single filer, for a couple with one person under 65, or for a
   survivor. Law (CMS): the thresholds apply to individual returns and to
   survivors. RPM's Readme says the intent was a two-year pause after a death.
   Here every enrolled person pays (6.1). V7 is about which thresholds apply;
   this is about whether the surcharge is charged. [medicare R10, C1]
-- **V48.** (Was P4.) RPM counts the inheritance year as year 1 of the 10-year
+- **V48.** RPM counts the inheritance year as year 1 of the 10-year
   schedule. Arriving in the plan, the account skips entry 1 and empties one year
   early; an inheritance before the plan is counted the same way, and one at the
   current age opens with its balance and pays entry 1 that year (the import
@@ -1613,28 +1613,28 @@ Moved from 13a (where RPM departs from law or its own design):
   the year containing the 10th anniversary of the owner's death. Here entry k
   applies in the k-th year after the year inherited and the balance arrives at
   year end (7.4). [conv R24, R26, Q11; rebal Q4]
-- **V49.** (Was P5.) In rebalancing, RPM's IRA 1 takes the rest of the stock
+- **V49.** In rebalancing, RPM's IRA 1 takes the rest of the stock
   target even above its balance, so its non-stock dollars can go negative. Here
   it is capped at its balance. Not seen in practice. [rebal R13, Q11; medicare
   F4]
-- **V50.** (Was P7.) RPM splits inherited IRA 2's flows in rebalancing by IRA
+- **V50.** RPM splits inherited IRA 2's flows in rebalancing by IRA
   1's stock share (a different column). Here each account uses its own. No effect
   when the two shares are equal. [rebal R17, Q2]
-- **V51.** (Was P9.) From the allocation change age, RPM's start balance for the
+- **V51.** From the allocation change age, RPM's start balance for the
   taxable account's tax-exempt earnings uses the second mix but its flows still
   use the first; the separate tax-exempt calculation of P8 too. Here both use
   the mix in force. [medicare R38, F2]
-- **V52.** (Was P10.) RPM's Social Security benefit cut applies only to benefits
+- **V52.** RPM's Social Security benefit cut applies only to benefits
   paid in the cut year (and not in plan year 1) and carries forward through the
   base; a benefit that starts later, and any additional benefit, is never cut.
   A first-principles inconsistency in a hypothetical scenario, not a departure from law.
   Here every benefit is cut once (5.1). [ss R8, S1]
-- **V53.** (Was P12.) In `t-r` and `r-t`, plan year 1, RPM counts an inherited
+- **V53.** In `t-r` and `r-t`, plan year 1, RPM counts an inherited
   IRA that opens with its balance twice in the rebalancing, as that balance and
   as an equal inflow: its earnings double, and the portfolio total behind the
   stock target is too large by the balance, which shifts the residual account's
   earnings. Here it is counted once. [rebal R6]
-- **V54.** (Was P14.) In `t-r` and `r-t`, RPM counts an inherited IRA that
+- **V54.** In `t-r` and `r-t`, RPM counts an inherited IRA that
   arrives mid-plan in the portfolio total behind the stock target at its
   arriving amount, with no flow, in its arrival year, and takes its stock share
   of the target; its earnings that year are then discarded. The residual account
