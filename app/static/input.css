@@ -135,6 +135,10 @@
   /* Setup: in order of use, left to right; the tall Accounts section takes two rows. Technical sections follow, collapsed. */
   .sgrid, .tech { display: grid; grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); gap: 0 44px; align-items: start; }
   .sgrid .tall { grid-row: span 2; }
+  @media (min-width: 900px) {  /* two grid columns at least */
+    .sgrid .span2 { grid-column: span 2; }
+    .tax2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 44px; align-items: start; }
+  }
   .tech { grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr)); margin-top: 22px; }
   .tech .wide { grid-column: 1 / -1; margin: 0 0 22px; }
   .sindex { position: sticky; top: var(--tabs-h); z-index: 9; display: flex; align-items: center; gap: 4px 18px; height: var(--index-h); margin: 0 -28px 14px; padding: 0 28px; overflow-x: auto; white-space: nowrap; background: var(--color-paper); border-bottom: 1px solid var(--color-rule); scrollbar-width: none; }
@@ -195,6 +199,7 @@
   .setup:has(#f-change_age:placeholder-shown) .when-glide,
   .setup:has(#f-people option[value="1"]:checked) .only-two,
   .setup:has(#f-people option[value="1"]:checked) select:not(#f-people) option[value="2"],
+  .setup:not(:has(#f-people option[value="1"]:checked)) .only-one,  /* a header that spans two person columns needs a one-column twin */
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
   .setup:has(#f-aca:not(:checked)) .when-aca,
   .setup:has(#f-exclude_taxes:checked) .when-taxes,
@@ -224,6 +229,7 @@
   /* tables */
   table { border-collapse: collapse; font-size: .9375rem; }
   table.accts input.amt { width: 6.5rem; } table.accts select { width: 8.5rem; }  /* constant: fits "Person 2 (out)" */ table.accts td.when-acct input.amt { width: 3.5rem; }  /* fits the narrow accounts column */
+  table.accts { width: 100%; } table.accts th, table.accts td { padding-left: 6px; padding-right: 6px; } table.accts th:first-child { text-align: left; padding-left: 0; }
   caption { text-align: left; font-weight: 700; padding: 10px 0 4px; }
   th, td { padding: 4px 10px; border-bottom: 1px solid var(--color-rule); text-align: right; vertical-align: middle; }
   th[scope=row], th:first-child { text-align: left; } th[scope=row], tbody th:first-child { font-weight: 400; }
@@ -239,7 +245,7 @@
   table.convs td input.amt, td input.amt { width: 7.5rem; }
   table.rows th, table.rows td { padding: 4px 4px; } table.rows input.amt { width: 4.5rem; } table.rows input.amt[data-money] { width: 7.5rem; }  /* years, ages and percents are short; the Add row tables fit the Spending column */
   table.rows .rm { padding: 0 8px; }
-  .age { display: flex; align-items: center; gap: 8px; width: 7.5rem; } .age input { flex: 1; min-width: 0; accent-color: var(--color-plan); } .age output { width: 2ch; font-variant-numeric: tabular-nums; }
+  .age { display: flex; align-items: center; gap: 8px; width: 7.5rem; margin-left: auto; }  /* same right edge and width as the inputs in the column */ .age input { flex: 1; min-width: 0; accent-color: var(--color-plan); } .age output { width: 2ch; font-variant-numeric: tabular-nums; }
   table.lib { width: 100%; max-width: 70rem; margin-bottom: 20px; }
   table.lib td, table.lib th { text-align: left; }
   table.lib input { width: 11rem; }
@@ -308,7 +314,6 @@
   .convform:not(:has(#f-fill_kind option[value=irmaa]:checked)) .k-irmaa,
   .convform:not(:has(#f-fill_kind option[value=aca]:checked)) .k-aca,
   .convform:not(:has(#f-fill_kind option[value=agi]:checked)) .k-agi { display: none; }
-  .conv-sum { margin: 4px 0 2px; max-width: 46ch; }
   .key { display: flex; flex-wrap: wrap; gap: 4px 22px; list-style: none; padding: 0; margin: 4px 0 10px; font-size: .9375rem; color: var(--color-mute); }
   .sw { display: inline-block; width: 14px; height: 11px; margin-right: 7px; vertical-align: middle; }
   .sw-other { background: var(--color-other); } .sw-conv { background: var(--color-plan); }

@@ -525,15 +525,11 @@ def test_mode_switch_with_a_fill_keeps_only_the_schedule_as_the_entered_start(op
     assert d["conv_mode"] == "entered" and d["fill"] == "1" and d["conv_2027"] == "25000" and "conv_2029" not in d
 
 
-def test_setup_summarises_conversions_and_links_to_the_tab(opened):
+def test_setup_has_no_roth_conversions_section_or_inputs(opened):
     html = opened.get(f"/s/{NAME}/setup").text
-    assert "Edit on the Roth conversions tab" in html and "10 amounts entered by year" in html
+    assert 'id="s-conversions"' not in html and "Edit on the Roth conversions tab" not in html
     for key in ("conv_mode", "conv_source", "conv_target", "conv_amount", "conv_change", "conv_from", "conv_to"):
         assert f'name="{key}"' not in html
-    fill_on(opened, conv_mode="none", fill_kind="agi", fill_agi="95000", fill_change="2", fill_from="65", fill_to="70")
-    assert "fill to an AGI of $95,000, changing 2.0% a year, ages 65 to 70" in opened.get(f"/s/{NAME}/setup").text
-    edit(opened, fill="0", conv_mode="none")
-    assert "No conversions are planned" in opened.get(f"/s/{NAME}/setup").text
 
 
 def test_setup_has_health_insurance_with_before_and_from_65(opened):
@@ -755,15 +751,15 @@ SECTIONS = (
     "plan",
     "household",
     "accounts",
-    "taxes",
-    "state",  # these three sit inside Taxes, collapsed, and not in the index
-    "shares",
-    "m_shares",
     "spending",
-    "steps",  # these four sit inside Spending, likewise
+    "steps",  # these four sit inside Spending, collapsed, and not in the index
     "temps",
     "adjs",
     "events",
+    "taxes",
+    "state",  # these three sit inside Taxes, likewise
+    "shares",
+    "m_shares",
     "income",
     "ss",
     "health",
@@ -772,7 +768,6 @@ SECTIONS = (
     "withdrawals",
     "qcds",
     "spia",
-    "conversions",
     "comparison",
     "returns",
     "rpm",
@@ -792,8 +787,8 @@ def test_setup_sections_follow_use_and_the_index_matches_them(opened):
         "plan",
         "household",
         "accounts",
-        "taxes",
         "spending",
+        "taxes",
         "income",
         "ss",
     ]  # the rest start collapsed
