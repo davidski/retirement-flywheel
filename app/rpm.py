@@ -16,6 +16,7 @@ from engine import (
     Account,
     Allocation,
     ClassReturns,
+    Event,
     Expense,
     IncomeStream,
     Inherited,
@@ -255,7 +256,15 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     # features with no import yet
     flag(num("E150"), "Setup!E150: the SPIA is not imported")
     flag(yes("D249"), "Setup!D249: QCDs are not imported")
-    flag(any(yes(f"{c}241") for c in "GHIJ"), "Setup!G241:J241: asset sales and expenditures are not imported")
+    events = []  # Setup rows 241-244: cash inheritances (E, F), asset sales (G, H), expenditures (I, J); RPM adds them untaxed
+    for col in "EFGHIJ":
+        amount, at = abs(num(f"{col}242")), age(f"{col}244")
+        if not (yes(f"{col}241") and amount and at is not None):
+            continue
+        heir = col in "EF" and two and str(cell("F48" if col == "E" else "F49") or "").strip().lower() == "s"
+        label = "" if col in "EF" else str(cell(f"{col}243") or "").strip()[:120]
+        out = col in "IJ"
+        events.append(Event(at, int(heir), cash_in=D(0) if out else amount, cash_out=amount if out else D(0), label=label))
     flag(yes("E33"), "Setup!E33: future federal rate changes are not imported")
     flag(any(num(f"E{r}") for r in (216, 217, 221, 222, 224)), "Setup!E216:E224: base-case withdrawal adjustments are not imported")
 
@@ -271,6 +280,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         living_expenses=num("E173"),
         inflation=num("F173"),
         steps=((age("G173"), num("H173")),) if age("G173") and num("H173") else (),
+        events=tuple(events),
         temporary_expenses=(Expense(temp, yr(age("F177")) or start, yr(age("G177")) or start + years - 1),) if temp else (),
         auto_withdrawals=yes("I30"),
         taxable_minimum=num("I29"),

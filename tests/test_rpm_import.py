@@ -8,7 +8,7 @@ import pytest
 from app import rpm, store
 from app.cli import main
 from app.store import load
-from engine import project
+from engine import Event, project
 
 # a synthetic couple on the v27 Setup map: method a, calculated conversions, one IRA 1 withdrawal
 CELLS = {
@@ -170,3 +170,30 @@ def test_started_benefits_import_for_the_person_whose_start_age_is_their_age():
     assert [b.current for b in s.ss] == [D(24000), None] and not any("E130" in f for f in flags)
     _, _, flags = rpm.scenario({**CELLS, "E130": "y"}.get)  # nobody's start age is their age
     assert any("E130" in f for f in flags)
+
+
+def test_cash_events_are_imported():
+    cells = CELLS | {
+        "E42": 60,
+        "F48": "s",  # a spouse inherits cash inheritance 1
+        "E241": "y",
+        "E242": 40000,
+        "E244": 70,
+        "G241": "y",
+        "G242": 250000,
+        "G243": "Sell the house",
+        "G244": 72,
+        "I241": "y",
+        "I242": 30000,
+        "I243": "New roof",
+        "I244": 68,
+        "J241": "n",
+        "J242": 9000,
+        "J244": 66,  # switched off
+    }
+    s = rpm.scenario(cells.get, federal_index=0.03)[0]
+    assert s.events == (
+        Event(70, 1, cash_in=D(40000)),
+        Event(72, 0, cash_in=D(250000), label="Sell the house"),
+        Event(68, 0, cash_out=D(30000), label="New roof"),
+    )
