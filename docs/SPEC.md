@@ -692,7 +692,8 @@ Federal, per year:
    at 0/15/20%, using total taxable income (so unused deductions shelter
    LTCG).
 5. Net investment income tax: 3.8% of the lesser of net investment income and
-   AGI over the threshold ($200,000 single / $250,000 joint, not indexed). NII
+   MAGI (AGI plus excluded foreign income, as in step 3; IRC 1411(d)) over the
+   threshold ($200,000 single / $250,000 joint, not indexed). NII
    = taxable interest and dividends + qualified/LTCG + taxable SPIA income +
    entered LTCG, each counted once, less the state tax allocated to NII when
    itemizing: min(state tax, SALT cap) × NII ÷ AGI (the ratio at most 1), not
@@ -1467,6 +1468,8 @@ Earnings and outputs:
 - **V44.** RPM's "Exclude income taxes" zeroes ordinary and state tax only;
   LTCG tax and NIIT stay. Retirement Flywheel excludes every income tax (8,
   item 7). [tax R14, R24, Q-T10; loop Q10]
+- **V45.** RPM's NIIT threshold test uses plain AGI. Retirement Flywheel adds
+  excluded foreign income (IRC 1411(d); 8, step 5), in parity mode too. [tax 16]
 
 ### 13c. Known RPM v27 data differences
 
