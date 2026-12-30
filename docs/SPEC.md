@@ -312,7 +312,7 @@ Parity: basis is ignored (P18).
 
 Per person:
 
-- Inputs: PIA (benefit at full retirement age in first-plan-year dollars), FRA
+- Inputs: PIA (benefit at standard monthly benefit age, formerly full retirement age, in first-plan-year dollars), FRA
   (default from birth year), claiming age in whole years (62-70), months of
   benefit in the first benefit year (1-12, default 12), COLA, and whether
   benefits have already started (then the entered amount is the current
