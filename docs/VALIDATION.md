@@ -44,21 +44,23 @@ changes (OBBBA), including the senior deduction and its phase-out.
 Run it with:
 
 ```sh
-just validate-pe            # 300 random households, seed 2026, plus boundary cases
+just validate-pe            # 450 random households, seed 2026, plus boundary cases
 just validate-pe 1000 99    # more households, another seed
 ```
 
 `tests/external/policyengine_compare.py` builds seeded synthetic households.
-Each one runs through RPMng's `taxable_ss` and `federal_tax` (at
+Each one runs through Retirement Flywheel's `taxable_ss`, `federal_tax`, and `aca_credit` (at
 `Round_To` = $0.01) and through PolicyEngine. The script fails if any line
 differs by more than $1. PolicyEngine is a large install, so the check runs on
 demand and not in CI.
 
 **Lines compared:** taxable Social Security, AGI, taxable income, regular
-tax (ordinary plus capital-gains rates, before AMT and credits), and NIIT.
+tax (ordinary plus capital-gains rates, before AMT and credits), and NIIT. For
+households aged 64 or under, also the ACA premium tax credit.
 
-**Households:** tax years 2026 and 2027, single and joint filers, ages 58 to
-85. Each one has traditional IRA distributions, taxable interest, long-term
+**Households:** tax years 2026 and 2027, single and joint filers. The first
+300 are aged 58 to 85, and another 150 are aged 50 to 64 with incomes in the
+ACA range. Each one has traditional IRA distributions, taxable interest, long-term
 capital gains, and Social Security, and about half of those amounts are zero.
 The state is Texas, so no state tax applies.
 
@@ -71,17 +73,47 @@ and $1 above each of these edges:
 - the NIIT threshold
 - the senior-deduction phase-out start
 - both Pub. 915 provisional-income thresholds for Social Security
+- for households of one and two, ACA MAGI at 100% of the poverty line, at the
+  start of each applicable-percentage tier, and at the 400% cliff
+
+**ACA benchmark:** the web UI's default of $9,000 a person a year
+(`app/form.py`), entered as PolicyEngine's second-lowest-cost silver plan
+premium (`slcsp`). PolicyEngine then skips its own premium lookup by location.
 
 ### Results
 
-| Date       | PolicyEngine-US | Run                            | Households                                 | Largest difference |
-| ---------- | --------------- | ------------------------------ | ------------------------------------------ | ------------------ |
-| 2026-12-30 | 2.299.11        | `just validate-pe` (seed 2026) | 444 (300 random + 144 boundary): all match | $0.01              |
-| 2026-12-30 | 2.299.11        | `just validate-pe 1000 99`     | 1,144: all match                           |                    |
+| Date       | PolicyEngine-US | Run                            | Households                                 | Largest tax-line difference |
+| ---------- | --------------- | ------------------------------ | ------------------------------------------ | --------------------------- |
+| 2026-12-30 | 2.299.11        | `just validate-pe` (seed 2026) | 678 (450 random + 228 boundary): all match | $0.01                       |
+| 2026-12-30 | 2.299.11        | `just validate-pe 1000 99`     | 1,728: all match                           | $0.01                       |
 
-The harness can detect errors. Changing the 2026 single 12% rate to 13% in
-`data/2026.toml` made 15 of 100 households fail, which is every 2026 single
-filer in that sample.
+### Known difference: Form 8962 rounding
+
+Retirement Flywheel interpolates the applicable percentage on the exact income
+ratio (SPEC 6.2). Form 8962 drops the fraction from the ratio (191.69% becomes
+191%) and rounds the applicable figure to four decimals, and PolicyEngine
+follows the form. The two credits match to the cent at 100% of the poverty
+line, at the 400% cliff, and above it. Between those points, Retirement
+Flywheel's credit can be a few dollars off.
+
+The harness recomputes Retirement Flywheel's credit with Form 8962's rounding.
+If that recomputed credit matches PolicyEngine within $1, the gap is counted as
+this known difference and not as a mismatch. Any other gap fails the run.
+
+| Run                            | ACA households | Differ only by Form 8962 rounding | Median gap | Largest gap |
+| ------------------------------ | -------------- | --------------------------------- | ---------- | ----------- |
+| `just validate-pe` (seed 2026) | 418            | 88                                | $9.46      | $21.55      |
+| `just validate-pe 1000 99`     | 890            | 177                               | $7.44      | $21.55      |
+
+The gap is less than 0.25% of a $9,000 benchmark, so it does not change a
+conversion decision. Adopting the form's rounding would remove it.
+
+### Can the harness detect errors?
+
+Yes. Changing the 2026 single 12% rate to 13% in `data/2026.toml` made 15 of
+100 households fail, which is every 2026 single filer in that sample. Raising
+one 2026 ACA applicable percentage by 0.1 point also made the run fail,
+because rounding does not explain the gaps it causes.
 
 ## 4. Not yet checked externally
 
@@ -90,8 +122,8 @@ RPM:
 
 - IRMAA tiers and the two-year MAGI lookback. Tier edges are unit-tested
   to $0.01 against CMS figures in `tests/test_medicare_events.py`.
-- The ACA premium tax credit and the 400% cliff, which are unit-tested in
-  `tests/test_aca.py`.
+- ACA benchmark premiums other than the web UI default, and benchmark growth
+  over the years
 - Itemized deductions, the SALT cap, AMT, and credits
 - State tax
 - Social Security benefit amounts, RMDs, inherited IRAs, and the
