@@ -3,7 +3,5 @@
 !uv.lock
 !README.md
 !LICENSE
-!app
-!engine
-!data
+!flywheel
 **/__pycache__
