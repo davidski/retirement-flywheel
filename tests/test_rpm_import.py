@@ -155,7 +155,7 @@ def test_web_import_saves_the_scenario_and_lists_what_was_left_out(tmp_path):
     wb["Setup"]["E150"] = 50000  # a SPIA: not imported
     wb.save(tmp_path / "spia.xlsx")
     r = c.post("/import", data={"name": "With SPIA"}, files={"book": ("spia.xlsx", (tmp_path / "spia.xlsx").read_bytes())})
-    assert "Not imported from the workbook: Setup!E150" in r.text
+    assert "Check these notes against the workbook:\nSetup!E150" in r.text
 
 
 def test_web_import_refuses_a_file_that_is_not_a_workbook(tmp_path):
