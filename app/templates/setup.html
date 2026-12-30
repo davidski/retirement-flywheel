@@ -110,6 +110,8 @@
   {{ chk("exclude_taxes", "Exclude income taxes", "Federal, capital gains, NIIT, and state tax are all 0.") }}
   {{ fld("fed_index", "Bracket growth", "%", ph="inflation") }}
   <p class="note">Bracket growth is the yearly growth of the federal brackets and deductions after the last year of tax data; blank follows inflation, 0 freezes them.</p>
+  {{ fld("ss_tax_ends", "Social Security tax-free from", ph="never") }}
+  <p class="note">A possible change in tax law: from this year on, no Social Security counts toward AGI, so neither federal nor state tax applies to it. Blank keeps current law.</p>
   <h4>Itemized deduction</h4>
   {{ fld("itemized", "Itemized deduction", "$") }}{{ fld("itemized_change", "Yearly change", "%") }}{{ fld("itemized_end", "Last year", ph="none") }}
   <p class="note">First-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
@@ -220,8 +222,6 @@
   <p class="note"><strong>The extra benefit</strong> is paid outside the model's rules, in today's dollars, from the age in "from" (blank: now) to the age in "to" (blank: the end of the plan), and grows by the same adjustment.</p>
   <p class="note"><strong>A current benefit</strong> is one already being paid: the yearly amount today, grown by the cost-of-living adjustment, paid for a full first year. The claiming ages and first-year months are then ignored, and the benefit at full retirement age is needed only for spousal top-ups. Leave it blank for a benefit not yet started.</p>
   <p class="note"><strong>A cut</strong> of 0 means none.</p>
-  {{ fld("ss_tax_ends", "Year federal tax on Social Security is 0%", ph="never") }}
-  <p class="note">From this year on, no Social Security is taxed federally. Blank means never.</p>
 </fieldset></details>
 
 <div class="tech" id="s-more">
