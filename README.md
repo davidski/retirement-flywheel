@@ -20,10 +20,34 @@ plan just under an ACA or IRMAA cliff, leave a margin or pick a smaller
 
 ## Features
 
+- **Roth conversion sweep** - The Sweep tab runs the plan once per fill
+  target (the top of each federal bracket, each IRMAA tier, or an ACA income
+  limit) and compares each run with the baseline in present value. Apply the
+  best target to the plan with one click. See
+  [conversion sweep](docs/SPEC.md#95-conversion-sweep).
+- **Roth conversions** - Entered year by year, calculated from a first
+  amount, yearly change, and age range, or filled each year to a bracket,
+  IRMAA tier, ACA limit, or AGI.
+- **Health-care costs** - The ACA premium tax credit before Medicare, and
+  IRMAA surcharges with the two-year income lookback.
+- **Checked results** - Federal tax and the ACA credit are checked against
+  PolicyEngine-US, an independent tax model, and results are checked against
+  RPM v27. [VALIDATION.md](docs/VALIDATION.md) lists what is checked and what
+  is not.
+- **Every number shown** - A year table with CSV export, and a Year detail
+  tab that traces one year's cash flows, account changes, and tax-return
+  lines.
+- **RPM workbook import** - Read the Setup inputs of an RPM v26 or v27
+  workbook into a scenario. Inputs it cannot map are flagged. See
+  [RPM workbook import](docs/SPEC.md#112-rpm-workbook-import).
 - **Taxes** - Federal brackets for ordinary income and long-term capital
   gains, the additional standard deduction for people 65 and older, the
   temporary senior deduction, net investment income tax (NIIT), tax on Social
   Security benefits, and flat-rate or bracketed state tax.
+- **Taxable-account cost basis** - With an opening basis entered, sales
+  realize capital gains. Basis is one average cost for the whole account;
+  capital losses and carryforwards are not modeled, and parity mode ignores
+  basis. See [cost basis](docs/SPEC.md#45-taxable-account-cost-basis).
 - **Accounts** - Taxable, traditional IRA, and Roth accounts for one or two
   people, with asset-class returns, rebalancing, and an allocation change age.
 - **Income** - Social Security with claiming-age choices and spousal benefits,
@@ -32,14 +56,11 @@ plan just under an ACA or IRMAA cliff, leave a margin or pick a smaller
 - **Withdrawals** - RMDs, up to two inherited IRAs (10-year rule or stretch),
   scheduled withdrawals, qualified charitable distributions (QCDs), and
   automatic withdrawals to keep the taxable account at its minimum.
-- **Roth conversions** - Entered year by year or calculated from a first
-  amount, yearly change, and age range.
-- **Medicare** - IRMAA surcharges, with the two-year income lookback.
 - **Comparison** - Present-value summary against the baseline, an estimate of
-  the heirs' tax saved in the year after the plan ends, a comparison with
-  another scenario covering the same years, and CSV export of the year table.
+  the heirs' tax saved in the year after the plan ends, and a comparison with
+  another scenario covering the same years.
 
-The full rules are in the [specification](docs/SPEC.md). How results have been checked against RPM and an independent tax model is in [VALIDATION.md](docs/VALIDATION.md).
+The full rules are in the [specification](docs/SPEC.md).
 
 ## Getting started
 
