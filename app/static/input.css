@@ -152,7 +152,9 @@
   .acct2 { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 20px 44px; align-items: start; }
   @media (max-width: 1099px) { .acct2 { grid-template-columns: minmax(0, 1fr); } }
   #s-qcds .fld { max-width: 24rem; }  /* the offsets sit under the table, not across the full-width section */
-  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; align-items: center; }
+  .foot { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px 24px; align-items: center; }  /* equal outer columns keep the links centred */
+  .foot > :last-child { justify-self: end; }
+  @media (max-width: 720px) { .foot { grid-template-columns: 1fr; } .foot > :last-child { justify-self: start; } }
   .foot p { margin: 0; }
   .theme { display: flex; align-items: center; gap: 6px; }
   .theme span { margin-right: 4px; }

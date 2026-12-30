@@ -1308,7 +1308,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
   title, and labels its final value. Dollar inputs show thousands separators (added
   by script on blur, removed before anything is sent).
 - **First run**: a notice (not financial or tax advice; data stays on this
-  computer; where it is stored). Also in the footer and on the library screen.
+  computer; where it is stored). Also on the library screen; the footer keeps
+  only the advice disclaimer.
 - **Examples**: one synthetic example scenario ships with the app.
 - **Appearance**: system, light, or dark, remembered in a cookie; the dark palette
   meets the same AA contrast floor.
