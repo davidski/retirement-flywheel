@@ -199,7 +199,9 @@ class Medicare:
         n = year - self.first_year
         lookback = c.prior_magi[n] if n < 2 else self.magi[year - 2]
         self.joint[year] = joint
-        tier = tier_of(t.mfj if self.joint.get(year - 2, joint) else t.single, lookback)  # the lookback return's status (SPEC 6.1)
+        tier = tier_of(
+            t.mfj if self.joint.get(year - 2, self.joint[self.first_year]) else t.single, lookback
+        )  # the lookback return's status (SPEC 6.1)
         monthly = sum(t.inc_b[:tier]) + (sum(t.inc_d[:tier]) if c.part_d else D(0))
         irmaa = D(0) if self.parity and enrolled != 2 else r(monthly * enrolled * MONTHS)  # parity: P2
         premiums = D(0)

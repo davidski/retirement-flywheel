@@ -375,7 +375,8 @@ Per person:
   and 2 use two entered prior-year MAGIs (blank = 0, no surcharge), in calendar
   order: the older year's applies to plan year 1.
 - Thresholds are single or joint by the filing status of the lookback year's
-  return (plan years 1 and 2: the year's own status). A tier applies
+  return (plan years 1 and 2: plan year 1's status, as the entered
+  MAGIs come from returns before the plan). A tier applies
   when MAGI is above its threshold (equal stays below; the top tier applies at
   or above its threshold, as CMS prints it). Tier increments add
   up, then × enrolled people × 12. The Part D increment is included when the

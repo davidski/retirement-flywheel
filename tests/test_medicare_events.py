@@ -82,7 +82,7 @@ def test_survivor_thresholds_follow_the_lookback_returns_status():
     # 2027 judges the entered prior-year MAGI on the year's own status (single): above 212,000, tier 4;
     # 83.70 + 125.70 + 125.60 + 125.60 = 460.60 a month, one person
     y1 = m.begin(2027, [71, 71], deaths, False)
-    assert y1.tier == 4 and y1.enrolled == 1 and y1.irmaa == D("460.60") * 12
+    assert y1.tier == 2 and y1.enrolled == 1 and y1.irmaa == D("209.40") * 12
     m.end(2027, [71, 71], [True, False], 1, y1, D(0))
     # 2028 looks back to the 2026 return, filed jointly: 300,000 is between 224,000 and 282,000 -> tier 2
     # (2028 is past the data: increments 84 + 126, to $1)
