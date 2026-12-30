@@ -5,6 +5,7 @@ never loses an edit. Everything is bound to 127.0.0.1 by `app.cli`; the middlewa
 (DNS rebinding) and a cross-site POST, because any web page can aim a form at localhost.
 """
 
+import json
 import os
 import re
 import subprocess
@@ -32,6 +33,7 @@ from starlette.templating import Jinja2Templates
 from app import form, notes, rpm, store, views
 from engine import compare, project, sweep
 from engine.conversions import Conversions
+from engine.serialize import to_data
 from engine.tax import DATA_DIR
 
 HERE = Path(__file__).parent
@@ -694,6 +696,28 @@ def create_app(folder=None) -> App:
         fname = re.sub(r"[^A-Za-z0-9._-]", "_", name_of(request))
         return Response(text, media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{fname}.csv"'})
 
+    async def json_(request):
+        ctx = scenario_ctx(request, name_of(request), "results")
+        if not ctx["sh"]:
+            raise HTTPException(409, "Fix the inputs first.")
+        sh = ctx["sh"]
+        body = {
+            "format": "flywheel-results",
+            "schema": 1,
+            "app_version": templates.env.globals["VERSION"],
+            "tax_data_years": templates.env.globals["DATA_YEARS"],
+            "dollars": "nominal",
+            "scenario": to_data(sh.scenario),
+            "settings": to_data(sh.settings),
+            "results": to_data(sh.cmp),
+        }
+        fname = re.sub(r"[^A-Za-z0-9._-]", "_", name_of(request))
+        return Response(
+            json.dumps(body, indent=2) + "\n",
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="{fname}-results.json"'},
+        )
+
     async def headers_and_origin(request: Request, call_next):
         if request.method == "POST":
             origin = request.headers.get("origin")
@@ -729,6 +753,7 @@ def create_app(folder=None) -> App:
         Route("/s/{name}/dollars", dollars, methods=["POST"]),
         Route("/s/{name}/conversions/mode", conv_mode, methods=["POST"]),
         Route("/s/{name}/year_table.csv", csv_),
+        Route("/s/{name}/results.json", json_),
         Route("/s/{name}/setup", setup),
         Route("/s/{name}/conversions", conversions),
         Route("/s/{name}/sweep", sweep_tab, methods=["GET", "POST"]),

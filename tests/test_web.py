@@ -1,5 +1,7 @@
 """HTTP routes (SPEC 11.1) through Starlette's TestClient, on a temp scenario folder."""
 
+import csv
+import io
 import re
 from decimal import Decimal as D
 from html import unescape
@@ -181,6 +183,23 @@ def test_detail_year_and_csv(opened):
     r = opened.get(f"/s/{NAME}/year_table.csv")
     assert r.headers["content-type"].startswith("text/csv") and r.text.splitlines()[0].startswith("Year,")
     assert len(r.text.splitlines()) == 31
+    head = next(csv.reader(io.StringIO(r.text)))
+    want = {h for _, cs in views.column_sets(store.load(EXAMPLE, opened.app.folder)[0]).values() for _, h, _ in cs}
+    assert want - {"Total"} <= set(head) and len(head) == len(set(head))  # every tab's columns, once each ("Total" = Portfolio)
+
+
+def test_results_json(opened):
+    r = opened.get(f"/s/{NAME}/results.json")
+    assert r.headers["content-type"].startswith("application/json") and "attachment" in r.headers["content-disposition"]
+    body = r.json()
+    assert body["format"] == "flywheel-results" and body["dollars"] == "nominal"
+    s, st = store.load(EXAMPLE, opened.app.folder)
+    cmp = form.compare(s, settings=st, data_for=form.data_for(s))
+    rows = body["results"]["plan"]["rows"]
+    assert len(rows) == len(cmp.plan.rows) and rows[-1]["end"] == {k: str(v) for k, v in cmp.plan.rows[-1].end.items()}
+    opened.post(f"/s/{NAME}/dollars", data={"mode": "nominal", "next": "/"})  # the page's dollars never change the file
+    assert "Nominal dollars" in opened.get(f"/s/{NAME}/year_table.csv").text
+    assert opened.get(f"/s/{NAME}/results.json").json()["results"] == body["results"]
 
 
 def test_compare_with_another_scenario(opened):

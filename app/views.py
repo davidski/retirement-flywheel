@@ -202,30 +202,21 @@ def year_table(s: Scenario, plan: list[dict], base: list[dict], which: str) -> T
 
 
 def csv_text(s: Scenario, plan: list[dict], base: list[dict], dol: Dollars) -> str:
+    """Every column of every year-by-year tab, once each, plus the baseline's year-end portfolio, in the view's dollars."""
+    cols = {}
+    for _, cs in column_sets(s).values():
+        for k, h, kind in cs:
+            cols.setdefault(k, (h, kind))  # a column on two tabs keeps its first name ("Portfolio", not "Total")
+    cols = list(cols.items())
     out = io.StringIO()
     w = csv.writer(out, lineterminator="\n")
-    cols = [
-        ("year", "Year"),
-        ("age", "Age of person 1"),
-        ("conversion", "Roth conversion"),
-        ("rmd", "RMDs"),
-        ("scheduled", "Scheduled withdrawals"),
-        ("automatic", "Automatic withdrawals"),
-        ("ss", "Social Security"),
-        ("other_income", "Pensions, other and earned income"),
-        ("interest", "Interest and dividends"),
-        ("spending", "Living expenses"),
-        ("agi", "AGI"),
-        ("taxable_income", "Taxable income"),
-        ("federal", "Federal tax"),
-        ("state", "State tax"),
-        ("irmaa", "IRMAA"),
-        ("end", "Portfolio at year end"),
-    ]
-    w.writerow([h for _, h in cols] + ["Baseline portfolio at year end", "Dollars"])
-    num = lambda x: x if isinstance(x, int) else f"{x:.2f}"
+    w.writerow([h for _, (h, _) in cols] + ["Baseline portfolio at year end", "Dollars"])
+    num = lambda x, kind="money": x if kind == "text" else f"{x:.4f}" if kind == "pct" else f"{x:.2f}"
     for p, b in zip(plan, base):
-        w.writerow([num(p[k]) for k, _ in cols] + [num(b["end"]), dol.label])
+        p = {**p, "vs": p["end"] - b["end"]}
+        w.writerow(
+            [num(p["acct_end"][k[9:]] if k.startswith("acct_end:") else p[k], kind) for k, (_, kind) in cols] + [num(b["end"]), dol.label]
+        )
     return out.getvalue()
 
 
