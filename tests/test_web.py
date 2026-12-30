@@ -1017,3 +1017,10 @@ def test_withdrawal_rate_chart_says_what_it_measures(opened):
     html = opened.get(f"/s/{NAME}/results?chart=wrate").text
     assert ">Withdrawals</span>" in html and "Portfolio withdrawal rate" in html
     assert "not covered by income, as a share of the portfolio at the start of the year" in html
+
+
+def test_social_security_tax_free_year_sits_with_taxes(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    taxes = html.split('id="s-taxes"', 1)[1].split("</details>", 1)[0]
+    assert 'name="ss_tax_ends"' in taxes and "Social Security tax-free from" in taxes
+    assert 'name="ss_tax_ends"' not in html.split('id="s-ss"', 1)[1].split("</details>", 1)[0]
