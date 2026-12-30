@@ -102,7 +102,7 @@ the **Retirement Flywheel** title), where you can also rename, duplicate,
 delete, or import an RPM workbook. Results recalculate as you type; click
 **Save** to keep your changes.
 
-![Setup tab for the example couple: plan, household, taxes, spending, and account inputs](docs/images/setup.png)
+![Setup tab for the example couple: plan, household, spending, and account inputs](docs/images/setup.png)
 
 *The Setup tab for the same example.*
 

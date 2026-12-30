@@ -169,7 +169,8 @@
   <div class="when-taxes">
   {% set law = namespace(open=false) %}{% for k in LAW_KEYS %}{% if v[k].strip() or errors[k] %}{% set law.open = true %}{% endif %}{% endfor %}
   <details class="sect" id="s-law"{% if law.open %} open{% endif %}><summary><span>Change in tax law</span><span class="sum" id="sum-law">{{ sums.law }}</span></summary><fieldset><legend class="sr-only">Change in tax law</legend>
-  <p class="note">A scheduled change in federal law, such as a sunset, in the plan and its baseline. From the year entered on, the figures here replace the reference ones, in that year's dollars; later years grow from them at the bracket growth rate. Blank keeps the reference figures. Enter all seven rates or none, and all six tops of a filing status or none. Without a year, nothing changes.</p>
+  <p class="note">Model a future change in federal tax law, such as a sunset. Enter the year it takes effect, which must be within the plan; with no year, nothing changes. From that year, the figures you enter replace the built-in ones in both the plan and its baseline. Enter them in that year's dollars. Later years grow from them at the bracket growth rate.</p>
+  <p class="note">Leave a figure blank to keep the built-in one. Enter all seven rates or none, and for each of the Single and Joint columns, all six tops or none.</p>
   {{ fld("law_year", "Change in", ph="no change") }}
   <div class="scroll"><table class="rows">
     <caption>New federal ordinary brackets</caption>
