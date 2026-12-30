@@ -1289,8 +1289,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
 
 ### 11.2 RPM workbook import
 
-Reads the Setup inputs of an RPM v26/v27 workbook into a scenario (optional
-`openpyxl` extra), flags anything it cannot map, and keeps nothing from the
+Reads the Setup inputs of an RPM v26/v27 workbook into a scenario (with
+`openpyxl`, a required dependency), flags anything it cannot map, and keeps nothing from the
 workbook but the scenario: `app/rpm.py`, `flywheel --import WORKBOOK NAME`, or
 the library's import form. It uses the v27 cell map (v26 is read with it and
 flagged); the imported scenario has `parity` on, and it round-trips through the
