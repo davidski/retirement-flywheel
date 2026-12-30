@@ -574,7 +574,10 @@ def create_app(folder=None) -> App:
         keys = [
             k
             for k in form.DEFAULTS | d.values
-            if k != "ss_case" and not form.CONV_YEAR.fullmatch(k) and form.is_conv_key(k) == (tab == "conversions")
+            if k != "ss_case"
+            and not k.endswith(("state_name", "1_lo"))  # no error slot on the page: fixed names, row-1 bounds of 0
+            and not form.CONV_YEAR.fullmatch(k)
+            and form.is_conv_key(k) == (tab == "conversions")
         ]
         return templates.TemplateResponse(request, "_edit.html", {**ctx, "keys": keys})
 
