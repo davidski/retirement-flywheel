@@ -111,6 +111,30 @@ def test_edit_recalculates_but_does_not_save(opened):
     assert "Saved" in edit(opened, living_expenses="120000").text
 
 
+def test_save_as_keeps_the_edits_under_a_new_name_and_restores_the_original(opened):
+    edit(opened, living_expenses="120000")
+    r = opened.post(f"/s/{NAME}/save_as", data={"to": " Leaner "}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/s/leaner/setup"
+    assert store.load("Leaner", folder=opened.app.folder)[0].living_expenses == 120000
+    assert store.load(EXAMPLE, folder=opened.app.folder)[0].living_expenses == 90000
+    assert EXAMPLE not in opened.app.drafts and "Unsaved" not in opened.get(f"/s/{NAME}/setup").text
+
+
+@pytest.mark.parametrize("to", [EXAMPLE, EXAMPLE.upper(), "", "../evil"])
+def test_save_as_rejects_a_taken_or_invalid_name(opened, to):
+    edit(opened, living_expenses="120000")
+    r = opened.post(f"/s/{NAME}/save_as", data={"to": to}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/s/{NAME}/setup" and "flywheel_error" in r.headers["set-cookie"]
+    assert store.names(opened.app.folder) == [EXAMPLE] and opened.app.drafts[EXAMPLE].dirty  # the edits stay for another try
+
+
+def test_save_as_refuses_invalid_inputs(opened):
+    edit(opened, living_expenses="lots")
+    r = opened.post(f"/s/{NAME}/save_as", data={"to": "Leaner"}, follow_redirects=False)
+    assert r.headers["location"] == f"/s/{NAME}/setup" and "flywheel_error" in r.headers["set-cookie"]
+    assert store.names(opened.app.folder) == [EXAMPLE]
+
+
 def test_a_one_person_scenario_reopens_with_person_2_blank(opened):
     edit(opened, people="1")
     opened.post(f"/s/{NAME}/save")

@@ -14,6 +14,8 @@
     <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="next" value="{{ nxt }}">
     <button class="primary">Save</button>
   </form>
+  <details class="pop"><summary class="btn">Save as…</summary>
+    <form method="post" action="/s/{{ name|slug }}/save_as" class="inrow"><label for="save-as">Name for the new scenario</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="save-as" name="to" required maxlength="64" class="txt"><button class="primary">Save as</button></form></details>
   {% endif %}
 </div>
 {% endblock %}
