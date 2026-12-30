@@ -67,7 +67,7 @@
 <p class="sub">Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%).</p>
 <p id="conv-errors" class="problem-line" role="status">{% if conv_errors %}Some Roth conversion inputs need fixing; open the Roth conversions tab.{% endif %}</p>
 <nav class="sindex" aria-label="Jump to a section of Setup">
-  <a href="#s-plan">Plan</a><a href="#s-household">Household</a><a href="#s-accounts">Accounts</a><a href="#s-taxes">Taxes</a><a href="#s-spending">Spending</a><a href="#s-income">Income</a><a href="#s-ss">Social Security</a><span class="sep" aria-hidden="true"></span><a href="#s-more">More settings</a>
+  <a href="#s-plan">Plan</a><a href="#s-household">Household</a><a href="#s-accounts">Accounts</a><a href="#s-spending">Spending</a><a href="#s-taxes">Taxes</a><a href="#s-income">Income</a><a href="#s-ss">Social Security</a><span class="sep" aria-hidden="true"></span><a href="#s-more">More settings</a>
 </nav>
 <form id="setup" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace" class="setup">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="setup">
@@ -109,40 +109,6 @@
     </tbody>
   </table>
   <p class="note">Any account can belong to either person. An account whose owner is not in the plan is left out. Tick "Joint Life" (spouse sole beneficiary) on an IRA to take its RMDs from the Joint Life table when the spouse is more than ten years younger and alive.</p>
-</fieldset></details>
-
-<details open class="sect span2" id="s-taxes"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>
-  <div class="tax2"><div>
-  {{ chk("exclude_taxes", "Exclude income taxes", "Federal and state income taxes are excluded.") }}
-  {{ fld("fed_index", "Bracket growth", "%", ph="inflation") }}
-  <p class="note">Bracket growth is the yearly growth of the federal brackets and deductions after the last year of tax data; blank follows inflation, 0 freezes them.</p>
-  {{ fld("ss_tax_ends", "Social Security tax-free from", ph="never") }}
-  <p class="note">A possible change in tax law: from this year on, no Social Security counts toward AGI, so neither federal nor state tax applies to it. Blank keeps current law.</p>
-  <div class="when-taxes">
-  <h4>Itemized deduction</h4>
-  {{ fld("itemized", "Itemized deduction", "$") }}{{ fld("itemized_change", "Yearly change", "%") }}{{ fld("itemized_end", "Last year", ph="none") }}
-  <p class="note">First-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
-  </div></div>
-  <div class="when-taxes">
-  <h4>Change in tax law</h4>
-  {{ fld("law_year", "Change in", ph="no change") }}
-  <div class="scroll"><table class="rows">
-    <caption>New federal ordinary brackets</caption>
-    <thead><tr><th scope="col">Bracket</th><th scope="col">Rate %</th><th scope="col">Single, top $</th><th scope="col">Joint, top $</th></tr></thead>
-    <tbody>{% for i in range(1, 8) %}<tr><th scope="row">{{ i }}</th>{{ cell("law_r%d" % i, "New rate of bracket %d" % i) }}{% if i < 7 %}{{ cell("law_ts%d" % i, "New top of bracket %d, single" % i, money=True) }}{{ cell("law_tm%d" % i, "New top of bracket %d, joint" % i, money=True) }}{% else %}<td colspan="2">no top</td>{% endif %}</tr>{% endfor %}</tbody>
-  </table></div>
-  {{ fld("law_std_s", "Standard deduction, single", "$") }}{{ fld("law_std_m", "Standard deduction, joint", "$") }}
-  <p class="note">A scheduled change in federal law, such as a sunset, in the plan and its baseline. From the year entered on, the figures here replace the reference ones, in that year's dollars; later years grow from them at the bracket growth rate. Blank keeps the reference figures. Enter all seven rates or none, and all six tops of a filing status or none. Without a year, nothing changes.</p>
-  </div></div>
-  <div class="when-taxes">
-  <details class="sect" id="s-state"><summary><span>State income tax</span><span class="sum" id="sum-state">{{ sums.state }}</span></summary><fieldset><legend class="sr-only">State income tax</legend>
-    {{ statebox("", "") }}
-    <h4>Move to a second state</h4>
-    {{ fld("state_move_year", "Move in", ph="no move") }}
-    <p class="note">The year you move. The second state applies from then on, with its own method and figures below. Leave blank for no move.</p>
-    <div class="when-move" id="s-state2">{{ statebox("m_", "2") }}</div>
-  </fieldset></details>
-  </div>
 </fieldset></details>
 
 <details open class="sect" id="s-spending"><summary><span>Spending</span></summary><fieldset><legend class="sr-only">Spending</legend>
@@ -187,6 +153,40 @@
   </fieldset></details>
 </fieldset></details>
 </div>
+
+<details open class="sect span2" id="s-taxes"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>
+  <div class="tax2"><div>
+  {{ chk("exclude_taxes", "Exclude income taxes", "Federal and state income taxes are excluded.") }}
+  {{ fld("fed_index", "Bracket growth", "%", ph="inflation") }}
+  <p class="note">Bracket growth is the yearly growth of the federal brackets and deductions after the last year of tax data; blank follows inflation, 0 freezes them.</p>
+  {{ fld("ss_tax_ends", "Social Security tax-free from", ph="never") }}
+  <p class="note">A possible change in tax law: from this year on, no Social Security counts toward AGI, so neither federal nor state tax applies to it. Blank keeps current law.</p>
+  <div class="when-taxes">
+  <h4>Itemized deduction</h4>
+  {{ fld("itemized", "Itemized deduction", "$") }}{{ fld("itemized_change", "Yearly change", "%") }}{{ fld("itemized_end", "Last year", ph="none") }}
+  <p class="note">First-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
+  </div></div>
+  <div class="when-taxes">
+  <h4>Change in tax law</h4>
+  {{ fld("law_year", "Change in", ph="no change") }}
+  <div class="scroll"><table class="rows">
+    <caption>New federal ordinary brackets</caption>
+    <thead><tr><th scope="col">Bracket</th><th scope="col">Rate %</th><th scope="col">Single, top $</th><th scope="col">Joint, top $</th></tr></thead>
+    <tbody>{% for i in range(1, 8) %}<tr><th scope="row">{{ i }}</th>{{ cell("law_r%d" % i, "New rate of bracket %d" % i) }}{% if i < 7 %}{{ cell("law_ts%d" % i, "New top of bracket %d, single" % i, money=True) }}{{ cell("law_tm%d" % i, "New top of bracket %d, joint" % i, money=True) }}{% else %}<td colspan="2">no top</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table></div>
+  {{ fld("law_std_s", "Standard deduction, single", "$") }}{{ fld("law_std_m", "Standard deduction, joint", "$") }}
+  <p class="note">A scheduled change in federal law, such as a sunset, in the plan and its baseline. From the year entered on, the figures here replace the reference ones, in that year's dollars; later years grow from them at the bracket growth rate. Blank keeps the reference figures. Enter all seven rates or none, and all six tops of a filing status or none. Without a year, nothing changes.</p>
+  </div></div>
+  <div class="when-taxes">
+  <details class="sect" id="s-state"><summary><span>State income tax</span><span class="sum" id="sum-state">{{ sums.state }}</span></summary><fieldset><legend class="sr-only">State income tax</legend>
+    {{ statebox("", "") }}
+    <h4>Move to a second state</h4>
+    {{ fld("state_move_year", "Move in", ph="no move") }}
+    <p class="note">The year you move. The second state applies from then on, with its own method and figures below. Leave blank for no move.</p>
+    <div class="when-move" id="s-state2">{{ statebox("m_", "2") }}</div>
+  </fieldset></details>
+  </div>
+</fieldset></details>
 
 <details open class="sect wide" id="s-income"><summary><span>Income</span></summary><fieldset><legend class="sr-only">Income</legend>
   <p class="note">Enter each amount as the yearly payment in the first year it's paid. After that, it changes each year by the yearly change. To leave a stream out, set its amount to 0.</p>

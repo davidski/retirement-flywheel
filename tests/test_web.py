@@ -751,15 +751,15 @@ SECTIONS = (
     "plan",
     "household",
     "accounts",
-    "taxes",
-    "state",  # these three sit inside Taxes, collapsed, and not in the index
-    "shares",
-    "m_shares",
     "spending",
-    "steps",  # these four sit inside Spending, likewise
+    "steps",  # these four sit inside Spending, collapsed, and not in the index
     "temps",
     "adjs",
     "events",
+    "taxes",
+    "state",  # these three sit inside Taxes, likewise
+    "shares",
+    "m_shares",
     "income",
     "ss",
     "health",
@@ -787,8 +787,8 @@ def test_setup_sections_follow_use_and_the_index_matches_them(opened):
         "plan",
         "household",
         "accounts",
-        "taxes",
         "spending",
+        "taxes",
         "income",
         "ss",
     ]  # the rest start collapsed

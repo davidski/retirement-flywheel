@@ -1157,7 +1157,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   starts blank unless the example is chosen), and per scenario a tab bar:
   **Setup** (the whole page given to inputs, grouped by spec section,
   field-level validation messages; sections in order of use: Plan, Household,
-  Accounts and balances, Taxes, Spending, Income, Social Security, then Health
+  Accounts and balances, Spending, Taxes, Income, Social Security, then Health
   insurance, Inherited IRAs, Scheduled withdrawals, QCDs, Annuity (SPIA), Comparison, and Returns and allocation, collapsed with a one-line
   summary of their values, and RPM compatibility last, holding every parity
   option; a sticky one-line index links to the six everyday sections and, as

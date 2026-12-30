@@ -134,7 +134,6 @@
   .setup .wide { margin: 14px 0 22px; }
   /* Setup: in order of use, left to right; the tall Accounts section takes two rows. Technical sections follow, collapsed. */
   .sgrid, .tech { display: grid; grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); gap: 0 44px; align-items: start; }
-  .sgrid { grid-auto-flow: dense; }  /* later sections fill the gap beside the tall Accounts or the two-column Taxes */
   .sgrid .tall { grid-row: span 2; }
   @media (min-width: 900px) {  /* two grid columns at least */
     .sgrid .span2 { grid-column: span 2; }
