@@ -146,9 +146,10 @@ Retirement Flywheel is derived from RPM (Retiree Portfolio Model) v27. Where
 RPM differs from tax law or first principles, Retirement Flywheel follows the
 law by default. These differences are called quirks.
 
-Parity mode reproduces RPM's quirks as faithfully as possible, so you can
-check a plan against an existing RPM workbook. For planning, leave it off.
-Results can still differ, because some differences have no switch.
+Parity mode reproduces RPM's modeling choices, so you can check a plan against
+an existing RPM workbook. For planning, leave it off. It does not reproduce
+RPM's confirmed calculation or law errors, so results can still differ. Those
+are listed as documented divergences.
 
 To turn it on, select **Reproduce RPM v27 quirks** in the **RPM compatibility**
 section, the last on the Setup tab. The switch turns on every reproduced quirk

@@ -16,7 +16,7 @@ imported RPM workbook that uses any of them opens read-only (SPEC 11.1).
 
 1. **Contributions.** Three lines: IRA 1, IRA 2, Roth 1 (no Roth 2). Amount, yearly change, start and
    end age, all keyed to Your age. Paid from Taxable; earn half a year. Never deducted from AGI and no
-   basis (V21, parity P15). A start age before the plan never starts (V22). [conv R28-R30, Q6]
+   basis (V21). A start age before the plan never starts (V22). [conv R28-R30, Q6]
 2. **Expense step.** One step: in the single year Your age equals G173 (an age despite the label), the
    inflated living expense is multiplied by 1 + H173. Permanent. [loop R26]
 3. **Temporary expense.** One line: a flat amount for Your ages F177..G177 inclusive. Not inflated, not
@@ -45,7 +45,7 @@ first row of each.
 RPM has fixed accounts IRA 1, IRA 2, Roth 1, Roth 2, and a separate Roth Conversion account, and any IRA
 can belong to either person (F46:F47). The editor now has the same four slots, each with an owner, and
 an optional Conversion Roth as the conversion target. The importer maps RPM's accounts one to one, so
-results are unchanged (P5-P7 rebalancing and IRA 1-only conversions keep working under parity).
+results are unchanged (rebalancing and IRA 1-only conversions keep working under parity).
 
 ## Other gaps found by importing the milestone 6 cases
 

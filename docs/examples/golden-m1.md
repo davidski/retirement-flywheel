@@ -51,8 +51,8 @@ RPM v27 with these inputs (private oracle copy) gives $3,300 federal tax.
 Retirement Flywheel reproduces it with:
 
 - `Round_To` = 100 (SPEC sec. 3.2);
-- the `parity` switch on, which here means quirk P11: no senior-deduction
-  phase-out;
+- RPM's senior-deduction phase-out rate of 0 (D2) loaded in place of the 6% in
+  `flywheel/data/2027.toml`: no phase-out, so the full 6,000 (the law gives 24,352);
 - RPM's 2026 single brackets (D1) loaded in place of those in
   `flywheel/data/2027.toml` (10% to $12,400, 12% to $50,400). LTCG thresholds stay at
   2027 figures, as in RPM.
@@ -64,7 +64,7 @@ Retirement Flywheel reproduces it with:
 | Qualified dividends | 80% × 40,800 = 32,640, rounded            |    32,600 |
 | Interest (ordinary) | 40,800 − 32,600                           |     8,200 |
 | AGI                 | 40,000 + 8,200 + 32,600                   |    80,800 |
-| Deduction           | 16,600 + 2,100 + 6,000 (P11), rounded     |    24,700 |
+| Deduction           | 16,600 + 2,100 + 6,000 (D2), rounded      |    24,700 |
 | Taxable income      | 80,800 − 24,700                           |    56,100 |
 | Ordinary taxable    | 56,100 − 32,600                           |    23,500 |
 | Tax at 10%          | 10% × 12,400 = 1,240, rounded             |     1,200 |
