@@ -1,0 +1,43 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:best-practices",
+    ":dependencyDashboard"
+  ],
+  "timezone": "America/New_York",
+  "minimumReleaseAge": "14 days",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
+  "internalChecksFilter": "strict",
+  "automerge": true,
+  "automergeStrategy": "merge-commit",
+  "lockFileMaintenance": {
+    "enabled": false
+  },
+  "pre-commit": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "description": "Ruff dev dependency and ruff-pre-commit hook update together, one PR",
+      "groupName": "ruff",
+      "matchPackageNames": [
+        "ruff",
+        "astral-sh/ruff-pre-commit"
+      ]
+    },
+    {
+      "description": "Major updates are merged by hand",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Runtime dependencies are merged by hand",
+      "matchDepTypes": [
+        "project.dependencies"
+      ],
+      "automerge": false
+    }
+  ]
+}
