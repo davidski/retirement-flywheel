@@ -9,7 +9,8 @@ income, federal and state taxes, required minimum distributions (RMDs), Social
 Security timing, and Roth conversion what-ifs. Each plan is compared with a
 baseline: the same plan with no Roth conversions. The baseline uses the
 plan's Social Security unless you give it its own settings. You see what a
-conversion schedule gains or costs in present value.
+conversion schedule gains or costs in present value. It is a projection, not
+financial or tax advice.
 
 ![Results tab for a sample couple: portfolio balance of the plan against the no-conversion baseline, with Social Security and first-RMD markers, above the plan-minus-baseline chart](docs/images/results.png)
 
