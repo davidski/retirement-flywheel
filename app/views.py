@@ -1,8 +1,9 @@
 """View models: what each tab shows, computed from an engine Comparison. Pure, no I/O.
 
-Dollars: views default to today's dollars, the nominal amount divided by (1 + inflation) ^ (years since the first
-plan year). The engine stays nominal; the Roth conversions tab always shows nominal figures, because bracket
-thresholds are the tax law's dollars of that year.
+Dollars: views default to today's dollars, the nominal amount divided by (1 + inflation) ^ (years since the plan's
+first year; a comparison's rows may start later, so the exponent is the row's year less the plan's start year). The
+engine stays nominal; the Roth conversions tab always shows nominal figures, because bracket thresholds are the tax
+law's dollars of that year.
 """
 
 import csv
@@ -26,8 +27,8 @@ class Dollars:
     nominal: bool
     inflation: Decimal
 
-    def __call__(self, x, i: int) -> Decimal:
-        return x if self.nominal else x / (1 + self.inflation) ** i
+    def __call__(self, x, years: int) -> Decimal:  # years since the plan's first year
+        return x if self.nominal else x / (1 + self.inflation) ** years
 
     @property
     def label(self) -> str:
@@ -47,8 +48,8 @@ def marginal(s: Scenario, row: YearRow) -> Decimal:
 def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
     """One dict per year with every figure a table, chart or the CSV uses, in the view's dollars."""
     out = []
-    for i, r in enumerate(rows):
-        h, t, d = r.household, r.tax, (lambda x, i=i: dol(x, i))
+    for r in rows:
+        h, t, d = r.household, r.tax, (lambda x, k=r.year - s.start_year: dol(x, k))
         irmaa = r.medicare.irmaa if r.medicare else ZERO
         irmaa_in = irmaa if s.medicare and s.medicare.irmaa_in_expenses else ZERO
         fed = t.total - t.state.tax
@@ -228,7 +229,7 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
     year's `figs` (the view's dollars)."""
     f, r = plan[i], rows[i]
     h = r.household
-    d = lambda x: dol(x, i)
+    d = lambda x: dol(x, r.year - s.start_year)
     inn = [
         ("Social Security", f["ss"]),
         ("Pensions", d(h.pension)),
