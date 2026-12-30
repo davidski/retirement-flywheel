@@ -979,9 +979,9 @@ Per year, per scenario:
 
 - Start/end balance and earnings per account; contributions, withdrawals, RMDs,
   conversions, QCDs.
-- Portfolio change by kind: earnings; pensions, annuities, and wages; Social
-  Security; inheritances and sales; expenditures, SPIA purchases, and QCDs;
-  living expenses; taxes. Transfers between accounts are not changes.
+- Portfolio change by kind and net cash flow, for the plan only: the Cash flow
+  tab (11.1). Its Portfolio row is the net cash flow across the household's
+  edge; transfers between accounts are not changes.
 - Income by source; AGI, Medicare MAGI, taxable income; federal (ordinary, LTCG,
   NIIT) and state tax; IRMAA surcharge and tier; ACA flags (6.2, computed every year; shown as
   "ACA eligible" columns in Year by year); ACA
@@ -994,7 +994,7 @@ Per year, per scenario:
   withdrawals.
 - Withdrawal rate = (living expenses + taxes − guaranteed income − distributed
   taxable earnings) ÷ start balance.
-- Expenses, net cash flow, and warnings (9.4).
+- Expenses and warnings (9.4).
 
 Summary: ending portfolio (nominal and present value), lifetime taxes (federal
 including NIIT, state, total; present value of the total), lifetime IRMAA
