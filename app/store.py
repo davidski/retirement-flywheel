@@ -61,4 +61,6 @@ def load(name: str, folder=None) -> tuple[Scenario, Settings]:
 
 def names(folder=None) -> list[str]:
     d = Path(folder or default_dir())
-    return sorted(p.stem for p in d.glob("*.json") if NAME.fullmatch(p.stem) and not p.is_symlink()) if d.is_dir() else []
+    return (
+        sorted((p.stem for p in d.glob("*.json") if NAME.fullmatch(p.stem) and not p.is_symlink()), key=str.casefold) if d.is_dir() else []
+    )
