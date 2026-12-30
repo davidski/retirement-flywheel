@@ -938,9 +938,14 @@ The baseline is the plan with:
   are not adjusted.
 
 Both inputs belong to the plan scenario. Two arbitrary scenarios can also be
-compared (the first minus the second). They must start in the same year and
-project the same number of years, so the summary and the year-by-year table
-cover the same years; otherwise the comparison is refused.
+compared (the first minus the second). They may start in different years or run
+different lengths (a death age also shortens a horizon). Both projections are
+trimmed to the years they share, from the later first year to the earlier last
+year, and the summary, the year-by-year table, and the charts cover only those.
+Present value anchors at the first shared year (year 1 of 9.2), and the ending
+balance and the heirs' tax come from the last shared year. The comparison says
+when this window is narrower than either scenario's own projection. Scenarios
+that share no year are refused.
 
 Everything else is shared, including one-off and AGI adjustments and scheduled
 law changes. Each case computes its own balances, RMDs, taxes, IRMAA history

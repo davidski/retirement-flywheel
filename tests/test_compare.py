@@ -339,22 +339,47 @@ def test_two_arbitrary_scenarios():
         assert getattr(ab.diff, name) == -getattr(ba.diff, name), name
     assert (ab.years_above, ab.years_below) == (ba.years_below, ba.years_above)
     assert ab.heirs_benefit == -ba.heirs_benefit
-    # the summary and the year table must cover the same years: unequal horizons are refused
+    assert (ab.first_year, ab.last_year, ab.narrowed) == (2026, 2028, False)
+
+
+def _trimmed_matches_own_projection(c, plan, other, first, last):
+    """The comparison equals one run on projections cut to [first, last], and its tables cover that window."""
+    assert (c.first_year, c.last_year, c.narrowed) == (first, last, True)
+    for got, s in ((c.plan, plan), (c.baseline, other)):
+        assert [r.year for r in got.rows] == list(range(first, last + 1))
+        assert got.rows == [r for r in project(s).rows if first <= r.year <= last]
+    assert [d.year for d in c.years] == list(range(first, last + 1))
+    assert c.plan_summary == summarize(plan, c.plan, Settings(), plan.parity)[0]
+    assert c.plan_summary.ending == sum(c.plan.rows[-1].end.values())  # the last shared year, not the plan's own last
+    for name in c.diff.__dataclass_fields__:
+        assert getattr(c.diff, name) == getattr(c.plan_summary, name) - getattr(c.baseline_summary, name), name
+
+
+def test_different_start_years_compare_over_the_shared_years():
+    later = dataclasses.replace(GOLDEN, start_year=2027, conversions=None)  # runs 2027 to 2029 against 2026 to 2028
+    c = compare(GOLDEN, later)
+    _trimmed_matches_own_projection(c, GOLDEN, later, 2027, 2028)
+
+
+def test_different_lengths_compare_over_the_shorter_one():
     shorter = dataclasses.replace(GOLDEN, years=2, conversions=None)
-    with pytest.raises(ValueError, match="same number of years"):
-        compare(GOLDEN, shorter)
-    with pytest.raises(ValueError, match="same year"):
-        compare(GOLDEN, dataclasses.replace(GOLDEN, start_year=2027))
+    c = compare(GOLDEN, shorter)
+    _trimmed_matches_own_projection(c, GOLDEN, shorter, 2026, 2027)
 
 
-def test_death_that_shortens_one_horizon_is_refused():
+def test_death_that_shortens_one_horizon_compares_over_the_shorter_one():
     died = dataclasses.replace(GOLDEN, people=(Person(1953, death_age=74),), conversions=None)  # ends after 2027
     assert len(project(died).rows) == 2 != len(project(GOLDEN).rows)
     assert died.years == GOLDEN.years
-    with pytest.raises(ValueError, match="different numbers of years"):
-        compare(GOLDEN, died)
-    c = compare(died)  # a derived baseline shares the death age, so it is fine
-    assert [d.year for d in c.years] == [2026, 2027] and c.plan_summary.ending == c.baseline_summary.ending + c.diff.ending
+    _trimmed_matches_own_projection(compare(GOLDEN, died), GOLDEN, died, 2026, 2027)
+    c = compare(died)  # a derived baseline shares the death age, so the window is the whole projection
+    assert not c.narrowed and [d.year for d in c.years] == [2026, 2027]
+    assert c.plan_summary.ending == c.baseline_summary.ending + c.diff.ending
+
+
+def test_scenarios_with_no_shared_year_are_refused():
+    with pytest.raises(ValueError, match="share no year"):
+        compare(GOLDEN, dataclasses.replace(GOLDEN, start_year=2040, conversions=None))
 
 
 def test_accounts_missing_from_one_case_count_as_zero():

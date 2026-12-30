@@ -128,7 +128,7 @@ class YearDiff:
 
 @dataclass
 class Comparison:
-    plan: Projection
+    plan: Projection  # both projections are trimmed to the shared years, so they match the summaries and the year table
     baseline: Projection
     plan_summary: Summary
     baseline_summary: Summary
@@ -139,6 +139,9 @@ class Comparison:
     years: list[YearDiff]
     years_above: int  # years the plan's end-of-year portfolio is strictly above the baseline's (SPEC 9.2)
     years_below: int
+    first_year: int  # the shared window, inclusive (SPEC 9)
+    last_year: int
+    narrowed: bool  # the window is narrower than either scenario's own projection
 
 
 def derive_baseline(plan: Scenario) -> Scenario:
@@ -299,22 +302,25 @@ def summarize(
 
 def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings | None = None, data_for=None) -> Comparison:
     """Project both cases and compare them, plan minus baseline. `baseline=None` derives it from the plan
-    (SPEC 9.1). Passing any second scenario diffs two arbitrary scenarios: the first minus the second. They
-    must start in the same year and run the same number of years (also after deaths shorten a horizon), so
-    the summary and the year table cover the same years. The PV convention (parity P3) follows `plan.parity`; P3's missing baseline PV applies only to the derived baseline."""
+    (SPEC 9.1). Passing any second scenario diffs two arbitrary scenarios: the first minus the second. They may
+    start in different years or run different lengths (a death age also shortens a horizon): both projections
+    are trimmed to the years they share, and the summaries, the year table, `Comparison.plan`, and
+    `Comparison.baseline` all cover only those. PV anchors at the first shared year; the ending balance and
+    the heirs' tax come from the last. `narrowed` says whether the window cuts either projection short.
+    Raises ValueError when the two share no year. The PV convention (parity P3) follows `plan.parity`; P3's
+    missing baseline PV applies only to the derived baseline."""
     base = derive_baseline(plan) if baseline is None else baseline
-    if (base.start_year, base.years) != (plan.start_year, plan.years):
-        raise ValueError(
-            f"scenarios must start in the same year and run the same number of years: "
-            f"{plan.start_year} for {plan.years} and {base.start_year} for {base.years}"
-        )
     settings = settings or Settings()
     known = {"taxable", *(a.name for s in (plan, base) for a in s.accounts)}
     if unknown := {n for n, _ in settings.heirs_returns} - known:
         raise ValueError(f"heirs' return for unknown accounts: {sorted(unknown)}")
     pp, bp = project(plan, data_for), project(base, data_for)
-    if len(pp.rows) != len(bp.rows):  # a death age ends a plan early (SPEC 3)
-        raise ValueError(f"scenarios project different numbers of years: {len(pp.rows)} and {len(bp.rows)}")
+    first = max(pp.rows[0].year, bp.rows[0].year)
+    last = min(pp.rows[-1].year, bp.rows[-1].year)
+    if first > last:
+        raise ValueError(f"scenarios share no year: {pp.rows[0].year} to {pp.rows[-1].year} and {bp.rows[0].year} to {bp.rows[-1].year}")
+    narrowed = any(len(p.rows) != last - first + 1 for p in (pp, bp))
+    pp, bp = (replace(p, rows=[r for r in p.rows if first <= r.year <= last]) for p in (pp, bp))
     ps, ph = summarize(plan, pp, settings, plan.parity, data_for)
     bs, bh = summarize(base, bp, settings, plan.parity, data_for)
     if plan.parity and baseline is None:  # P3: RPM gives its own baseline no ending PV; a second scenario is a full plan
@@ -337,4 +343,7 @@ def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings
         years,
         sum(d.figures.end > 0 for d in years),
         sum(d.figures.end < 0 for d in years),
+        first,
+        last,
+        narrowed,
     )

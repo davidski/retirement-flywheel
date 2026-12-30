@@ -228,12 +228,16 @@ def test_results_json(opened):
 
 def test_compare_with_another_scenario(opened):
     opened.post("/new", data={"name": "Second", "from": EXAMPLE})
-    ok = opened.get(f"/s/{NAME}/compare?other=Second")
+    ok = opened.get(f"/s/{NAME}/compare?other=second")
     assert ok.status_code == 200 and "Second" in ok.text
     opened.post("/s/second/edit", data={"_tab": "setup", "years": "20"})
     opened.post("/s/second/save")
-    bad = opened.get(f"/s/{NAME}/compare?other=Second")
-    assert "same number of years" in bad.text
+    assert "Compared over" not in ok.text  # identical windows: no note
+    short = opened.get(f"/s/{NAME}/compare?other=second")
+    s, _ = store.load(EXAMPLE, opened.app.folder)
+    assert short.status_code == 200 and 'role="alert"' not in short.text
+    assert f"Compared over {s.start_year}–{s.start_year + 19} only (shared years)" in short.text
+    assert f'<th scope="row">{s.start_year + 19}</th>' in short.text and f'<th scope="row">{s.start_year + 20}</th>' not in short.text
 
 
 def test_library_actions(opened):
