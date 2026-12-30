@@ -79,18 +79,17 @@ def test_survivor_thresholds_follow_the_lookback_returns_status():
     y0 = m.begin(2026, [70, 70], deaths, True)  # 300,000 joint is above 274,000: two tiers
     assert y0.tier == 2 and y0.enrolled == 2 and y0.irmaa == D("202.90") * 2 * 12
     m.end(2026, [70, 70], [True, True], 2, y0, D(300000))
-    # 2027 judges the entered prior-year MAGI on the year's own status (single): above 212,000, tier 4;
-    # 83.70 + 125.70 + 125.60 + 125.60 = 460.60 a month, one person
+    # plan year 2 judges the entered pre-plan MAGI on plan year 1's (joint) status: tier 2, 83.70 + 125.70
     y1 = m.begin(2027, [71, 71], deaths, False)
     assert y1.tier == 2 and y1.enrolled == 1 and y1.irmaa == D("209.40") * 12
-    m.end(2027, [71, 71], [True, False], 1, y1, D(0))
-    # 2028 looks back to the 2026 return, filed jointly: 300,000 is between 224,000 and 282,000 -> tier 2
+    m.end(2027, [71, 71], [True, False], 1, y1, D(150000))
+    # 2028 looks back to the 2026 return, filed jointly: 300,000 is between 282,000 and 354,000 -> tier 2
     # (2028 is past the data: increments 84 + 126, to $1)
     y2 = m.begin(2028, [72, 72], deaths, False)
     assert y2.tier == 2 and y2.irmaa == D(210) * 12
     m.end(2028, [72, 72], [True, False], 1, y2, D(0))
-    y3 = m.begin(2029, [73, 73], deaths, False)  # the 2027 return (single, MAGI 0)
-    assert y3.tier == 0 and y3.irmaa == 0
+    y3 = m.begin(2029, [73, 73], deaths, False)  # the 2027 return, single: 150,000 is between 141,000 and 177,000 -> tier 2 (joint: none)
+    assert y3.tier == 2 and y3.irmaa == D(210) * 12
 
 
 def test_survivor_tiers_follow_the_year_before_and_death_year_magi():
