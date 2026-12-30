@@ -753,3 +753,51 @@ def test_full_retirement_age_takes_months_or_years_and_months(text, months):
 @pytest.mark.parametrize("text", ["66y 12m", "66.3", "61", "68", "sixty", "66 6 1", "66.5y 2m"])
 def test_full_retirement_age_rejects_what_it_cannot_read(text):
     assert "ssp1_fra" in form.build(form.DEFAULTS | dict(ssp1_fra=text)).errors
+
+
+def _nudges(key, default):
+    """Values to try in place of `default`: the other choices of a select, else the flipped checkbox and nearby numbers."""
+    if key in form.CHOICES:
+        return [c for c in form.CHOICES[key] if c != default]
+    out = [{"0": "1", "1": "0"}[default]] if default in ("0", "1") else []
+    try:
+        d = D(default)
+        return out + [str(d + 1), str(d + 10), str(d * 2 + 1), str(d - 1)]
+    except ArithmeticError:
+        return out + ["1", "50", "2030", "75"]
+
+
+def test_every_field_that_changes_the_scenario_reopens_with_that_change(monkeypatch):
+    """A field build() reads but values_of() forgets makes a saved scenario open read-only, and only once someone sets that
+    field. Nudge each field from a few starting plans; whenever the nudge changes the scenario on its own, the reopened
+    values must build the same scenario."""
+    monkeypatch.setattr(form, "compare", lambda *a, **k: True)  # only the scenario matters here, not its projection
+    toggled = dict(
+        fill="1", aca="1", aca_bench1="9000", aca_bench2="9000", wo_custom="1", conv_target="conv", conv_balance="1000",
+        inh1_balance="50000", inh2_balance="50000", inh1_rule="stretch", ss_case="alternate", p1_death="80", p2_death="90",
+        state_method="brackets", state_same="0", sb1_rate="2", sm1_rate="1",
+        **{f"ctb_{slug}_amount": "1000" for slug, _, _ in form.ACCOUNT_SLOTS},
+    )  # fmt: skip
+    starts = [form.DEFAULTS, form.EXAMPLE, form.EXAMPLE | toggled, form.EXAMPLE | dict(conv_mode="schedule", fill="1", fill_kind="irmaa")]
+    checked, lost = set(), []
+    for start in starts:
+        b0 = form.build(start)
+        assert not b0.errors and not b0.problem, (b0.errors, b0.problem)
+        for key, default in start.items():
+            for x in [] if key in checked else _nudges(key, default):
+                try:
+                    b = form.build(start | {key: x})
+                except KeyError:  # a value the page cannot post
+                    continue
+                if b.errors or b.problem or (b.scenario, b.settings) == (b0.scenario, b0.settings):
+                    continue
+                try:
+                    again = form.build(form.values_of(b.scenario, b.settings))
+                except ValueError:  # values_of refuses what it cannot show: the scenario would open read-only
+                    again = None
+                if again is None or (again.scenario, again.settings) != (b.scenario, b.settings):
+                    lost.append(f"{key}={x}")
+                checked.add(key)
+                break
+    assert lost == []
+    assert len(checked) >= 200  # most fields act on their own from some start; numbered rows are covered by the cases above
