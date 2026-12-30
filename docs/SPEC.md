@@ -382,9 +382,10 @@ Per person:
   up, then × enrolled people × 12. The Part D increment is included when the
   scenario has Part D.
 - Every enrolled person pays (parity: P2). After a death the survivor's
-  tiers follow the lookback returns' status: the death year and the years
-  before it were joint, so the next two years use joint thresholds on the
-  death year's and the prior year's MAGI; later years use single thresholds.
+  tiers follow each lookback return's status (section 3's single year). With
+  the default single year, the year after the death, the next two years use
+  joint thresholds on the prior year's and the death year's MAGI; later years
+  use single thresholds.
 - Tiers come from reference data as CMS prints them (each tier's total monthly
   surcharge); the code takes the increments. After the last data year
   thresholds and increments grow at the living-expense inflation rate. The
