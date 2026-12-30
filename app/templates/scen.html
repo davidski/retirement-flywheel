@@ -30,7 +30,7 @@
 {% block main %}
 {% if error %}<p class="problem" role="alert">{{ error }}</p>{% endif %}
 <div id="problem">{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}</div>
-  {% if sh and tab in ("results", "detail", "compare") %}
+  {% if sh and tab in ("results", "detail", "cashflow", "compare") %}
   {% set nxt = request.url.path ~ ("?" ~ request.url.query if request.url.query else "") %}
   <div class="modes dollars" role="group" aria-label="Dollars shown">
     {% for mode, label in (("real", "Today's $"), ("nominal", "Nominal $")) %}<form method="post" action="/s/{{ name|slug }}/dollars">

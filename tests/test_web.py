@@ -51,7 +51,7 @@ def test_present_value_names_its_rate_and_the_chart_names_its_dollars(opened):
     assert "nominal dollars" in html and "present value at" not in html and "Plan minus baseline, nominal dollars" in html
 
 
-@pytest.mark.parametrize("tab", ["setup", "conversions", "detail", "results", "compare"])
+@pytest.mark.parametrize("tab", ["setup", "conversions", "detail", "results", "cashflow", "compare"])
 def test_every_tab_renders_with_the_summary_strip(opened, tab):
     r = opened.get(f"/s/{NAME}/{tab}")
     assert r.status_code == 200
@@ -64,6 +64,26 @@ def test_every_chart_has_a_table_alternative(opened, chart):
     r = opened.get(f"/s/{NAME}/results?chart={chart}")
     assert r.status_code == 200 and "<svg" in r.text and "Chart data as a table" in r.text
     assert r.text.count('<th scope="row">') >= 30  # a row per year in the data table
+
+
+def test_cash_flow_shows_the_whole_plan_or_one_year_and_follows_the_dollars_toggle(opened):
+    whole = opened.get(f"/s/{NAME}/cashflow").text
+    assert "Whole plan, 2027–2056" in whole and "today&#39;s dollars" in whole and "Inflation" in whole
+    assert re.search(r'<svg[^>]*role="img"[^>]*aria-label="Cash flow', whole) and "start + in − out = end" in whole
+    assert all(f'<th scope="row">{row}</th>' in whole for row in ("Taxable", "IRAs", "Roth IRAs", "Portfolio"))
+    assert f'<a href="/s/{NAME}/cashflow" aria-current="page">Cash flow</a>' in whole
+    one = opened.get(f"/s/{NAME}/cashflow?year=2031").text
+    assert '<option value="2031" selected>' in one and "Whole plan, " not in one and "Inflation" not in one
+    assert "Whole plan, 2027" in opened.get(f"/s/{NAME}/cashflow?year=1999").text  # an unknown year is the whole plan
+    opened.post(f"/s/{NAME}/dollars", data={"mode": "nominal", "next": f"/s/{NAME}/cashflow?year=2031"})
+    assert "nominal dollars" in opened.get(f"/s/{NAME}/cashflow?year=2031").text
+    assert "Inflation" not in opened.get(f"/s/{NAME}/cashflow").text
+
+
+def test_cash_flow_works_for_a_read_only_scenario(opened):
+    opened.get(f"/s/{NAME}/results")  # opens the draft
+    opened.app.drafts[EXAMPLE].readonly = "test"
+    assert opened.get(f"/s/{NAME}/cashflow").status_code == 200
 
 
 def test_picker_is_a_nav_of_labelled_rows_of_links(opened):

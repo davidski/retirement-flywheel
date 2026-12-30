@@ -358,6 +358,7 @@
   .ch-marg { fill: none; stroke: var(--color-bad); stroke-width: 2; }
   .ch-avg { fill: none; stroke: var(--color-ink); stroke-width: 2; stroke-dasharray: 3 4; }
   .ch-stack { stroke: var(--color-paper); stroke-width: 1; }
+  .cf-t { fill: var(--color-ink); } .cf-m { fill: var(--color-mute); } .cf-box { fill: var(--color-surface); stroke: var(--color-rule); } .cf-bar { fill: var(--s0); opacity: .18; }
   .f0 { fill: var(--s0); } .f1 { fill: var(--s1); } .f2 { fill: var(--s2); } .f3 { fill: var(--s3); } .f4 { fill: var(--s4); } .f5 { fill: var(--s5); }
   i.sw.f0 { background: var(--s0); } i.sw.f1 { background: var(--s1); } i.sw.f2 { background: var(--s2); } i.sw.f3 { background: var(--s3); } i.sw.f4 { background: var(--s4); } i.sw.f5 { background: var(--s5); }
   .k-plan, .k-base, .k-spend, .k-marg { height: 0 !important; vertical-align: middle; width: 22px !important; }

@@ -192,6 +192,51 @@ def test_year_detail_columns_add_up_and_net_is_the_taxable_change():
                 assert sum(v[n] for k, v in list(d["walk"].items())[:-1]) == d["walk"]["End of year"][n] == rows[i].end[n], (over, i, n)
 
 
+def test_cash_flow_columns_balance_and_every_move_is_named():
+    """SPEC 11.1 Cash flow: each column of the balance table adds up, for the whole plan and for one year, in both dollars;
+    nothing lands in "Other" (every flow the engine has is named); the arrows are the engine's own figures."""
+    features = (
+        {**WD, **QCD, **EVENTS, **SPIA},
+        dict(spia="1", spia_funding="ira", spia_purchase_age="66", spia_start_age="66"),
+        dict(spia="1", spia_funding="roth", spia_annuitant="2", conv_mode="none"),
+    )
+    for over in ({}, dict(people="1", inh1_balance="80000", inh1_year="2030"), *features):
+        b = form.build(values(**over))
+        s, rows = b.scenario, b.cmp.plan.rows
+        for nominal in (True, False):
+            dol = views.Dollars(nominal, s.inflation)
+            for year in (None, 2030):
+                cf = views.cashflow(s, rows, dol, year)
+                arrows = {(a["label"], a["src"], a["dst"]): a["amount"] for a in cf["arrows"]}
+                assert all(t["start"] + t["into"] - t["out"] == t["end"] for t in cf["table"]), (over, nominal, year)
+                assert "Other" not in {label for label, _, _ in arrows}, (over, nominal, year)
+                assert any(label == "Inflation" for label, _, _ in arrows) == (year is None and not nominal), (over, nominal, year)
+                assert "<svg" in cf["svg"] and 'role="img"' in cf["svg"]
+                if nominal and year is None:
+                    assert arrows[("Taxes", "taxable", "out")] == round(sum(r.tax.total for r in rows))
+                    assert arrows[("Roth conversions", "ira", "roth")] == round(sum(r.conversion for r in rows)) if s.conversions else True
+                    assert cf["table"][-1]["start"] == round(sum(rows[0].start.values()))
+                    assert cf["table"][-1]["end"] == round(sum(rows[-1].end.values()))
+                    assert arrows.get(("Inherited IRA", "out", "ira"), 0) == (80000 if "inh1_year" in over else 0)
+    # today's dollars: the earnings arrows are the engine's earnings deflated year by year, give or take whole dollars
+    s, rows = (lambda b: (b.scenario, b.cmp.plan.rows))(form.build(values()))
+    dol = views.Dollars(False, s.inflation)
+    arrows = {(a["label"], a["dst"]): a["amount"] for a in views.cashflow(s, rows, dol)["arrows"]}
+    for c in ("taxable", "ira", "roth"):
+        want = sum(
+            dol(
+                sum(
+                    v
+                    for n, v in r.earnings.items()
+                    if (n == "taxable" and c == "taxable") or (c != "taxable" and any(a.name == n and a.kind == c for a in s.accounts))
+                ),
+                r.year - s.start_year,
+            )
+            for r in rows
+        )
+        assert abs(arrows[("Earnings", c)] - want) <= 3, c
+
+
 def test_conversion_rows_place_the_conversion_in_the_brackets():
     b = form.build(values(conv_2027="300000"))
     s = b.scenario

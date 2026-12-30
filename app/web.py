@@ -45,6 +45,7 @@ TABS = (
     ("detail", "Year detail"),
     ("results", "Results"),
     ("sweep", "Conversion sweep"),
+    ("cashflow", "Cash flow"),
     ("compare", "Compare"),
 )
 EXAMPLE = "Example couple"
@@ -516,6 +517,16 @@ def create_app(folder=None) -> App:
             )
         return page(request, "detail.html", **ctx)
 
+    async def cashflow(request):
+        """The portfolio's cash-flow diagram for the whole plan or one year (?year=2031); an unknown year is the whole plan."""
+        ctx = scenario_ctx(request, name_of(request), "cashflow")
+        if ctx["sh"]:
+            rows = ctx["cmp"].plan.rows
+            want = request.query_params.get("year", "")
+            year = int(want) if want.isdigit() and int(want) in {r.year for r in rows} else None
+            ctx.update(cf=views.cashflow(ctx["s"], rows, ctx["dol"], year), year=year, years=[(r.year, r.age) for r in rows])
+        return page(request, "cashflow.html", **ctx)
+
     async def results(request):
         ctx = scenario_ctx(request, name_of(request), "results")
         if ctx["sh"]:
@@ -784,6 +795,7 @@ def create_app(folder=None) -> App:
         Route("/s/{name}/sweep/use", sweep_use, methods=["POST"]),
         Route("/s/{name}/detail", detail),
         Route("/s/{name}/results", results),
+        Route("/s/{name}/cashflow", cashflow),
         Route("/s/{name}/compare", compare_tab),
         Mount("/static", StaticFiles(directory=HERE / "static"), name="static"),
     ]

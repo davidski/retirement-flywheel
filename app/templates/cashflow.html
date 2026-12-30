@@ -1,0 +1,34 @@
+{% extends "scen.html" %}
+{% block tab %}
+<h2>Cash flow</h2>
+{% if no_results %}
+<p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to see the cash flow.</p>
+{% else %}
+<div class="yr"><form method="get" class="inrow">
+  <label for="year">Show</label>
+  <select id="year" name="year"><option value="">Whole plan</option>{% for y, age in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}, age {{ age }}</option>{% endfor %}</select>
+  <button>Show</button>
+</form></div>
+<p class="sub">{{ cf.span }}, {{ dol.label|lower }}, amounts in thousands. Arrow thickness is proportional to the amount.{% if not year and not nominal %} Each year is divided by inflation since the first plan year, and the Inflation arrow is what that takes off the balances carried from one year to the next.{% endif %}</p>
+<figure class="fig">
+  {{ cf.svg|safe }}
+  <ul class="key" aria-label="Key to the chart">{% for cls, text in cf.key %}<li><i class="sw {{ cls }}"></i>{{ text }}</li>{% endfor %}</ul>
+</figure>
+<section aria-labelledby="h-bal">
+  <h3 id="h-bal">Each column balances: start + in − out = end</h3>
+  <div class="scroll"><table>
+    <caption class="sr-only">Start, money in, money out and end for each account group and the portfolio, in {{ dol.label|lower }}</caption>
+    <thead><tr><th scope="col">Account</th><th scope="col">Start</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">End</th></tr></thead>
+    <tbody>{% for r in cf.table %}<tr{% if loop.last %} class="tot"{% endif %}><th scope="row">{{ r.name }}</th><td>{{ r.start|money }}</td><td>{{ ("+" ~ (r.into|money)) if r.into else "0" }}</td><td>{{ ("−" ~ (r.out|money)) if r.out else "0" }}</td><td>{{ r.end|money }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="note">Portfolio counts only money entering or leaving the household; moves between accounts cancel out. Inherited IRAs count with the IRAs, and a Conversion Roth with the Roth IRAs.</p>
+  <details class="alt"><summary>Arrows as a table</summary>
+    <div class="scroll"><table>
+      <caption class="sr-only">Each arrow of the diagram, in {{ dol.label|lower }}</caption>
+      <thead><tr><th scope="col">Arrow</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Amount</th></tr></thead>
+      <tbody>{% for a in cf.arrows %}<tr><th scope="row">{{ a.label }}</th><td class="l">{{ a.frm }}</td><td class="l">{{ a.to }}</td><td>{{ a.amount|money }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+</section>
+{% endif %}
+{% endblock %}
