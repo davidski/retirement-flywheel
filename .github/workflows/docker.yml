@@ -35,6 +35,7 @@ jobs:
           echo "tags=$image:${VERSION:-latest}" >> "$GITHUB_OUTPUT"
           if [ -n "$VERSION" ]; then v="v$VERSION"; else v="${GITHUB_SHA::7}"; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -42,6 +43,15 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.meta.outputs.tags }}
           build-args: FLYWHEEL_VERSION=${{ steps.meta.outputs.version }}
-          labels: org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+          # Set every OCI label the uv base image sets, so none of its values leak through.
+          labels: |
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+            org.opencontainers.image.title=retirement-flywheel
+            org.opencontainers.image.description=Retirement planning model: Roth conversions, taxes and Social Security, run locally.
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.url=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
