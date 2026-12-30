@@ -346,34 +346,6 @@ def aca_lines(s: Scenario, r: YearRow, f: dict) -> list[tuple[str, Decimal]] | N
     ]
 
 
-def conv_summary(s: Scenario) -> str:
-    """One sentence for Setup: how the conversions are set. The inputs live on the Roth conversions tab."""
-    c = s.conversions
-    if not c:
-        return "No conversions are planned."
-    owner = next(a.owner for a in s.accounts if a.name == c.source)
-    who = f"Person {owner + 1}'s" if len(s.people) > 1 else "Your"
-    parts = []
-    if c.entered:
-        total = sum((a for _, a in c.entered), ZERO)
-        parts.append(f"{len(c.entered)} amounts entered by year, ${round(total):,} in all")
-    if sc := c.schedule:
-        ends = f"to {sc.end_age}" if sc.end_age is not None else "to the end of the plan"
-        parts.append(f"${round(sc.amount):,} a year from age {sc.start_age} {ends}, changing {sc.change * 100:.1f}% a year")
-    if f := c.fill:
-        goal = {
-            "bracket": f"the top of the {f.value * 100:.0f}% bracket",
-            "irmaa": "no Medicare surcharge" if f.value == 0 else f"IRMAA tier {int(f.value)}",
-            "aca": f"{f.value * 100:.0f}% of the poverty guideline (ACA)",
-            "agi": f"an AGI of ${round(f.value):,}" + (f", changing {f.change * 100:.1f}% a year" if f.change else ""),
-        }[f.kind]
-        parts.append(f"fill to {goal}, ages {f.start_age} {'to ' + str(f.end_age) if f.end_age is not None else 'to the end of the plan'}")
-    body = "; ".join(parts) if parts else "no amounts set"
-    return f"{who} IRA to Roth: {body}." + (
-        " With a fill, each year converts the larger of the amount and the fill." if f and len(parts) > 1 else ""
-    )
-
-
 # --- Roth conversions ----------------------------------------------------------------------------------------
 
 

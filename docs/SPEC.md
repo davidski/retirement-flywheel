@@ -1158,7 +1158,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   **Setup** (the whole page given to inputs, grouped by spec section,
   field-level validation messages; sections in order of use: Plan, Household,
   Accounts and balances, Taxes, Spending, Income, Social Security, then Health
-  insurance, Inherited IRAs, Scheduled withdrawals, QCDs, Annuity (SPIA), Roth conversions, Comparison, and Returns and allocation, collapsed with a one-line
+  insurance, Inherited IRAs, Scheduled withdrawals, QCDs, Annuity (SPIA), Comparison, and Returns and allocation, collapsed with a one-line
   summary of their values, and RPM compatibility last, holding every parity
   option; a sticky one-line index links to the six everyday sections and, as
   "More settings", to the collapsed block; a collapsed section with a message
@@ -1208,8 +1208,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   calculated schedule's fields, and the fill-to-target settings (7.6.1: kind, a
   control fitted to the kind, ages, and for AGI a yearly change). With a fill,
   entered or calculated amounts are its floor and the converted amount is shown
-  read-only beside them. Setup's Roth conversions section only summarizes the
-  setting and links to the tab. With the ACA estimate on, the bars mark where
+  read-only beside them. Setup has no conversion section; its header shows the mode. With the ACA estimate on, the bars mark where
   ACA income reaches 100% and 400% of the poverty guideline. Setup's Health
   insurance section holds the ACA estimate (6.2) under "Before 65", usable with
   the Medicare model off, and Medicare (6.1) under "From 65"; the ACA credit and
