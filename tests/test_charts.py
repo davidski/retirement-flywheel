@@ -58,7 +58,7 @@ def test_stacked_draws_negatives_below_zero_and_totals_them():
 def test_stacked_without_negatives_starts_at_zero_with_no_zero_rule():
     ch = charts.stacked(AGES, YEARS, {"A": [1e4] * 6, "B": [2e4] * 6})
     assert ytick_labels(ch.svg)[0] == "$0" and 'class="ch-zero"' not in ch.svg
-    assert ">B</text>" in ch.svg  # direct label at the right end
+    assert [k for _, k in ch.key] == ["A", "B"] and ">B</text>" not in ch.svg  # named in the key under the chart only
 
 
 def test_cashflow_draws_negative_income_below_zero():
@@ -91,9 +91,7 @@ def test_sweep_best_label_stays_below_the_panel_title():
 
 def test_stacked_bars_start_at_zero_and_total_in_the_table():
     ch = charts.bars(AGES, YEARS, {"Owners' IRAs": [4e4] * 6, "Inherited IRAs": [0, 0, 1e4, 1e4, 0, 0]}, "RMDs")
-    assert (
-        "$0" in ytick_labels(ch.svg) and ch.svg.count('class="f0"') == 6 + 1 and ch.svg.count('class="f1"') == 2
-    )  # a bar per year, and the end label's swatch
+    assert "$0" in ytick_labels(ch.svg) and ch.svg.count('class="f0"') == 6 and ch.svg.count('class="f1"') == 2  # a bar per year
     assert ch.headers[-1] == "Total" and ch.rows[2][-1] == "$50k"
 
 
@@ -139,3 +137,8 @@ def test_a_one_year_run_between_gaps_is_a_dot_in_the_series_colour():
     svg = charts.rate(AGES, YEARS, [0.02, None, 0.03, None, 0.04, 0.05], name="x").svg
     assert svg.count("<circle") == 2 and 'class="ch-plan ch-dot"' in svg and svg.count('<polyline points="') == 1
     assert charts.rate(AGES, YEARS, [0.02, 0.03, 0.04, 0.03, 0.02, 0.01], name="x").svg.count("<circle") == 0
+
+
+def test_bars_leave_out_a_series_that_is_zero_every_year():
+    ch = charts.bars(AGES, YEARS, {"Owners' IRAs": [4e4] * 6, "Inherited IRAs": [0] * 6}, "RMDs")
+    assert [k for _, k in ch.key] == ["Owners' IRAs"] and "Inherited IRAs" not in ch.headers
