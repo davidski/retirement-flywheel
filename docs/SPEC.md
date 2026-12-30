@@ -1451,9 +1451,11 @@ parity scope, except P17, which keeps the RPM figure. Each has a test.
 
 In these cases, Retirement Flywheel follows the law or first principles, and its
 results differ from RPM's. The engine does not reproduce RPM's results here,
-regardless of any requested parity. The golden comparison with RPM
-puts back the ones its cases reach (V21, V48, V53, V54) in test-only code
-(`tests/rpm_errors.py`).
+regardless of any requested parity. To keep checking the engine against RPM's
+stored results, the golden comparison (`tests/test_golden_m6.py`) uses test-only
+code (`tests/rpm_errors.py`) to re-apply RPM's behavior for the divergences that
+change its test cases: V21, V48, V53, and V54. The others do not affect those
+cases.
 
 Couples and deaths:
 
