@@ -1241,7 +1241,10 @@ Audience: an open-source successor to RPM for Bogleheads users.
   inflation rate, as in 9.2), with a nominal toggle remembered per scenario, shown
   only on Results, Year detail, and Compare. The engine stays nominal. Figures that
   are present value (9.2) say so with the discount rate: the summary strip, the
-  Results headline, and the sweep; the plan-minus-baseline panel under the balance
+  Results headline, and the sweep. The strip's heirs' tax avoided stands at the
+  plan's end (9.3); in present value it is divided by the 9.2 factor for N years,
+  as the sweep's measure 4 is, and in nominal dollars it is labelled "at plan
+  end". The plan-minus-baseline panel under the balance
   chart is plain dollars in the chosen setting, not discounted, says which in its
   title, and labels its final value. Dollar inputs show thousands separators (added
   by script on blur, removed before anything is sent).
