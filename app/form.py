@@ -800,10 +800,10 @@ def _law_change(p: _Parse, v: dict[str, str], start: int | None, years: int | No
 
     def group(keys, parse):
         have = [bool(v[k].strip()) for k in keys]
-        for k, h in zip(keys, have):
-            if not h and any(have):
-                p._fail(k, f"Enter all {len(keys)}, or none")
-        return tuple(parse(k) for k in keys) if all(have) else ()
+        parsed = [parse(k) if h else None for k, h in zip(keys, have)]  # every supplied value is checked, wherever its group stands
+        if any(have) and not all(have):
+            p._fail(keys[have.index(False)], f"Enter all {len(keys)}, or none")  # once, on the first blank cell
+        return tuple(parsed) if all(have) else ()
 
     rates = group(LAW_RATES, lambda k: p.pct(k, 0, D("99.99")))
     tops = {st: group(ks, lambda k: p.dec(k, D(1))) for st, ks in LAW_TOPS.items()}

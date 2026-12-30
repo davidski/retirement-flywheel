@@ -209,6 +209,17 @@ def test_law_change_errors_name_the_field(over, key):
     assert key in form.build(values(**{**FIELDS, **over})).errors
 
 
+def test_a_partial_law_group_says_so_once_and_still_checks_the_values_given():
+    blanks = {f"law_r{i}": "" for i in range(2, 8)}
+    errors = form.build(values(**{**FIELDS, **blanks, "law_r1": "11"})).errors
+    assert [k for k in errors if k.startswith("law_r")] == ["law_r2"] and "Enter all 7, or none" in errors[
+        "law_r2"
+    ]  # not on all six blanks
+    errors = form.build(values(**{**FIELDS, "law_r1": "wrong", "law_ts1": "oops", "law_ts2": ""})).errors
+    assert "Enter a number" in errors["law_r1"] and "Enter a number" in errors["law_ts1"]  # bad values are marked on their own cells
+    assert "Enter all 6, or none" in errors["law_ts2"] and not any(k in errors for k in ("law_ts3", "law_ts4", "law_tm2"))
+
+
 def test_the_setup_page_shows_the_law_change_and_keeps_it_through_an_edit_and_a_bad_value(tmp_path):
     from starlette.testclient import TestClient
 
