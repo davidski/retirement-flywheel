@@ -557,7 +557,7 @@ def _allocation(p: _Parse, v: dict[str, str], names: set[str]) -> Allocation | N
         p._fail("ret_method", "The engine rejected this allocation")
 
 
-def _fill(p: _Parse, v: dict[str, str]) -> Fill | None:
+def _fill(p: _Parse, v: dict[str, str], law: LawChange | None) -> Fill | None:
     """SPEC 7.6.1 inputs. Only the chosen kind's fields are read: the others are hidden, so a bad one must not block the plan."""
     kind = v["fill_kind"]
     if kind == "irmaa" and v["medicare"] != "1":
@@ -568,6 +568,13 @@ def _fill(p: _Parse, v: dict[str, str]) -> Fill | None:
         "aca": lambda: p.pct("fill_aca", 1, 1000),
         "agi": lambda: p.dec("fill_agi"),
     }[kind]()
+    if (
+        kind == "bracket" and value is not None and law and law.rates and value not in law.rates[:-1]
+    ):  # the engine wants a top in every plan year
+        p._fail(
+            "fill_bracket",
+            f"Change in tax law ({law.year}) has no {value * 100:g}% bracket with a top. Pick a rate in its new rates, or change them",
+        )
     change = p.pct("fill_change", -50, 50) if kind == "agi" else D(0)
     a, b = p.whole("fill_from", 0, 120, blank_ok=True), p.whole("fill_to", 0, 120, blank_ok=True)
     if b is not None and b < (a or 0):
@@ -798,7 +805,7 @@ def _law_change(p: _Parse, v: dict[str, str], start: int | None, years: int | No
                 p._fail(k, f"Enter all {len(keys)}, or none")
         return tuple(parse(k) for k in keys) if all(have) else ()
 
-    rates = group(LAW_RATES, lambda k: p.pct(k, 0, 99))
+    rates = group(LAW_RATES, lambda k: p.pct(k, 0, D("99.99")))
     tops = {st: group(ks, lambda k: p.dec(k, D(1))) for st, ks in LAW_TOPS.items()}
     for st, ks in LAW_TOPS.items():
         for k, lo, hi in zip(ks[1:], tops[st], tops[st][1:]):
@@ -942,6 +949,7 @@ def build(v: dict[str, str]) -> Built:
                     spouse_birth_year=spouse,
                 )
             )
+    law = _law_change(p, v, start, years)  # before the fill: a law change can take away the bracket a fill targets
     mode, fill_on = v["conv_mode"], v["fill"] == "1"
     years_in_plan = range(start or 2027, (start or 2027) + (years or 1))
     wds = [(y, a) for y in years_in_plan if v.get(f"cwd_{y}", "").strip() and (a := p.dec(f"cwd_{y}")) is not None]  # withdrawals: any mode
@@ -1078,7 +1086,7 @@ def build(v: dict[str, str]) -> Built:
                 a = p.dec(f"conv_{y}") if v.get(f"conv_{y}", "").strip() else None
                 if a:
                     entered.append((y, a))
-        fill = _fill(p, v) if fill_on and ok else None
+        fill = _fill(p, v, law) if fill_on and ok else None
         if not p.err:
             conv = Conversions(
                 src.name, SLOT_NAME[v["conv_target"]], entered=tuple(entered), schedule=sched, withdrawals=tuple(wds), fill=fill
@@ -1090,7 +1098,6 @@ def build(v: dict[str, str]) -> Built:
     if start and itemized_end is not None and itemized_end < start:
         p._fail("itemized_end", "Ends before the start year")
     fed_index = p.pct("fed_index", -10, 50, blank_ok=True)  # blank: the plan's inflation
-    law = _law_change(p, v, start, years)
     steps, temps = _steps(p, v), _temps(p, v)
     expense_adj, agi_adj = _adjustments(p, v, "xadj"), _adjustments(p, v, "aadj")
     ss_tax_ends = p.whole("ss_tax_ends", 1900, 2200, blank_ok=True)  # blank: never

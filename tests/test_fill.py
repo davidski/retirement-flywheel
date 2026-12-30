@@ -291,3 +291,16 @@ def test_trials_do_not_compound_living_expenses():
     plain = scen(None, years=4, living_expenses=D(40000), inflation=D("0.03"), conversions=None)
     filled = scen(Fill("bracket", D("0.12")), years=4, living_expenses=D(40000), inflation=D("0.03"))
     assert [r.living_expenses for r in project(filled).rows] == [r.living_expenses for r in project(plain).rows]
+
+
+def test_a_bracket_fill_needs_a_top_in_every_plan_year_under_a_law_change():
+    from engine import LawChange
+
+    sunset = LawChange(2028, rates=tuple(D(r) for r in ("0.10", "0.15", "0.25", "0.28", "0.33", "0.35", "0.396")))
+    ok = scen(Fill("bracket", D("0.10")), years=4, law_change=sunset)  # 10% has a top before and after
+    assert len(project(ok).rows) == 4
+    for rate in ("0.12", "0.22"):  # gone from 2028: refused up front, not a crash in that year
+        with pytest.raises(ValueError):
+            scen(Fill("bracket", D(rate)), years=4, law_change=sunset)
+    with pytest.raises(ValueError):  # a change after the plan's last year is refused by its own rule
+        scen(Fill("bracket", D("0.22")), years=2, law_change=sunset)

@@ -122,11 +122,16 @@ def scenario_ok(s) -> bool:
 
 
 def fill_ok_for(s, f: Fill) -> bool:
-    """An IRMAA target needs the Medicare inputs; the ACA one needs nothing (6.2); a bracket rate must be one with a top."""
+    """An IRMAA target needs the Medicare inputs; the ACA one needs nothing (6.2); a bracket rate must be one with a top
+    in both filing statuses in every plan year (a law change, 8 step 6, can replace the rates part-way)."""
     if f.kind == "irmaa":
         return s.medicare is not None
-    brackets = s.data(s.start_year)["federal"]["brackets"]["single"]
-    return f.kind != "bracket" or f.value in [rate for _, rate in brackets[:-1]]
+    if f.kind != "bracket":
+        return True
+    years = range(s.start_year, s.start_year + s.years) if s.law_change else (s.start_year,)  # the rates change only at its year
+    return all(
+        f.value in [rate for _, rate in d["federal"]["brackets"][st][:-1]] for y in years for d in (s.data(y),) for st in ("single", "mfj")
+    )
 
 
 def next_amount(sch: Schedule, age: int, prev: Decimal | None, r) -> Decimal | None:

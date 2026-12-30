@@ -228,3 +228,20 @@ def test_the_setup_page_shows_the_law_change_and_keeps_it_through_an_edit_and_a_
     c.post("/s/mine/edit", data={"_tab": "setup", "law_r7": "40"})
     assert c.post("/s/mine/save").status_code in (200, 303)
     assert store.load("Mine", folder=c.app.folder)[0].law_change.rates[-1] == D("0.4")
+
+
+def test_a_bracket_fill_the_law_change_removes_is_a_field_error_on_the_fill():
+    sunset = {k: v for k, v in FIELDS.items() if k in ("law_year", *[f"law_r{i}" for i in range(1, 8)])}
+    ok = form.build(values(**sunset, fill="1", fill_kind="bracket", fill_bracket="24"))
+    assert "fill_bracket" in ok.errors and "2029" in ok.errors["fill_bracket"] and "Change in tax law" in ok.errors["fill_bracket"]
+    assert form.build(values(**sunset, fill="1", fill_kind="bracket", fill_bracket="10")).errors == {}  # 10% survives it
+    assert form.build(values(fill="1", fill_kind="bracket", fill_bracket="24")).errors == {}  # no law change: as before
+    assert form.build(values(**sunset, fill="1", fill_kind="agi", fill_agi="90000", fill_bracket="24")).errors == {}  # hidden: not read
+
+
+@pytest.mark.parametrize("rate, ok", [("99.99", True), ("99.994", False), ("100", False)])
+def test_a_law_change_rate_may_be_up_to_99_99_percent(rate, ok):
+    b = form.build(values(**{**FIELDS, "law_r7": rate}))
+    assert (b.errors == {}) is ok
+    if ok:
+        assert b.scenario.law_change.rates[-1] == D("0.9999") and form.build(form.values_of(b.scenario, b.settings)).scenario == b.scenario

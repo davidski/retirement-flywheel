@@ -646,7 +646,9 @@ gives exactly the same results as before.
   and tables (all indexed as in 8.1 and 6.1):
   1. `bracket`: the level is an ordinary rate (0.22). Ordinary taxable income
      (8 step 4) is at or under the top of the bracket with that rate: the lower
-     bound of the next bracket. The top rate has no top and is refused.
+     bound of the next bracket. The top rate has no top and is refused, and so is
+     a rate that lacks a top, in either filing status, in any plan year: a law change
+     (8 step 6) that replaces the rates refuses a target rate it removes.
   2. `irmaa`: the level is a tier from 0 (no surcharge) to 4. Medicare MAGI (6.1)
      stays in that tier or below: at or under the tier's threshold, and under
      the top tier's own start (6.1). The surcharge itself is charged two years
