@@ -159,6 +159,7 @@ class Scenario:
     ss_alt: tuple[SSBenefit, ...] = ()  # alternate benefit set (SPEC 11.1); `ss` and `ss_cut` are the primary set
     ss_alt_cut: tuple[Decimal, int] | None = None
     ss_case: str = "primary"  # which set the plan uses: "primary", "alternate" or "none"; the baseline is always primary
+    taxable_basis: Decimal | None = None  # opening cost basis of the taxable account (SPEC 4.5); None = basis not tracked
 
     def __post_init__(self):
         if bad := _bad_type(self, Scenario, "scenario"):  # SPEC 11: validated at the boundary
@@ -184,6 +185,7 @@ class Scenario:
             and all(pct > -1 for _, pct in self.steps)
             and 0 <= self.qualified_share <= 1
             and self.taxable_balance >= 0
+            and (self.taxable_basis is None or self.taxable_basis >= 0)
             and self.taxable_return > -1
             and len(set(names)) == len(names)
             and all(a.kind in ("ira", "roth") and a.balance >= 0 and a.rate > -1 and 0 <= a.owner < len(self.people) for a in self.accounts)
@@ -249,6 +251,8 @@ class YearRow:
     flows: dict[str, Decimal] | None = None  # net flow per account before earnings and tax: end = start + flows + earnings (- tax)
     aca: AcaYear | None = None  # premium tax credit estimate (SPEC 6.2); the net premium also leaves taxable when `in_expenses`
     qcd_rmd: Decimal = D(0)  # the part of `rmd` paid to charity as QCDs: it never reaches the taxable account (SPEC 7.5)
+    basis: Decimal = D(0)  # taxable account's cost basis at year end (SPEC 4.5); parity: its balance (P18)
+    realized_gain: Decimal = D(0)  # LTCG realized by selling to cover the year's outflows (SPEC 4.5)
 
 
 @dataclass
@@ -302,6 +306,10 @@ def project(s: Scenario, data_for=None) -> Projection:
     order = s.withdrawal_order if s.withdrawal_order is not None else tuple(sorted(accts, key=rank))
     bal = {n: D(0) if inh.arrives(a, s.start_year, s.parity) else r(a.balance) for n, a in accts.items()}
     taxable = r(s.taxable_balance)
+    # Blank basis leaves 4.5 off, so a plan without the input keeps its old results even with an undistributed share (4.4);
+    # parity ignores basis (P18).
+    track = s.taxable_basis is not None and not s.parity
+    basis = taxable if s.taxable_basis is None else s.taxable_basis
     unlisted_warned = False
     al = s.allocation
     kinds = {
@@ -434,20 +442,10 @@ def project(s: Scenario, data_for=None) -> Projection:
             # earnings average (4.1) and add taxable income, so everything is evaluated for a given W.
             premiums = iy.premiums if iy else D(0)
             taxable_buy = sp.purchase if spia and s.spia.funding == "taxable" else D(0)
-            cash = (
-                taxable
-                + sum(taxed_rmd.values())
-                + sum(sched.values())
-                + hy.income
-                - sum(contrib.values())
-                - living
-                - irmaa
-                - temp
-                - premiums
-                + sp.payment
-                + ev.net
-                - taxable_buy
-            )  # taxable, before W/earnings/tax
+            # cash into and out of the taxable account before W, earnings and tax; 4.5 needs the two apart
+            inflow = sum(taxed_rmd.values()) + sum(sched.values()) + hy.income + sp.payment + ev.cash_in
+            outflow = sum(contrib.values()) + living + irmaa + temp + premiums + ev.cash_out + taxable_buy
+            cash = taxable + inflow - outflow
             if s.parity:  # P16: the average leaves out automatic withdrawals, inherited scheduled ones and Roth SPIA purchases
                 avg = {
                     nm: avail[nm] + (sched[nm] if a.inherited else buy.get(nm, D(0)) if a.kind == "roth" else D(0))
@@ -459,7 +457,8 @@ def project(s: Scenario, data_for=None) -> Projection:
                 caps = {nm: _drain_cap(rate[nm], bal[nm], avail[nm], r) for nm in order}
             capacity = sum(caps.values())
 
-            def settle(W, addback=D(0), sizing=False):  # addback: P13's sizing pass leaves IRA contributions out of the taxable average
+            def trial(W, addback, sizing, gain):
+                # gain: the SPEC 4.5 gain, taxed as LTCG; addback: P13's sizing pass leaves IRA contributions out of the taxable average
                 take, left = {}, W
                 for name in order:
                     take[name] = min(left, caps[name])
@@ -505,7 +504,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                     D(0) if s.parity else sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))
                 )
                 ordinary = ira + interest + hy.ordinary + sp.taxable + agi_adj
-                ltcg = qd + ev.ltcg
+                ltcg = qd + ev.ltcg + gain
                 hy.ss_taxable = h.taxable_ss(hy, ordinary + ltcg + te)  # SPEC 8 step 2: provisional income
                 st = None
                 if state_years:  # on federal AGI, before federal tax: NIIT allocates state tax when itemizing (8 step 5)
@@ -541,6 +540,35 @@ def project(s: Scenario, data_for=None) -> Projection:
 
             paid = lambda a: a.premium if a and s.aca.in_expenses else D(0)  # the net ACA premium, an expense (6.2)
 
+            def realized(out):
+                """SPEC 4.5 for one trial: (realized gain, year-end basis), from the trial's own tax and premium.
+                Taxed earnings are paid out as cash, and cash pays the outflows first; only the rest is sold."""
+                paid_w, _, earn_t, _, interest, qd, tax, te, _, aca = out
+                payout = interest + qd + te
+                cash_in, need = inflow + paid_w + payout, outflow + tax.total + paid(aca)
+                value, surplus = taxable + earn_t - payout, max(D(0), cash_in - need)  # value: start balance + undistributed (or the loss)
+                if value <= 0:
+                    return D(0), basis + surplus
+                sale = min(max(D(0), need - cash_in), value)
+                return r(max(D(0), sale * (1 - basis / value))), basis * (1 - sale / value) + surplus  # basis above value: no gain
+
+            def settle(W, addback=D(0), sizing=False):
+                """`trial` plus the 4.5 gain it implies, solved together (8.3). Iterating up from 0 only ever raises the
+                gain (tax and premium rise with it), so it settles on an exact repeat; no basis (blank, or parity P18): no gain."""
+                gain = D(0)
+                for _ in range(MAX_ITER):
+                    used = gain
+                    out = trial(W, addback, sizing, used)
+                    new = realized(out)[0] if track else D(0)
+                    if new == gain:
+                        break
+                    gain = new
+                else:  # out of passes: return the gain this out's tax was computed with, not the newer one
+                    # ponytail: no warning; each pass shrinks the step by marginal rate x gain ratio, so ~30 passes
+                    # reach $0.01. Add a Warn kind if this ever fires.
+                    gain = used
+                return out + (gain,)
+
             W, iters, out = D(0), 0, None
             out = settle(W)
             if s.auto_withdrawals and s.parity:  # P13: one pass, earnings without W and without IRA contributions
@@ -561,7 +589,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 else:
                     text = f"{year}: automatic withdrawal did not converge in {MAX_ITER} iterations"
                     warns.append(Warn(text, "auto_nonconv", year, dict(iterations=MAX_ITER)))
-            paid_auto, take, earn_t, earn, interest, qd, tax, te, undist, aca = out
+            paid_auto, take, earn_t, earn, interest, qd, tax, te, undist, aca, gain = out
             nontaxable_ss = sum(hy.ss, D(0)) - hy.ss_taxable  # ACA MAGI adds it (6.2)
             if search:
                 magi = medicare_magi(tax.agi, te, foreign, s.round_to)  # the one MAGI the ACA credit uses too (6.2)
@@ -589,6 +617,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         # Step 9: tax is paid from the taxable account; end balances.
         end = {"taxable": r(cash + paid_auto + earn_t - tax.total - paid(aca))}
         end.update({name: r(avail[name] - take.get(name, D(0)) + earn[name]) for name in accts})
+        basis = max(D(0), realized(out[:10])[1] if track else end["taxable"])
         if s.auto_withdrawals and end["taxable"] < s.taxable_minimum - max(TOL, s.round_to):
             text = f"{year}: taxable ends at {end['taxable']}, below its minimum {s.taxable_minimum}"
             warns.append(Warn(text, "taxable_min", year, dict(end=end["taxable"], minimum=s.taxable_minimum)))
@@ -631,6 +660,8 @@ def project(s: Scenario, data_for=None) -> Projection:
                 {"taxable": cash + paid_auto - taxable, **{nm: avail[nm] - take.get(nm, D(0)) - bal[nm] for nm in accts}},
                 aca,
                 sum(rmd.values(), D(0)) - sum(taxed_rmd.values(), D(0)),
+                basis,
+                gain,
             )
         )
         prev_taxable = taxable

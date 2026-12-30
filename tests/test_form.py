@@ -44,6 +44,7 @@ def test_defaults_build_and_round_trip_exactly():
         dict(fill="1", fill_kind="irmaa", fill_irmaa="2", conv_mode="schedule"),
         dict(fill="1", fill_kind="aca", fill_aca="250", fill_from="55", fill_to="64", conv_mode="none"),
         dict(fill="1", fill_kind="agi", fill_agi="123000", fill_change="2.5"),
+        dict(taxable_basis="250000"),
         dict(aca="1"),
         dict(aca="1", people="1", aca_bench1="7200", aca_growth="0", aca_expenses="0"),
         dict(aca="1", aca_bench2="0", aca_growth="-1.5"),

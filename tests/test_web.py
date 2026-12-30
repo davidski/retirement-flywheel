@@ -474,6 +474,14 @@ def test_aca_shows_in_year_by_year_year_detail_and_compare(opened):
     assert "(reported only)" in opened.get(f"/s/{NAME}/detail?y=2027").text
 
 
+def test_year_detail_shows_basis_and_gain_only_when_a_basis_is_given(opened):
+    assert "Taxable account cost basis" not in opened.get(f"/s/{NAME}/detail?y=2027").text
+    edit(opened, taxable_basis="100000")
+    html = opened.get(f"/s/{NAME}/detail?y=2027").text
+    assert "Taxable account cost basis" in html and "Gain realized on sales" in html
+    assert 'value="100000"' in opened.get(f"/s/{NAME}/setup").text.replace("100,000", "100000")
+
+
 def test_aca_net_premium_is_a_money_out_line_that_keeps_the_year_adding_up(opened):
     aca_on(opened)
     s, cmp = opened.app.drafts[EXAMPLE].built.scenario, opened.app.drafts[EXAMPLE].built.cmp

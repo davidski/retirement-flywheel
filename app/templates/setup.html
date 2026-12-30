@@ -88,6 +88,8 @@
 
 <details open class="sect tall" id="s-accounts"><summary><span>Accounts and balances</span></summary><fieldset><legend class="sr-only">Accounts and balances</legend>
   {{ fld("taxable_balance", "Taxable balance", "$") }}
+  {{ fld("taxable_basis", "Taxable cost basis", "$", ph="blank: ignore basis") }}
+  <p class="note">One average-cost basis for the whole account. Blank leaves basis out: sales realize no gain. With a figure, selling to cover spending realizes a gain taxed as long-term capital gain; the undistributed share of earnings (see Returns and allocation) is the gain embedded in the balance.</p>
   {{ chk("auto", "Withdraw automatically", "Keeps the taxable account at its minimum.") }}
   <div class="when-auto">{{ fld("taxable_minimum", "Taxable minimum", "$") }}
   <p class="note">What automatic withdrawals keep in the taxable account.</p>

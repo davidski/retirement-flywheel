@@ -120,6 +120,7 @@ def _defaults() -> dict[str, str]:
         "p2_birth": "1964",
         "p2_death": "95",
         "taxable_balance": "400000",
+        "taxable_basis": "",
         "taxable_return": "4",
         "qualified_share": "80",
         "p1_ira": "900000",
@@ -1008,6 +1009,7 @@ def build(v: dict[str, str]) -> Built:
     )
     plain = dict(
         taxable_balance=p.dec("taxable_balance"),
+        taxable_basis=p.opt("taxable_basis"),
         taxable_return=p.pct("taxable_return"),
         qualified_share=p.pct("qualified_share", 0, 100),
         living_expenses=p.dec("living_expenses"),
@@ -1303,6 +1305,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             round_to=txt(s.round_to),
             people=str(len(s.people)),
             taxable_balance=txt(s.taxable_balance),
+            taxable_basis="" if s.taxable_basis is None else txt(s.taxable_basis),
             taxable_return=pct(s.taxable_return),
             qualified_share=pct(s.qualified_share),
             taxable_minimum=txt(s.taxable_minimum),

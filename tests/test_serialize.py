@@ -66,6 +66,7 @@ SINK = Scenario(
         Account("inh2", "ira", D(10000), D("0.03"), owner=1, inherited=Inherited(2030)),  # default 1/10 .. 1/1 schedule
     ),
     taxable_balance=D(250000),
+    taxable_basis=D(180000),
     taxable_return=D("0.035"),
     qualified_share=D("0.4"),
     living_expenses=D(60000),
