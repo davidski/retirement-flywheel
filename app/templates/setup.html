@@ -64,7 +64,7 @@
 {% set PEOPLE = (("1", "Person 1"), ("2", "Person 2")) %}
 {% block tab %}
 <h2>Setup</h2>
-<p class="sub">Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%). To plan for a couple, set People to Two. An amount or rate of 0 means none; a blank age or year means none or no limit.</p>
+<p class="sub">Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%).</p>
 <p id="conv-errors" class="problem-line" role="status">{% if conv_errors %}Some Roth conversion inputs need fixing; open the Roth conversions tab.{% endif %}</p>
 <nav class="sindex" aria-label="Jump to a section of Setup">
   <a href="#s-plan">Plan</a><a href="#s-household">Household</a><a href="#s-accounts">Accounts</a><a href="#s-taxes">Taxes</a><a href="#s-spending">Spending</a><a href="#s-income">Income</a><a href="#s-ss">Social Security</a><span class="sep" aria-hidden="true"></span><a href="#s-more">More settings</a>
@@ -74,7 +74,7 @@
 
 <div class="sgrid">
 <details open class="sect" id="s-plan"><summary><span>Plan</span></summary><fieldset><legend class="sr-only">Plan</legend>
-  {{ fld("start_year", "Start year") }}{{ fld("years", "Years", ph="1 to 40") }}{{ sel("round_to", "Round to", ((("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")) if v.round_to in ("1", "10", "100", "1000") else ((v.round_to, "$" ~ v.round_to), ("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")))) }}
+  {{ fld("start_year", "Start year") }}{{ fld("years", "Plan length (years)", ph="1 to 40") }}{{ sel("round_to", "Round to", ((("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")) if v.round_to in ("1", "10", "100", "1000") else ((v.round_to, "$" ~ v.round_to), ("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")))) }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
   {{ fld("inflation", "Inflation", "%") }}
   <p class="note">Inflation grows living expenses, and is the default for federal and state bracket growth, Social Security cost-of-living adjustments, and the heirs' discount rate.</p>
@@ -214,7 +214,12 @@
     </tbody>
   </table>
   {{ chk("ss_spousal", "Add spousal top-ups", "Needs both benefits entered.") }}
-  <p class="note">Benefits are per year, 0 for none, and grow by the person's cost-of-living adjustment (blank: the inflation rate) until claiming. First-year months are the months paid in the first benefit year, 12 for a full year. Full retirement age is years and months, such as 66y 6m; blank takes it from the birth year. The extra benefit is paid outside the model's rules, in today's dollars, from the age in "from" (blank: now) to the age in "to" (blank: the end of the plan), and grows by the same adjustment. A cut of 0 means none. A current benefit is one already being paid: the yearly amount today, grown by the cost-of-living adjustment, paid for a full first year; the claiming age and first-year months are then ignored, and the benefit at full retirement age is needed only for spousal top-ups. Leave it blank for a benefit not yet started. The baseline claiming age (62 to 70, whole years) is the age the baseline claims at; blank means the plan's age. It does nothing for a benefit already started.</p>
+  <p class="note"><strong>Benefits</strong> are per year, 0 for none, and grow by the person's cost-of-living adjustment (blank: the inflation rate) until claiming.</p>
+  <p class="note"><strong>First-year months</strong> are the months paid in the first benefit year, 12 for a full year. <strong>Full retirement age</strong> is years and months, such as 66y 6m; blank takes it from the birth year.</p>
+  <p class="note"><strong>Baseline claiming age</strong> (62 to 70, whole years) is the age the baseline claims at; blank means the plan's age.</p>
+  <p class="note"><strong>The extra benefit</strong> is paid outside the model's rules, in today's dollars, from the age in "from" (blank: now) to the age in "to" (blank: the end of the plan), and grows by the same adjustment.</p>
+  <p class="note"><strong>A current benefit</strong> is one already being paid: the yearly amount today, grown by the cost-of-living adjustment, paid for a full first year. The claiming ages and first-year months are then ignored, and the benefit at full retirement age is needed only for spousal top-ups. Leave it blank for a benefit not yet started.</p>
+  <p class="note"><strong>A cut</strong> of 0 means none.</p>
   {{ fld("ss_tax_ends", "Year federal tax on Social Security is 0%", ph="never") }}
   <p class="note">From this year on, no Social Security is taxed federally. Blank means never.</p>
 </fieldset></details>
@@ -337,14 +342,15 @@
 
 <details class="sect" id="s-comparison"><summary><span>Comparison with the baseline</span><span class="sum" id="sum-comparison">{{ sums.comparison }}</span></summary><fieldset><legend class="sr-only">Comparison with the baseline</legend>
   {{ fld("discount_rate", "Real discount rate", "%") }}
-  <h4>Heirs' tax</h4>
+  <p class="note">Every present value in the comparison takes out inflation, then discounts by this real rate.</p>
+  <div class="grp"><h4>Heirs' tax</h4>
   <p class="note">The heirs draw every traditional and inherited IRA over the 10 years after the plan and pay the flat rate on each year's draw. The tax is discounted to the end of the plan.</p>
   {{ fld("heirs_rate", "Heirs' tax rate", "%") }}
   {{ sel("heirs_pattern", "Heirs' draw", (("even", "Evenly"), ("rmd", "By RMD"))) }}
   <p class="note">Evenly draws the balance divided by the years left. By RMD draws the annual minimum, then the rest in year 10.</p>
   {{ fld("heirs_age", "Heirs' age", cls="when-rmd") }}
   <p class="note when-rmd">Heirs' age is their age in the first year after the plan.</p>
-  {{ fld("heirs_discount", "Heirs' discount rate", "%", ph="inflation") }}
+  {{ fld("heirs_discount", "Heirs' discount rate", "%", ph="inflation") }}</div>
 </fieldset></details>
 
 <details class="sect wide" id="s-returns"><summary><span>Returns and allocation</span><span class="sum" id="sum-returns">{{ sums.returns }}</span></summary><fieldset><legend class="sr-only">Returns and allocation</legend>
@@ -383,7 +389,7 @@
   <div class="when-class">
     {{ mixtable("mx", "Mix of each account") }}
     {{ mixtable("m2", "Mix of each account from the change age", "when-glide") }}
-    <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account..</p>
+    <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account.</p>
   </div>
   </div>
 </fieldset></details>
