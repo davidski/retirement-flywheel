@@ -1,6 +1,8 @@
 """`flywheel`: serve the web app (127.0.0.1 by default) and open it in the browser."""
 
 import argparse
+import json
+import sys
 import threading
 import webbrowser
 
@@ -10,6 +12,9 @@ from app.web import create_app
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["run"]:
+        return run(argv[1:])
     ap = argparse.ArgumentParser(prog="flywheel", description="Retirement Flywheel, a local retirement planning model: a tribute to RPM.")
     ap.add_argument("--host", default="127.0.0.1", help="address to bind (default 127.0.0.1; the app has no login, so keep it private)")
     ap.add_argument("--port", type=int, default=8765, help="port (default 8765)")
@@ -38,6 +43,50 @@ def import_book(path, name):
     print(f"saved {out}")
     for f in flags:
         print(f"  not imported: {f}")
+    return 0
+
+
+def run(argv):
+    """`flywheel run`: project a scenario headlessly and print the result as JSON (for scripts and agents)."""
+    ap = argparse.ArgumentParser(prog="flywheel run", description="Run the engine on a scenario and print JSON to stdout.")
+    ap.add_argument("scenario", nargs="?", help="scenario file path, saved scenario name, or - for stdin")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--compare", action="store_true", help="plan against its no-conversion baseline (default: the projection)")
+    mode.add_argument("--sweep", action="store_true", help="one run per conversion fill target, each against the baseline")
+    mode.add_argument("--example", action="store_true", help="print the built-in example couple's scenario file, a template to edit")
+    args = ap.parse_args(argv)
+    from engine import compare, project
+    from engine.serialize import dumps, loads, to_data
+    from engine.sweep import sweep
+
+    if args.example:
+        from app import form
+
+        b = form.build(form.EXAMPLE)
+        print(dumps(b.scenario, b.settings), end="")
+        return 0
+    if not args.scenario:
+        ap.error("give a scenario, or --example")
+    try:
+        if args.scenario == "-":
+            scenario, settings = loads(sys.stdin.read())
+        elif args.scenario.endswith(".json"):
+            with open(args.scenario) as f:
+                scenario, settings = loads(f.read())
+        else:
+            from app import store
+
+            scenario, settings = store.load(args.scenario)
+        if args.sweep:
+            out = sweep(scenario, settings)
+        elif args.compare:
+            out = compare(scenario, settings=settings)
+        else:
+            out = project(scenario)
+    except (ValueError, OSError) as e:
+        raise SystemExit(f"run failed: {e}") from None
+    json.dump(to_data(out), sys.stdout, indent=1)
+    print()
     return 0
 
 
