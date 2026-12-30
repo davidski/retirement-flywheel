@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.3.0](https://github.com/davidski/retirement-flywheel/compare/v0.2.0...v0.3.0) (2026-12-30)
+
+
+### Features
+
+* **editor:** add excluded foreign income, entered ACA benchmarks, and heirs' returns ([#65](https://github.com/davidski/retirement-flywheel/issues/65)) ([1fa6bf3](https://github.com/davidski/retirement-flywheel/commit/1fa6bf36d07e72262277d2ff18adf6abd51e8625))
+* **editor:** add RMD start age and Joint Life beneficiary inputs ([#61](https://github.com/davidski/retirement-flywheel/issues/61)) ([2a2fb6b](https://github.com/davidski/retirement-flywheel/commit/2a2fb6be99f0ff71bf202f9733c952f739a49c18))
+* **engine:** show the RPM ACA eligibility flags, computed without the Medicare model ([#75](https://github.com/davidski/retirement-flywheel/issues/75)) ([4b7241f](https://github.com/davidski/retirement-flywheel/commit/4b7241fd180a0dfad9a7732ca0524da6e2080488))
+* **tax:** schedule a federal tax-law change ([#72](https://github.com/davidski/retirement-flywheel/issues/72)) ([43e04a1](https://github.com/davidski/retirement-flywheel/commit/43e04a1444d1af8c997625769d463d0c88521b9f))
+* **web:** add a Cash flow tab with scaled arrows and a balance table ([#63](https://github.com/davidski/retirement-flywheel/issues/63)) ([449dabf](https://github.com/davidski/retirement-flywheel/commit/449dabfb9aaf89ff693b71f83957be4d394ab51f))
+
+
+### Bug Fixes
+
+* **editor:** name the inputs the editor cannot show and reload scenarios changed on disk ([#58](https://github.com/davidski/retirement-flywheel/issues/58)) ([0fdf5ed](https://github.com/davidski/retirement-flywheel/commit/0fdf5ed94cb4a75c6f6e4dfddf082f5ace77d122))
+* **setup:** address the Setup design review ([#78](https://github.com/davidski/retirement-flywheel/issues/78)) ([8bd5a76](https://github.com/davidski/retirement-flywheel/commit/8bd5a760ee77b277b07138cb3e381b2a17c8ae9a))
+* **setup:** lay out Taxes in two columns and fix Setup alignment ([#77](https://github.com/davidski/retirement-flywheel/issues/77)) ([69c18cb](https://github.com/davidski/retirement-flywheel/commit/69c18cb402211cd214a1fbcc0d0b580354230bf5))
+* **setup:** put units in the Social Security and income table headings ([#83](https://github.com/davidski/retirement-flywheel/issues/83)) ([d430b17](https://github.com/davidski/retirement-flywheel/commit/d430b1773e2db7410722587da5381850e7dac67e))
+* **ui:** simplify the exclude-taxes hint and hide tax-only inputs ([#60](https://github.com/davidski/retirement-flywheel/issues/60)) ([f71d3ea](https://github.com/davidski/retirement-flywheel/commit/f71d3eaf3f4150de63bc6b6a1b04ae4dccbd0152))
+* **web:** drop the scenario folder from the footer and centre its links ([#81](https://github.com/davidski/retirement-flywheel/issues/81)) ([cb77527](https://github.com/davidski/retirement-flywheel/commit/cb775279bbdef5994220158c6186dcd80046839b))
+
+
+### Documentation
+
+* label the example's conversion result as specific to its assumptions ([#82](https://github.com/davidski/retirement-flywheel/issues/82)) ([693e4fd](https://github.com/davidski/retirement-flywheel/commit/693e4fd49dfda1c53231997fe615468f4a259cfa))
+* rewrite the tax-law change note and refresh the README screenshots ([#79](https://github.com/davidski/retirement-flywheel/issues/79)) ([7bc36cd](https://github.com/davidski/retirement-flywheel/commit/7bc36cdd43cb45428868273c56ee99832717acf2))
+* **spec:** drop Social Security bend points from the reference data list ([#66](https://github.com/davidski/retirement-flywheel/issues/66)) ([bf48e13](https://github.com/davidski/retirement-flywheel/commit/bf48e13ed485178ea62c52c1db3dcbdee54a1dd6))
+* **spec:** openpyxl is a required dependency, not an optional extra ([#62](https://github.com/davidski/retirement-flywheel/issues/62)) ([9fb1aa6](https://github.com/davidski/retirement-flywheel/commit/9fb1aa67900e581a45e551548db327e40ce02d6b))
+* **spec:** point portfolio change by kind and net cash flow at the Cash flow tab ([#76](https://github.com/davidski/retirement-flywheel/issues/76)) ([da82f57](https://github.com/davidski/retirement-flywheel/commit/da82f573a49abeea6f22b411c127a3ef2cdbdc65))
+* trim the README feature list to the main features ([#80](https://github.com/davidski/retirement-flywheel/issues/80)) ([4579299](https://github.com/davidski/retirement-flywheel/commit/45792997cdd9701231d6314317ba7f796c4c8433))
+
+
+### Dependencies
+
+* **deps:** pin ghcr.io/astral-sh/uv docker tag to 864fec3 ([aea29f3](https://github.com/davidski/retirement-flywheel/commit/aea29f31f105487022bd3843cb1fb115fa6448c5))
+* **deps:** pin ghcr.io/astral-sh/uv docker tag to 864fec3 ([559cd89](https://github.com/davidski/retirement-flywheel/commit/559cd89cbc073c0d9735e9819d8bd2fe9b80eb82))
+* **deps:** pin ghcr.io/astral-sh/uv docker tag to 864fec3 ([#69](https://github.com/davidski/retirement-flywheel/issues/69)) ([aea29f3](https://github.com/davidski/retirement-flywheel/commit/aea29f31f105487022bd3843cb1fb115fa6448c5))
+* **deps:** update renovatebot/github-action action to v48.0.3 ([7259b01](https://github.com/davidski/retirement-flywheel/commit/7259b014d3391628a65cbb91dd16243cb93d069f))
+* **deps:** update renovatebot/github-action action to v48.0.3 ([48a6c59](https://github.com/davidski/retirement-flywheel/commit/48a6c59a079094a822e48428fa59dcbf0bca1b1e))
+* **deps:** update renovatebot/github-action action to v48.0.3 ([#70](https://github.com/davidski/retirement-flywheel/issues/70)) ([7259b01](https://github.com/davidski/retirement-flywheel/commit/7259b014d3391628a65cbb91dd16243cb93d069f))
+
 ## [0.2.0](https://github.com/davidski/retirement-flywheel/compare/v0.1.0...v0.2.0) (2026-12-30)
 
 
