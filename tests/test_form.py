@@ -807,3 +807,10 @@ def test_strip_heirs_tax_matches_the_sweep_in_present_value():
 def test_percentages_are_stored_to_two_decimals():
     b = form.build(values(undist_share="88.95169788079840989893899947"))
     assert b.errors == {} and b.scenario.allocation.undistributed_share == D("0.8895")
+
+
+def test_values_of_names_what_it_cannot_show():
+    b = form.build(form.DEFAULTS)
+    odd = dataclasses.replace(b.scenario, states=(StateRules("State", flat_rate=D("0.04"), agi_adjustments=((2027, D(5)),)),))
+    with pytest.raises(ValueError, match="states"):
+        form.values_of(odd, b.settings)

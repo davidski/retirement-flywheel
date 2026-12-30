@@ -1096,3 +1096,13 @@ def test_social_security_tax_free_year_sits_with_taxes(opened):
     taxes = html.split('id="s-taxes"', 1)[1].split("</details>", 1)[0]
     assert 'name="ss_tax_ends"' in taxes and "Social Security tax-free from" in taxes
     assert 'name="ss_tax_ends"' not in html.split('id="s-ss"', 1)[1].split("</details>", 1)[0]
+
+
+def test_a_file_changed_on_disk_reopens_unless_the_draft_has_edits(opened):
+    folder = opened.app.folder
+    s, st = store.load(EXAMPLE, folder)
+    store.save(EXAMPLE, s.__class__(**{**s.__dict__, "living_expenses": D(12345)}), st, folder=folder)
+    assert 'name="living_expenses" value="12345"' in opened.get(f"/s/{NAME}/setup").text
+    edit(opened, living_expenses="777")
+    store.save(EXAMPLE, s, st, folder=folder)  # an unsaved edit is never thrown away
+    assert 'name="living_expenses" value="777"' in opened.get(f"/s/{NAME}/setup").text

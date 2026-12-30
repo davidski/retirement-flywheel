@@ -1308,6 +1308,10 @@ def _same_but_rounding(a, b) -> bool:
     return False
 
 
+class _Unshown(ValueError):
+    """values_of's refusal that already names what the editor cannot show."""
+
+
 def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
     why = "This scenario uses inputs the editor does not show, such as a Social Security baseline that differs from the plan in more than claiming ages, or a state's AGI adjustments."
@@ -1363,6 +1367,10 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
                         }
                     )
         for a in (a for a in s.accounts if a.inherited):
+            if a.name not in ("Inherited 1", "Inherited 2"):
+                raise _Unshown(
+                    f'The editor cannot show the inherited account named {a.name!r}: it knows only "Inherited 1" and "Inherited 2".'
+                )
             k = int(a.name.removeprefix("Inherited "))  # the slot is in the name (build names slot k "Inherited k"), not the order
             v.update(
                 {
@@ -1442,9 +1450,13 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             base_withdrawal_adjust=tuple(sorted(s.base_withdrawal_adjust, key=lambda t: t[:2])),  # the engine ignores order
             ss_baseline=None if s.ss_baseline == s.ss else s.ss_baseline,  # and treats a baseline equal to the plan's as none
         )
-        if not _same_but_rounding(b.scenario, canon) or b.settings != st:
-            raise ValueError(why)
+        if diff := [f for f in canon.__dataclass_fields__ if not _same_but_rounding(getattr(b.scenario, f), getattr(canon, f))]:
+            raise _Unshown(f"The editor cannot show this scenario's {', '.join(f.replace('_', ' ') for f in diff)} exactly.")
+        if b.settings != st:
+            raise _Unshown("The editor cannot show this scenario's settings exactly.")
         return v
+    except _Unshown:
+        raise
     except (ValueError, KeyError, IndexError, AttributeError, TypeError, ArithmeticError):
         raise ValueError(why) from None
 
