@@ -686,7 +686,7 @@ def test_a_baseline_that_differs_from_the_plan_beyond_claiming_ages_opens_read_o
         replace(s.ss[0], cola=D("0.5")),
         replace(s.ss[0], claim_age=66, first_months=6),
     ):
-        with pytest.raises(ValueError, match="more than claiming ages"):  # the reason shown on the read-only page
+        with pytest.raises(ValueError, match="ss baseline"):  # the reason shown on the read-only page names the input
             form.values_of(replace(s, ss_baseline=(other, s.ss[1])), st)
     with pytest.raises(ValueError):
         form.values_of(replace(s, ss_baseline=(s.ss[0],)), st)  # a person dropped
