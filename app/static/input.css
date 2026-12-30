@@ -62,7 +62,7 @@
   input, select, button { font: inherit; color: inherit; }
   input:not([type=checkbox]):not([type=radio]), select { background: var(--color-field); border: 1px solid var(--color-field-line); border-radius: 2px; padding: 2px 6px; min-height: 28px; }
   input:not([type=checkbox]):not([type=radio]) { text-align: right; width: 100%; }
-  input[aria-invalid=true], input.invalid { border-color: var(--color-bad); border-width: 2px; }
+  input:not([type=checkbox]):not([type=radio]):is([aria-invalid=true], .invalid), select[aria-invalid=true] { border-color: var(--color-bad); border-width: 2px; }
   input:disabled { background: transparent; border-color: transparent; }
   button, .btn { border: 1px solid var(--color-ink); background: none; padding: 4px 14px; border-radius: 3px; cursor: pointer; text-decoration: none; color: var(--color-ink); display: inline-block; line-height: 1.4; }
   button:hover, .btn:hover { background: var(--color-hover); }
@@ -274,13 +274,12 @@
   .newform h3, .newform .sub { grid-column: 1 / -1; margin: 0; }
   .newform button { grid-column: 2; justify-self: start; }
   .newform input { text-align: left; }
-  /* A table cell's message takes a full-width line under its row, so it never squeezes the columns; the cell itself gets
-     the red border. Errors arrive one at a time (the form stops at the first), so one line per row is enough. */
-  tr:has(td > .err:not(:empty)) { position: relative; }
-  tr:has(td > .err:not(:empty)) > * { padding-bottom: 1.9rem; }
-  td .err { position: absolute; left: 0; right: 0; bottom: .35rem; text-align: left; }
-  td:has(> .err:not(:empty)) :is(input, select) { border-color: var(--color-bad); border-width: 2px; }
-  .err:not(:empty)::before { content: "⚠\FE0E  " / ""; }
+  /* app.js moves each table row's messages into a full-width row under it, so they never squeeze the columns */
+  tr.errrow > td { padding-top: 0; border-top: 0; }
+  tr.errrow:not(:has(.err:not(:empty))) { display: none; }
+  tr:has(+ tr.errrow .err:not(:empty)) > * { border-bottom: 0; }
+  td .err { text-align: left; }
+  td .err:not(:empty)::before { content: "⚠\FE0E  " / ""; }
 
   /* conversions */
   .bar { width: 300px; height: 16px; overflow: visible; vertical-align: middle; }
