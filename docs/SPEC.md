@@ -1286,8 +1286,9 @@ Audience: an open-source successor to RPM for Bogleheads users.
     claiming age" row (9.1), one optional age per person, blank for the plan's.
   - Still opens read-only, as known limits: a state's AGI adjustments (no import
     sets them), a Social Security baseline that differs from the plan in more than
-    claiming ages, and a list past 40 rows (a plan has at most 40 years and no
-    import makes a longer list).
+    claiming ages, a list past 40 rows (a plan has at most 40 years and no
+    import makes a longer list), and a one-person plan whose IRA names a spouse
+    beneficiary (the Joint Life box needs a partner; no import sets it).
 
 ### 11.2 RPM workbook import
 
