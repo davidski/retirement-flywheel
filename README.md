@@ -213,13 +213,13 @@ fill to different tax targets.
 
 The [`skills/flywheel`](skills/flywheel/SKILL.md) skill teaches an agent such
 as Claude Code to write scenarios, run `flywheel run`, and read its results.
-To install it for Claude Code:
+To install it globally, for every agent it detects:
 
 ```sh
-mkdir -p ~/.claude/skills/flywheel
-curl -fsSL -o ~/.claude/skills/flywheel/SKILL.md \
-  https://raw.githubusercontent.com/davidski/retirement-flywheel/main/skills/flywheel/SKILL.md
+npx skills add davidski/retirement-flywheel --skill flywheel --global
 ```
+
+With pnpm, use `pnpx` in place of `npx`.
 
 **Caution:** an agent sends what it reads to its AI provider. That includes
 your scenario's balances, income, ages, and results. Check your provider's data
@@ -235,6 +235,7 @@ just test     # pytest
 just lint     # ruff check and format check
 just setup    # once: fetch the pinned Tailwind standalone CLI into .tools/
 just css      # rebuild app/static/app.css (committed); add --watch while editing templates
+just validate-pe 300 2026  # compare federal tax with PolicyEngine-US on N seeded synthetic households
 ```
 
 `just setup` downloads the Tailwind build for Apple silicon Macs. On Linux or
