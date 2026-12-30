@@ -233,7 +233,9 @@ def create_app(folder=None) -> App:
             s, cmp = sh.scenario, sh.cmp
             dol = views.Dollars(nominal, s.inflation)
             pv_rate = f"{(sh.settings.discount_rate * 100).normalize():f}%"  # the output setting (SPEC 9.2), named wherever a figure is present value
-            ctx.update(s=s, cmp=cmp, dol=dol, strip=views.strip(cmp, s, nominal), pv_rate=pv_rate, conv_summary=views.conv_summary(s))
+            ctx.update(
+                s=s, cmp=cmp, dol=dol, strip=views.strip(cmp, s, nominal, sh.settings), pv_rate=pv_rate, conv_summary=views.conv_summary(s)
+            )
         ctx.update(extra)
         return ctx
 

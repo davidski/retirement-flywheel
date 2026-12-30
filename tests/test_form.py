@@ -7,6 +7,7 @@ import pytest
 
 from app import form, views
 from engine import Event, Expense, IncomeStream, Spia, StateRules
+from engine.compare import Settings, compare
 from engine.conversions import Conversions, Qcd
 
 
@@ -168,7 +169,7 @@ def test_views_summary_and_charts_cover_every_year():
             t = views.year_table(s, plan, base, cols)
             assert len(t.rows) == len(plan) and all(len(r) == len(t.headers) for r in t.rows)
     assert dol(D(1000), 0) == 1000 and views.Dollars(False, D("0.1"))(D(110), 1) == 100
-    assert [x["label"] for x in views.strip(cmp, s, False)][0] == "Ending portfolio"
+    assert [x["label"] for x in views.strip(cmp, s, False, Settings())][0] == "Ending portfolio"
 
 
 def test_year_detail_columns_add_up_and_net_is_the_taxable_change():
@@ -782,3 +783,22 @@ def test_a_missing_conversion_account_is_an_error_only_when_conversions_or_withd
             == "IRA 2 is not in the plan"
         )
     assert views.conversion_rows(quiet.scenario, quiet.cmp.plan.rows)[0]["source"] == quiet.cmp.plan.rows[0].end["IRA 1"]
+
+
+def test_strip_heirs_tax_matches_the_sweep_in_present_value():
+    # The strip's heirs' figure stands at the plan's end; in present value it must agree with the sweep's row for the same fill.
+    from engine import sweep
+
+    s = form.build(form.EXAMPLE).scenario
+    st = Settings()
+    row = next(r for r in sweep.sweep(s, st).rows if r.target == ("bracket", D("0.22")))
+    c = s.conversions
+    plan = dataclasses.replace(
+        s,
+        conversions=dataclasses.replace(c, entered=(), schedule=None, fill=sweep.Fill("bracket", D("0.22"), *sweep.default_ages(s), D(0))),
+    )
+    heirs = next(x for x in views.strip(compare(plan, settings=st), plan, False, st) if x["label"].startswith("Heirs"))
+    assert heirs["label"] == "Heirs' tax avoided"
+    assert abs(D(heirs["value"].replace("+", "").replace(",", "")) + row.diff.heirs_tax) <= s.round_to
+    nominal = next(x for x in views.strip(compare(plan, settings=st), plan, True, st) if x["label"].startswith("Heirs"))
+    assert nominal["label"] == "Heirs' tax avoided, at plan end"

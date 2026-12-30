@@ -512,14 +512,17 @@ def signed(x) -> str:
     return "0" if x == 0 else f"{'+' if x > 0 else '−'}{abs(x):,}"
 
 
-def strip(cmp, s: Scenario, nominal: bool) -> list[dict]:
-    """Plan minus baseline, the figures that stay above every tab. `good` = +1 when more is better, -1 when less is."""
+def strip(cmp, s: Scenario, nominal: bool, settings) -> list[dict]:
+    """Plan minus baseline, the figures that stay above every tab. `good` = +1 when more is better, -1 when less is.
+    The heirs' tax stands at the plan's end; in present value it is discounted N more years, as the sweep does (SPEC 9.5)."""
     d = cmp.diff
+    flow = (1 + s.inflation) * (1 + settings.discount_rate)
+    heirs = cmp.heirs_benefit if nominal else rnd(cmp.heirs_benefit / flow ** len(cmp.years), s.round_to)
     items = [
         ("Ending portfolio", d.ending if nominal else d.ending_pv, 1),
-        ("Lifetime tax", d.taxes if nominal else d.taxes_pv, -1),
-        ("After-tax income", d.after_tax_income if nominal else d.after_tax_income_pv, 1),
-        ("Heirs' tax avoided", cmp.heirs_benefit, 1),
+        ("Lifetime income tax", d.taxes if nominal else d.taxes_pv, -1),
+        ("Investment growth and income, after tax", d.after_tax_income if nominal else d.after_tax_income_pv, 1),
+        ("Heirs' tax avoided" + (", at plan end" if nominal else ""), heirs, 1),
     ]
     return [{"label": a, "value": signed(x or ZERO), "bad": bool(x) and (x > 0) != (g > 0)} for a, x, g in items] + [
         {"label": "Years ahead of baseline", "value": f"{cmp.years_above} of {len(cmp.years)}", "bad": False}
@@ -619,7 +622,7 @@ def summary_rows(cmp) -> list[tuple[str, str, str, str]]:
 SWEEP_MEASURES = {  # Outcome field -> (name, unit); years are counts, the rest present value (SPEC 9.5)
     "ending": ("Ending portfolio", "$"),
     "taxes": ("Lifetime tax with Medicare surcharges", "$"),
-    "after_tax": ("After-tax income", "$"),
+    "after_tax": ("Investment growth and income, after tax", "$"),
     "heirs_tax": ("Heirs' tax", "$"),
     "net": ("Ending portfolio less heirs' tax", "$"),
     "irmaa_years": ("Years with a Medicare surcharge", "years"),
