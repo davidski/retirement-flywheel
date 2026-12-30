@@ -30,11 +30,11 @@ openBad();
 // A table cell's message goes in a full-width row under its row, so it never squeezes the columns. The message keeps its id,
 // so htmx updates still reach it. Every field's red border (aria-invalid) follows its message, which htmx updates alone.
 const rowErrors = () => {
-  document.querySelectorAll("tr:not(.errrow):has(> td > .err)").forEach((tr) => {
+  document.querySelectorAll("tr:not(.errrow):has(> td .err)").forEach((tr) => {
     const row = document.createElement("tr"), td = row.insertCell();
     row.className = "errrow";
     td.colSpan = [...tr.cells].reduce((n, c) => n + c.colSpan, 0);
-    td.append(...tr.querySelectorAll(":scope > td > .err"));
+    td.append(...tr.querySelectorAll(":scope > td .err"));
     tr.after(row);
   });
   document.querySelectorAll(".err[id]").forEach((e) => {
