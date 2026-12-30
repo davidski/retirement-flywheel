@@ -557,11 +557,16 @@ def project(s: Scenario, data_for=None) -> Projection:
                 gain (tax and premium rise with it), so it settles on an exact repeat; no basis (blank, or parity P18): no gain."""
                 gain = D(0)
                 for _ in range(MAX_ITER):
-                    out = trial(W, addback, sizing, gain)
+                    used = gain
+                    out = trial(W, addback, sizing, used)
                     new = realized(out)[0] if track else D(0)
                     if new == gain:
                         break
                     gain = new
+                else:  # out of passes: return the gain this out's tax was computed with, not the newer one
+                    # ponytail: no warning; each pass shrinks the step by marginal rate x gain ratio, so ~30 passes
+                    # reach $0.01. Add a Warn kind if this ever fires.
+                    gain = used
                 return out + (gain,)
 
             W, iters, out = D(0), 0, None
