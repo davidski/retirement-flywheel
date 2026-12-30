@@ -1052,7 +1052,10 @@ def build(v: dict[str, str]) -> Built:
             continue
         owner = int(v.get(f"{slot}_owner", slot[-1]))  # earned income has no owner input: earned1 is person 1's
         if owner > n:
-            p._fail(f"{slot}_owner" if f"{slot}_owner" in v else f"{slot}_amount", "Person 2 is not in the plan")
+            if f"{slot}_owner" in v:
+                p._fail(f"{slot}_owner", "Person 2 is not in the plan")
+            else:
+                p._fail(f"{slot}_amount", "Earned income, person 2 is not in the plan: set it to 0 or choose Two people")
             continue
         s0, s1 = p.whole(f"{slot}_start", 0, 120, blank_ok=True), p.whole(f"{slot}_end", 0, 120, blank_ok=True)
         if s1 is not None and s1 < (s0 or 0):

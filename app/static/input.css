@@ -198,6 +198,7 @@
   .setup:has(#f-ret_method option[value=c]:checked) .scroll.when-acct:not(:has(.err:not(:empty))),
   .setup:has(#f-change_age:placeholder-shown) .when-glide,
   .setup:has(#f-people option[value="1"]:checked) .only-two,
+  .setup:has(#f-people option[value="1"]:checked) tr.earned2:not(:has(.err:not(:empty))):not(:has(+ tr.errrow .err:not(:empty))),  /* a row with a message stays, so it can be fixed */
   .setup:has(#f-people option[value="1"]:checked) select:not(#f-people) option[value="2"],
   .setup:not(:has(#f-people option[value="1"]:checked)) .only-one,  /* a header that spans two person columns needs a one-column twin */
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
