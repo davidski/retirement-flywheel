@@ -50,6 +50,9 @@ def test_credit_formula():
     assert c(G1).premium == D("328.65")
     assert c(21150, size=2).premium == D("444.15") and c(21150).premium > c(21150, size=2).premium  # size 2: 100%; size 1: 135%
     assert c(23475, bench=0).credit == 0 and c(23475, bench=0).premium == 0
+    # Form 8962: 30,000 / 15,650 = 191.69% -> 191%; 4.19% + 2.41% x 41/50 = 6.1662% -> 6.17%; 6.17% x 30,000 = 1,851
+    assert c(30000).premium == D("1851.00")  # the exact ratio would give 1,859.88
+    assert c(15651).premium == D("328.67")  # 100.006% -> 100%: 2.10% x 15,651 = 328.671 -> 328.67, still eligible
 
 
 def test_projection_reports_credit_and_benchmark_path():

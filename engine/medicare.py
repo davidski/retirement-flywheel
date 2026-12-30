@@ -1,7 +1,7 @@
 """Medicare Part B/D premiums, IRMAA (SPEC 6.1) and ACA eligibility flags (SPEC 6.2)."""
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 
 from .tax import DATA_DIR, load_year, rnd
@@ -153,8 +153,13 @@ class AcaYear:
 
 
 def aca_credit(year, size, aca_magi, benchmark, index_rate, round_to) -> AcaYear:
-    """SPEC 6.2: credit = benchmark - applicable percentage x ACA MAGI (rounded), not below 0; none outside 100%-400%."""
-    pct = applicable_percentage(year, aca_magi * 100 / poverty_guideline(year, size, index_rate)) if benchmark else None
+    """SPEC 6.2: credit = benchmark - applicable figure x ACA MAGI (rounded), not below 0; none outside 100%-400%.
+    Form 8962: the figure is read at the ratio with its fraction dropped and rounded to 4 decimals; eligibility
+    is judged on the exact ratio."""
+    ratio = aca_magi * 100 / poverty_guideline(year, size, index_rate)
+    pct = applicable_percentage(year, ratio) if benchmark else None
+    if pct is not None:
+        pct = applicable_percentage(year, D(int(ratio))).quantize(D("0.0001"), ROUND_HALF_UP)
     credit = D(0) if pct is None else max(D(0), benchmark - rnd(pct * aca_magi, round_to))
     return AcaYear(benchmark, credit, benchmark - credit, aca_magi)
 
