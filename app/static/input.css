@@ -185,6 +185,7 @@
   th[scope=colgroup] { text-align: center; }
   .fld .unit { color: var(--color-mute); width: 1ch; }
   .fld .err, td .err { grid-column: 1 / -1; color: var(--color-bad); font-size: .9375rem; min-height: 0; text-align: right; }
+  #s-state .fld:not(.chk) { grid-template-columns: minmax(0, 1fr) minmax(10.5rem, 16rem); max-width: 36rem; }  /* the state selects name long choices; the unit slot stays inside the column */
   .fld.chk { grid-template-columns: auto 1fr; gap: 0 10px; padding: 6px 0; align-items: start; }
   .fld.chk input[type=checkbox] { margin-top: 5px; width: 16px; height: 16px; }
   .fld.chk .note { grid-column: 2; margin: 0; }
