@@ -176,6 +176,19 @@ under [documented divergences](docs/SPEC.md#13b-documented-divergences) and
 
 ## Programmatic use
 
+`flywheel run` runs the engine from the command line, without a server, and
+prints the results as JSON:
+
+```sh
+flywheel run --example > my-plan.json   # a scenario file to edit
+flywheel run my-plan.json               # year-by-year projection and warnings
+flywheel run my-plan.json --compare     # plan against its no-conversion baseline
+flywheel run my-plan.json --sweep       # one run per conversion fill target
+```
+
+A saved scenario's name works in place of a file path, and `-` reads the
+scenario from stdin.
+
 The projection engine is a Python package, `engine`, separate from the web
 app. You can call it directly, for example from a notebook, without running a
 server:
@@ -195,6 +208,23 @@ comparison = compare(scenario, settings=settings)  # plan against its baseline
 Each `YearRow` holds that year's account balances, earnings, withdrawals,
 Roth conversion, and taxes. `engine.sweep` compares conversion schedules that
 fill to different tax targets.
+
+### Use with an AI agent
+
+The [`skills/flywheel`](skills/flywheel/SKILL.md) skill teaches an agent such
+as Claude Code to write scenarios, run `flywheel run`, and read its results.
+To install it for Claude Code:
+
+```sh
+mkdir -p ~/.claude/skills/flywheel
+curl -fsSL -o ~/.claude/skills/flywheel/SKILL.md \
+  https://raw.githubusercontent.com/davidski/retirement-flywheel/main/skills/flywheel/SKILL.md
+```
+
+**Caution:** an agent sends what it reads to its AI provider. That includes
+your scenario's balances, income, ages, and results. Check your provider's data
+policy before you give an agent your real figures, or use rounded or made-up
+numbers. The app itself never sends your data anywhere.
 
 ## Develop
 

@@ -1,0 +1,28 @@
+"""`flywheel run`: the headless JSON output agents read (skills/flywheel/SKILL.md)."""
+
+import json
+
+from app.cli import main
+from engine import compare
+from engine.serialize import loads, to_data
+
+
+def _run(capsys, *args):
+    assert main(["run", *args]) == 0
+    return capsys.readouterr().out
+
+
+def test_run_matches_engine(tmp_path, capsys):
+    path = tmp_path / "ex.json"
+    path.write_text(_run(capsys, "--example"))
+    scenario, settings = loads(path.read_text())
+
+    rows = json.loads(_run(capsys, str(path)))["rows"]
+    assert rows[0]["year"] == scenario.start_year
+
+    got = json.loads(_run(capsys, str(path), "--compare"))
+    want = to_data(compare(scenario, settings=settings))
+    assert got["diff"] == want["diff"] and got["heirs_benefit"] == want["heirs_benefit"]
+
+    sw = json.loads(_run(capsys, str(path), "--sweep"))
+    assert sw["rows"][0]["target"] == [None, "0"]  # first row: no conversions at all
