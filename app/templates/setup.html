@@ -191,7 +191,7 @@
 <details open class="sect wide" id="s-income"><summary><span>Income</span></summary><fieldset><legend class="sr-only">Income</legend>
   <p class="note">Enter each amount as the yearly payment in the first year it's paid. After that, it changes each year by the yearly change. To leave a stream out, set its amount to 0.</p>
   <p class="note">Ages are the owner's. The stream is paid from the start age through the end age. A blank start age means from the plan's first year; a blank end age means to the end of the plan.</p>
-  <table>
+  <div class="scroll"><table>
     <caption class="sr-only">Pensions, other income and earned income</caption>
     <thead><tr><th scope="col">Stream</th><th scope="col">Owner</th><th scope="col">Amount per year</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
     <tbody>
@@ -202,7 +202,7 @@
     </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 </fieldset></details>
 
 <details open class="sect wide" id="s-ss"><summary><span>Social Security</span></summary><fieldset><legend class="sr-only">Social Security</legend>
@@ -212,7 +212,7 @@
     {% endfor %}
   </div>
   <p class="note">The baseline always uses the primary benefits. Pick Alternate to run the plan with the other set (for example a cut), or None to leave Social Security out.</p>
-  <table>
+  <div class="scroll"><table>
     <caption class="sr-only">Primary and alternate Social Security benefits</caption>
     <col><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
     <thead>
@@ -235,7 +235,7 @@
       <tr><th scope="row">Cut starts in</th>
         <td>{{ fld("ssp_cut_year", "Primary cut year", "", "bare") }}</td><td class="only-two"></td><td>{{ fld("ssa_cut_year", "Alternate cut year", "", "bare") }}</td><td class="only-two"></td></tr>
     </tbody>
-  </table>
+  </table></div>
   {{ chk("ss_spousal", "Add spousal top-ups", "Needs both benefits entered.") }}
   <p class="note"><strong>Benefits</strong> are per year, 0 for none, and grow by the person's cost-of-living adjustment (blank: the inflation rate) until claiming.</p>
   <p class="note"><strong>First-year months</strong> are the months paid in the first benefit year, 12 for a full year. <strong>Standard monthly benefit age</strong> (formerly full retirement age) is years and months, such as 66y 6m; blank takes it from the birth year.</p>
