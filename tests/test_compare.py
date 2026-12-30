@@ -150,6 +150,8 @@ def test_parity_p3_discounting():
     assert p.taxes_pv == r1(sum(f.taxes / D("1.03") ** t for t, f in enumerate(map(figures, c.plan.rows), 1)))
     assert c.baseline_summary.ending_pv is None and c.diff.ending_pv is None  # plan only
     assert c.diff.taxes_pv == p.taxes_pv - c.baseline_summary.taxes_pv
+    two = compare(s, s, Settings(discount_rate=D("0.03")))  # a second scenario is a full plan: it keeps its PV
+    assert two.baseline_summary.ending_pv == p.ending_pv and two.diff.ending_pv == 0
 
 
 # --- heirs' tax (SPEC 9.3) -------------------------------------------------------------------------------

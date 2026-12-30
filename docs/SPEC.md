@@ -1333,7 +1333,8 @@ Each has a test.
   [medicare R10, C1]
 - **P3. Present value.** Flows are discounted at the discount rate alone, as if
   it were nominal, with the first year one period away. The ending portfolio is
-  deflated by living-expense inflation over N years, and only for the plan.
+  deflated by living-expense inflation over N years, and only for the plan:
+  the derived baseline has none. A second scenario on Compare is a plan too.
   [outputs R14, R15, C2; loop R36, Q12]
 - **P4. Inherited-IRA year counting.** The inheritance year counts as year 1 of
   the 10-year schedule. Arriving in the plan, the account skips entry 1 and
