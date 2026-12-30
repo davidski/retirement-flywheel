@@ -41,17 +41,18 @@ come in two kinds:
 - A confirmed calculation or law error is not reproduced, even within the parity
   scope. The engine computes it correctly with `parity` on and off, and section
   13b records the RPM error and the correct behavior. The golden comparison with
-  RPM (`tests/test_golden_m6.py`) lists each such variance as an expected
-  difference with its id, so a figure that moves for another reason still fails.
+  RPM (`tests/test_golden_m6.py`) puts the errors its cases reach back in with
+  test-only code (`tests/rpm_errors.py`), so every field still compares year by
+  year against RPM's figures and a figure that moves for another reason fails.
 
 Differences in RPM's built-in data are in section 13c; the parity check loads
 RPM's figures instead. The research behind all of them is in
 [docs/research/](research/README.md).
 
 **Parity scope.** The features that decide which modeling choices get the
-`parity` switch, and which variances the golden comparison with RPM records:
+`parity` switch, and which errors the golden comparison with RPM puts back:
 
-- Uses: a single filer or a couple with a death; Roth conversions entered year
+- Uses: a single filer or a married couple, with or without a death; Roth conversions entered year
   by year or calculated; two inherited IRAs (one 10-year rule, one stretch);
   automatic withdrawals; IRA contributions; asset-class returns with Roth-first
   rebalancing and an allocation change age, with a tax-exempt bond class; a
@@ -569,7 +570,9 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
   added at the end of that year, with no RMD or earnings that year; scheduled
   withdrawals and automatic withdrawals may draw it that year. The balance
   entered is the balance at that point. In `t-r` and `r-t` it is outside the
-  rebalancing portfolio that year and earns nothing, in every mode.
+  rebalancing portfolio that year and earns nothing, in every mode. RPM's
+  inheritance at the current age is already in its start balance, so the
+  import (11.2) maps it to the year before the plan.
 - Stretch: RMD = start balance ÷ factor. The factor is the Single Life
   expectancy at the first RMD age (the owner's age in the year after the
   inheritance), less 1 for each later year. Below 1, the whole balance is paid.
@@ -800,7 +803,8 @@ Federal, per year:
 
 ### 8.1 Indexing after the last data year
 
-- One user-set federal rate. Indexed: standard deduction, 65+ additions,
+- One user-set federal rate. Indexed: standard deduction (joint: twice the
+  indexed single amount, IRC 63(c)(2)(A)), 65+ additions,
   ordinary bracket tops, LTCG thresholds, the ACA poverty guideline, the QCD
   limit (the last data year's limit compounded, to the nearest $1,000).
 - Not indexed: Social Security thresholds, NIIT thresholds and rate, the OBBBA
@@ -1364,7 +1368,8 @@ SS block, future federal rate changes, and
 base-case withdrawal adjustments. Cash inheritances, asset sales, and
 expenditures (Setup rows 241-244) import as one-time events at the age in row
 244, sales and expenditures with their row 243 labels; a cash inheritance is the
-spouse's when F48 or F49 is `s`. Benefits already started (E130) import as the
+spouse's when F48 or F49 is `s`. An inherited IRA whose age (row 244) is your current age imports as held from the
+year before the plan (7.4). Benefits already started (E130) import as the
 current benefit of each person whose start age is their first-year age, as RPM
 reads them. The second state is read from column G and the move age H283 as a
 year, at least the start year. The import does not reproduce V11 (RPM reads the
@@ -1444,8 +1449,8 @@ parity scope, except P17, which keeps the RPM figure. Each has a test.
 
 Retirement Flywheel follows law or first principles; RPM does otherwise. None
 of these is reproduced, with `parity` on or off. The golden comparison with RPM
-records the ones that move its cases as expected differences
-(`tests/test_golden_m6.py`).
+puts back the ones its cases reach (V21, V48, V53, V54) in test-only code
+(`tests/rpm_errors.py`).
 
 Couples and deaths:
 
@@ -1509,8 +1514,7 @@ Social Security and income:
   the taxable account but stays in AGI, state AGI and the tax (8 item 1), and
   creates no basis, so it is taxed again when withdrawn. Law (IRC 219): the
   contribution is either deductible or, if not, adds basis (Form 8606). Here it
-  is deducted, with parity too; the golden comparison records the difference
-  (case C). [conv Q6; ss S19]
+  is deducted, with parity too. [conv Q6; ss S19]
 - **V22.** RPM starts a contribution only if its start age equals a plan age,
   so a past start age never starts. [loop Q6; conv Q6]
 - **V23.** RPM's first plan year pays a pension or other income stream even if
@@ -1600,8 +1604,10 @@ Moved from 13a (calculation or law errors):
   this is about whether the surcharge is charged. [medicare R10, C1]
 - **V48.** (Was P4.) RPM counts the inheritance year as year 1 of the 10-year
   schedule. Arriving in the plan, the account skips entry 1 and empties one year
-  early; inherited in plan year 1, it opens with its balance and pays entry 1
-  that year. Law (IRC 401(a)(9)(H); Pub. 590-B): the deadline is December 31 of
+  early; an inheritance before the plan is counted the same way. (An inheritance
+  at the current age, which RPM opens with its balance and pays entry 1 that
+  year, is input mapping, not an error: the import makes it the year before
+  the plan, 7.4.) Law (IRC 401(a)(9)(H); Pub. 590-B): the deadline is December 31 of
   the year containing the 10th anniversary of the owner's death. Here entry k
   applies in the k-th year after the year inherited and the balance arrives at
   year end (7.4). [conv R24, R26, Q11; rebal Q4]
@@ -1656,19 +1662,18 @@ check loads RPM's figures instead.
 - **D3.** RPM's claiming factors are rounded to three decimals (86.7%, 93.3%;
   spousal similar), not exact fractions. Only FRA 66 and 67 exist. [ss R2, S3]
 - **D4.** RPM's IRMAA table is the CMS 2027 table, mislabeled 2026 (`Tax
-  Tables!E26`); it is used unindexed in plan year 1 (2027) and indexed by
-  living-expense inflation from plan year 2 (medicare C4), as ours is after the
-  last data year. RPM is right; the engine is missing data: `flywheel/data/`
-  has no 2027 IRMAA block, so for 2027 it indexes the 2026 tiers (for example
-  109,000 x 1.02 = 111,180 instead of 112,000). Open: add the 2027 CMS tiers.
-  The golden comparison shifts the table one year. [medicare R9]
+  Tables!E26`). It is applied by plan position: unindexed in plan year 1, then
+  indexed by living-expense inflation from plan year 2 (medicare C4). The
+  engine's `2027.toml` holds the same CMS tiers, so the two agree when the
+  plan starts in 2027 and differ otherwise (other start years use their own
+  year's tiers, or the last file indexed). The golden comparison shifts the
+  table one year for its 2026 start. [medicare R9]
 - **D5.** RPM projects every federal figure from one first-year set; Retirement
   Flywheel uses each published year's file and indexes only after the last one.
   For parity, load RPM's first-year set as the only data year. [tax R1]
 - **D6.** Not an RPM variance. RPM's MFJ standard deduction is 2 x the single
   chain, rounded to 50, as law requires (IRC 63(c)(2)(A); 2027: 16,600 and
-  33,200). The differences are RPM's $50 rounding of the chain (D5, 3.2) and
-  its extra-exemptions input (V17). An engine issue, open: past the last data
-  year `flywheel/engine/tax.py` indexes the single and MFJ amounts separately,
-  so MFJ can drift $50 from 2 x single; derive MFJ as 2 x the indexed single
-  amount. The golden comparison does that.
+  33,200), and so is the engine's: past the last data year only the single
+  amount is indexed (rounded to 50) and MFJ is twice it. The real differences
+  are RPM's rounding of the chain (D5, 3.2) and its extra-exemptions input
+  (V17).
