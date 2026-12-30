@@ -232,3 +232,13 @@ def test_a_scenario_saved_with_more_precision_opens_rounded():
     old = replace(s, inflation=D("0.0251234567"))  # saved before percentages kept to 2 decimals
     v = form.values_of(old, settings)
     assert v["inflation"] == "2.51" and form.build(v).scenario.inflation == D("0.0251")
+
+
+def test_an_inheritance_at_the_current_age_is_held_from_the_start():
+    """RPM opens an inherited IRA with its balance when it comes at the current age and pays entry 1 that year; one
+    later arrives at the end of its year. The start is 2030 and your age 65, so age 65 is year 2030."""
+    cells = CELLS | {"E241": "y", "E243": 90000, "E244": 65, "E245": "t", "F241": "y", "F243": 50000, "F244": 68, "F245": "t"}
+    s = rpm.scenario(cells.get, federal_index=0.03)[0]
+    held, later = (a.inherited.year for a in s.accounts if a.inherited)
+    assert (held, later) == (2029, 2033)
+    assert project(s).rows[0].inherited_rmd == 9000  # entry 1, 1/10 of 90,000

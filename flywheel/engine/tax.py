@@ -88,8 +88,8 @@ def _index(d: dict, year: int, last: int, index_rate: Decimal, round_to: Decimal
     f, unit, up = d["federal"], min(round_to, HUNDRED), 1 + index_rate
     add65 = dict(f["additional_65"])
     for n in range(1, year - last + 1):
-        for k, v in f["standard_deduction"].items():
-            f["standard_deduction"][k] = rnd(v * up, FIFTY)
+        f["standard_deduction"]["single"] = rnd(f["standard_deduction"]["single"] * up, FIFTY)
+        f["standard_deduction"]["mfj"] = 2 * f["standard_deduction"]["single"]  # IRC 63(c)(2)(A): 200% of single
         for k, v in add65.items():
             f["additional_65"][k] = rnd(v * up**n, FIFTY)
         for status in ("single", "mfj"):

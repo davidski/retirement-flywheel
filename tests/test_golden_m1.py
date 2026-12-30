@@ -56,8 +56,8 @@ def rpm_2026_brackets(year):
     return d
 
 
-def test_parity_rpm_v27():
-    r = row(dataclasses.replace(S, round_to=D(100), parity=True), rpm_2026_brackets)
+def test_rpm_v27_data():  # RPM's figures (D1, D2) alone reproduce its $3,300; no parity switch is needed
+    r = row(dataclasses.replace(S, round_to=D(100)), rpm_2026_brackets)
     t = r.tax
     assert r.qualified_dividends == D(32600) and r.interest == D(8200)
     assert t.agi == D(80800) and t.deduction == D(24700)  # D2: full senior deduction (law: 24,352)

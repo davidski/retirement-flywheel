@@ -68,8 +68,9 @@ def case_a() -> Scenario:
             Account("conv", "roth", D(0), D(0)),
             # inherited IRA 1: 10-year, arrives at the end of 2030 (age 68)
             Account("inh1", "ira", D(150000), D(0), inherited=Inherited(2030, "ten_year", None, RPM_TEN_YEAR)),
-            # inherited IRA 2: stretch, in the start balance (age 64 = Your age); first RMD at 65, the year after
-            Account("inh2", "ira", D(120000), D(0), inherited=Inherited(2026, "stretch", 65, RPM_TEN_YEAR)),
+            # inherited IRA 2: stretch, in the start balance (RPM: inherited at age 64 = Your age, which the import maps
+            # to the year before the plan); first RMD at 65, the year after
+            Account("inh2", "ira", D(120000), D(0), inherited=Inherited(2025, "stretch", 65, RPM_TEN_YEAR)),
         ),
         taxable_balance=D(450000),
         taxable_return=D(0),

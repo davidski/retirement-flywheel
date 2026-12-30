@@ -4,9 +4,10 @@ Expected values are RPM's results for the same inputs, stored per field and year
 plan, "A/base" the baseline with no conversions and default SS; case C has no baseline). A field passes when the engine
 is within 100 (Round_To) in every year outside its KNOWN ranges. KNOWN lists every divergence from RPM explicitly, by
 case, field and year range, with its id; those years are skipped (see test_known_divergence), never tolerated silently.
-Ids: R10 (RPM keeps a survivor's larger Social Security benefit on the deceased's row) moves no total. Cases A and T
-(A with t-r rebalancing) differ from RPM through V48, V53 and V54, and C through V21: RPM errors that the engine
-does not reproduce even with parity on (SPEC 2, 13b). B matches except R10.
+Id: R10 (RPM keeps a survivor's larger Social Security benefit on the deceased's row) moves no total. Cases A, C and T
+(A with t-r rebalancing) match RPM in every field and year, and B matches except R10, the only KNOWN entry left, but only
+with RPM's own errors put back (tests/rpm_errors.py: V21, V48, V53, V54), since the engine does not reproduce them even
+with parity on (SPEC 2, 13b).
 A KNOWN range in which the engine matches in every year fails test_known_divergence: delete it.
 
 The engine is fed RPM's own data figures rather than its per-year files: one first-year set indexed from year 1 at the
@@ -26,6 +27,7 @@ import flywheel.engine.medicare as med
 from flywheel.engine import load_year, project, rnd
 from flywheel.engine.compare import derive_baseline
 from tests.golden_m6_cases import cases, unexpected
+from tests.rpm_errors import rpm_errors
 
 TOL = D(100)
 FIFTY, HUNDRED = D(50), D(100)
@@ -82,6 +84,7 @@ def runs():
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(med, "medicare_table", lambda year, infl: orig(year + 1, infl))
         for key, s in cases().items():
+            s = rpm_errors(s, mp)
             data_for = rpm_data_for(s.start_year, s.federal_index, s.round_to)
             out[f"{key}/plan"] = project(s, data_for)
             if s.conversions:
@@ -144,169 +147,8 @@ FIELDS = {
 
 # ---- known divergences: (case/projection, field, first year, last year, id) -----------------------------------------
 # Years in a range are skipped, so a range can be wider than the years that actually differ; at least one must.
-# R10 is an engine-versus-RPM difference of presentation. The rest are RPM errors the engine does not reproduce
-# (SPEC 13b); the stored RPM figures stay as they are, and each range runs from the first year a field differs to
-# the last. Everything downstream of the first difference moves with it (balances, earnings, taxes), so a field's
-# range is the cascade, not one year. Which variance starts each cascade, from toggling the quirk in the old engine:
-#   A, T (A with t-r): V48 inherited-IRA year counting: RPM opens inherited IRA 2 with its balance in plan year 1 and
-#       takes its first RMD that year (start 2026, RMD 2027), and counts inherited IRA 1's arrival year as year 1;
-#     V53 an inherited IRA held from year 1 is counted twice in RPM's rebalancing (IRA 1 earnings 2026);
-#     V54 an inherited IRA arriving mid-plan (IRA 1 in 2030) is counted in the rebalancing total (IRA 1 earnings 2030).
-#   C: V21 RPM does not deduct IRA 1's contributions (AGI 2026 is 7,000 higher; the larger tax moves the automatic
-#     withdrawal and every balance after it).
-# B has none of these. P2, P5, P7, P9, P10 and P16b (V47, V49, V50, V51, V52, V32) do not move any case.
-
-RPM_ERRORS = {
-    "A/plan": {
-        "start taxable": (2028, 2053),
-        "start IRA 1": (2027, 2053),
-        "start inherited 1": (2032, 2040),
-        "start inherited 2": (2026, 2049),
-        "start conversion": (2051, 2053),
-        "start total": (2026, 2053),
-        "earnings taxable": (2032, 2053),
-        "earnings IRA 1": (2026, 2039),
-        "earnings inherited 1": (2032, 2039),
-        "earnings inherited 2": (2026, 2047),
-        "earnings conversion": (2050, 2053),
-        "RMD, owners": (2038, 2053),
-        "RMD, inherited": (2027, 2049),
-        "tax-exempt earnings": (2037, 2053),
-        "undistributed earnings": (2035, 2053),
-        "qualified dividends/LTCG": (2035, 2053),
-        "AGI": (2027, 2053),
-        "ordinary taxable income": (2027, 2053),
-        "ordinary tax": (2029, 2049),
-        "LTCG tax": (2037, 2039),
-        "federal tax": (2029, 2049),
-        "state AGI": (2027, 2053),
-        "state taxable income": (2027, 2053),
-        "state tax": (2031, 2048),
-        "end taxable": (2027, 2053),
-        "end IRA 1": (2026, 2053),
-        "end inherited 1": (2031, 2039),
-        "end inherited 2": (2026, 2048),
-        "end conversion": (2050, 2053),
-        "end total": (2026, 2053),
-    },
-    "A/base": {
-        "start taxable": (2028, 2053),
-        "start IRA 1": (2027, 2053),
-        "start inherited 1": (2032, 2040),
-        "start inherited 2": (2026, 2049),
-        "start Roth 1": (2040, 2053),
-        "start total": (2026, 2053),
-        "earnings taxable": (2031, 2053),
-        "earnings IRA 1": (2026, 2053),
-        "earnings inherited 1": (2032, 2039),
-        "earnings inherited 2": (2026, 2047),
-        "earnings Roth 1": (2039, 2046),
-        "RMD, owners": (2037, 2053),
-        "RMD, inherited": (2027, 2049),
-        "tax-exempt earnings": (2036, 2053),
-        "undistributed earnings": (2037, 2053),
-        "qualified dividends/LTCG": (2036, 2053),
-        "AGI": (2027, 2053),
-        "ordinary taxable income": (2027, 2053),
-        "ordinary tax": (2030, 2049),
-        "LTCG tax": (2034, 2036),
-        "federal tax": (2030, 2052),
-        "state AGI": (2027, 2053),
-        "state taxable income": (2027, 2053),
-        "state tax": (2034, 2040),
-        "end taxable": (2027, 2053),
-        "end IRA 1": (2026, 2053),
-        "end inherited 1": (2031, 2039),
-        "end inherited 2": (2026, 2048),
-        "end Roth 1": (2039, 2053),
-        "end total": (2026, 2053),
-    },
-    "C/plan": {
-        "start taxable": (2027, 2051),
-        "start IRA 1": (2028, 2028),
-        "start IRA 2": (2029, 2051),
-        "start total": (2027, 2051),
-        "earnings taxable": (2048, 2051),
-        "earnings IRA 1": (2028, 2028),
-        "earnings IRA 2": (2029, 2051),
-        "RMD, owners": (2036, 2051),
-        "automatic withdrawals": (2027, 2029),
-        "AGI": (2026, 2051),
-        "ordinary taxable income": (2026, 2051),
-        "ordinary tax": (2026, 2049),
-        "federal tax": (2026, 2049),
-        "state AGI": (2026, 2051),
-        "state taxable income": (2026, 2051),
-        "state tax": (2026, 2028),
-        "MAGI (Medicare)": (2026, 2051),
-        "end taxable": (2026, 2051),
-        "end IRA 1": (2027, 2027),
-        "end IRA 2": (2028, 2051),
-        "end total": (2026, 2051),
-    },
-    "T/plan": {
-        "start taxable": (2028, 2053),
-        "start IRA 1": (2027, 2053),
-        "start inherited 1": (2032, 2040),
-        "start inherited 2": (2026, 2049),
-        "start conversion": (2039, 2053),
-        "start total": (2026, 2053),
-        "earnings taxable": (2032, 2053),
-        "earnings IRA 1": (2026, 2039),
-        "earnings inherited 1": (2032, 2039),
-        "earnings inherited 2": (2026, 2047),
-        "earnings conversion": (2040, 2053),
-        "RMD, owners": (2038, 2053),
-        "RMD, inherited": (2027, 2049),
-        "tax-exempt earnings": (2039, 2053),
-        "undistributed earnings": (2035, 2053),
-        "qualified dividends/LTCG": (2035, 2053),
-        "AGI": (2027, 2053),
-        "ordinary taxable income": (2027, 2053),
-        "ordinary tax": (2029, 2049),
-        "LTCG tax": (2036, 2040),
-        "federal tax": (2029, 2049),
-        "state AGI": (2027, 2053),
-        "state taxable income": (2027, 2053),
-        "state tax": (2031, 2040),
-        "end taxable": (2027, 2053),
-        "end IRA 1": (2026, 2053),
-        "end inherited 1": (2031, 2039),
-        "end inherited 2": (2026, 2048),
-        "end conversion": (2038, 2053),
-        "end total": (2026, 2053),
-    },
-    "T/base": {
-        "start taxable": (2028, 2053),
-        "start IRA 1": (2027, 2053),
-        "start inherited 1": (2032, 2040),
-        "start inherited 2": (2026, 2049),
-        "start total": (2026, 2053),
-        "earnings taxable": (2031, 2053),
-        "earnings IRA 1": (2026, 2053),
-        "earnings inherited 1": (2032, 2039),
-        "earnings inherited 2": (2026, 2047),
-        "RMD, owners": (2037, 2053),
-        "RMD, inherited": (2027, 2049),
-        "tax-exempt earnings": (2036, 2053),
-        "undistributed earnings": (2037, 2053),
-        "qualified dividends/LTCG": (2036, 2053),
-        "AGI": (2027, 2053),
-        "ordinary taxable income": (2027, 2053),
-        "ordinary tax": (2030, 2049),
-        "LTCG tax": (2034, 2036),
-        "federal tax": (2030, 2052),
-        "state AGI": (2027, 2053),
-        "state taxable income": (2027, 2053),
-        "state tax": (2034, 2049),
-        "end taxable": (2027, 2053),
-        "end IRA 1": (2026, 2053),
-        "end inherited 1": (2031, 2039),
-        "end inherited 2": (2026, 2048),
-        "end total": (2026, 2053),
-    },
-}
-RPM_ERROR_IDS = {"A": "V48, V53, V54", "T": "V48, V53, V54", "C": "V21"}
+# R10 is a presentation difference. The RPM errors the engine does not reproduce (SPEC 13b) are put back for these runs
+# by tests/rpm_errors.py, so they need no entries here.
 
 KNOWN = (
     # B: after person 2 dies RPM leaves the survivor's benefit on person 2's row; SS total and everything taxed are equal
@@ -314,7 +156,6 @@ KNOWN = (
     ("B/plan", "SS, person 2", 2043, 2053, "R10"),
     ("B/base", "SS, person 1", 2043, 2053, "R10"),
     ("B/base", "SS, person 2", 2043, 2053, "R10"),
-    *((k, f, a, b, RPM_ERROR_IDS[k[0]]) for k, fields in RPM_ERRORS.items() for f, (a, b) in fields.items()),
 )
 assert all(f in FIELDS and k in EXPECTED for k, f, *_ in KNOWN)
 
