@@ -106,6 +106,9 @@ delete, or import an RPM workbook. Results recalculate as you type; click
 
 *The Setup tab for the same example.*
 
+New to the app? [Getting started](docs/GETTING-STARTED.md) walks through the
+example couple: which inputs matter most and what each result means.
+
 ### Where your data lives
 
 Scenarios are JSON files in `$XDG_DATA_HOME/flywheel/scenarios`, by default
