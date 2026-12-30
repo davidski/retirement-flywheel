@@ -450,7 +450,7 @@ class _Parse:
         try:
             d = D(text)
         except InvalidOperation:
-            return self._fail(k, "Enter a number, such as 25000")
+            return self._fail(k, "Enter a number")
         if not d.is_finite() or not lo <= d <= hi:
             return self._fail(k, f"Enter a number from {lo:,.0f} to {hi:,.0f}" if hi < BIG else f"Enter a number of at least {lo:,.0f}")
         return d
@@ -464,6 +464,29 @@ class _Parse:
         if d is not None and d != d.to_integral_value():
             return self._fail(k, "Enter a whole number")
         return None if d is None else int(d)
+
+    def fra(self, k):
+        """Full retirement age as whole months, 744 to 804 (62 to 67). Blank = None. One number up to 70 is years ("67",
+        "66.5"); one from 744 is months, as saved files and RPM have it ("798"); two numbers are years then months, whatever
+        is between them ("66y 6m", "66 6", "66:6")."""
+        text = self.v.get(k, "").strip()
+        if not text:
+            return None
+        nums = re.findall(r"\d+(?:\.\d+)?", text)
+        try:
+            if len(nums) == 1 and D(nums[0]) >= 744:
+                months = D(nums[0])
+            elif len(nums) == 1 and re.fullmatch(r"\s*\d+(?:\.\d+)?\s*(y|yrs?|years?)?\s*", text, re.I):
+                months = D(nums[0]) * 12
+            elif len(nums) == 2 and "." not in text and int(nums[1]) < 12:
+                months = D(int(nums[0]) * 12 + int(nums[1]))
+            else:
+                raise ValueError
+        except ValueError:
+            return self._fail(k, "Enter years and months, such as 66y 6m")
+        if months != months.to_integral_value() or not 744 <= months <= 804:
+            return self._fail(k, "Enter an age from 62y 0m to 67y 0m, in whole months")
+        return int(months)
 
     def pct(self, k, lo=-50, hi=100, blank_ok=False):
         d = self.opt(k, D(lo), D(hi)) if blank_ok else self.dec(k, D(lo), D(hi))
@@ -866,7 +889,7 @@ def build(v: dict[str, str]) -> Built:
             age = p.whole(k + "age", 62, 70)
             months = p.whole(k + "months", 1, 12)
             cola = p.pct(k + "cola", -10, 50, blank_ok=True)  # blank: the plan's inflation
-            fra = p.whole(k + "fra", 744, 804, blank_ok=True)  # months; blank: from the birth year
+            fra = p.fra(k + "fra")  # months; blank: from the birth year
             extra = p.dec(k + "extra")
             current = p.opt(k + "current")  # blank: not started; set: the benefit already paid, a year, in today's dollars
             first, last = p.whole(k + "extra_from", 0, MAX_AGE, blank_ok=True), p.whole(k + "extra_to", 0, MAX_AGE, blank_ok=True)
@@ -1257,7 +1280,7 @@ def _plan_values(s: Scenario) -> dict[str, str]:
                 {
                     k + "months": str(b.first_months),
                     k + "cola": "" if b.cola == s.inflation else pct(b.cola),
-                    k + "fra": "" if b.fra_months is None else str(b.fra_months),
+                    k + "fra": "" if b.fra_months is None else f"{b.fra_months // 12}y {b.fra_months % 12}m",
                     k + "extra": txt(b.extra),
                     k + "extra_from": str(b.extra_start) if b.extra_start else "",
                     k + "extra_to": "" if b.extra_end is None else str(b.extra_end),

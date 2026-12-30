@@ -268,7 +268,7 @@ def test_a_two_state_import_with_social_security_extras_round_trips_through_the_
     assert (v["state_move_year"], v["m_state_method"], v["ssp1_fra"], v["ssp1_extra"], v["ssp1_extra_to"]) == (
         "2035",
         "brackets",
-        "792",
+        "66y 0m",
         "3000",
         "80",
     )
@@ -645,16 +645,12 @@ def test_base_withdrawal_adjustments_round_trip_and_blank_stays_empty():
 
 
 def test_base_withdrawal_adjustments_are_refused_on_the_field_like_the_engine_does():
-    assert form.build(WD | {"wd_p1_ira_1_badj": "abc"}).errors == {"wd_p1_ira_1_badj": "Enter a number, such as 25000"}
+    assert form.build(WD | {"wd_p1_ira_1_badj": "abc"}).errors == {"wd_p1_ira_1_badj": "Enter a number"}
     no_second = WD | {"wd_p2_ira_2_badj": "100"}  # IRA 2 has only its first withdrawal
     assert form.build(no_second).errors == {"wd_p2_ira_2_badj": "This IRA has no such withdrawal"}
     assert form.build(form.DEFAULTS | {"wd_p1_ira_1_badj": "100"}).errors == {"wd_p1_ira_1_badj": "This IRA has no such withdrawal"}
-    assert form.build(WD | {"wd_p1_ira_1_change": "abc", "wd_p1_ira_2_badj": "100"}).errors == {
-        "wd_p1_ira_1_change": "Enter a number, such as 25000"
-    }
-    assert form.build(WD | {"wd_p1_ira_1_amount": "x", "wd_p1_ira_1_badj": "100"}).errors == {
-        "wd_p1_ira_1_amount": "Enter a number, such as 25000"
-    }
+    assert form.build(WD | {"wd_p1_ira_1_change": "abc", "wd_p1_ira_2_badj": "100"}).errors == {"wd_p1_ira_1_change": "Enter a number"}
+    assert form.build(WD | {"wd_p1_ira_1_amount": "x", "wd_p1_ira_1_badj": "100"}).errors == {"wd_p1_ira_1_amount": "Enter a number"}
     one = form.build(WD | {"people": "1", "wd_p2_ira_1_badj": "100"})  # person 2's rows are hidden and not read
     assert not one.errors and one.scenario.base_withdrawal_adjust == ()
     assert "wd_p1_roth_1_badj" not in form.DEFAULTS and "wd_inh1_1_badj" not in form.DEFAULTS  # no field for Roths or inherited IRAs
@@ -732,3 +728,28 @@ def test_a_baseline_age_needs_a_primary_benefit_for_that_person():
     assert form.build(none).errors == {"ssb2_age": "Needs a benefit entered"}
     assert not form.build(none | {"ssp2_current": "1000"}).errors  # a started benefit counts
     assert not form.build(none | {"ssb2_age": ""}).errors
+
+
+@pytest.mark.parametrize(
+    "text,months",
+    [
+        ("798", 798),
+        ("66y 6m", 798),
+        ("66 6", 798),
+        ("66 yrs 6 mos", 798),
+        ("66:6", 798),
+        ("66.5", 798),
+        ("67", 804),
+        ("67y", 804),
+        ("62y 0m", 744),
+    ],
+)
+def test_full_retirement_age_takes_months_or_years_and_months(text, months):
+    b = form.build(form.DEFAULTS | dict(ssp1_fra=text))
+    assert not b.errors and b.scenario.ss[0].fra_months == months
+    assert form.values_of(b.scenario, b.settings)["ssp1_fra"] == f"{months // 12}y {months % 12}m"
+
+
+@pytest.mark.parametrize("text", ["66y 12m", "66.3", "61", "68", "sixty", "66 6 1", "66.5y 2m"])
+def test_full_retirement_age_rejects_what_it_cannot_read(text):
+    assert "ssp1_fra" in form.build(form.DEFAULTS | dict(ssp1_fra=text)).errors
