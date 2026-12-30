@@ -111,7 +111,8 @@
   <p class="note">Any account can belong to either person. An account whose owner is not in the plan is left out. Tick "Spouse sole beneficiary" on an IRA to take its RMDs from the Joint Life table when the spouse is more than ten years younger and alive.</p>
 </fieldset></details>
 
-<details open class="sect" id="s-taxes"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>
+<details open class="sect span2" id="s-taxes"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>
+  <div class="tax2"><div>
   {{ chk("exclude_taxes", "Exclude income taxes", "Federal and state income taxes are excluded.") }}
   {{ fld("fed_index", "Bracket growth", "%", ph="inflation") }}
   <p class="note">Bracket growth is the yearly growth of the federal brackets and deductions after the last year of tax data; blank follows inflation, 0 freezes them.</p>
@@ -121,6 +122,8 @@
   <h4>Itemized deduction</h4>
   {{ fld("itemized", "Itemized deduction", "$") }}{{ fld("itemized_change", "Yearly change", "%") }}{{ fld("itemized_end", "Last year", ph="none") }}
   <p class="note">First-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
+  </div></div>
+  <div class="when-taxes">
   <h4>Change in tax law</h4>
   {{ fld("law_year", "Change in", ph="no change") }}
   <div class="scroll"><table class="rows">
@@ -130,6 +133,8 @@
   </table></div>
   {{ fld("law_std_s", "Standard deduction, single", "$") }}{{ fld("law_std_m", "Standard deduction, joint", "$") }}
   <p class="note">A scheduled change in federal law, such as a sunset, in the plan and its baseline. From the year entered on, the figures here replace the reference ones, in that year's dollars; later years grow from them at the bracket growth rate. Blank keeps the reference figures. Enter all seven rates or none, and all six tops of a filing status or none. Without a year, nothing changes.</p>
+  </div></div>
+  <div class="when-taxes">
   <details class="sect" id="s-state"><summary><span>State income tax</span><span class="sum" id="sum-state">{{ sums.state }}</span></summary><fieldset><legend class="sr-only">State income tax</legend>
     {{ statebox("", "") }}
     <h4>Move to a second state</h4>
