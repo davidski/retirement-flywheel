@@ -1204,9 +1204,14 @@ Audience: an open-source successor to RPM for Bogleheads users.
   COLA, FRA, extra benefit, and current benefit, one-off expense and AGI
   adjustments, the year federal tax on Social Security ends, each person's RMD
   start age (blank: the SECURE 2.0 age), and a "Spouse sole beneficiary" box on each
-  IRA of a couple (Joint Life, 7.3; it stores the partner's birth year) have fields too.
-  Expense steps, temporary expenses, bracket rows, and each adjustment table
-  start with 4, 4, 12, and 2 rows; **Add row** gives one more (a button that
+  IRA of a couple (Joint Life, 7.3; it stores the partner's birth year), excluded
+  foreign income by year (a year and amount table under Medicare, 6.1), entered ACA
+  benchmark premiums (a year, person, and annual amount table under ACA, 6.2; one row
+  per person and year), and the heirs' return of each account (blank: its final-year
+  rate, 9.3; an account not in the plan keeps none) have fields too.
+  Expense steps, temporary expenses, bracket rows, each adjustment table, and the
+  excluded foreign income and entered ACA benchmark tables
+  start with 4, 4, 12, 2, 2, and 2 rows; **Add row** gives one more (a button that
   posts the current fields to `/s/<name>/addrow` and sends the page to the new
   row), up to 40; each row has a **Remove** button (the same post to
   `/s/<name>/removerow`) that deletes it and moves the later rows up, and a
