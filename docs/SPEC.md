@@ -253,7 +253,7 @@ flows) is not reproduced.
    method `a`, an input "tax-exempt share of taxable earnings" (default 0)
    replaces this (parity: P8, P9).
 2. An undistributed share (input) of the non-tax-exempt earnings is never
-   taxed as earnings; it is taxed when sold (4.5).
+   taxed as earnings; with a cost basis entered, it is taxed when sold (4.5).
 3. A qualified-dividend/LTCG share (input) of the non-tax-exempt earnings is
    taxed at LTCG rates; it cannot exceed what the undistributed part leaves.
 4. What remains is ordinary interest and dividends.
@@ -265,25 +265,30 @@ as LTCG and are not cash (the sale amount is the cash).
 
 ### 4.5 Taxable-account cost basis
 
-One input: the taxable account's opening cost basis. Blank means the opening
-balance (no embedded gain), so a scenario without it gives the same results as
-before. Basis is one average-cost figure for the whole account.
+One input: the taxable account's opening cost basis. Blank means basis is not
+tracked: sales realize no gain, and results are as they were before the input
+existed. An entered figure turns tracking on, and then the undistributed share
+of earnings (4.4), which adds no basis, is gain embedded in the account and
+taxed when sold. Basis is one average-cost figure for the whole account.
 
-Each year, in order:
+With tracking on, each year, in order:
 
-1. Add cash inflows: income, withdrawals and RMDs from other accounts
-   (scheduled and automatic), event cash, and SPIA payments. Cash carries its
-   own amount as basis.
-2. Add the taxed earnings: ordinary interest and dividends, the
-   qualified/LTCG share, and tax-exempt earnings (4.4). The undistributed share
-   adds no basis: it is the embedded gain.
-3. Net sale = max(0, outflows − cash inflows − taxed earnings), where outflows
-   are the taxable account's outflows in 3.1 (living expenses, contributions,
-   QCDs, taxable-funded SPIA purchase, tax, the net ACA premium when it counts
-   as an expense). Spending covered by the same year's cash sells nothing.
-4. Realized gain = net sale × (1 − basis / balance), where balance is the
-   start balance plus the year's inflows and earnings. Basis is reduced by
-   net sale × basis / balance. The gain is rounded (3.2).
+1. Holdings: H = the start basis plus the taxed earnings (ordinary interest
+   and dividends, the qualified/LTCG share, and tax-exempt earnings, 4.4); V =
+   the start balance plus all the year's earnings. The undistributed share is
+   in V but not in H.
+2. Cash first. Cash inflows are income, withdrawals and RMDs from other
+   accounts (scheduled and automatic), event cash, and SPIA payments. Outflows
+   are the taxable account's in 3.1 (living expenses, contributions, QCDs,
+   taxable-funded SPIA purchase, tax, the net ACA premium when it counts as an
+   expense). Cash pays outflows before anything is sold: cash used =
+   min(inflows, outflows), surplus = inflows − cash used. The surplus stays in
+   the account with its own amount as basis.
+3. Net sale = min(max(0, outflows − inflows), V): only what cash does not cover
+   is sold from the holdings.
+4. Realized gain = net sale × (1 − H / V), 0 if V ≤ 0, never below 0, rounded
+   (3.2). Year-end basis = H + surplus − net sale × H / V, capped at the end
+   balance and not below 0.
 5. The realized gain is taxed as LTCG, like the qualified/LTCG share: it counts
    in AGI, NIIT, Medicare MAGI, ACA MAGI and the Social Security worksheet.
 
@@ -291,7 +296,7 @@ The gain depends on the year's tax and automatic withdrawal, so it is solved
 with them (8.3). Simplifications:
 
 - No realized losses: the gain is never below 0, and basis is capped at the
-  balance. Capital loss offsets and carryforwards are not modeled.
+  end balance. Capital loss offsets and carryforwards are not modeled.
 - Rebalancing (4.3) inside the taxable account realizes nothing: it is assumed
   done with new cash.
 - No step-up at the first death; the step-up at the last death is 9.3's.

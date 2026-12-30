@@ -541,15 +541,15 @@ def project(s: Scenario, data_for=None) -> Projection:
             paid = lambda a: a.premium if a and s.aca.in_expenses else D(0)  # the net ACA premium, an expense (6.2)
 
             def realized(out):
-                """SPEC 4.5 for one trial: (realized gain, year-end basis), from the trial's own tax and premium."""
+                """SPEC 4.5 for one trial: (realized gain, year-end basis), from the trial's own tax and premium.
+                Cash pays the outflows first; only the rest is sold from the holdings."""
                 paid_w, _, earn_t, _, interest, qd, tax, te, _, aca = out
-                cash_in, taxed = inflow + paid_w, interest + qd + te
-                balance = taxable + cash_in + earn_t
-                if balance <= 0:  # a negative balance has no basis
-                    return D(0), D(0)
-                b = min(basis + cash_in + taxed, balance)
-                sale = min(balance, max(D(0), outflow + tax.total + paid(aca) - cash_in - taxed))
-                return r(sale * (1 - b / balance)), b * (1 - sale / balance)
+                cash_in, need = inflow + paid_w, outflow + tax.total + paid(aca)
+                held, value, surplus = basis + interest + qd + te, taxable + earn_t, max(D(0), cash_in - need)
+                if value <= 0:
+                    return D(0), held + surplus
+                sale = min(max(D(0), need - cash_in), value)
+                return r(max(D(0), sale * (1 - held / value))), held * (1 - sale / value) + surplus
 
             def settle(W, addback=D(0), sizing=False):
                 """`trial` plus the 4.5 gain it implies, solved together (8.3). Iterating up from 0 only ever raises the
