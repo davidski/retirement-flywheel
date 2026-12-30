@@ -1,5 +1,7 @@
 """Reference data, rounding (SPEC 3.2), indexing (8.1) and federal tax (8) for a single filer."""
 
+import copy
+import functools
 import tomllib
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
@@ -15,9 +17,14 @@ def rnd(x: Decimal, unit: Decimal) -> Decimal:
     return (x / unit).quantize(D(1), ROUND_HALF_UP) * unit
 
 
+@functools.cache
+def _parse_year(year: int) -> dict:
+    return tomllib.loads((DATA_DIR / f"{year}.toml").read_text(), parse_float=D)
+
+
 def load_year(year: int) -> dict:
-    path = DATA_DIR / f"{year}.toml"
-    return tomllib.loads(path.read_text(), parse_float=D)
+    """The year's data file, parsed once per process; a fresh copy each call, since year_data indexes it in place."""
+    return copy.deepcopy(_parse_year(year))
 
 
 def year_data(year: int, index_rate: Decimal = D(0), round_to: Decimal = HUNDRED) -> dict:

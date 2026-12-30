@@ -3,7 +3,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, Expense, Person, Scenario, Withdrawal, federal_tax, project, rnd, year_data
+from engine import Account, Expense, Person, Scenario, Withdrawal, federal_tax, load_year, project, rnd, year_data
 from tests.test_golden_m2_core import S as GOLDEN
 
 BASE = Scenario(
@@ -245,3 +245,9 @@ def test_p13_parity_sizes_in_one_pass_without_the_withdrawal_or_ira_contribution
     on = project(dataclasses.replace(s, parity=True)).rows[0]
     assert (on.automatic, on.iterations) == (D(450), 1)
     assert on.earnings["taxable"] == D("522.50") and on.end["taxable"] == D("972.50")  # the funded balance still earns
+
+
+def test_year_data_indexing_does_not_leak_into_later_calls():
+    first = year_data(2030, D("0.05"))["federal"]["standard_deduction"]
+    assert year_data(2030, D("0.05"))["federal"]["standard_deduction"] == first
+    assert year_data(2027)["federal"] == load_year(2027)["federal"]
