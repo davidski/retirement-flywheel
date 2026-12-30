@@ -383,14 +383,15 @@ def project(s: Scenario, data_for=None) -> Projection:
             if cfg and cfg.fill and fill_active(cfg.fill, ages[accts[cfg.source].owner])
             else None
         )
-        snap = (dict(last_amount), len(warns), list(qcd_offset), living)
         floor = next(search) if search else D(0)
         while True:
+            # A trial changes only these copies; the trial that ends the search commits them after the loop.
+            la, qo, tw = dict(last_amount), list(qcd_offset), []
             # 3.1 step 3: RMD on the start balance, then scheduled withdrawals, each capped at what is left.
             rmd, sched, avail, contrib, taxed_rmd, conv_in = {}, {}, {}, {}, {}, {}
             # an IRA taken over at a death is the survivor's for QCDs; an inherited IRA stays its beneficiary's (7.5)
             qown = {n: a.owner if a.inherited else h.rmd_person(a.owner, year) for n, a in accts.items()}
-            qcd = qcd_amounts(s.qcds, qown, ages, d, year, s.federal_index, bal, r, warns)
+            qcd = qcd_amounts(s.qcds, qown, ages, d, year, s.federal_index, bal, r, tw)
             conv_total = D(0)
             # Inherited IRAs arriving this year join at year end: no RMD or earnings (rate 0), but withdrawable (7.4).
             arrive = {
@@ -400,7 +401,7 @@ def project(s: Scenario, data_for=None) -> Projection:
             for name, a in sorted(accts.items(), key=lambda kv: kv[1].kind == "roth"):  # IRAs first: they feed the conversion account
                 owner, age = s.people[a.owner], ages[a.owner]
                 rmd[name] = D(0)
-                contrib[name] = contribution(a, age, last_amount, r) if h.alive(a.owner, year) else D(0)  # none after death
+                contrib[name] = contribution(a, age, la, r) if h.alive(a.owner, year) else D(0)  # none after death
                 if a.inherited:  # the beneficiary's own timeline, also after their death (not SPEC 3's survivor rule)
                     rmd[name] = inh.rmd(a, year, owner.birth_year, bal[name], d, r, s.parity)
                 elif a.kind == "ira":
@@ -419,28 +420,28 @@ def project(s: Scenario, data_for=None) -> Projection:
                 paid, cv = D(0), None
                 for i, w in enumerate(a.withdrawals):
                     if i == 1:  # the conversion comes after scheduled withdrawal 1 and before 2 (SPEC 3.1)
-                        cv = convert(s.conversions, name, year, age, left, last_amount, r, warns, floor)
+                        cv = convert(s.conversions, name, year, age, left, la, r, tw, floor)
                         left = left - cv
                     if age < w.start_age or (w.end_age is not None and age > w.end_age):
                         continue
-                    prev = last_amount.get((name, i))
+                    prev = la.get((name, i))
                     want = r(w.amount) if prev is None else max(D(0), r(prev * (1 + w.change)))
-                    last_amount[name, i] = want  # grows from the uncapped amount (V28)
+                    la[name, i] = want  # grows from the uncapped amount (V28)
                     take = min(want, max(D(0), left))
                     if take < want:
                         text = f"{year}: scheduled withdrawal from {name} capped at {take} (wanted {want})"
-                        warns.append(Warn(text, "wd_cap", year, dict(account=name, take=take, want=want)))
+                        tw.append(Warn(text, "wd_cap", year, dict(account=name, take=take, want=want)))
                     left, paid = left - take, paid + take
                 if cv is None:  # fewer than two schedules: the conversion follows them all
-                    cv = convert(s.conversions, name, year, age, left, last_amount, r, warns, floor)
+                    cv = convert(s.conversions, name, year, age, left, la, r, tw, floor)
                     left = left - cv
                 if cv:
                     conv_total, conv_in[s.conversions.target] = conv_total + cv, cv
-                take = entered_withdrawal(s.conversions, name, year, left, r, warns)  # conversion account, entered by year
+                take = entered_withdrawal(s.conversions, name, year, left, r, tw)  # conversion account, entered by year
                 left, paid = left - take, paid + take
                 sched[name], avail[name] = paid, left  # avail: before automatic withdrawals and earnings
 
-            qcd_tax = qcd_taxable(qcd, qown, qcd_offset, contrib, accts, ages, d)
+            qcd_tax = qcd_taxable(qcd, qown, qo, contrib, accts, ages, d)
 
             # Step 5: IRMAA from two years earlier (6.1), added to living expenses unless reported only.
             iy = med.begin(year, ages, h.death, hy.mfj) if med else None
@@ -448,13 +449,13 @@ def project(s: Scenario, data_for=None) -> Projection:
 
             # Living expenses (year 1 as entered, then inflation and step changes), temporary expenses.
             if living is None:
-                living = r(s.living_expenses)
+                yl = r(s.living_expenses)
             else:
-                living *= 1 + s.inflation
+                yl = living * (1 + s.inflation)
                 for step_age, pct in s.steps:
                     if step_age == ages[0]:
-                        living *= 1 + pct
-                living = r(living)
+                        yl *= 1 + pct
+                yl = r(yl)
             temp = sum((e.amount for e in s.temporary_expenses if e.start_year <= year <= e.end_year), D(0))
             # one-off adjustment (SPEC 6): a taxable outflow like `temp`, but never part of next year's `living` base;
             # reported with the temporary expenses
@@ -467,7 +468,7 @@ def project(s: Scenario, data_for=None) -> Projection:
             taxable_buy = sp.purchase if spia and s.spia.funding == "taxable" else D(0)
             # cash into and out of the taxable account before W, earnings and tax; 4.5 needs the two apart
             inflow = sum(taxed_rmd.values()) + sum(sched.values()) + hy.income + sp.payment + ev.cash_in
-            outflow = sum(contrib.values()) + living + irmaa + temp + premiums + ev.cash_out + taxable_buy
+            outflow = sum(contrib.values()) + yl + irmaa + temp + premiums + ev.cash_out + taxable_buy
             cash = taxable + inflow - outflow
             if s.parity:  # P16: the average leaves out automatic withdrawals, inherited scheduled ones and Roth SPIA purchases
                 avg = {
@@ -611,7 +612,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                         break
                 else:
                     text = f"{year}: automatic withdrawal did not converge in {MAX_ITER} iterations"
-                    warns.append(Warn(text, "auto_nonconv", year, dict(iterations=MAX_ITER)))
+                    tw.append(Warn(text, "auto_nonconv", year, dict(iterations=MAX_ITER)))
             paid_auto, take, earn_t, earn, interest, qd, tax, te, undist, aca, gain = out
             nontaxable_ss = sum(hy.ss, D(0)) - hy.ss_taxable  # ACA MAGI adds it (6.2)
             if search:
@@ -622,20 +623,17 @@ def project(s: Scenario, data_for=None) -> Projection:
                 except StopIteration as e:
                     if e.value == "over":
                         data = dict(kind=cfg.fill.kind, level=cfg.fill.value, measure=measure, limit=limit)
-                        warns.append(
+                        tw.append(
                             Warn(f"{year}: fill target already exceeded with no fill ({measure} over {limit})", "fill_over", year, data)
                         )
                     elif e.value == "capped" and conv_total:  # nothing to warn about once the IRA is empty
                         text = f"{year}: fill limited to {conv_total}, all the {cfg.source} can convert; the target has room left"
-                        warns.append(Warn(text, "fill_capped", year, dict(converted=conv_total, source=cfg.source)))
+                        tw.append(Warn(text, "fill_capped", year, dict(converted=conv_total, source=cfg.source)))
                 else:
-                    last_amount.clear()
-                    last_amount.update(snap[0])
-                    del warns[snap[1] :]
-                    qcd_offset[:] = snap[2]
-                    living = snap[3]  # else each trial compounds this year's inflation and step changes again
                     continue
             break
+        last_amount, qcd_offset, living = la, qo, yl
+        warns += tw
 
         # Step 9: tax is paid from the taxable account; end balances.
         end = {"taxable": r(cash + paid_auto + earn_t - tax.total - paid(aca))}

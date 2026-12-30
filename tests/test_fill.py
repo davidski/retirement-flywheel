@@ -304,3 +304,16 @@ def test_a_bracket_fill_needs_a_top_in_every_plan_year_under_a_law_change():
             scen(Fill("bracket", D(rate)), years=4, law_change=sunset)
     with pytest.raises(ValueError):  # a change after the plan's last year is refused by its own rule
         scen(Fill("bracket", D("0.22")), years=2, law_change=sunset)
+
+
+def test_a_fill_year_matches_the_same_plan_with_its_conversions_entered():
+    """Trials share nothing: a growing withdrawal, a step change and inflation come out as if the found amounts were entered."""
+    kw = dict(years=4, living_expenses=D(40000), inflation=D("0.03"), steps=((67, D("-0.1")),))
+    wd = (Withdrawal(D(5000), D("0.05")),)
+    ira = Account("ira", "ira", D(600000), D(0), withdrawals=wd)
+    accts = (ira, Account("conv", "roth", D(0), D(0)))
+    filled = project(scen(Fill("bracket", D("0.12")), accounts=accts, **kw))
+    entered = tuple((r.year, r.conversion) for r in filled.rows)
+    assert all(c for _, c in entered)  # every year converts, so every year runs trials
+    fixed = project(scen(None, accounts=accts, conv=dict(entered=entered), **kw))
+    assert filled.rows == fixed.rows
