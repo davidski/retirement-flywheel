@@ -1,6 +1,6 @@
 ---
 name: flywheel
-description: Run the Retirement Flywheel engine on a scenario and read its results correctly: year-by-year projections, the plan-against-baseline comparison, and the Roth conversion sweep. Use when asked to project a retirement plan, test a Roth conversion schedule, compare a plan with its no-conversion baseline, find the best conversion fill target, or explain a Flywheel number (taxes, RMDs, IRMAA, heirs' tax, present value).
+description: "Run the Retirement Flywheel engine on a scenario and read its results correctly: year-by-year projections, the plan-against-baseline comparison, and the Roth conversion sweep. Use when asked to project a retirement plan, test a Roth conversion schedule, compare a plan with its no-conversion baseline, find the best conversion fill target, or explain a Flywheel number (taxes, RMDs, IRMAA, heirs' tax, present value)."
 ---
 
 # Retirement Flywheel
