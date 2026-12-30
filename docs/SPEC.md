@@ -273,34 +273,36 @@ taxed when sold. Basis is one average-cost figure for the whole account.
 
 With tracking on, each year, in order:
 
-1. Holdings: H = the start basis plus the taxed earnings (ordinary interest
-   and dividends, the qualified/LTCG share, and tax-exempt earnings, 4.4); V =
-   the start balance plus all the year's earnings. The undistributed share is
-   in V but not in H.
+1. Holdings: H = the start basis. V = the start balance plus the year's
+   undistributed earnings (4.4), or minus its loss: the earnings that were not
+   paid out. The undistributed share is in V but adds no basis.
 2. Cash first. Cash inflows are income, withdrawals and RMDs from other
-   accounts (scheduled and automatic), event cash, and SPIA payments. Outflows
-   are the taxable account's in 3.1 (living expenses, contributions, QCDs,
-   taxable-funded SPIA purchase, tax, the net ACA premium when it counts as an
-   expense). Cash pays outflows before anything is sold: cash used =
-   min(inflows, outflows), surplus = inflows − cash used. The surplus stays in
-   the account with its own amount as basis.
+   accounts (scheduled and automatic; an RMD counts net of any QCD paid from
+   it), event cash, SPIA payments, and the taxed earnings, which are paid out:
+   ordinary interest and dividends, the qualified/LTCG share, and tax-exempt
+   earnings (4.4). Outflows are the taxable account's in 3.1 (living expenses,
+   contributions, taxable-funded SPIA purchase, tax, the net ACA premium when
+   it counts as an expense). Cash pays outflows before anything is sold: cash
+   used = min(inflows, outflows), surplus = inflows − cash used. The surplus
+   stays in the account with its own amount as basis.
 3. Net sale = min(max(0, outflows − inflows), V): only what cash does not cover
    is sold from the holdings.
 4. Realized gain = net sale × (1 − H / V), 0 if V ≤ 0, never below 0, rounded
-   (3.2). Year-end basis = H + surplus − net sale × H / V, capped at the end
-   balance and not below 0.
+   (3.2). Year-end basis = H + surplus − net sale × H / V, not below 0. Basis
+   is not capped at the balance: when H exceeds V a sale realizes no gain, and
+   the unrealized loss stays in basis, falling pro rata with the sale.
 5. The realized gain is taxed as LTCG, like the qualified/LTCG share: it counts
    in AGI, NIIT, Medicare MAGI, ACA MAGI and the Social Security worksheet.
 
 The gain depends on the year's tax and automatic withdrawal, so it is solved
 with them (8.3). Simplifications:
 
-- No realized losses: the gain is never below 0, and basis is capped at the
-  end balance. Capital loss offsets and carryforwards are not modeled.
+- No realized losses: the gain is never below 0, and an unrealized loss is
+  kept in basis (step 4). Capital loss offsets and carryforwards are not
+  modeled.
 - Rebalancing (4.3) inside the taxable account realizes nothing: it is assumed
   done with new cash.
 - No step-up at the first death; the step-up at the last death is 9.3's.
-- A negative balance sets basis to 0.
 
 Parity: basis is ignored (P18).
 

@@ -123,7 +123,6 @@ class Scenario:
     taxable_balance: Decimal
     taxable_return: Decimal
     qualified_share: Decimal  # share of taxable earnings that is qualified dividends/LTCG
-    taxable_basis: Decimal | None = None  # opening cost basis of the taxable account (SPEC 4.5); None = its opening balance
     living_expenses: Decimal = D(0)  # year 1, not inflated
     inflation: Decimal = D(0)
     steps: tuple[tuple[int, Decimal], ...] = ()  # (person-1 age, one-time permanent change)
@@ -160,6 +159,7 @@ class Scenario:
     ss_alt: tuple[SSBenefit, ...] = ()  # alternate benefit set (SPEC 11.1); `ss` and `ss_cut` are the primary set
     ss_alt_cut: tuple[Decimal, int] | None = None
     ss_case: str = "primary"  # which set the plan uses: "primary", "alternate" or "none"; the baseline is always primary
+    taxable_basis: Decimal | None = None  # opening cost basis of the taxable account (SPEC 4.5); None = basis not tracked
 
     def __post_init__(self):
         if bad := _bad_type(self, Scenario, "scenario"):  # SPEC 11: validated at the boundary
@@ -309,7 +309,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     # Blank basis leaves 4.5 off, so a plan without the input keeps its old results even with an undistributed share (4.4);
     # parity ignores basis (P18).
     track = s.taxable_basis is not None and not s.parity
-    basis = taxable if s.taxable_basis is None else min(s.taxable_basis, taxable)
+    basis = taxable if s.taxable_basis is None else s.taxable_basis
     unlisted_warned = False
     al = s.allocation
     kinds = {
@@ -542,14 +542,15 @@ def project(s: Scenario, data_for=None) -> Projection:
 
             def realized(out):
                 """SPEC 4.5 for one trial: (realized gain, year-end basis), from the trial's own tax and premium.
-                Cash pays the outflows first; only the rest is sold from the holdings."""
+                Taxed earnings are paid out as cash, and cash pays the outflows first; only the rest is sold."""
                 paid_w, _, earn_t, _, interest, qd, tax, te, _, aca = out
-                cash_in, need = inflow + paid_w, outflow + tax.total + paid(aca)
-                held, value, surplus = basis + interest + qd + te, taxable + earn_t, max(D(0), cash_in - need)
+                payout = interest + qd + te
+                cash_in, need = inflow + paid_w + payout, outflow + tax.total + paid(aca)
+                value, surplus = taxable + earn_t - payout, max(D(0), cash_in - need)  # value: start balance + undistributed (or the loss)
                 if value <= 0:
-                    return D(0), held + surplus
+                    return D(0), basis + surplus
                 sale = min(max(D(0), need - cash_in), value)
-                return r(max(D(0), sale * (1 - held / value))), held * (1 - sale / value) + surplus
+                return r(max(D(0), sale * (1 - basis / value))), basis * (1 - sale / value) + surplus  # basis above value: no gain
 
             def settle(W, addback=D(0), sizing=False):
                 """`trial` plus the 4.5 gain it implies, solved together (8.3). Iterating up from 0 only ever raises the
@@ -611,7 +612,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         # Step 9: tax is paid from the taxable account; end balances.
         end = {"taxable": r(cash + paid_auto + earn_t - tax.total - paid(aca))}
         end.update({name: r(avail[name] - take.get(name, D(0)) + earn[name]) for name in accts})
-        basis = max(D(0), min(realized(out[:10])[1], end["taxable"]) if track else end["taxable"])
+        basis = max(D(0), realized(out[:10])[1] if track else end["taxable"])
         if s.auto_withdrawals and end["taxable"] < s.taxable_minimum - max(TOL, s.round_to):
             text = f"{year}: taxable ends at {end['taxable']}, below its minimum {s.taxable_minimum}"
             warns.append(Warn(text, "taxable_min", year, dict(end=end["taxable"], minimum=s.taxable_minimum)))

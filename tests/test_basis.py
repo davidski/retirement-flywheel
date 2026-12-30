@@ -5,7 +5,9 @@ from decimal import ROUND_HALF_UP
 from decimal import Decimal as D
 
 from engine import Account, Person, Scenario, project
-from engine.income import IncomeStream
+from engine.allocation import Allocation, ClassReturns, Mix
+from engine.income import IncomeStream, SSBenefit
+from engine.medicare import MedicareConfig
 from tests.test_golden_allocation import S as ALLOCATION
 
 BASE = Scenario(
@@ -53,12 +55,69 @@ def test_cash_pays_first_and_only_the_rest_is_sold():
     assert r.tax.agi == D(38000)
 
 
-def test_taxed_earnings_add_basis_but_are_not_cash():
-    # 10% on the 4.1 average of 100,000 and 80,000 = 9,000 of ordinary interest: holdings basis 60,000 + 9,000 = 69,000,
-    # value 109,000. Selling 20,000 -> gain 20,000 x (1 - 69/109) = 7,339; basis 69,000 x (1 - 20/109).
+def test_taxed_earnings_are_cash_paid_out():
+    # 10% on the 4.1 average of 100,000 and 80,000 = 9,000 of ordinary interest, paid out as cash against the 20,000
+    # of living expenses: sale 11,000 of holdings worth 100,000 with basis 60,000 -> gain 11,000 x 0.4 = 4,400;
+    # basis 60,000 - 11,000 x 0.6 = 53,400.
     r = row(dataclasses.replace(BASE, taxable_return=D("0.1")))
-    assert (r.realized_gain, r.basis) == (D(7339), D(69000) * 89 / 109)
+    assert (r.realized_gain, r.basis, r.end["taxable"]) == (D(4400), D(53400), D(89000))
     assert r.tax.agi == D(9000) + r.realized_gain
+
+
+def test_unspent_payout_adds_its_own_basis():
+    # Nothing to spend it on: 10,000 of interest (10% of 100,000) stays with its own basis, 60,000 + 10,000.
+    r = row(dataclasses.replace(BASE, taxable_return=D("0.1"), living_expenses=D(0)))
+    assert (r.realized_gain, r.basis, r.end["taxable"]) == (D(0), D(70000), D(110000))
+
+
+def test_an_unrealized_loss_stays_in_basis_until_a_sale():
+    # Basis 100,000 on 100,000. Year 1 stocks fall 20%, year 2 bonds rise 25%; all earnings stay undistributed.
+    # Year 1: balance 80,000, basis still 100,000. Year 2 sells 8,000 of holdings worth 99,000 (earnings 25% of the
+    # 76,000 average = 19,000): basis above value, so no gain, and basis falls pro rata: 100,000 x (1 - 8,000/99,000).
+    s = dataclasses.replace(
+        BASE,
+        years=2,
+        taxable_balance=D(100000),
+        taxable_basis=D(100000),
+        living_expenses=D(0),
+        expense_adjustments=((2027, D(8000)),),
+        allocation=Allocation(
+            method="c",
+            returns=ClassReturns(D("-0.2"), D("0.25"), D(0), D(0)),
+            mixes={"taxable": Mix(D(1))},
+            change_age=67,
+            mixes_after={"taxable": Mix(D(0), D(1))},
+            undistributed_share=D(1),
+        ),
+    )
+    p = project(s)
+    assert p.warnings == []
+    y1, y2 = p.rows
+    assert (y1.end["taxable"], y1.basis, y1.realized_gain) == (D(80000), D(100000), D(0))
+    assert (y2.end["taxable"], y2.realized_gain) == (D(91000), D(0))
+    assert abs(y2.basis - D(100000) * (1 - D(8000) / D(99000))) < D("0.01") and y2.basis > y2.end["taxable"]
+
+
+def test_the_gain_raises_niit_taxable_social_security_and_medicare_magi():
+    # 24,000 of Social Security and 15,000 of pension put provisional income in the 50% tier and MAGI far under the
+    # NIIT threshold. Selling holdings of 3,000,000 (basis 300,000) for 300,000 of living expenses realizes ~270,000+
+    # of gain: SS taxable reaches the 85% cap, MAGI passes 200,000 and NIIT applies to the gain.
+    s = dataclasses.replace(
+        BASE,
+        taxable_balance=D(3000000),
+        taxable_basis=D(300000),
+        living_expenses=D(300000),
+        incomes=(IncomeStream("pension", D(15000)),),
+        ss=(SSBenefit(0, D(24000), 66, current=D(24000)),),
+        medicare=MedicareConfig(),
+        exclude_taxes=False,
+    )
+    on, off = row(s), row(dataclasses.replace(s, taxable_basis=None))
+    assert off.realized_gain == 0 and on.realized_gain > 250000
+    assert off.tax.niit == 0 and on.tax.niit > 0
+    assert on.household.ss_taxable == D(20400) > off.household.ss_taxable  # 85% of 24,000, vs the 50% tier
+    assert on.medicare.magi > D(200000) > off.medicare.magi
+    assert on.medicare.magi - off.medicare.magi >= on.realized_gain  # the gain, plus the taxable benefits it unlocks
 
 
 def test_gain_and_tax_are_solved_together():
