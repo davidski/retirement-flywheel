@@ -199,7 +199,7 @@
   .picker2 { margin-bottom: 12px; }
   /* Returns and allocation: the form's own state hides or dims what does not apply, with no script */
   .setup:has(#f-ret_method option[value=a]:checked) .when-class,
-  .setup:has(#f-ret_method option[value=c]:checked) .scroll.when-acct:not(:has(.err:not(:empty))),
+  .setup:has(#f-ret_method option[value=c]:checked) .when-acct:not(:has(.err:not(:empty))),  /* hidden, never disabled, so the value is kept; a message keeps it shown */
   .setup:has(#f-change_age:placeholder-shown) .when-glide,
   .setup:has(#f-people option[value="1"]:checked) .only-two,
   .setup:has(#f-people option[value="1"]:checked) tr.earned2:not(:has(.err:not(:empty))):not(:has(+ tr.errrow .err:not(:empty))),  /* a row with a message stays, so it can be fixed */
@@ -223,7 +223,6 @@
   .setup:has(#f-state_move_year:placeholder-shown) .when-move,
   .setup:has(#f-spia:not(:checked)) .when-spia,
   .setup:not(:has(#f-spia_funding option[value=taxable]:checked)) .when-taxed { display: none; }
-  .setup:has(#f-ret_method option[value=c]:checked) .when-acct { opacity: .55; }
   .scroll.when-glide { margin-top: 22px; }
   /* Cash events sit in the narrow Spending column: each event is two rows of three fields, labels above the inputs */
   .evs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding-bottom: 6px; }
