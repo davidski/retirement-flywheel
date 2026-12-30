@@ -340,9 +340,9 @@
   <p class="note"><a href="/s/{{ name|slug }}/conversions">Edit on the Roth conversions tab</a></p>
 </fieldset></details>
 
-<details class="sect" id="s-comparison"><summary><span>Comparison with the baseline</span><span class="sum" id="sum-comparison">{{ sums.comparison }}</span></summary><fieldset><legend class="sr-only">Comparison with the baseline</legend>
+<details class="sect" id="s-comparison"><summary><span>Results and comparison</span><span class="sum" id="sum-comparison">{{ sums.comparison }}</span></summary><fieldset><legend class="sr-only">Results and comparison</legend>
   {{ fld("discount_rate", "Real discount rate", "%") }}
-  <p class="note">Every present value in the comparison takes out inflation, then discounts by this real rate.</p>
+  <p class="note">Every present value, for each case and for the comparison, takes out inflation, then discounts by this real rate.</p>
   <div class="grp"><h4>Heirs' tax</h4>
   <p class="note">The heirs draw every traditional and inherited IRA over the 10 years after the plan and pay the flat rate on each year's draw. The tax is discounted to the end of the plan.</p>
   {{ fld("heirs_rate", "Heirs' tax rate", "%") }}
