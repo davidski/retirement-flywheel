@@ -209,6 +209,17 @@ def test_law_change_errors_name_the_field(over, key):
     assert key in form.build(values(**{**FIELDS, **over})).errors
 
 
+def test_a_partial_law_group_says_so_once_and_still_checks_the_values_given():
+    blanks = {f"law_r{i}": "" for i in range(2, 8)}
+    errors = form.build(values(**{**FIELDS, **blanks, "law_r1": "11"})).errors
+    assert [k for k in errors if k.startswith("law_r")] == ["law_r2"] and "Enter all 7, or none" in errors[
+        "law_r2"
+    ]  # not on all six blanks
+    errors = form.build(values(**{**FIELDS, "law_r1": "wrong", "law_ts1": "oops", "law_ts2": ""})).errors
+    assert "Enter a number" in errors["law_r1"] and "Enter a number" in errors["law_ts1"]  # bad values are marked on their own cells
+    assert "Enter all 6, or none" in errors["law_ts2"] and not any(k in errors for k in ("law_ts3", "law_ts4", "law_tm2"))
+
+
 def test_the_setup_page_shows_the_law_change_and_keeps_it_through_an_edit_and_a_bad_value(tmp_path):
     from starlette.testclient import TestClient
 
@@ -250,3 +261,20 @@ def test_a_law_change_rate_may_be_up_to_99_99_percent(rate, ok):
     assert (b.errors == {}) is ok
     if ok:
         assert b.scenario.law_change.rates[-1] == D("0.9999") and form.build(form.values_of(b.scenario, b.settings)).scenario == b.scenario
+
+
+def test_the_law_change_section_is_collapsed_until_it_has_values_or_a_message(tmp_path):
+    from starlette.testclient import TestClient
+
+    from app import store
+    from app.web import create_app
+
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    plain = form.build(form.DEFAULTS)
+    store.save("Plain", plain.scenario, plain.settings, folder=c.app.folder)
+    page = c.get("/s/plain/setup").text
+    assert '<details class="sect" id="s-law">' in page and 'id="sum-law">no change<' in page
+    b = form.build(values(**FIELDS))
+    store.save("Mine", b.scenario, b.settings, folder=c.app.folder)
+    page = c.get("/s/mine/setup").text
+    assert '<details class="sect" id="s-law" open>' in page and 'id="sum-law">from 2029<' in page

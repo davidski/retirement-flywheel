@@ -1162,7 +1162,13 @@ Audience: an open-source successor to RPM for Bogleheads users.
   summary of their values, and RPM compatibility last, holding every parity
   option; a sticky one-line index links to the six everyday sections and, as
   "More settings", to the collapsed block; a collapsed section with a message
-  opens itself); **Roth conversions** (an editable conversion and withdrawal
+  opens itself. Taxes spans two grid columns from 900px wide, with its basic
+  settings on the left and Change in tax law, a collapsible section that opens
+  itself when it holds values or a message, on the right. With one person, owner
+  choices for person 2 read "Person 2 (out)", the spousal top-ups box is hidden
+  unless checked, and an Earned income, person 2 row with a message stays
+  visible. Wide tables scroll inside their section, so the page itself never
+  scrolls sideways); **Roth conversions** (an editable conversion and withdrawal
   amount per year, and on each row where the ordinary taxable income and the
   conversion fall in the federal brackets, the top rate, room left in that
   bracket, AGI, and the source IRA and Roth year-end balances); **Year detail**
@@ -1229,10 +1235,10 @@ Audience: an open-source successor to RPM for Bogleheads users.
   (5.3). State brackets, IRA contributions, step changes, temporary expenses
   and the itemized deduction, a second state, a scheduled federal law change
   (8 step 6: a year, the seven rates, the bracket tops of each status, and the
-  two standard deductions, under Taxes; all blank for none), each person's Social Security
+  two standard deductions, in a collapsible Change in tax law section under Taxes; all blank for none), each person's Social Security
   COLA, FRA, extra benefit, and current benefit, one-off expense and AGI
   adjustments, the year federal tax on Social Security ends, each person's RMD
-  start age (blank: the SECURE 2.0 age), and a "Spouse sole beneficiary" box on each
+  start age (blank: the SECURE 2.0 age), and a "Joint Life" (spouse sole beneficiary) box on each
   IRA of a couple (Joint Life, 7.3; it stores the partner's birth year), excluded
   foreign income by year (a year and amount table under Medicare, 6.1), entered ACA
   benchmark premiums (a year, person, and annual amount table under ACA, 6.2; one row

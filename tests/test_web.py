@@ -532,6 +532,14 @@ def test_setup_has_no_roth_conversions_section_or_inputs(opened):
         assert f'name="{key}"' not in html
 
 
+def test_income_owner_choices_say_person_2_is_out_with_one_person(opened):
+    two = opened.get(f"/s/{NAME}/setup").text
+    assert "Person 2 (out)" not in two[two.index('id="s-income"') : two.index('id="s-ss"')]
+    edit(opened, people="1")
+    one = opened.get(f"/s/{NAME}/setup").text
+    assert one[one.index('id="s-income"') : one.index('id="s-ss"')].count("Person 2 (out)") == 4  # the four owner selects
+
+
 def test_setup_has_health_insurance_with_before_and_from_65(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     assert "Health insurance" in html and "Before 65: ACA" in html and "From 65: Medicare" in html and "Spending, Medicare" not in html
@@ -757,7 +765,8 @@ SECTIONS = (
     "adjs",
     "events",
     "taxes",
-    "state",  # these three sit inside Taxes, likewise
+    "law",
+    "state",  # these four sit inside Taxes, likewise
     "shares",
     "m_shares",
     "income",
@@ -778,7 +787,9 @@ def test_setup_sections_follow_use_and_the_index_matches_them(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     assert re.findall(r'<details[^>]* id="s-(\w+)"', html) == list(SECTIONS)
     main = [
-        s for s in SECTIONS[: SECTIONS.index("ss") + 1] if s not in ("state", "shares", "m_shares", "steps", "temps", "adjs", "events")
+        s
+        for s in SECTIONS[: SECTIONS.index("ss") + 1]
+        if s not in ("law", "state", "shares", "m_shares", "steps", "temps", "adjs", "events")
     ]  # the everyday sections (the rest sit inside Taxes or Spending), then one link to the rest
     assert re.findall(r'<a href="#s-(\w+)"', html) == [*main, "more"]
     assert 'id="s-more"' in html and html.index('id="s-more"') < html.index('id="s-health"')
@@ -1125,3 +1136,19 @@ def test_a_file_changed_on_disk_reopens_unless_the_draft_has_edits(opened):
     edit(opened, living_expenses="777")
     store.save(EXAMPLE, s, st, folder=folder)  # an unsaved edit is never thrown away
     assert 'name="living_expenses" value="777"' in opened.get(f"/s/{NAME}/setup").text
+
+
+def test_text_fields_ask_for_a_text_keyboard_and_amounts_for_a_numeric_one(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+
+    def mode(key):
+        return re.search(rf'<input[^>]*id="f-{key}"[^>]*inputmode="(\w+)"', html).group(1)
+
+    assert mode("ev1_label") == "text" and mode("ssp1_fra") == "text" and mode("ssp1_pia") == "decimal" and mode("ev1_age") == "decimal"
+
+
+def test_unit_words_are_in_the_label_and_inherited_groups_are_named(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    assert re.search(r'<label for="f-inflation">Inflation<span class="sr-only"> \(percent\)</span></label>', html)
+    assert re.search(r'<label for="f-taxable_balance">Taxable balance<span class="sr-only"> \(dollars\)</span></label>', html)
+    assert 'role="group" aria-labelledby="inh1-h"><h4 id="inh1-h">Inherited IRA 1' in html and 'aria-labelledby="inh2-h"' in html

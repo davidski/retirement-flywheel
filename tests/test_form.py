@@ -781,6 +781,8 @@ def test_the_example_projects_the_effects_of_each_feature():
         (dict(spia="1", spia_exclusion="101"), "spia_exclusion", "from 0 to 100"),
         (dict(spia="1", spia_survivor="150"), "spia_survivor", "from 0 to 100"),
         (dict(spia="1", spia_annuitant="2", people="1"), "spia_annuitant", "Person 2 is not in the plan"),
+        (dict(people="1", earned2_amount="1000"), "earned2_amount", "set it to 0 or choose Two"),  # its row is hidden with one person
+        (dict(people="1", pension2_owner="2", pension2_amount="1000"), "pension2_owner", "Person 2 is not in the plan"),
     ],
 )
 def test_messages_name_the_field(over, key, msg):

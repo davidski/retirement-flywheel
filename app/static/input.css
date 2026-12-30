@@ -97,7 +97,6 @@
   .tabbar { position: sticky; top: 0; z-index: 10; height: var(--tabs-h); padding: 0 14px; background: var(--color-paper); border-bottom: 1px solid var(--color-rule); }
   html { scroll-padding-top: calc(var(--tabs-h) + var(--index-h, 0px) + .5rem); }  /* focused fields and anchors are not hidden under the pinned rows */
   html:has(.sindex) { --index-h: 2.4rem; }
-  @media (max-height: 600px), (max-width: 720px) { .tabbar, .sindex { position: static; } }
   .tabs { display: flex; gap: 2px; height: 100%; }
   .tabs a { display: flex; align-items: center; padding: 0 14px; color: var(--color-mute); text-decoration: none; border-bottom: 3px solid transparent; }
   .tabs a:hover { color: var(--color-ink); }
@@ -145,6 +144,7 @@
   .sindex a { color: var(--color-mute); text-decoration: none; padding: 2px 0; border-bottom: 2px solid transparent; }
   .sindex a:hover { color: var(--color-ink); border-color: var(--color-plan); }
   .sindex .sep { align-self: center; width: 1px; height: 1.1em; background: var(--color-rule); }
+  @media (max-height: 600px), (max-width: 720px) { .tabbar, .sindex { position: static; } html { scroll-padding-top: .5rem; } }  /* after the pinned rules so it wins; nothing is pinned, so nothing to clear */
   @media (max-width: 1559px) {
     table.convs .bar { width: 220px; }
     .chart .ch-ax, .chart .ch-ml { font-size: 15px; } .chart .ch-ax2 { font-size: 14px; }  /* charts scale down with the page */
@@ -159,7 +159,9 @@
   .theme button { padding: 2px 10px; font-size: .9375rem; }
   .theme button[aria-pressed=true] { background: var(--color-ink); color: var(--color-paper); }
   .notice button { white-space: nowrap; }
-  @media (max-width: 720px) { .top { gap: 10px; padding: 8px 14px; } main, .strip, .foot, .notice { padding-left: 14px; padding-right: 14px; } .ctl { margin-left: 0; } }
+  @media (max-width: 720px) { .top { gap: 10px; padding: 8px 14px; } main, .strip, .foot, .notice { padding-left: 14px; padding-right: 14px; } .ctl { margin-left: 0; }
+    .sindex { margin-left: -14px; margin-right: -14px; padding: 0 14px; }
+    #s-income td input.amt:not([data-money]) { width: 4.5rem; } }
   fieldset { border: 0; border-top: 2px solid var(--color-ink); padding: 8px 0 0; margin: 0; min-width: 0; }
   legend { font-weight: 700; padding: 0 10px 0 0; }
   .sect > summary { cursor: pointer; font-weight: 700; list-style: none; background: linear-gradient(var(--color-ink) 0 0) 0 50% / 100% 2px no-repeat; }  /* title inline with the rule, as legends were */
@@ -183,9 +185,13 @@
   th[scope=colgroup] { text-align: center; }
   .fld .unit { color: var(--color-mute); width: 1ch; }
   .fld .err, td .err { grid-column: 1 / -1; color: var(--color-bad); font-size: .9375rem; min-height: 0; text-align: right; }
+  #s-state .fld:not(.chk) { grid-template-columns: minmax(0, 1fr) minmax(10.5rem, 16rem); max-width: 30rem; }  /* the state selects name long choices; the unit slot stays inside the column */
+  #s-law .fld { max-width: 24.8rem; }  /* as wide as its bracket table, so labels, inputs and the table line up */
+  .tax2 > :first-child .fld { max-width: 27rem; }  /* the width a field row has in the one-column sections */
   .fld.chk { grid-template-columns: auto 1fr; gap: 0 10px; padding: 6px 0; align-items: start; }
   .fld.chk input[type=checkbox] { margin-top: 5px; width: 16px; height: 16px; }
   .fld.chk .note { grid-column: 2; margin: 0; }
+  .fld.chk .err { grid-column: 2; text-align: left; }  /* under the label, not at the far right */
   input[type=checkbox], input[type=radio] { accent-color: var(--color-plan); }
   .grp { border-top: 1px solid var(--color-rule); margin-top: 6px; }
   .seg { display: flex; gap: 22px; margin: 6px 0 4px; }
@@ -195,11 +201,13 @@
   .picker2 { margin-bottom: 12px; }
   /* Returns and allocation: the form's own state hides or dims what does not apply, with no script */
   .setup:has(#f-ret_method option[value=a]:checked) .when-class,
-  .setup:has(#f-ret_method option[value=c]:checked) .scroll.when-acct:not(:has(.err:not(:empty))),
+  .setup:has(#f-ret_method option[value=c]:checked) .when-acct:not(:has(.err:not(:empty))),  /* hidden, never disabled, so the value is kept; a message keeps it shown */
   .setup:has(#f-change_age:placeholder-shown) .when-glide,
   .setup:has(#f-people option[value="1"]:checked) .only-two,
+  .setup:has(#f-people option[value="1"]:checked) tr.earned2:not(:has(.err:not(:empty))):not(:has(+ tr.errrow .err:not(:empty))),  /* a row with a message stays, so it can be fixed */
   .setup:has(#f-people option[value="1"]:checked) select:not(#f-people) option[value="2"],
   .setup:not(:has(#f-people option[value="1"]:checked)) .only-one,  /* a header that spans two person columns needs a one-column twin */
+  .setup:has(#f-people option[value="1"]:checked) .fld.chk:has(#f-ss_spousal:not(:checked)),  /* top-ups need two people; a checked box stays so it can be cleared */
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
   .setup:has(#f-aca:not(:checked)) .when-aca,
   .setup:has(#f-exclude_taxes:checked) .when-taxes,
@@ -217,7 +225,6 @@
   .setup:has(#f-state_move_year:placeholder-shown) .when-move,
   .setup:has(#f-spia:not(:checked)) .when-spia,
   .setup:not(:has(#f-spia_funding option[value=taxable]:checked)) .when-taxed { display: none; }
-  .setup:has(#f-ret_method option[value=c]:checked) .when-acct { opacity: .55; }
   .scroll.when-glide { margin-top: 22px; }
   /* Cash events sit in the narrow Spending column: each event is two rows of three fields, labels above the inputs */
   .evs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding-bottom: 6px; }
@@ -225,6 +232,7 @@
   .evs .fld { grid-template-columns: minmax(0, 1fr); }
   .evs .fld > label { color: var(--color-mute); font-size: .9375rem; }
   .evs .fld .err { text-align: left; }
+  .txtf input { text-align: left; }  /* free text is not an amount */
 
   /* tables */
   table { border-collapse: collapse; font-size: .9375rem; }
@@ -240,6 +248,7 @@
   .cols { display: grid; grid-template-columns: minmax(0, 30rem) minmax(0, 1fr); gap: 20px 56px; align-items: start; }
   @media (max-width: 1100px) { .cols { grid-template-columns: minmax(0, 1fr); } }
   .scroll { overflow-x: auto; }
+  .setup .scroll { position: relative; }  /* contains the screen-reader text positioned inside it, so it cannot widen the page */
   table.second { margin-top: 26px; }
   .cols th[scope=row] { min-width: 11rem; }
   table.convs td input.amt, td input.amt { width: 7.5rem; }

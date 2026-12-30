@@ -63,7 +63,7 @@ for (let d = document.getElementById(location.hash.slice(1))?.closest("details")
 // Setup: owner choices say "Person 2 (out)" with one person; the label follows the People choice without a reload.
 document.addEventListener("change", (e) => {
   if (e.target.id !== "f-people") return;
-  document.querySelectorAll('table.accts option[value="2"]').forEach((o) => { o.text = e.target.value === "2" ? "Person 2" : "Person 2 (out)"; });
+  document.querySelectorAll('table.accts option[value="2"], #s-income option[value="2"]').forEach((o) => { o.text = e.target.value === "2" ? "Person 2" : "Person 2 (out)"; });
 });
 
 // Setup: the prior-year MAGI boxes matter only when someone is 65 or older in the first two plan years (IRMAA looks back two

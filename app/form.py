@@ -800,10 +800,10 @@ def _law_change(p: _Parse, v: dict[str, str], start: int | None, years: int | No
 
     def group(keys, parse):
         have = [bool(v[k].strip()) for k in keys]
-        for k, h in zip(keys, have):
-            if not h and any(have):
-                p._fail(k, f"Enter all {len(keys)}, or none")
-        return tuple(parse(k) for k in keys) if all(have) else ()
+        parsed = [parse(k) if h else None for k, h in zip(keys, have)]  # every supplied value is checked, wherever its group stands
+        if any(have) and not all(have):
+            p._fail(keys[have.index(False)], f"Enter all {len(keys)}, or none")  # once, on the first blank cell
+        return tuple(parsed) if all(have) else ()
 
     rates = group(LAW_RATES, lambda k: p.pct(k, 0, D("99.99")))
     tops = {st: group(ks, lambda k: p.dec(k, D(1))) for st, ks in LAW_TOPS.items()}
@@ -1052,7 +1052,10 @@ def build(v: dict[str, str]) -> Built:
             continue
         owner = int(v.get(f"{slot}_owner", slot[-1]))  # earned income has no owner input: earned1 is person 1's
         if owner > n:
-            p._fail(f"{slot}_owner" if f"{slot}_owner" in v else f"{slot}_amount", "Person 2 is not in the plan")
+            if f"{slot}_owner" in v:
+                p._fail(f"{slot}_owner", "Person 2 is not in the plan")
+            else:
+                p._fail(f"{slot}_amount", "Earned income, person 2 is not in the plan: set it to 0 or choose Two people")
             continue
         s0, s1 = p.whole(f"{slot}_start", 0, 120, blank_ok=True), p.whole(f"{slot}_end", 0, 120, blank_ok=True)
         if s1 is not None and s1 < (s0 or 0):

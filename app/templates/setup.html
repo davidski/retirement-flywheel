@@ -3,8 +3,8 @@
 {% macro age(key, label, cls="") %}
 <td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><span class="age"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="range" min="62" max="70" step="1" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] or 67 }}" aria-describedby="err-{{ key }}"><output for="f-{{ key }}" aria-hidden="true">{{ v[key] or 67 }}</output></span><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
-{% macro cell(key, label, money=False, cls="") %}
-<td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false"{% if money %} data-money{% endif %} class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
+{% macro cell(key, label, money=False, cls="", mode="decimal") %}
+<td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="{{ mode }}" spellcheck="false"{% if money %} data-money{% endif %} class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
 {% macro selcell(key, label, options) %}
 <td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><select id="f-{{ key }}" name="{{ key }}" aria-describedby="err-{{ key }}">{% for val, text in options %}<option value="{{ val }}"{% if v[key] == val %} selected{% endif %}>{{ text }}</option>{% endfor %}</select><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
@@ -147,7 +147,7 @@
     <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label, or amounts is left out.</p>
     {% for i in range(1, EVENT_SLOTS + 1) %}
     <div class="grp evs" role="group" aria-labelledby="ev{{ i }}-h"><h4 id="ev{{ i }}-h">Event {{ i }}</h4>
-    {{ fld("ev%d_age" % i, "Age") }}{{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_label" % i, "Label", ph="none") }}
+    {{ fld("ev%d_age" % i, "Age") }}{{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_label" % i, "Label", cls="txtf", ph="none", mode="text") }}
     {{ fld("ev%d_in" % i, "Cash in", "$") }}{{ fld("ev%d_out" % i, "Cash out", "$") }}{{ fld("ev%d_ltcg" % i, "Capital gain", "$") }}</div>
     {% endfor %}
   </fieldset></details>
@@ -167,7 +167,9 @@
   <p class="note">First-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
   </div></div>
   <div class="when-taxes">
-  <h4>Change in tax law</h4>
+  {% set law = namespace(open=false) %}{% for k in LAW_KEYS %}{% if v[k].strip() or errors[k] %}{% set law.open = true %}{% endif %}{% endfor %}
+  <details class="sect" id="s-law"{% if law.open %} open{% endif %}><summary><span>Change in tax law</span><span class="sum" id="sum-law">{{ sums.law }}</span></summary><fieldset><legend class="sr-only">Change in tax law</legend>
+  <p class="note">A scheduled change in federal law, such as a sunset, in the plan and its baseline. From the year entered on, the figures here replace the reference ones, in that year's dollars; later years grow from them at the bracket growth rate. Blank keeps the reference figures. Enter all seven rates or none, and all six tops of a filing status or none. Without a year, nothing changes.</p>
   {{ fld("law_year", "Change in", ph="no change") }}
   <div class="scroll"><table class="rows">
     <caption>New federal ordinary brackets</caption>
@@ -175,7 +177,7 @@
     <tbody>{% for i in range(1, 8) %}<tr><th scope="row">{{ i }}</th>{{ cell("law_r%d" % i, "New rate of bracket %d" % i) }}{% if i < 7 %}{{ cell("law_ts%d" % i, "New top of bracket %d, single" % i, money=True) }}{{ cell("law_tm%d" % i, "New top of bracket %d, joint" % i, money=True) }}{% else %}<td colspan="2">no top</td>{% endif %}</tr>{% endfor %}</tbody>
   </table></div>
   {{ fld("law_std_s", "Standard deduction, single", "$") }}{{ fld("law_std_m", "Standard deduction, joint", "$") }}
-  <p class="note">A scheduled change in federal law, such as a sunset, in the plan and its baseline. From the year entered on, the figures here replace the reference ones, in that year's dollars; later years grow from them at the bracket growth rate. Blank keeps the reference figures. Enter all seven rates or none, and all six tops of a filing status or none. Without a year, nothing changes.</p>
+  </fieldset></details>
   </div></div>
   <div class="when-taxes">
   <details class="sect" id="s-state"><summary><span>State income tax</span><span class="sum" id="sum-state">{{ sums.state }}</span></summary><fieldset><legend class="sr-only">State income tax</legend>
@@ -191,18 +193,18 @@
 <details open class="sect wide" id="s-income"><summary><span>Income</span></summary><fieldset><legend class="sr-only">Income</legend>
   <p class="note">Enter each amount as the yearly payment in the first year it's paid. After that, it changes each year by the yearly change. To leave a stream out, set its amount to 0.</p>
   <p class="note">Ages are the owner's. The stream is paid from the start age through the end age. A blank start age means from the plan's first year; a blank end age means to the end of the plan.</p>
-  <table>
+  <div class="scroll"><table>
     <caption class="sr-only">Pensions, other income and earned income</caption>
     <thead><tr><th scope="col">Stream</th><th scope="col">Owner</th><th scope="col">Amount per year</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
     <tbody>
     {% for slot, label in (("pension1", "Pension 1"), ("pension2", "Pension 2"), ("other1", "Other income 1"), ("other2", "Other income 2"), ("earned1", "Earned income, person 1"), ("earned2", "Earned income, person 2")) %}
-    <tr{% if slot == "earned2" %} class="only-two"{% endif %}><th scope="row">{{ label }}</th>
-      <td>{% if slot.startswith("earned") %}{{ "Person " ~ slot[-1] }}{% else %}<label class="sr-only" for="f-{{ slot }}_owner">Owner of {{ label }}</label><select id="f-{{ slot }}_owner" name="{{ slot }}_owner" aria-describedby="err-{{ slot }}_owner"><option value="1"{% if v[slot ~ "_owner"] == "1" %} selected{% endif %}>Person 1</option><option value="2"{% if v[slot ~ "_owner"] == "2" %} selected{% endif %}>Person 2</option></select><div id="err-{{ slot }}_owner" class="err">{% if errors[slot ~ "_owner"] %}<span class="sr-only">Problem: </span>{{ errors[slot ~ "_owner"] }}{% endif %}</div>{% endif %}</td>
+    <tr{% if slot == "earned2" %} class="earned2"{% endif %}><th scope="row">{{ label }}</th>
+      <td>{% if slot.startswith("earned") %}{{ "Person " ~ slot[-1] }}{% else %}<label class="sr-only" for="f-{{ slot }}_owner">Owner of {{ label }}</label><select id="f-{{ slot }}_owner" name="{{ slot }}_owner" aria-describedby="err-{{ slot }}_owner"><option value="1"{% if v[slot ~ "_owner"] == "1" %} selected{% endif %}>Person 1</option><option value="2"{% if v[slot ~ "_owner"] == "2" %} selected{% endif %}>{{ "Person 2" if v.people == "2" else "Person 2 (out)" }}</option></select><div id="err-{{ slot }}_owner" class="err">{% if errors[slot ~ "_owner"] %}<span class="sr-only">Problem: </span>{{ errors[slot ~ "_owner"] }}{% endif %}</div>{% endif %}</td>
       {{ cell(slot ~ "_amount", "Amount of " ~ label, money=True) }}{{ cell(slot ~ "_change", "Yearly change of " ~ label) }}{{ cell(slot ~ "_start", "Start age of " ~ label) }}{{ cell(slot ~ "_end", "End age of " ~ label) }}
     </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 </fieldset></details>
 
 <details open class="sect wide" id="s-ss"><summary><span>Social Security</span></summary><fieldset><legend class="sr-only">Social Security</legend>
@@ -212,7 +214,7 @@
     {% endfor %}
   </div>
   <p class="note">The baseline always uses the primary benefits. Pick Alternate to run the plan with the other set (for example a cut), or None to leave Social Security out.</p>
-  <table>
+  <div class="scroll"><table>
     <caption class="sr-only">Primary and alternate Social Security benefits</caption>
     <col><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
     <thead>
@@ -220,22 +222,22 @@
       <tr><td></td><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th></tr>
     </thead>
     <tbody>
-      <tr><th scope="row">Benefit at standard monthly benefit age</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Benefit, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), money=True, cls="only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
+      <tr><th scope="row">Annual benefit at standard monthly benefit age</th>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Annual benefit in dollars, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), money=True, cls="only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Claiming age</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), "only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Baseline claiming age</th>
         {% for i in (1, 2) %}{{ cell("ssb%d_age" % i, "Baseline claiming age, person %d" % i, cls="only-two" if i == 2 else "") }}{% endfor %}<td></td><td class="only-two"></td></tr>
       {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Standard monthly benefit age", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False), ("current", "Current benefit per year, already started", True)) %}
       <tr><th scope="row">{{ label }}</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls="only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls="only-two" if i == 2 else "", mode="text" if f == "fra" else "decimal") }}{% endfor %}{% endfor %}</tr>
       {% endfor %}
       <tr><th scope="row">Across-the-board cut</th>
         <td>{{ fld("ssp_cut", "Primary cut", "%", "bare") }}</td><td class="only-two"></td><td>{{ fld("ssa_cut", "Alternate cut", "%", "bare") }}</td><td class="only-two"></td></tr>
       <tr><th scope="row">Cut starts in</th>
         <td>{{ fld("ssp_cut_year", "Primary cut year", "", "bare") }}</td><td class="only-two"></td><td>{{ fld("ssa_cut_year", "Alternate cut year", "", "bare") }}</td><td class="only-two"></td></tr>
     </tbody>
-  </table>
+  </table></div>
   {{ chk("ss_spousal", "Add spousal top-ups", "Needs both benefits entered.") }}
   <p class="note"><strong>Benefits</strong> are per year, 0 for none, and grow by the person's cost-of-living adjustment (blank: the inflation rate) until claiming.</p>
   <p class="note"><strong>First-year months</strong> are the months paid in the first benefit year, 12 for a full year. <strong>Standard monthly benefit age</strong> (formerly full retirement age) is years and months, such as 66y 6m; blank takes it from the birth year.</p>
@@ -291,7 +293,7 @@
 <details class="sect" id="s-inherited"><summary><span>Inherited IRAs</span><span class="sum" id="sum-inherited">{{ sums.inherited }}</span></summary><fieldset><legend class="sr-only">Inherited IRAs</legend>
   <p class="note">A balance of 0 leaves the slot empty. Up to two. RMDs follow the ten-year rule or the stretch table (life expectancy).</p>
   {% for k in (1, 2) %}
-  <div class="grp"><h4>Inherited IRA {{ k }}</h4>
+  <div class="grp" role="group" aria-labelledby="inh{{ k }}-h"><h4 id="inh{{ k }}-h">Inherited IRA {{ k }}</h4>
   {{ fld("inh%d_balance" % k, "Balance", "$") }}{{ sel("inh%d_owner" % k, "Owner", PEOPLE) }}
   {{ fld("inh%d_year" % k, "Year inherited") }}
   {{ sel("inh%d_rule" % k, "Rule", (("ten_year", "Ten-year"), ("stretch", "Stretch"))) }}
