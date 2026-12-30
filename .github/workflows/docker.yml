@@ -33,11 +33,15 @@ jobs:
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "tags=$image:${VERSION:-latest}" >> "$GITHUB_OUTPUT"
+          if [ -n "$VERSION" ]; then v="v$VERSION"; else v="${GITHUB_SHA::7}"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.meta.outputs.tags }}
+          build-args: FLYWHEEL_VERSION=${{ steps.meta.outputs.version }}
+          labels: org.opencontainers.image.version=${{ steps.meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

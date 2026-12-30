@@ -7,12 +7,14 @@ never loses an edit. Everything is bound to 127.0.0.1 by `app.cli`; the middlewa
 
 import os
 import re
+import subprocess
 import tempfile
 import zipfile
 from dataclasses import dataclass, replace
 from datetime import datetime
 from email import policy as email_policy
 from email.parser import BytesParser
+from importlib import metadata
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
@@ -96,10 +98,28 @@ def theme_of(request) -> str:
     return t if t in THEMES else "system"
 
 
+def app_version() -> str:
+    """FLYWHEEL_VERSION (set by the Docker build), else the release tag or short sha in a checkout, else the installed version."""
+    if v := os.environ.get("FLYWHEEL_VERSION"):
+        return v
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=HERE, capture_output=True, text=True, check=True).stdout.strip()
+
+    try:
+        try:
+            return "v" + git("describe", "--tags", "--exact-match").rpartition("v")[2]  # v0.1.0 or retirement-flywheel-v0.1.0
+        except subprocess.CalledProcessError:
+            return git("rev-parse", "--short", "HEAD")
+    except (OSError, subprocess.CalledProcessError):
+        return "v" + metadata.version("retirement-flywheel")
+
+
 def create_app(folder=None) -> App:
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.filters.update(money=money, pct=lambda x: f"{x * 100:.0f}%", slug=store.slug)
     templates.env.globals.update(
+        VERSION=app_version(),
         TABS=TABS,
         CSS_V=int((HERE / "static" / "app.css").stat().st_mtime),
         JS_V=int((HERE / "static" / "app.js").stat().st_mtime),
