@@ -8,7 +8,7 @@ import webbrowser
 
 import uvicorn
 
-from app.web import create_app
+from flywheel.app.web import create_app
 
 
 def main(argv=None):
@@ -33,7 +33,7 @@ def main(argv=None):
 
 
 def import_book(path, name):
-    from app import rpm, store
+    from flywheel.app import rpm, store
 
     try:
         scenario, settings, flags = rpm.read(path)
@@ -55,12 +55,12 @@ def run(argv):
     mode.add_argument("--sweep", action="store_true", help="one run per conversion fill target, each against the baseline")
     mode.add_argument("--example", action="store_true", help="print the built-in example couple's scenario file, a template to edit")
     args = ap.parse_args(argv)
-    from engine import compare, project
-    from engine.serialize import dumps, loads, to_data
-    from engine.sweep import sweep
+    from flywheel.engine import compare, project
+    from flywheel.engine.serialize import dumps, loads, to_data
+    from flywheel.engine.sweep import sweep
 
     if args.example:
-        from app import form
+        from flywheel.app import form
 
         b = form.build(form.EXAMPLE)
         print(dumps(b.scenario, b.settings), end="")
@@ -74,7 +74,7 @@ def run(argv):
             with open(args.scenario) as f:
                 scenario, settings = loads(f.read())
         else:
-            from app import store
+            from flywheel.app import store
 
             scenario, settings = store.load(args.scenario)
         if args.sweep:

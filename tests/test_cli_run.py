@@ -2,9 +2,9 @@
 
 import json
 
-from app.cli import main
-from engine import compare
-from engine.serialize import loads, to_data
+from flywheel.app.cli import main
+from flywheel.engine import compare
+from flywheel.engine.serialize import loads, to_data
 
 
 def _run(capsys, *args):

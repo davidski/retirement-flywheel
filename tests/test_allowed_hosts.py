@@ -1,6 +1,6 @@
 from starlette.testclient import TestClient
 
-from app.web import create_app
+from flywheel.app.web import create_app
 
 
 def test_foreign_host_refused_unless_allowed(tmp_path, monkeypatch):

@@ -3,8 +3,8 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, Inherited, Person, Scenario, Withdrawal, project, year_data
-from engine import inherited as inh
+from flywheel.engine import Account, Inherited, Person, Scenario, Withdrawal, project, year_data
+from flywheel.engine import inherited as inh
 
 CENTS = D("0.01")
 

@@ -1,7 +1,7 @@
 # Golden example M2-core: single retiree, three years (2026-2028)
 
 Synthetic household. Milestone 2 core golden test (`tests/test_golden_m2_core.py`).
-Worked from `data/2026.toml` and `data/2027.toml`; 2028 has no data file, so its
+Worked from `flywheel/data/2026.toml` and `flywheel/data/2027.toml`; 2028 has no data file, so its
 federal figures are the 2027 figures indexed (SPEC sec. 8.1). One person, so
 the single-filer rules only. Every amount is rounded to `Round_To` = $100 where
 it is computed (SPEC sec. 3.2), halves away from zero, and later steps use the

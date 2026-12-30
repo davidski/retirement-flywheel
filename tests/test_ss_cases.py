@@ -5,10 +5,10 @@ from decimal import Decimal as D
 
 import pytest
 
-from app import store
-from engine import Account, Person, Scenario, SSBenefit, compare, project
-from engine.conversions import Conversions, Schedule
-from engine.serialize import dumps, loads
+from flywheel.app import store
+from flywheel.engine import Account, Person, Scenario, SSBenefit, compare, project
+from flywheel.engine.conversions import Conversions, Schedule
+from flywheel.engine.serialize import dumps, loads
 
 PRIMARY = (SSBenefit(0, D(30000), 67),)
 ALT = (SSBenefit(0, D(24000), 70),)

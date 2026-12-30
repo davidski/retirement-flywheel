@@ -2,7 +2,7 @@
 
 import re
 
-from app import charts
+from flywheel.app import charts
 
 AGES = list(range(65, 71))
 YEARS = [2027 + i for i in range(6)]
@@ -126,7 +126,7 @@ def test_a_missing_share_is_a_gap_in_the_line_and_a_dash_in_the_table():
 def test_expense_share_is_none_without_a_start_balance():
     from decimal import Decimal as D
 
-    from app import views
+    from flywheel.app import views
 
     plan = [{"age": 65 + i, "year": 2027 + i, "expense_share": D("0.04") if i != 1 else None} for i in range(3)]
     ch = views.chart("expense_share", None, None, None, plan, plan)

@@ -3,7 +3,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, Household, IncomeStream, Person, Scenario, SSBenefit, federal_tax, project, taxable_ss, year_data
+from flywheel.engine import Account, Household, IncomeStream, Person, Scenario, SSBenefit, federal_tax, project, taxable_ss, year_data
 
 CENTS = D("0.01")
 BASE = Scenario(  # person born 1960: 66 in 2026, FRA 67

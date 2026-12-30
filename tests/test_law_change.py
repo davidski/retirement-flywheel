@@ -6,9 +6,9 @@ from decimal import Decimal as D
 
 import pytest
 
-from app import form
-from engine import Account, LawChange, Person, Scenario, Withdrawal, compare, project, year_data
-from engine.serialize import dumps, loads
+from flywheel.app import form
+from flywheel.engine import Account, LawChange, Person, Scenario, Withdrawal, compare, project, year_data
+from flywheel.engine.serialize import dumps, loads
 
 CENT = D("0.01")
 # Invented sunset: seven rates, six tops a status, new standard deductions, from 2028 (after the last data file, 2027).
@@ -72,7 +72,7 @@ def test_the_baseline_uses_the_law_change_too():
 
 
 def test_the_baseline_differs_from_the_plan_only_by_what_the_plan_changes():
-    from engine.conversions import Conversions, Schedule
+    from flywheel.engine.conversions import Conversions, Schedule
 
     s = dataclasses.replace(
         SUNSET,
@@ -223,8 +223,8 @@ def test_a_partial_law_group_says_so_once_and_still_checks_the_values_given():
 def test_the_setup_page_shows_the_law_change_and_keeps_it_through_an_edit_and_a_bad_value(tmp_path):
     from starlette.testclient import TestClient
 
-    from app import store
-    from app.web import create_app
+    from flywheel.app import store
+    from flywheel.app.web import create_app
 
     b = form.build(values(**FIELDS))
     c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
@@ -266,8 +266,8 @@ def test_a_law_change_rate_may_be_up_to_99_99_percent(rate, ok):
 def test_the_law_change_section_is_collapsed_until_it_has_values_or_a_message(tmp_path):
     from starlette.testclient import TestClient
 
-    from app import store
-    from app.web import create_app
+    from flywheel.app import store
+    from flywheel.app.web import create_app
 
     c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
     plain = form.build(form.DEFAULTS)

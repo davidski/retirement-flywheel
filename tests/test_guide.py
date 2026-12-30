@@ -1,8 +1,8 @@
 """docs/GETTING-STARTED.md quotes the shipped example's results. If this fails, update the guide's figures."""
 
-from app import form
-from engine.compare import compare
-from engine.sweep import sweep
+from flywheel.app import form
+from flywheel.engine.compare import compare
+from flywheel.engine.sweep import sweep
 
 
 def test_guide_claims_about_the_example():

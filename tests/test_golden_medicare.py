@@ -2,7 +2,7 @@
 
 from decimal import Decimal as D
 
-from engine import Account, Event, MedicareConfig, Person, Scenario, Spia, Withdrawal, project
+from flywheel.engine import Account, Event, MedicareConfig, Person, Scenario, Spia, Withdrawal, project
 
 S = Scenario(
     start_year=2026,

@@ -1,15 +1,15 @@
-"""Conversion sweep (SPEC 9.5). Synthetic households; the 12% case is hand-checked from data/2026.toml (see test_fill.py)."""
+"""Conversion sweep (SPEC 9.5). Synthetic households; the 12% case is hand-checked from flywheel.data/2026.toml (see test_fill.py)."""
 
 import dataclasses
 from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, IncomeStream, MedicareConfig, Person, Scenario, derive_baseline, project
-from engine.compare import Settings
-from engine.conversions import Conversions, Fill, Schedule
-from engine.medicare import AcaConfig
-from engine.sweep import (
+from flywheel.engine import Account, IncomeStream, MedicareConfig, Person, Scenario, derive_baseline, project
+from flywheel.engine.compare import Settings
+from flywheel.engine.conversions import Conversions, Fill, Schedule
+from flywheel.engine.medicare import AcaConfig
+from flywheel.engine.sweep import (
     ACA_TARGETS,
     BRACKET_TARGETS,
     DEFAULT_TARGETS,
@@ -189,7 +189,7 @@ def test_agi_row_is_the_plans_own_amount_and_yearly_change():
 
 
 def test_a_law_change_that_removes_a_bracket_drops_that_target_and_the_sweep_still_runs():
-    from engine import LawChange
+    from flywheel.engine import LawChange
 
     sunset = LawChange(2027, rates=tuple(D(r) for r in ("0.10", "0.15", "0.25", "0.28", "0.33", "0.35", "0.396")))
     plan = scen(years=3, law_change=sunset)

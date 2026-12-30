@@ -2,7 +2,7 @@
 
 from decimal import Decimal as D
 
-from engine import Account, Person, Scenario, StateRules, Withdrawal, project
+from flywheel.engine import Account, Person, Scenario, StateRules, Withdrawal, project
 
 STATIA = StateRules(
     "Statia",

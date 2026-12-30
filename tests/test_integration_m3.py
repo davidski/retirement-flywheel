@@ -7,7 +7,7 @@ import pytest
 from test_golden_household import EXPECTED as HH
 from test_golden_household import S as COUPLE
 
-from engine import (
+from flywheel.engine import (
     Account,
     Allocation,
     ClassReturns,
@@ -23,7 +23,7 @@ from engine import (
     Withdrawal,
     project,
 )
-from engine.conversions import Contribution, Conversions, Qcd, Schedule
+from flywheel.engine.conversions import Contribution, Conversions, Qcd, Schedule
 
 
 def test_state_taxes_couple_ss_and_pensions():
@@ -483,7 +483,7 @@ def test_niit_subtracts_state_tax_allocated_to_nii_when_itemizing():
     assert r.tax.niit == D("11173.90")
     assert project(dataclasses.replace(s, itemized=D(0))).rows[0].tax.niit == D(11400)
     # SALT cap and threshold after the data years: 101% a year through 2029, then the 10,000 floor
-    from engine import year_data
+    from flywheel.engine import year_data
 
     sc = lambda y: year_data(y)["federal"]["salt_cap"]
     assert (sc(2028)["cap"], sc(2028)["threshold"]) == (D("41212.04"), D("515150.50"))

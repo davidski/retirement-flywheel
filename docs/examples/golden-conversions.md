@@ -1,7 +1,7 @@
 # Golden example conversions: contributions, QCD, Joint Life RMD, Roth conversions (2026-2028)
 
 Synthetic household. Golden test for the conversions slice (`tests/test_golden_conversions.py`).
-Worked from `data/2026.toml` and `data/2027.toml`; the federal indexing rate is 0, so 2028 uses the 2027
+Worked from `flywheel/data/2026.toml` and `flywheel/data/2027.toml`; the federal indexing rate is 0, so 2028 uses the 2027
 figures unchanged (SPEC sec. 8.1). One person, so the single-filer rules only. `Round_To` = $0.01: every amount
 is rounded to the cent where it is computed (SPEC sec. 3.2), halves away from zero, and later steps use the
 rounded value. The taxable account earns 0% so that the cash flows stay readable.

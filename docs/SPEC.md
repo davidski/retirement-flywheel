@@ -1124,16 +1124,16 @@ measure. A sweep changes nothing in the scenario.
 Tax brackets, deductions, IRMAA tiers, RMD and life-expectancy tables (Uniform
 Lifetime, Joint Life, Single Life), Social Security claiming factors, NIIT and Social Security thresholds, OBBBA amounts, the SALT cap, QCD
 limits, and the ACA poverty guideline and applicable-percentage table live in
-versioned data files (`data/<year>.toml`), one per tax year. Each value cites
+versioned data files (`flywheel/data/<year>.toml`), one per tax year. Each value cites
 its source URL.
 Updating to a new year is a data change, not a code change.
 
 ## 11. Architecture
 
-- `engine/`: pure Python library. Input: a scenario (validated with dataclasses
+- `flywheel/engine/`: pure Python library. Input: a scenario (validated with dataclasses
   or Pydantic). Output: a per-year table. No I/O except reading the reference
-  data in `data/<year>.toml`; no web code.
-- `app/`: local web app. See 11.1.
+  data in `flywheel/data/<year>.toml`; no web code.
+- `flywheel/app/`: local web app. See 11.1.
 - Scenarios are stored as JSON files in a user folder.
 - Tests: hand-checked unit tests per rule (for example a known Pub. 915
   worksheet), plus golden tests on synthetic households.
@@ -1150,7 +1150,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   CSS built by the pinned standalone CLI (`just setup` fetches it once, `just css`
   builds), with the built CSS committed; charts are server-rendered SVG.
 - **Network**: no external requests. The typeface (Atkinson Hyperlegible
-  Next, SIL OFL 1.1, license in `app/static/fonts/OFL.txt`) is bundled, with a
+  Next, SIL OFL 1.1, license in `flywheel/app/static/fonts/OFL.txt`) is bundled, with a
   system font fallback.
 - **Screens**: a scenario library (list, open, create, duplicate, rename,
   delete, import an RPM workbook (11.2), data folder shown; a new scenario
@@ -1347,7 +1347,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
 
 Reads the Setup inputs of an RPM v26/v27 workbook into a scenario (with
 `openpyxl`, a required dependency), flags anything it cannot map, and keeps nothing from the
-workbook but the scenario: `app/rpm.py`, `flywheel --import WORKBOOK NAME`, or
+workbook but the scenario: `flywheel/app/rpm.py`, `flywheel --import WORKBOOK NAME`, or
 the library's import form. It uses the v27 cell map (v26 is read with it and
 flagged); the imported scenario has `parity` on, and it round-trips through the
 editor unchanged. Not imported, and flagged when set: SPIA, QCDs, the alternative
@@ -1608,7 +1608,7 @@ Earnings and outputs:
 
 ### 13c. Known RPM v27 data differences
 
-Not reproduced: Retirement Flywheel uses the figures in `data/`. The parity
+Not reproduced: Retirement Flywheel uses the figures in `flywheel/data/`. The parity
 check loads RPM's figures instead.
 
 - **D1.** RPM v27's single-filer brackets for its first year (2027) are the 2026

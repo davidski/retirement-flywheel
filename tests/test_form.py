@@ -5,10 +5,10 @@ from decimal import Decimal as D
 
 import pytest
 
-from app import form, views
-from engine import Event, Expense, IncomeStream, Spia, StateRules
-from engine.compare import Settings, compare
-from engine.conversions import Conversions, Qcd
+from flywheel.app import form, views
+from flywheel.engine import Event, Expense, IncomeStream, Spia, StateRules
+from flywheel.engine.compare import Settings, compare
+from flywheel.engine.conversions import Conversions, Qcd
 
 
 def values(**kw):
@@ -312,7 +312,7 @@ def test_results_table_rounds_deflated_figures_to_round_to():
 
 
 def test_mark_labels_cross_no_rule_and_overlap_no_label():
-    from app.charts import Frame
+    from flywheel.app.charts import Frame
 
     ages = list(range(65, 95))
     f = Frame(ages, [2027 + i for i in range(30)], 0, 1)
@@ -447,7 +447,7 @@ def test_a_lone_second_inherited_ira_keeps_its_slot():
 
 
 def test_prior_magi_sets_first_year_irmaa():
-    from engine.core import project
+    from flywheel.engine.core import project
 
     low = project(form.build(values()).scenario).rows[0]
     high = project(form.build(values(magi_2="400000")).scenario).rows[0]
@@ -873,7 +873,7 @@ def test_a_withdrawal_shows_in_year_by_year_and_as_a_flow_of_the_conversion_acco
 
 
 def _notes(*ws, **conv):
-    from engine.conversions import Warn
+    from flywheel.engine.conversions import Warn
 
     s = form.build(values(**conv)).scenario
     return views.conversion_notes(s, [Warn(f"{y}: {k}", k, y, d) for k, y, d in ws])
@@ -918,7 +918,7 @@ def test_each_fill_kind_names_its_measure_and_limit(kind, level_key, level, meas
 
 
 def test_the_other_warnings_of_the_tab_and_only_those():
-    from engine.conversions import Warn
+    from flywheel.engine.conversions import Warn
 
     lines, by_year = _notes(
         ("fill_capped", 2030, dict(converted=D(7000), source="IRA 1")),
@@ -971,7 +971,7 @@ def test_a_missing_conversion_account_is_an_error_only_when_conversions_or_withd
 
 def test_strip_heirs_tax_matches_the_sweep_in_present_value():
     # The strip's heirs' figure stands at the plan's end; in present value it must agree with the sweep's row for the same fill.
-    from engine import sweep
+    from flywheel.engine import sweep
 
     s = form.build(form.EXAMPLE).scenario
     st = Settings()
@@ -1046,8 +1046,8 @@ def test_the_inputs_are_ignored_for_one_person():
 def test_the_setup_page_shows_the_new_inputs_and_keeps_them_through_an_edit_and_a_bad_value(tmp_path):
     from starlette.testclient import TestClient
 
-    from app import store
-    from app.web import create_app
+    from flywheel.app import store
+    from flywheel.app.web import create_app
 
     b = form.build(values(aca="1", **FX, **ACAE, **HEIRS))
     assert not b.errors, b.errors
@@ -1073,8 +1073,8 @@ def test_a_row_added_or_cleared_keeps_a_clean_draft_clean_when_the_rendered_defa
 
     from starlette.testclient import TestClient
 
-    from app import store
-    from app.web import create_app
+    from flywheel.app import store
+    from flywheel.app.web import create_app
 
     v = dict(values(aca="1"))
     assert form.add_row(v, "acae") == "acae3_year" and v["acae3_person"] == "1"  # the select has no blank option

@@ -8,10 +8,10 @@ from types import SimpleNamespace
 import pytest
 from test_golden_m4 import S as GOLDEN
 
-from engine import Account, Allocation, ClassReturns, Inherited, Mix, Person, Scenario, SSBenefit, Withdrawal, project
-from engine.compare import Settings, compare, derive_baseline, figures, heirs_projection, heirs_tax, present_value, summarize
-from engine.conversions import Conversions, Schedule
-from engine.tax import year_data
+from flywheel.engine import Account, Allocation, ClassReturns, Inherited, Mix, Person, Scenario, SSBenefit, Withdrawal, project
+from flywheel.engine.compare import Settings, compare, derive_baseline, figures, heirs_projection, heirs_tax, present_value, summarize
+from flywheel.engine.conversions import Conversions, Schedule
+from flywheel.engine.tax import year_data
 
 r1 = lambda x: x.quantize(D(1), ROUND_HALF_UP)  # Round_To $1, halves away from zero
 
@@ -418,7 +418,7 @@ def test_agi_adjustment_moves_agi_and_is_not_cash():
 
 
 def test_agi_adjustment_feeds_taxable_ss_and_medicare_magi():
-    from engine import MedicareConfig
+    from flywheel.engine import MedicareConfig
 
     empty = (Account("ira", "ira", D(0), D(0)),)  # no RMD: provisional income starts below the SS base amount
     base = dataclasses.replace(

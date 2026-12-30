@@ -6,10 +6,10 @@ from decimal import Decimal as D
 import openpyxl
 import pytest
 
-from app import form, rpm, store
-from app.cli import main
-from app.store import load
-from engine import Event, project
+from flywheel.app import form, rpm, store
+from flywheel.app.cli import main
+from flywheel.app.store import load
+from flywheel.engine import Event, project
 
 # a synthetic couple on the v27 Setup map: method a, calculated conversions, one IRA 1 withdrawal
 CELLS = {
@@ -139,7 +139,7 @@ def test_a_workbook_that_is_not_rpm_is_refused(tmp_path):
 def web(tmp_path):
     from starlette.testclient import TestClient
 
-    from app.web import create_app
+    from flywheel.app.web import create_app
 
     return TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
 

@@ -2,7 +2,7 @@
 
 Synthetic household, invented values. Test: `tests/test_golden_medicare.py`. Single filer born 1953
 (age 73 in 2026), plan 2026-2028, `Round_To` = $0.01 (exact cents; halves away from zero). Federal
-figures come from `data/2026.toml` and `data/2027.toml`; 2028 is the 2027 data indexed 3% (SPEC 8.1).
+figures come from `flywheel/data/2026.toml` and `flywheel/data/2027.toml`; 2028 is the 2027 data indexed 3% (SPEC 8.1).
 Medicare figures come from the `[medicare]` tables of the same files; 2028 is 2027 indexed at the 3%
 living-expense inflation rate (SPEC 6.1).
 

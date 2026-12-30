@@ -3,7 +3,7 @@
 Synthetic household; test `tests/test_golden_state.py`. Single retiree born 1953 (age 73 in 2026), a
 traditional IRA and a taxable account, no automatic withdrawals. `Round_To` = $100, `parity` off.
 The two states are invented; their rules are SPEC 8.2 inputs, not real law. Federal figures are worked
-from `data/2026.toml`, `data/2027.toml` and 2027 indexed 3% for 2028 (as in `golden-m2-core.md`).
+from `flywheel/data/2026.toml`, `flywheel/data/2027.toml` and 2027 indexed 3% for 2028 (as in `golden-m2-core.md`).
 
 ## Inputs
 

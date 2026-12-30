@@ -1,5 +1,5 @@
 """Server-rendered SVG charts (SPEC 11.1). Each returns a Chart: the SVG, a legend and a data table that says the
-same thing in text. Styling is by class (app/static/input.css); the figures are floats already in the view's dollars.
+same thing in text. Styling is by class (flywheel/app/static/input.css); the figures are floats already in the view's dollars.
 
 Two rules (SPEC 11.1): one y-axis per panel (to compare two scales, stack aligned panels that share the year axis, see
 `_svg`), and area, stacked and bar charts start at zero. Negative values are drawn below a zero rule, never clamped."""

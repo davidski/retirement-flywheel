@@ -25,9 +25,9 @@ setup:
     echo "{{tailwind_sha}}  .tools/tailwindcss" | shasum -a 256 -c -
     chmod +x .tools/tailwindcss
 
-# Rebuild app/static/app.css (committed). Add --watch while editing templates.
+# Rebuild flywheel/app/static/app.css (committed). Add --watch while editing templates.
 css *args:
-    .tools/tailwindcss -i app/static/input.css -o app/static/app.css --minify {{args}}
+    .tools/tailwindcss -i flywheel/app/static/input.css -o flywheel/app/static/app.css --minify {{args}}
 
 # Compare federal tax against PolicyEngine-US on N seeded synthetic households (docs/VALIDATION.md)
 validate-pe n="300" seed="2026":

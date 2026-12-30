@@ -30,11 +30,11 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
-from app import form, notes, rpm, store, views
-from engine import compare, project, sweep
-from engine.conversions import Conversions
-from engine.serialize import to_data
-from engine.tax import DATA_DIR
+from flywheel.app import form, notes, rpm, store, views
+from flywheel.engine import compare, project, sweep
+from flywheel.engine.conversions import Conversions
+from flywheel.engine.serialize import to_data
+from flywheel.engine.tax import DATA_DIR
 
 HERE = Path(__file__).parent
 MAX_BODY = 64_000

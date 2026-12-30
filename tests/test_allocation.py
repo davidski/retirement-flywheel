@@ -3,7 +3,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import Allocation, ClassReturns, Mix, Person, Scenario, project, rnd
+from flywheel.engine import Allocation, ClassReturns, Mix, Person, Scenario, project, rnd
 from tests.test_golden_allocation import S as GOLDEN
 
 R = lambda x: rnd(x, D("0.01"))

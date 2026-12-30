@@ -20,9 +20,9 @@ from pathlib import Path
 
 import pytest
 
-import engine.medicare as med
-from engine import load_year, project, rnd
-from engine.compare import derive_baseline
+import flywheel.engine.medicare as med
+from flywheel.engine import load_year, project, rnd
+from flywheel.engine.compare import derive_baseline
 from tests.golden_m6_cases import cases, unexpected
 
 TOL = D(100)

@@ -8,9 +8,9 @@ from decimal import Decimal as D
 
 import pytest
 
-from app import form, notes
-from engine import project
-from engine.warn import Warn
+from flywheel.app import form, notes
+from flywheel.engine import project
+from flywheel.engine.warn import Warn
 
 
 def first(warnings, kind):
@@ -79,7 +79,7 @@ def test_an_account_outside_the_withdrawal_order_is_named():
 def test_a_solve_that_does_not_settle_is_reported_with_its_pass_limit(monkeypatch):
     """Not reachable with realistic inputs: the solve settles in a few passes. Allowing a single pass runs the real
     producer, which fires when the first pass has not settled."""
-    monkeypatch.setattr("engine.core.MAX_ITER", 1)
+    monkeypatch.setattr("flywheel.engine.core.MAX_ITER", 1)
     w = first(built(auto="1", taxable_minimum="1000000").cmp.plan.warnings, "auto_nonconv")
     assert (w.year, dict(w.data)) == (2027, dict(iterations=1))
 

@@ -2,9 +2,9 @@
 
 from decimal import Decimal as D
 
-from engine import Account, MedicareConfig, Person, Scenario, StateRules
-from engine.compare import Settings, compare, derive_baseline, summarize
-from engine.conversions import Conversions
+from flywheel.engine import Account, MedicareConfig, Person, Scenario, StateRules
+from flywheel.engine.compare import Settings, compare, derive_baseline, summarize
+from flywheel.engine.conversions import Conversions
 
 S = Scenario(
     start_year=2026,
