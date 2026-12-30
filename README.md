@@ -221,10 +221,11 @@ npx skills add davidski/retirement-flywheel --skill flywheel --global
 
 With pnpm, use `pnpx` in place of `npx`.
 
-**Caution:** an agent sends what it reads to its AI provider. That includes
-your scenario's balances, income, ages, and results. Check your provider's data
-policy before you give an agent your real figures, or use rounded or made-up
-numbers. The app itself never sends your data anywhere.
+> [!CAUTION]
+> An agent sends what it reads to its AI provider. That includes your
+> scenario's balances, income, ages, and results. Check your provider's data
+> policy before you give an agent your real figures, or use rounded or made-up
+> numbers. The app itself never sends your data anywhere.
 
 ## Develop
 
