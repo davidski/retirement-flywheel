@@ -147,6 +147,7 @@
   }
   .acct2 { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 20px 44px; align-items: start; }
   @media (max-width: 1099px) { .acct2 { grid-template-columns: minmax(0, 1fr); } }
+  #s-qcds .fld { max-width: 24rem; }  /* the offsets sit under the table, not across the full-width section */
   .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; align-items: center; }
   .foot p { margin: 0; }
   .theme { display: flex; align-items: center; gap: 6px; }
