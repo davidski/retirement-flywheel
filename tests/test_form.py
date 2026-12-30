@@ -997,3 +997,30 @@ def test_the_setup_page_shows_the_new_inputs_and_keeps_them_through_an_edit_and_
     s, st = store.load("Mine", folder=c.app.folder)[:2]
     assert s.medicare.excluded_foreign_income[0] == (2030, D(700)) and s.aca.entered[0] == (2031, 0, D(9600))
     assert dict(st.heirs_returns)["taxable"] == D("0.03")
+
+
+def test_a_row_added_or_cleared_keeps_a_clean_draft_clean_when_the_rendered_defaults_are_posted(tmp_path):
+    import re
+
+    from starlette.testclient import TestClient
+
+    from app import store
+    from app.web import create_app
+
+    v = dict(values(aca="1"))
+    assert form.add_row(v, "acae") == "acae3_year" and v["acae3_person"] == "1"  # the select has no blank option
+    assert form.remove_row(v, "acae", 3) and form.remove_row(v, "acae", 2) and v["acae2_person"] == "1"
+    b = form.build(values(aca="1"))
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    store.save("Mine", b.scenario, b.settings, folder=c.app.folder)
+    c.get("/s/mine/setup")
+    assert c.post("/s/mine/addrow?add=acae", data={}).status_code == 200
+    page = c.get("/s/mine/setup").text
+    posted = {"_tab": "setup"}  # what a browser sends for the new row: its inputs, and each select's chosen (or first) option
+    for name in re.findall(r'<input[^>]*name="(acae\d+_(?:year|amount))"', page):
+        posted[name] = re.search(rf'<input[^>]*name="{name}" value="([^"]*)"', page)[1]
+    for name, body in re.findall(r'<select[^>]*name="(acae\d+_person)"[^>]*>(.*?)</select>', page, re.S):
+        posted[name] = (re.search(r'<option value="([^"]*)" selected', body) or re.search(r'<option value="([^"]*)"', body))[1]
+    assert "acae3_person" in posted and form.rows(c.app.drafts["Mine"].values, "acae") == 3
+    r = c.post("/s/mine/edit", data=posted)
+    assert not c.app.drafts["Mine"].dirty and "Unsaved" not in r.text

@@ -79,6 +79,7 @@ ROWS = {
     "acae": (("year", "person", "amount"), ACAE_SLOTS),  # entered ACA benchmark premiums
     **{f"{m}{t}": (("lo", "rate"), BRACKET_ROWS) for m in ("", "m_") for t in ("sb", "sm")},
 }
+ROW_BLANK = {"person": "1"}  # what a blank row holds where its field is a select with no empty option (the browser posts the first)
 ROW_KEY = re.compile(r"(\w+?)(\d+)_(\w+)")
 STREAM_LABELS = {  # the state's income shares (SPEC 8.2): label of each stream in engine.state.STREAMS
     "ss": "Social Security",
@@ -370,7 +371,7 @@ def add_row(v: dict[str, str], pre: str) -> str | None:
     n = rows(v, pre) + 1
     if n > MAX_ROWS:
         return None
-    v.update({f"{pre}{n}_{f}": "" for f in ROWS[pre][0]})
+    v.update({f"{pre}{n}_{f}": ROW_BLANK.get(f, "") for f in ROWS[pre][0]})
     return f"{pre}{n}_{ROWS[pre][0][0]}"
 
 
@@ -386,7 +387,7 @@ def remove_row(v: dict[str, str], pre: str, i: int) -> bool:
         if n > ROWS[pre][1]:
             del v[f"{pre}{n}_{f}"]
         else:
-            v[f"{pre}{n}_{f}"] = ""
+            v[f"{pre}{n}_{f}"] = ROW_BLANK.get(f, "")
     if f"{pre}1_lo" in v:
         v[f"{pre}1_lo"] = "0"
     return True
