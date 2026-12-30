@@ -98,14 +98,14 @@ def test_flows_count_against_the_target_and_outflows_are_limited_to_stock_held()
     assert e["roth"] == 0
 
 
-def test_p5_ira1_is_an_uncapped_residual_in_parity():
+def test_ira1_residual_is_capped_at_its_balance_in_parity_too():  # V49 (was P5)
     mixes = {"taxable": Mix(D(0), D(1)), "ira": Mix(D(0), D(1))}
     kinds = {"taxable": "taxable", "ira": "ira"}
     start, end = {"taxable": 1000, "ira": 1000}, {"taxable": 2000, "ira": 1000}  # 1,000 of bond inflow
     a = alloc(mixes, D(1), returns=ClassReturns(D("0.10"), D("0.04"), D(0), D(0)))
-    # parity: target = (2,000 + 1,000) = 3,000; IRA 1 holds 2,000 stock on a 1,000 balance: bonds -1,000
-    assert stock_earnings(a, start, end, kinds, parity=True)[0]["ira"] == D("160.00")  # 10% x 2,000 - 4% x 1,000
-    assert stock_earnings(a, start, end, kinds)[0]["ira"] == D("100.00")  # law: capped at its balance
+    # RPM leaves the residual uncapped (IRA 1 would hold 2,000 stock on a 1,000 balance, earning 160); not reproduced
+    for parity in (False, True):
+        assert stock_earnings(a, start, end, kinds, parity=parity)[0]["ira"] == D("100.00")  # capped at its balance
 
 
 def test_p6_total_counts_only_taxable_flows_in_parity():
@@ -128,14 +128,14 @@ def test_p6_r_t_caps_taxable_flow_stock_at_the_target_left_in_parity():
     assert stock_earnings(a, start, end, kinds)[0]["taxable"] == D("50.00")  # law: no cap, the flow stock is 1,000 (average 500)
 
 
-def test_p7_inherited_ira_2_flows_use_ira_1_share_in_parity():
+def test_inherited_ira_2_flows_use_its_own_share_in_parity_too():  # V50 (was P7)
     kinds = {"taxable": "taxable", "ira": "ira", "i1": "inherited", "i2": "inherited"}
     mixes = {"taxable": Mix(D(0), D(1)), "ira": Mix(D("0.8"), D("0.2")), "i1": Mix(D("0.2"), D("0.8")), "i2": Mix(D("0.2"), D("0.8"))}
     start = {n: 1000 for n in kinds}
     end = {**start, "i2": 900}  # inherited IRA 2 pays out 100
     a = alloc(mixes, D("0.5"))
-    assert stock_earnings(a, start, end, kinds)[0]["i2"] == D("19.00")  # 10% x (200 - 20 / 2)
-    assert stock_earnings(a, start, end, kinds, parity=True)[0]["i2"] == D("16.00")  # outflow split 80/20 (IRA 1's share)
+    for parity in (False, True):  # RPM would split the outflow by IRA 1's 80% (earning 16); not reproduced
+        assert stock_earnings(a, start, end, kinds, parity=parity)[0]["i2"] == D("19.00")  # 10% x (200 - 20 / 2)
 
 
 def test_p8_rebalancing_all_non_stock_earns_bond_return_in_parity():
@@ -147,7 +147,7 @@ def test_p8_rebalancing_all_non_stock_earns_bond_return_in_parity():
     assert p.rows[0].tax_exempt == D("855.00")
 
 
-def test_p9_tax_exempt_flows_keep_the_first_mix_after_the_change_age():
+def test_tax_exempt_flows_use_the_second_mix_after_the_change_age_in_parity_too():  # V51 (was P9)
     a = Allocation(
         method="c",
         returns=ClassReturns(D(0), D(0), D("0.03"), D(0)),
@@ -155,9 +155,9 @@ def test_p9_tax_exempt_flows_keep_the_first_mix_after_the_change_age():
         change_age=60,
         mixes_after={"taxable": Mix(D(0), D(0), D("0.1"))},
     )
-    # start 1,000 (second mix, 10%), +500 flow: law 10% on both; parity 10% on start, 30% on the flow
-    assert a.tax_exempt(60, D(1000), D(1500), D(0), False, R) == D("3.75")  # 3% x (200 + 50) / 2
-    assert a.tax_exempt(60, D(1000), D(1500), D(0), True, R) == D("5.25")  # 3% x (200 + 150) / 2
+    # start 1,000 and +500 flow, both at the second mix (10%); RPM would use 30% on the flow (5.25); not reproduced
+    for parity in (False, True):
+        assert a.tax_exempt(60, D(1000), D(1500), D(0), parity, R) == D("3.75")  # 3% x (200 + 50) / 2
 
 
 def test_rebalancing_with_automatic_withdrawals_converges():

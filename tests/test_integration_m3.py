@@ -549,11 +549,10 @@ def test_stress_couple_death_everything_on_conserves_balances():
         assert sum(r.end.values()) == sum(r.start.values()) + external + sum(r.earnings.values()) - r.tax.total, r.year
 
 
-def test_p12_inherited_ira_held_from_year_one_is_counted_twice_under_rebalancing():
-    """P12: with parity, an inherited IRA held from plan year 1 counts as start balance and again as an inflow
-    in the rebalancing, in both orders: its earnings double and the stock target's total is too large by its
-    balance, which shifts the residual account (IRA 1). Stocks earn 10%, bonds 4%; the inherited IRA (50,000,
-    no RMD) is all stock, IRA 1 (100,000) 50/50, target 50%."""
+def test_inherited_ira_held_from_year_one_is_counted_once_in_parity_too():
+    """V53 (was P12): RPM counts an inherited IRA held from plan year 1 as start balance and again as an inflow in
+    the rebalancing; parity does not. Stocks earn 10%, bonds 4%; the inherited IRA (50,000, no RMD) is all stock,
+    IRA 1 (100,000) 50/50, target 50%."""
     mixes = {"taxable": Mix(D("0.5"), D("0.5")), "ira1": Mix(D("0.5"), D("0.5")), "inh": Mix(D(1))}
     for mode in ("r-t", "t-r"):
         s = Scenario(
@@ -570,19 +569,17 @@ def test_p12_inherited_ira_held_from_year_one_is_counted_twice_under_rebalancing
             qualified_share=D(0),
             allocation=_classes(mode=mode, target=D("0.5"), mixes=mixes),
         )
-        off = project(s).rows[0].earnings
-        on = project(dataclasses.replace(s, parity=True)).rows[0].earnings
-        # off: target 75,000; inh 50,000 stock = 5,000; IRA 1 takes the other 25,000 stock: 2,500 + 4% x 75,000
-        assert (off["inh"], off["ira1"]) == (D(5000), D(5500)), mode
-        # on: counted as 100,000, target 100,000, all in inh: 10,000; IRA 1 holds no stock: 4% x 100,000
-        assert (on["inh"], on["ira1"]) == (D(10000), D(4000)), mode
+        # target 75,000; inh 50,000 stock = 5,000; IRA 1 takes the other 25,000 stock: 2,500 + 4% x 75,000
+        # (RPM: counted as 100,000, so inh earns 10,000 and IRA 1 4,000)
+        for parity in (False, True):
+            e = project(dataclasses.replace(s, parity=parity)).rows[0].earnings
+            assert (e["inh"], e["ira1"]) == (D(5000), D(5500)), mode
 
 
-def test_p14_inherited_ira_arriving_in_plan_is_counted_in_the_stock_target_under_rebalancing():
-    """P14: with parity, an inherited IRA arriving at the end of 2027 counts in that year's rebalancing total at its
-    arriving amount (no flow), so it takes its stock share of the target, and then earns nothing; without parity
-    it stays outside the total. Stocks 10%, bonds 4%; IRA 1 (100,000) 50/50 earns 7,000 in 2026 and starts 2027
-    at 107,000; the arriving IRA (50,000) is all stock; target 50%."""
+def test_inherited_ira_arriving_in_plan_stays_outside_the_stock_target_in_parity_too():
+    """V54 (was P14): RPM counts an inherited IRA arriving at the end of 2027 in that year's rebalancing total at its
+    arriving amount, then discards its earnings; parity does not. Stocks 10%, bonds 4%; IRA 1 (100,000) 50/50 earns
+    7,000 in 2026 and starts 2027 at 107,000; the arriving IRA (50,000) is all stock; target 50%."""
     mixes = {"taxable": Mix(D("0.5"), D("0.5")), "ira1": Mix(D("0.5"), D("0.5")), "inh": Mix(D(1))}
     for mode in ("r-t", "t-r"):
         s = Scenario(
@@ -599,19 +596,17 @@ def test_p14_inherited_ira_arriving_in_plan_is_counted_in_the_stock_target_under
             qualified_share=D(0),
             allocation=_classes(mode=mode, target=D("0.5"), mixes=mixes),
         )
-        off = project(s).rows[1]
-        on = project(dataclasses.replace(s, parity=True)).rows[1]
-        assert off.start["ira1"] == on.start["ira1"] == 107000, mode
-        # off: target 53,500 all in IRA 1: 5,350 + 4% x 53,500
-        assert (off.earnings["inh"], off.earnings["ira1"]) == (0, D(7490)), mode
-        # on: total 157,000, target 78,500; inh holds 50,000 stock, IRA 1 the other 28,500: 2,850 + 4% x 78,500
-        assert (on.earnings["inh"], on.earnings["ira1"]) == (0, D(5990)), mode
-        assert on.end["inh"] == off.end["inh"] == 50000, mode
+        for parity in (False, True):
+            row = project(dataclasses.replace(s, parity=parity)).rows[1]
+            assert row.start["ira1"] == 107000, mode
+            # target 53,500 all in IRA 1: 5,350 + 4% x 53,500 (RPM: total 157,000, IRA 1 earns 5,990)
+            assert (row.earnings["inh"], row.earnings["ira1"]) == (0, D(7490)), mode
+            assert row.end["inh"] == 50000, mode
 
 
-def test_p15_traditional_ira_contributions_are_not_deducted_under_parity():
-    """P15 (V21): with parity, a traditional IRA contribution is not deducted from AGI, so AGI is the other income;
-    without it, AGI is 5,000 lower. A Roth contribution never was."""
+def test_traditional_ira_contributions_are_deducted_in_parity_too():
+    """V21 (was P15): RPM leaves a traditional IRA contribution in AGI (50,000); it is deducted, so AGI is 5,000
+    lower. A Roth contribution never was."""
     s = Scenario(
         start_year=2026,
         years=1,
@@ -626,8 +621,7 @@ def test_p15_traditional_ira_contributions_are_not_deducted_under_parity():
         qualified_share=D(0),
         incomes=(IncomeStream("other", D(50000)),),
     )
-    assert project(s).rows[0].tax.agi == 45000
-    assert project(dataclasses.replace(s, parity=True)).rows[0].tax.agi == 50000
+    assert project(s).rows[0].tax.agi == project(dataclasses.replace(s, parity=True)).rows[0].tax.agi == 45000
 
 
 def _p16(**kw):
@@ -646,8 +640,8 @@ def _p16(**kw):
 
 
 @pytest.mark.parametrize("kinds", [("ira", "ira"), ("ira", "roth"), ("roth", "roth")])
-def test_p16_automatic_withdrawals_stay_out_of_the_earnings_average_and_the_drain_cap(kinds):
-    """P16 (V32), traditional IRAs and Roths alike: account a (10,000 at 10%) and b (50,000) fund a 20,000 shortfall,
+def test_p16a_automatic_withdrawals_stay_out_of_the_earnings_average_and_the_drain_cap(kinds):
+    """P16a (V32), traditional IRAs and Roths alike: account a (10,000 at 10%) and b (50,000) fund a 20,000 shortfall,
     a drawn first. Parity: earnings ignore the draw, so a earns 1,000 on its 10,000 and drains at 11,000 (balance
     plus its earnings), b gives 9,000 and earns 5,000. Without parity the draw is a flow: a drains at
     11,000 / 1.05 = 10,476.19 and b earns 4,523.81."""
@@ -664,9 +658,9 @@ def test_p16_automatic_withdrawals_stay_out_of_the_earnings_average_and_the_drai
     assert (off.earnings["a"], off.earnings["b"], off.end["a"], off.end["b"]) == (D("476.19"), D("4523.81"), 0, 45000)
 
 
-def test_p16_inherited_scheduled_withdrawals_and_roth_spia_purchases_stay_out_of_the_average():
-    """P16: an inherited IRA (10,000 at 10%, no RMD) earns on its start balance although 4,000 is withdrawn; a Roth
-    (100,000) earns on 100,000 although a 20,000 SPIA is bought from it. Without parity both averages shrink."""
+def test_inherited_scheduled_withdrawals_and_roth_spia_purchases_shrink_the_average_in_parity_too():
+    """V32 (was P16b): RPM's inherited IRA (10,000 at 10%, no RMD) earns on its start balance although 4,000 is
+    withdrawn, and a Roth (100,000) on 100,000 although a 20,000 SPIA is bought from it; both averages shrink."""
     s = _p16(
         years=1,
         accounts=(
@@ -675,20 +669,16 @@ def test_p16_inherited_scheduled_withdrawals_and_roth_spia_purchases_stay_out_of
         ),
         spia=Spia(D(20000), "roth1", 66, 66, D(0)),
     )
-    on = project(dataclasses.replace(s, parity=True)).rows[0].earnings
-    off = project(s).rows[0].earnings
-    assert (on["inh"], on["roth1"]) == (1000, 10000)
-    assert (off["inh"], off["roth1"]) == (800, 9000)
+    for parity in (False, True):
+        e = project(dataclasses.replace(s, parity=parity)).rows[0].earnings
+        assert (e["inh"], e["roth1"]) == (800, 9000)  # RPM: 1,000 and 10,000
 
 
-def test_p16_taxable_zero_earnings_test_looks_at_last_years_start_balance():
-    """P16: from year 2 the taxable account earns zero only if last year's start balance was 0 and its end before
-    earnings is <= 0. Living expenses 20,000 a year, 10% return. Start 1,000: year 1 earns 0 (end -19,000), year 2
-    earns 10% x (-19,000 - 39,000) / 2 = -2,900 (parity) or 0. Start 0: year 2 still earns 0 (last start was 0),
-    year 3 earns on the average."""
-    for start, earned in ((1000, [0, -2900]), (0, [0, 0])):
+def test_taxable_zero_earnings_test_ignores_last_years_start_balance_in_parity_too():
+    """V32 (was P16b): RPM's taxable account, from year 2, earns zero only if last year's start balance was 0 as well,
+    so with a start of 1,000 it earns 10% x (-19,000 - 39,000) / 2 = -2,900 in year 2. Here it earns 0 whenever its
+    end before earnings is <= 0 (living expenses 20,000 a year, 10% return)."""
+    for start in (1000, 0):
         s = _p16(taxable_balance=D(start), living_expenses=D(20000))
-        on = [r.earnings["taxable"] for r in project(dataclasses.replace(s, parity=True)).rows]
-        assert [r.earnings["taxable"] for r in project(s).rows] == [0, 0, 0]
-        assert on[:2] == earned
-        assert on[2] != 0
+        for parity in (False, True):
+            assert [r.earnings["taxable"] for r in project(dataclasses.replace(s, parity=parity)).rows] == [0, 0, 0]

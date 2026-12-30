@@ -62,8 +62,9 @@ def test_additional_benefit_has_cola_no_factor_and_an_end_age():
     assert ss_paid(s) == [0, D(1100), D(1210), 0]  # today's dollars grown 1 year to age 67; 2027-2028 only
 
 
-@pytest.mark.parametrize("parity,later,extra", [(False, D(18000), D(900)), (True, D(20000), D(1000))])
-def test_across_the_board_cut_and_parity_p10(parity, later, extra):
+@pytest.mark.parametrize("parity", [False, True])  # RPM's P10 (V52: never cuts later starters) is not reproduced
+def test_across_the_board_cut_reaches_later_starters_and_additional_benefits(parity):
+    later, extra = D(18000), D(900)
     # 10% cut from 2028. Person 1 already runs then; person 2 starts in 2029 and has an additional benefit from 2027.
     s = with_ss(
         dataclasses.replace(COUPLE, people=(Person(1960), Person(1962))),
@@ -75,14 +76,13 @@ def test_across_the_board_cut_and_parity_p10(parity, later, extra):
     )
     assert ss_paid(s, 0) == [0, D(20000), D(18000), D(18000), D(18000)]  # cut once, then grows from the reduced base
     b = ss_paid(s, 1)
-    assert b[:3] == [0, D(1000), extra]  # law cuts the additional benefit; P10 never does
-    assert b[3] == later + extra  # starts after the cut year: law cuts it at the start, P10 never
+    assert b[:3] == [0, D(1000), extra]  # the additional benefit is cut too (RPM: never, V52)
+    assert b[3] == later + extra  # starts after the cut year: cut at the start (RPM: never, V52)
 
 
-def test_parity_cut_skips_plan_year_one():
+def test_cut_in_plan_year_one_applies_in_parity_too():  # RPM skips it (V52)
     s = with_ss(BASE, SSBenefit(current=D(10000)), years=2, ss_cut=(D("0.1"), 2026))
-    assert ss_paid(s) == [D(9000), D(9000)]
-    assert ss_paid(dataclasses.replace(s, parity=True)) == [D(10000), D(10000)]
+    assert ss_paid(s) == ss_paid(dataclasses.replace(s, parity=True)) == [D(9000), D(9000)]
 
 
 def test_survivor_keeps_larger_and_smaller_stops():
@@ -235,7 +235,6 @@ def test_senior_deduction_is_per_person_with_phase_out():
     assert ded(160000, (70, 60)) == 33200 + 1700 + 5400  # 6,000 - 6% x 10,000
     assert ded(160000, (70, 66)) == 33200 + 3400 + 10800  # each person's amount is reduced
     assert ded(250000, (70, 66)) == 33200 + 3400  # fully phased out at 100,000 over
-    assert ded(160000, (70, 66), parity=True) == 33200 + 3400 + 12000  # P11
     # a survivor files single on their own age, not the deceased's
     assert federal_tax(d, 56, D(50000), D(0), D(0), CENTS, ages=(56,)).deduction == 16600
 
@@ -252,10 +251,8 @@ def test_joint_brackets_and_niit_threshold():
 def test_niit_threshold_counts_excluded_foreign_income():
     """SPEC 8 step 5, IRC 1411(d): AGI 150,000 is under 200,000, but MAGI 250,000 with 100,000 excluded foreign
     income is over it: 3.8% x min(100,000, 50,000) = 1,900. Parity too (V45)."""
-    d = year_data(2027)
-    for parity in (False, True):
-        t = federal_tax(d, 50, D(50000), D(100000), D(100000), CENTS, parity, foreign=D(100000))
-        assert (t.agi, t.niit) == (D(150000), D(1900))
+    t = federal_tax(year_data(2027), 50, D(50000), D(100000), D(100000), CENTS, foreign=D(100000))
+    assert (t.agi, t.niit) == (D(150000), D(1900))
 
 
 def test_wrong_inputs_rejected():

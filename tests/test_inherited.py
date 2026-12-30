@@ -41,12 +41,12 @@ def test_single_life_table_data():
 def test_stretch_factor_drops_one_a_year_and_pays_all_below_one():
     d, r = year_data(2026), lambda x: x.quantize(CENTS)
     a = h(rule="stretch", first_rmd_age=119, year=2024)  # Single Life 119 = 1.1, then 0.1
-    assert inh.rmd(a, 2026, 1907, D(1100), d, r, False) == 1000  # age 119: 1,100 / 1.1
-    assert inh.rmd(a, 2027, 1907, D(55), d, r, False) == 55  # age 120: factor 0.1 < 1, whole balance
-    assert inh.rmd(a, 2025, 1907, D(55), d, r, False) == 0  # age 118: before the first RMD age
-    assert inh.rmd(a, 2026, 1907, D(0), d, r, False) == 0
+    assert inh.rmd(a, 2026, 1907, D(1100), d, r) == 1000  # age 119: 1,100 / 1.1
+    assert inh.rmd(a, 2027, 1907, D(55), d, r) == 55  # age 120: factor 0.1 < 1, whole balance
+    assert inh.rmd(a, 2025, 1907, D(55), d, r) == 0  # age 118: before the first RMD age
+    assert inh.rmd(a, 2026, 1907, D(0), d, r) == 0
     # ages past the table use its last factor (1.0 at 120+): the whole balance
-    assert inh.rmd(h(rule="stretch", first_rmd_age=130, year=2024), 2026, 1890, D(50), d, r, False) == 50
+    assert inh.rmd(h(rule="stretch", first_rmd_age=130, year=2024), 2026, 1890, D(50), d, r) == 50
 
 
 def test_stretch_default_first_age_is_age_in_year_after_inheritance():
@@ -90,28 +90,24 @@ def test_automatic_withdrawal_draws_arriving_balance_without_earnings():
     assert r.automatic == 4000 and r.earnings["h"] == 0 and r.end["h"] == 6000
 
 
-def test_p4_arriving_in_plan_skips_entry_one_and_empties_a_year_early():
+def test_arriving_in_plan_follows_the_deadline_in_parity_too():  # RPM's P4 (V48) is not reproduced
     s = scen(h(balance=90000, year=2027), years=12)
-    e = ends(s)
-    assert e[2037] == 0 and e[2036] == D(9000)  # default: entry 10 in 2037 = year inherited + 10
-    par = ends(dataclasses.replace(s, parity=True))
-    assert par[2036] == 0 and par[2035] > 0  # P4: the arrival year is year 1, entry 10 lands in 2036
-    assert par[2027] == 90000 and par[2028] == D(80000)  # entry 2 (1/9) in 2028; nothing in 2027
+    for parity in (False, True):
+        e = ends(dataclasses.replace(s, parity=parity))
+        assert e[2037] == 0 and e[2036] == D(9000)  # entry 10 in 2037 = year inherited + 10 (RPM: 2036)
 
 
-def test_p4_inherited_in_plan_year_one_opens_with_balance():
+def test_inherited_in_plan_year_one_arrives_at_year_end_in_parity_too():  # RPM opens it with its balance (V48)
     s = scen(h(balance=100000, rate="0.05", year=2026), years=2)
-    r = project(s).rows[0]
-    assert (r.start["h"], r.rmd, r.earnings["h"]) == (0, 0, 0)
-    r = project(dataclasses.replace(s, parity=True)).rows[0]
-    assert r.start["h"] == 100000 and r.inherited_rmd == 10000  # entry 1 (1/10), full-year-1 earnings run
-    assert r.earnings["h"] == D("0.05") * (100000 + 90000) / 2
+    for parity in (False, True):
+        r = project(dataclasses.replace(s, parity=parity)).rows[0]
+        assert (r.start["h"], r.rmd, r.earnings["h"]) == (0, 0, 0)
 
 
-def test_p4_before_plan_counts_inheritance_year_as_year_one():
-    s = scen(h(balance=100000, year=2025), years=1)  # default: 2026 is year 1 after the inheritance
-    assert project(s).rows[0].inherited_rmd == 10000
-    assert project(dataclasses.replace(s, parity=True)).rows[0].inherited_rmd == D("11111.11")  # entry 2 (1/9)
+def test_before_plan_counts_entry_one_in_the_year_after_inheritance_in_parity_too():  # RPM: entry 2 (V48)
+    s = scen(h(balance=100000, year=2025), years=1)
+    for parity in (False, True):
+        assert project(dataclasses.replace(s, parity=parity)).rows[0].inherited_rmd == 10000
 
 
 @pytest.mark.parametrize(

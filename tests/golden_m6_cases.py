@@ -47,7 +47,7 @@ def case_a() -> Scenario:
         "roth1": Mix(D("0.8"), D("0.2")),
         "conv": Mix(D("0.8"), D("0.2")),
         "inh1": Mix(stock, bond),  # RPM: inherited IRA 1 follows IRA 1 ...
-        "inh2": Mix(stock, bond),  # ... and 2 follows IRA 2, entered equal to IRA 1 (P7 stays dormant)
+        "inh2": Mix(stock, bond),  # ... and 2 follows IRA 2, entered equal to IRA 1 (V50 stays dormant)
     }
     after = {
         "taxable": Mix(D("0.25"), D("0.4"), D("0.25")),  # money market 10%

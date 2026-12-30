@@ -1,3 +1,4 @@
+import copy
 import dataclasses
 from decimal import Decimal as D
 
@@ -76,11 +77,13 @@ def test_indexing_after_last_data_year():
 def test_senior_deduction_phase_out_and_expiry():
     d27 = year_data(2027)
     on = federal_tax(d27, 75, D(80000), D(0), D(0), D("0.01"))
-    off = federal_tax(d27, 75, D(80000), D(0), D(0), D("0.01"), parity=True)
+    rpm = copy.deepcopy(d27)
+    rpm["federal"]["senior_deduction"]["phase_out_rate"] = D(0)  # D2: RPM's rate input is 0
+    off = federal_tax(rpm, 75, D(80000), D(0), D(0), D("0.01"))
     assert on.deduction == D(16600 + 2100) + D(6000) - D("0.06") * D(5000)
     assert off.deduction == D(16600 + 2100 + 6000)
     assert federal_tax(d27, 75, D(200000), D(0), D(0), D("0.01")).deduction == D(16600 + 2100)  # fully phased out
-    assert federal_tax(year_data(2029), 75, D(10000), D(0), D(0), D("0.01"), parity=True).deduction == D(16600 + 2100)
+    assert federal_tax(year_data(2029), 75, D(10000), D(0), D(0), D("0.01")).deduction == D(16600 + 2100)
     assert federal_tax(d27, 64, D(10000), D(0), D(0), D("0.01")).deduction == D(16600)
 
 

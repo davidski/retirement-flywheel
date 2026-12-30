@@ -101,19 +101,17 @@ def fra_months(person, b: SSBenefit, d: dict) -> int:
     return max(m for by, m in d["household"]["social_security"]["fra_months_by_birth_year"] if by <= person.birth_year)
 
 
-def _path(years, start, raw, cola, cut, y1, parity, r, months=12, cuttable=True):
+def _path(years, start, raw, cola, cut, r, months=12):
     """{year: paid} for one component from `start`. `raw` is the unrounded first-year annual amount.
     The cut multiplies the running benefit once (SPEC 5.1): in the later of its start year and the cut
-    year (law), or, with parity quirk P10, only if it already runs in the cut year, which is not plan year 1."""
+    year."""
     out, v = {}, None
     for y in years:
         if y < start:
             continue
         v = raw if y == start else v * (1 + cola)
-        if cut and cuttable:
-            hit = (y == cut[1] and start <= y and y != y1) if parity else y == max(start, cut[1])
-            if hit:
-                v = v * (1 - cut[0])
+        if cut and y == max(start, cut[1]):
+            v = v * (1 - cut[0])
         v = r(v)
         out[y] = r(v * months / 12) if y == start and months != 12 else v
     return out
@@ -139,14 +137,14 @@ def ss_schedule(s, years, d_at, r) -> dict[int, tuple[Decimal, ...]]:
             raw = b.pia * (1 + b.cola) ** (start - y1) * claim_factor(b.claim_age * 12, fra[i], d)
         start_y[i] = start
         months = 12 if b.current is not None else b.first_months
-        own[i] = _path(years, start, raw, b.cola, cut, y1, s.parity, r, months)
+        own[i] = _path(years, start, raw, b.cola, cut, r, months)
         # The deceased's benefit as it would have run: owner dead before claiming earns no credits after death.
         notional[i] = own[i]
         if death[i] is not None and start > death[i]:
             raw = (
                 b.pia * (1 + b.cola) ** (death[i] - y1) * max(D(1), claim_factor(min(b.claim_age, death[i] - p.birth_year) * 12, fra[i], d))
             )
-            notional[i] = _path(years, death[i], raw, b.cola, cut, y1, s.parity, r)
+            notional[i] = _path(years, death[i], raw, b.cola, cut, r)
         if b.extra > 0:
             es = y1 + max(0, b.extra_start - age1)
             end = None if b.extra_end is None else p.birth_year + b.extra_end
@@ -156,11 +154,8 @@ def ss_schedule(s, years, d_at, r) -> dict[int, tuple[Decimal, ...]]:
                 b.extra * (1 + b.cola) ** max(0, b.extra_start - age1),
                 b.cola,
                 cut,
-                y1,
-                s.parity,
                 r,
-                cuttable=not s.parity,
-            )  # P10: additional benefits are never cut
+            )
     spousal = {}
     if s.ss_spousal and len(by_owner) == 2:
         for i, j in ((0, 1), (1, 0)):
@@ -174,7 +169,7 @@ def ss_schedule(s, years, d_at, r) -> dict[int, tuple[Decimal, ...]]:
                 both_started = by_owner[i].current is not None and by_owner[j].current is not None
                 factor = D(1) if both_started else claim_factor((start - s.people[i].birth_year) * 12, fra[i], d, spousal=True)
                 raw = excess * (1 + by_owner[i].cola) ** (start - y1) * factor
-                spousal[i] = _path(years, start, raw, by_owner[i].cola, cut, y1, s.parity, r, months)
+                spousal[i] = _path(years, start, raw, by_owner[i].cola, cut, r, months)
     out = {}
     for y in years:
         row = [D(0)] * n

@@ -136,7 +136,7 @@ class Scenario:
     round_to: Decimal = D(100)  # SPEC 3.2; 0.01 = exact cents
     federal_index: Decimal = D(0)  # indexing rate after the last data year (SPEC 8.1)
     exclude_taxes: bool = False  # SPEC 8 item 7: no income tax in any year, both scenarios
-    parity: bool = False  # RPM quirks: P1 (prior-year tax in the auto-withdrawal size), P2, P4-P14
+    parity: bool = False  # RPM quirks (SPEC 13a): P1, P3, P6, P8, P13, P16a, P17, P18
     single_year: int | None = None  # year a survivor files single; None = the year after the first death (SPEC 3)
     ss: tuple[SSBenefit, ...] = ()  # Social Security, one per person (SPEC 5.1)
     ss_spousal: bool = False
@@ -284,10 +284,9 @@ class Projection:
     warnings: list[str]
 
 
-def _earnings(rate, start, end_before, r, prev_start=None):
-    """SPEC 4.1: rate x average of start and end-before-earnings; nothing if that end is <= 0.
-    `prev_start` (parity, P16): last year's start balance; the zero test then also needs it to be 0."""
-    if end_before <= 0 and (prev_start is None or prev_start == 0):
+def _earnings(rate, start, end_before, r):
+    """SPEC 4.1: rate x average of start and end-before-earnings; nothing if that end is <= 0."""
+    if end_before <= 0:
         return D(0)
     return r(rate * (start + end_before) / 2)
 
@@ -327,7 +326,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     # SPEC 7.7 default: person 1 IRA, person 2 IRA, inherited IRAs, person 1 Roth, person 2 Roth, conversion account
     rank = lambda n: (1, 0) if accts[n].inherited else (3, 0) if n == conv_acct else (2 * (accts[n].kind == "roth"), accts[n].owner)
     order = s.withdrawal_order if s.withdrawal_order is not None else tuple(sorted(accts, key=rank))
-    bal = {n: D(0) if inh.arrives(a, s.start_year, s.parity) else r(a.balance) for n, a in accts.items()}
+    bal = {n: D(0) if inh.arrives(a, s.start_year) else r(a.balance) for n, a in accts.items()}
     taxable = r(s.taxable_balance)
     # Blank basis leaves 4.5 off, so a plan without the input keeps its old results even with an undistributed share (4.4);
     # parity ignores basis (P18).
@@ -340,9 +339,9 @@ def project(s: Scenario, data_for=None) -> Projection:
         **{n: "inherited" if a.inherited else "conversion" if n == conv_acct else a.kind for n, a in accts.items()},
     }  # the 4.3 rebalancing orders
     last_amount: dict[tuple[str, int], Decimal] = {}  # uncapped scheduled amount, by (account, index)
-    living, prior_tax, prev_taxable = None, D(0), None  # prev_taxable: last year's taxable start (P16)
+    living, prior_tax = None, D(0)
     h = Household(s, data_for)
-    med = Medicare(s.medicare, s.inflation, s.federal_index, s.round_to, s.start_year, s.parity) if s.medicare else None
+    med = Medicare(s.medicare, s.inflation, s.federal_index, s.round_to, s.start_year) if s.medicare else None
     credit = Aca(s.aca, s.federal_index, s.round_to) if s.aca else None
     spia = SpiaState(s.spia, s.spia.kind(s.accounts), r) if s.spia else None
     rows, warns = [], []
@@ -394,16 +393,14 @@ def project(s: Scenario, data_for=None) -> Projection:
             qcd = qcd_amounts(s.qcds, qown, ages, d, year, s.federal_index, bal, r, tw)
             conv_total = D(0)
             # Inherited IRAs arriving this year join at year end: no RMD or earnings (rate 0), but withdrawable (7.4).
-            arrive = {
-                n: r(a.balance) if inh.arrives(a, s.start_year, s.parity) and a.inherited.year == year else D(0) for n, a in accts.items()
-            }
+            arrive = {n: r(a.balance) if inh.arrives(a, s.start_year) and a.inherited.year == year else D(0) for n, a in accts.items()}
             rate.update({n: D(0) for n in accts if arrive[n]})
             for name, a in sorted(accts.items(), key=lambda kv: kv[1].kind == "roth"):  # IRAs first: they feed the conversion account
                 owner, age = s.people[a.owner], ages[a.owner]
                 rmd[name] = D(0)
                 contrib[name] = contribution(a, age, la, r) if h.alive(a.owner, year) else D(0)  # none after death
                 if a.inherited:  # the beneficiary's own timeline, also after their death (not SPEC 3's survivor rule)
-                    rmd[name] = inh.rmd(a, year, owner.birth_year, bal[name], d, r, s.parity)
+                    rmd[name] = inh.rmd(a, year, owner.birth_year, bal[name], d, r)
                 elif a.kind == "ira":
                     table = d["rmd"]["start_age_by_birth_year"]
                     rp = h.rmd_person(a.owner, year)  # the survivor after the owner's death (SPEC 3)
@@ -470,25 +467,21 @@ def project(s: Scenario, data_for=None) -> Projection:
             inflow = sum(taxed_rmd.values()) + sum(sched.values()) + hy.income + sp.payment + ev.cash_in
             outflow = sum(contrib.values()) + yl + irmaa + temp + premiums + ev.cash_out + taxable_buy
             cash = taxable + inflow - outflow
-            if s.parity:  # P16: the average leaves out automatic withdrawals, inherited scheduled ones and Roth SPIA purchases
-                avg = {
-                    nm: avail[nm] + (sched[nm] if a.inherited else buy.get(nm, D(0)) if a.kind == "roth" else D(0))
-                    for nm, a in accts.items()
-                }
+            if s.parity:  # P16a: the average leaves out automatic withdrawals
+                avg = avail
                 earn0 = {nm: _earnings(rate[nm], bal[nm], avg[nm], r) for nm in accts}
                 caps = {nm: max(D(0), avail[nm] + earn0[nm]) for nm in order}  # drained to 0, its earnings fixed (7.7)
             else:
                 caps = {nm: _drain_cap(rate[nm], bal[nm], avail[nm], r) for nm in order}
             capacity = sum(caps.values())
 
-            def trial(W, addback, sizing, gain):
+            def trial(W, addback, gain):
                 # gain: the SPEC 4.5 gain, taxed as LTCG; addback: P13's sizing pass leaves IRA contributions out of the taxable average
                 take, left = {}, W
                 for name in order:
                     take[name] = min(left, caps[name])
                     left -= take[name]
-                lag = prev_taxable if s.parity and not sizing else None  # P16: from year 2 the zero test needs last year's start 0
-                earn_t = _earnings(rate["taxable"], taxable, cash + W - left + addback, r, lag)
+                earn_t = _earnings(rate["taxable"], taxable, cash + W - left + addback, r)
                 earn = (
                     earn0
                     if s.parity
@@ -507,16 +500,11 @@ def project(s: Scenario, data_for=None) -> Projection:
                     start_b = {"taxable": taxable, **bal}
                     for nm in (nm for nm in accts if arrive[nm]):  # an inherited IRA arriving this year (7.4)
                         end_b[nm] = D(0)  # outside the portfolio until it arrives at year end: no earnings, in every mode
-                        if s.parity:  # P14: counted in the total and the stock target at its arriving amount, no flow
-                            start_b[nm] = end_b[nm] = arrive[nm]
-                    if s.parity and n == 0:  # P12: an inherited IRA held from year 1 is counted twice (start and as an inflow)
-                        for nm in (nm for nm in accts if kinds[nm] == "inherited" and not arrive[nm]):
-                            start_b[nm], end_b[nm] = start_b[nm] + bal[nm], end_b[nm] + bal[nm]
                     e, te = al.earnings(ages[0], start_b, end_b, kinds, s.parity, r, {"taxable": earn_t, **earn}, keep)
                     earn_t, earn = (
                         e["taxable"],
                         {nm: D(0) if arrive[nm] else e[nm] for nm in accts},
-                    )  # an arriving account earns 0 (P14, R5)
+                    )  # an arriving account earns 0 (R5)
                 income = max(D(0), earn_t)  # a loss lowers the balance but is not income
                 qd = r(s.qualified_share * income)
                 interest = income - qd
@@ -524,9 +512,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                     te, undist, qd, interest = al.split(income, te, s.qualified_share, r)
                 dist = sum((taxed_rmd[nm] + sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
                 dist += conv_total + sum(qcd_tax.values())  # IRA distributions and conversions, net of excluded QCDs (8.2)
-                ira = dist - (  # IRA contributions deducted; parity V21/P15: never
-                    D(0) if s.parity else sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))
-                )
+                ira = dist - sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))  # IRA contributions are deducted
                 ordinary = ira + interest + hy.ordinary + sp.taxable + agi_adj
                 ltcg = qd + ev.ltcg + gain
                 hy.ss_taxable = h.taxable_ss(hy, ordinary + ltcg + te)  # SPEC 8 step 2: provisional income
@@ -543,7 +529,6 @@ def project(s: Scenario, data_for=None) -> Projection:
                     ltcg,
                     interest + ltcg + sp.nii,
                     s.round_to,
-                    s.parity,
                     mfj=hy.mfj,
                     ages=hy.filer_ages,
                     itemized=itemized,
@@ -576,13 +561,13 @@ def project(s: Scenario, data_for=None) -> Projection:
                 sale = min(max(D(0), need - cash_in), value)
                 return r(max(D(0), sale * (1 - basis / value))), basis * (1 - sale / value) + surplus  # basis above value: no gain
 
-            def settle(W, addback=D(0), sizing=False):
+            def settle(W, addback=D(0)):
                 """`trial` plus the 4.5 gain it implies, solved together (8.3). Iterating up from 0 only ever raises the
                 gain (tax and premium rise with it), so it settles on an exact repeat; no basis (blank, or parity P18): no gain."""
                 gain = D(0)
                 for _ in range(MAX_ITER):
                     used = gain
-                    out = trial(W, addback, sizing, used)
+                    out = trial(W, addback, used)
                     new = realized(out)[0] if track else D(0)
                     if new == gain:
                         break
@@ -596,7 +581,7 @@ def project(s: Scenario, data_for=None) -> Projection:
             W, iters, out = D(0), 0, None
             out = settle(W)
             if s.auto_withdrawals and s.parity:  # P13: one pass, earnings without W and without IRA contributions
-                z = settle(D(0), sum(contrib.values()), sizing=True)
+                z = settle(D(0), sum(contrib.values()))
                 need = s.taxable_minimum - (cash + z[2] - prior_tax - paid(z[9]))
                 W, iters = r(min(max(D(0), need), capacity)), 1
                 out = settle(W)
@@ -689,7 +674,6 @@ def project(s: Scenario, data_for=None) -> Projection:
                 flags,
             )
         )
-        prev_taxable = taxable
         taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
 
     return Projection(rows, warns)

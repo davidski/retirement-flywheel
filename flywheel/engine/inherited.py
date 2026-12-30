@@ -1,8 +1,7 @@
 """Inherited IRAs (SPEC 7.4): 10-year rule and Single Life stretch, arrival timing, deadline warning.
 
 An inherited IRA is an `Account` of kind "ira" carrying an `Inherited`; balance, rate, owner and the
-one scheduled withdrawal live on the account. Parity quirk P4 is in `rmd` (year counting) and
-`arrives` (plan year 1).
+one scheduled withdrawal live on the account.
 """
 
 from dataclasses import dataclass
@@ -47,19 +46,18 @@ def valid(accounts, people) -> bool:
     )
 
 
-def arrives(a, start_year: int, parity: bool) -> bool:
-    """True when the balance arrives at the end of its inheritance year during the plan (SPEC 7.4).
-    Parity P4: inherited in plan year 1, the account opens with its balance instead."""
-    return bool(a.inherited) and a.inherited.year >= start_year + (1 if parity else 0)
+def arrives(a, start_year: int) -> bool:
+    """True when the balance arrives at the end of its inheritance year during the plan (SPEC 7.4)."""
+    return bool(a.inherited) and a.inherited.year >= start_year
 
 
-def rmd(a, year: int, birth_year: int, bal: Decimal, d: dict, r, parity: bool) -> Decimal:
+def rmd(a, year: int, birth_year: int, bal: Decimal, d: dict, r) -> Decimal:
     """Inherited-IRA RMD on the start balance `bal` (0 in the arrival year, so none then)."""
     i = a.inherited
     if bal <= 0:
         return D(0)
     if i.rule == "ten_year":
-        k = year - i.year + (1 if parity else 0)  # P4: the inheritance year counts as year 1
+        k = year - i.year
         return min(bal, r(bal * i.schedule[k - 1])) if 1 <= k <= 10 else D(0)
     age = year - birth_year
     first = i.first_rmd_age if i.first_rmd_age is not None else i.year + 1 - birth_year

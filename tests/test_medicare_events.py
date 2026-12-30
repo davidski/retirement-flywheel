@@ -110,14 +110,14 @@ def test_survivor_tiers_follow_the_year_before_and_death_year_magi():
     assert y.tier == 1 and y.irmaa == D(84) * 12
 
 
-def test_parity_p2_surcharge_only_with_exactly_two_enrolled():
-    kw = dict(prior_magi=(D(300000), D(300000)))
-    law, par = med(**kw), Medicare(MedicareConfig(**kw), D(0), D(0), CENTS, 2026, parity=True)
-    assert law.begin(2026, [70], [None], False).irmaa > 0 and par.begin(2026, [70], [None], False).irmaa == 0
-    assert par.begin(2026, [70, 64], [None, None], True).irmaa == 0  # one of two enrolled
-    two = law.begin(2026, [70, 70], [None, None], True).irmaa
-    assert two > 0 and par.begin(2026, [70, 70], [None, None], True).irmaa == two
-    assert par.begin(2027, [71, 71], [None, 2026], False).irmaa == 0  # a survivor pays nothing
+def test_irmaa_is_charged_per_enrollee_in_parity_too():
+    """V47 (was P2): RPM charges nothing unless exactly two people are enrolled; the surcharge applies to a single
+    filer, a couple with one enrolled, and a survivor."""
+    m = med(prior_magi=(D(300000), D(300000)))
+    two = m.begin(2026, [70, 70], [None, None], True).irmaa
+    assert m.begin(2026, [70], [None], False).irmaa > 0
+    assert m.begin(2026, [70, 64], [None, None], True).irmaa == two / 2  # one of two enrolled
+    assert m.begin(2027, [71, 71], [None, 2026], False).irmaa > 0  # a survivor pays
 
 
 def test_irmaa_in_expenses_option_and_default_off():
