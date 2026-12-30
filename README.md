@@ -1,7 +1,8 @@
 # Retirement Flywheel
 
-> An open-source, locally hosted retirement cash-flow and tax projection model
-> for US retirees and pre-retirees. A tribute to [RPM](https://www.bogleheads.org/wiki/Retiree_Portfolio_Model).
+> An open-source, tax-aware retirement projection engine for US retirees and
+> pre-retirees, with a web interface that runs on your own machine.
+> A tribute to [RPM](https://www.bogleheads.org/wiki/Retiree_Portfolio_Model).
 
 Retirement Flywheel projects a household's finances year by year: balances,
 income, federal and state taxes, required minimum distributions (RMDs), Social
@@ -145,6 +146,28 @@ Review the [list of reproduced quirks](docs/SPEC.md#13a-reproduced-behind-parity
 to decide whether you want each behavior. Differences that remain are listed
 under [documented divergences](docs/SPEC.md#13b-documented-divergences) and
 [RPM data differences](docs/SPEC.md#13c-known-rpm-v27-data-differences).
+
+## Programmatic use
+
+The projection engine is a Python package, `engine`, separate from the web
+app. You can call it directly, for example from a notebook, without running a
+server:
+
+```python
+from pathlib import Path
+
+from engine import compare, project
+from engine.serialize import loads
+
+scenario, settings = loads(Path("my-plan.json").read_text())  # a file saved by the app
+
+projection = project(scenario)  # .rows: one YearRow per year
+comparison = compare(scenario, settings=settings)  # plan against its baseline
+```
+
+Each `YearRow` holds that year's account balances, earnings, withdrawals,
+Roth conversion, and taxes. `engine.sweep` compares conversion schedules that
+fill to different tax targets.
 
 ## Develop
 
