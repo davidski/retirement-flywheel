@@ -186,3 +186,15 @@ def test_agi_row_is_the_plans_own_amount_and_yearly_change():
     assert flat.plan == r.plan  # the same run: the row takes the plan's change, not 0
     other = dataclasses.replace(s, conversions=dataclasses.replace(s.conversions, fill=Fill("agi", D(80000), 66, 68)))
     assert sweep(other, targets=(("agi", D(80000)),), ages=(66, 68)).rows[0].plan != r.plan  # with no change it differs
+
+
+def test_a_law_change_that_removes_a_bracket_drops_that_target_and_the_sweep_still_runs():
+    from engine import LawChange
+
+    sunset = LawChange(2027, rates=tuple(D(r) for r in ("0.10", "0.15", "0.25", "0.28", "0.33", "0.35", "0.396")))
+    plan = scen(years=3, law_change=sunset)
+    got = sweep(plan, Settings(), DEFAULT_TARGETS)
+    kept = [t for t in DEFAULT_TARGETS if t == NO_FILL or t[0] != "bracket" or t[1] in sunset.rates[:-1]]
+    assert [r.target for r in got.rows] == kept and ("bracket", D("0.10")) in kept
+    assert all(("bracket", D(r)) not in kept for r in ("0.12", "0.22", "0.24", "0.32", "0.37"))
+    assert len(kept) < len(DEFAULT_TARGETS)

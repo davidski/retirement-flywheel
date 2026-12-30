@@ -573,7 +573,7 @@ def _fill(p: _Parse, v: dict[str, str], law: LawChange | None) -> Fill | None:
     ):  # the engine wants a top in every plan year
         p._fail(
             "fill_bracket",
-            f"Change in tax law ({law.year}) has no {value * 100:g}% bracket with a top. Pick a rate in its new rates, or change them",
+            f"Change in tax law ({law.year}) has no {value * 100:.0f}% bracket with a top. Pick a rate in its new rates, or change them",
         )
     change = p.pct("fill_change", -50, 50) if kind == "agi" else D(0)
     a, b = p.whole("fill_from", 0, 120, blank_ok=True), p.whole("fill_to", 0, 120, blank_ok=True)

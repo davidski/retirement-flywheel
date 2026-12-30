@@ -233,7 +233,12 @@ def test_the_setup_page_shows_the_law_change_and_keeps_it_through_an_edit_and_a_
 def test_a_bracket_fill_the_law_change_removes_is_a_field_error_on_the_fill():
     sunset = {k: v for k, v in FIELDS.items() if k in ("law_year", *[f"law_r{i}" for i in range(1, 8)])}
     ok = form.build(values(**sunset, fill="1", fill_kind="bracket", fill_bracket="24"))
-    assert "fill_bracket" in ok.errors and "2029" in ok.errors["fill_bracket"] and "Change in tax law" in ok.errors["fill_bracket"]
+    assert (
+        "fill_bracket" in ok.errors
+        and "2029" in ok.errors["fill_bracket"]
+        and "Change in tax law" in ok.errors["fill_bracket"]
+        and "has no 24% bracket" in ok.errors["fill_bracket"]
+    )
     assert form.build(values(**sunset, fill="1", fill_kind="bracket", fill_bracket="10")).errors == {}  # 10% survives it
     assert form.build(values(fill="1", fill_kind="bracket", fill_bracket="24")).errors == {}  # no law change: as before
     assert form.build(values(**sunset, fill="1", fill_kind="agi", fill_agi="90000", fill_bracket="24")).errors == {}  # hidden: not read
