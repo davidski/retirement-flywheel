@@ -814,3 +814,46 @@ def test_values_of_names_what_it_cannot_show():
     odd = dataclasses.replace(b.scenario, states=(StateRules("State", flat_rate=D("0.04"), agi_adjustments=((2027, D(5)),)),))
     with pytest.raises(ValueError, match="states"):
         form.values_of(odd, b.settings)
+
+
+def test_rmd_start_age_and_spouse_beneficiary_build_and_round_trip():
+    b = form.build(values(p1_rmd_age="75", p2_rmd_age="", p1_ira_spouse="1", p2_ira_spouse="1"))
+    assert not b.errors, b.errors
+    s = b.scenario
+    assert [p.rmd_start_age for p in s.people] == [75, None]
+    ira = {a.name: a for a in s.accounts}
+    assert ira["IRA 1"].spouse_birth_year == 1964 and ira["IRA 2"].spouse_birth_year == 1962  # each the partner's birth year
+    assert ira["Roth 1"].spouse_birth_year is None
+    back = form.values_of(s, b.settings)
+    assert (back["p1_rmd_age"], back["p2_rmd_age"], back["p1_ira_spouse"], back["p2_ira_spouse"]) == ("75", "", "1", "1")
+    assert form.build(back).scenario == s
+
+
+def test_scenarios_with_these_inputs_open_editable_and_a_spouse_without_a_partner_does_not():
+    b = form.build(form.DEFAULTS)
+    s = b.scenario
+    mine = dataclasses.replace(
+        s,
+        people=(dataclasses.replace(s.people[0], rmd_start_age=73), s.people[1]),
+        accounts=tuple(dataclasses.replace(a, spouse_birth_year=1964) if a.name == "IRA 1" else a for a in s.accounts),
+    )
+    assert form.values_of(mine, b.settings)["p1_rmd_age"] == "73"
+    one = form.build(values(people="1")).scenario  # the engine takes any spouse year for one person; the box needs a partner
+    odd = dataclasses.replace(
+        one, accounts=tuple(dataclasses.replace(a, spouse_birth_year=1970) if a.name == "IRA 1" else a for a in one.accounts)
+    )
+    with pytest.raises(ValueError):
+        form.values_of(odd, b.settings)
+
+
+@pytest.mark.parametrize(
+    "over, key",
+    [(dict(p1_rmd_age="71"), "p1_rmd_age"), (dict(p2_rmd_age="abc"), "p2_rmd_age"), (dict(p1_rmd_age="73.5"), "p1_rmd_age")],
+)
+def test_rmd_start_age_errors_name_the_field(over, key):
+    assert key in form.build(values(**over)).errors
+
+
+def test_the_inputs_are_ignored_for_one_person():
+    b = form.build(values(people="1", p2_rmd_age="71", p1_ira_spouse="1"))
+    assert not b.errors and b.scenario.accounts[0].spouse_birth_year is None  # no partner: the box means nothing
