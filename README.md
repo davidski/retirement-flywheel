@@ -157,7 +157,7 @@ at once.
 
 Review the [list of reproduced quirks](docs/SPEC.md#13a-reproduced-behind-parity)
 to decide whether you want each behavior. Differences that remain are listed
-under [documented divergences](docs/SPEC.md#13b-documented-divergences) and
+under [documented divergences](docs/SPEC.md#13b-divergences) and
 [RPM data differences](docs/SPEC.md#13c-known-rpm-v27-data-differences).
 
 ## Programmatic use
