@@ -286,7 +286,7 @@ def test_store_save_load_names(tmp_path):
     assert store.load("Our plan 1", tmp_path) == (SINK2, Settings())
     store.save("another", SINK, folder=tmp_path)
     (tmp_path / "junk name!.json").write_text("{}")
-    assert store.names(tmp_path) == ["Our plan 1", "another"]
+    assert store.names(tmp_path) == ["another", "Our plan 1"]  # case ignored
 
 
 @pytest.mark.parametrize("name", ["", ".hidden", "../x", "a/b", "a\\b", "x" * 65, "a\nb", " lead"])
