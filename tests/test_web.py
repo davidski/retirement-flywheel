@@ -228,12 +228,33 @@ def test_results_json(opened):
 
 def test_compare_with_another_scenario(opened):
     opened.post("/new", data={"name": "Second", "from": EXAMPLE})
-    ok = opened.get(f"/s/{NAME}/compare?other=Second")
+    ok = opened.get(f"/s/{NAME}/compare?other=second")
     assert ok.status_code == 200 and "Second" in ok.text
     opened.post("/s/second/edit", data={"_tab": "setup", "years": "20"})
     opened.post("/s/second/save")
-    bad = opened.get(f"/s/{NAME}/compare?other=Second")
-    assert "same number of years" in bad.text
+    assert "Compared over" not in ok.text  # identical windows: no note
+    short = opened.get(f"/s/{NAME}/compare?other=second")
+    s, _ = store.load(EXAMPLE, opened.app.folder)
+    assert short.status_code == 200 and 'role="alert"' not in short.text
+    assert f"Compared over {s.start_year}–{s.start_year + 19} only (shared years)" in short.text
+    assert f'<th scope="row">{s.start_year + 19}</th>' in short.text and f'<th scope="row">{s.start_year + 20}</th>' not in short.text
+
+
+def test_compare_year_table_deflates_from_the_plans_start_year(opened):
+    opened.post("/new", data={"name": "Later", "from": EXAMPLE})
+    s, st = store.load(EXAMPLE, opened.app.folder)
+    opened.post("/s/later/edit", data={"_tab": "setup", "start_year": str(s.start_year + 2)})
+    opened.post("/s/later/save")
+    o_s, _ = store.load("Later", opened.app.folder)
+    first = s.start_year + 2  # the first shared year; the plan began two years earlier
+    cmp = form.compare(s, o_s, st, data_for=form.data_for(s))
+    assert cmp.first_year == first and cmp.narrowed
+    row = cmp.plan.rows[0]
+    html = opened.get(f"/s/{NAME}/compare?other=later").text  # today's dollars by default
+    cell = re.search(rf'<th scope="row">{first}</th><td>\d+</td><td class="n">([^<]*)</td>', html).group(1)
+    want = sum(row.end.values()) / (1 + s.inflation) ** 2
+    assert s.inflation > 0 and cell == f"{round(want):,}"
+    assert cell != f"{round(sum(row.end.values())):,}"  # not the undeflated nominal figure
 
 
 def test_library_actions(opened):
