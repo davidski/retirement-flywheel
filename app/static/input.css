@@ -189,6 +189,7 @@
   .fld.chk { grid-template-columns: auto 1fr; gap: 0 10px; padding: 6px 0; align-items: start; }
   .fld.chk input[type=checkbox] { margin-top: 5px; width: 16px; height: 16px; }
   .fld.chk .note { grid-column: 2; margin: 0; }
+  .fld.chk .err { grid-column: 2; text-align: left; }  /* under the label, not at the far right */
   input[type=checkbox], input[type=radio] { accent-color: var(--color-plan); }
   .grp { border-top: 1px solid var(--color-rule); margin-top: 6px; }
   .seg { display: flex; gap: 22px; margin: 6px 0 4px; }
@@ -204,6 +205,7 @@
   .setup:has(#f-people option[value="1"]:checked) tr.earned2:not(:has(.err:not(:empty))):not(:has(+ tr.errrow .err:not(:empty))),  /* a row with a message stays, so it can be fixed */
   .setup:has(#f-people option[value="1"]:checked) select:not(#f-people) option[value="2"],
   .setup:not(:has(#f-people option[value="1"]:checked)) .only-one,  /* a header that spans two person columns needs a one-column twin */
+  .setup:has(#f-people option[value="1"]:checked) .fld.chk:has(#f-ss_spousal:not(:checked)),  /* top-ups need two people; a checked box stays so it can be cleared */
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
   .setup:has(#f-aca:not(:checked)) .when-aca,
   .setup:has(#f-exclude_taxes:checked) .when-taxes,

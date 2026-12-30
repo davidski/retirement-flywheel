@@ -532,6 +532,14 @@ def test_setup_has_no_roth_conversions_section_or_inputs(opened):
         assert f'name="{key}"' not in html
 
 
+def test_income_owner_choices_say_person_2_is_out_with_one_person(opened):
+    two = opened.get(f"/s/{NAME}/setup").text
+    assert "Person 2 (out)" not in two[two.index('id="s-income"') : two.index('id="s-ss"')]
+    edit(opened, people="1")
+    one = opened.get(f"/s/{NAME}/setup").text
+    assert one[one.index('id="s-income"') : one.index('id="s-ss"')].count("Person 2 (out)") == 4  # the four owner selects
+
+
 def test_setup_has_health_insurance_with_before_and_from_65(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     assert "Health insurance" in html and "Before 65: ACA" in html and "From 65: Medicare" in html and "Spending, Medicare" not in html
