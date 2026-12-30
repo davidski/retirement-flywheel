@@ -625,6 +625,13 @@ def create_app(folder=None) -> App:
         d.saved = dict(d.values)
         return RedirectResponse(safe_next(request, (await body(request)).get("next")) or f"/s/{store.slug(name)}/setup", 303)
 
+    async def discard(request):
+        """Drop the unsaved edits: the next request reloads the scenario from its file."""
+        name = name_of(request)
+        editable(request, name)
+        request.app.drafts.pop(name, None)
+        return RedirectResponse(safe_next(request, (await body(request)).get("next")) or f"/s/{store.slug(name)}/setup", 303)
+
     def safe_next(request, nxt):
         """A same-site path under /s/ only."""
         return nxt if nxt and re.fullmatch(r"/s/[^/?#]+/[a-z]+(\?[\w=&%.-]*)?", nxt) else None
@@ -693,6 +700,7 @@ def create_app(folder=None) -> App:
         Route("/s/{name}/addrow", addrow, methods=["POST"]),
         Route("/s/{name}/removerow", removerow, methods=["POST"]),
         Route("/s/{name}/save", save, methods=["POST"]),
+        Route("/s/{name}/discard", discard, methods=["POST"]),
         Route("/s/{name}/dollars", dollars, methods=["POST"]),
         Route("/s/{name}/conversions/mode", conv_mode, methods=["POST"]),
         Route("/s/{name}/year_table.csv", csv_),

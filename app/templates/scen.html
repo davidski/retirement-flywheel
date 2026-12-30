@@ -8,6 +8,8 @@
   {% set nxt = request.url.path ~ ("?" ~ request.url.query if request.url.query else "") %}
   {% include "_status.html" %}
   {% if not d.readonly %}
+  <details class="pop discard"><summary class="btn">Discard changes</summary>
+    <form method="post" action="/s/{{ name|slug }}/discard"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="next" value="{{ nxt }}"><p>Discard the unsaved changes and go back to the last save?</p><button class="danger">Discard changes</button></form></details>
   <form method="post" action="/s/{{ name|slug }}/save">
     <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="next" value="{{ nxt }}">
     <button class="primary">Save</button>
