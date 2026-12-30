@@ -234,11 +234,21 @@ def test_a_scenario_saved_with_more_precision_opens_rounded():
     assert v["inflation"] == "2.51" and form.build(v).scenario.inflation == D("0.0251")
 
 
-def test_an_inheritance_at_the_current_age_is_held_from_the_start():
-    """RPM opens an inherited IRA with its balance when it comes at the current age and pays entry 1 that year; one
-    later arrives at the end of its year. The start is 2030 and your age 65, so age 65 is year 2030."""
-    cells = CELLS | {"E241": "y", "E243": 90000, "E244": 65, "E245": "t", "F241": "y", "F243": 50000, "F244": 68, "F245": "t"}
+def test_a_stretch_inheritance_at_the_current_age_is_held_from_the_start():
+    """RPM opens a stretch IRA inherited at the current age with its balance and takes its first RMD at the entered age;
+    one later arrives at the end of its year. The start is 2030 and your age 65, so age 65 is year 2030."""
+    cells = CELLS | {"E241": "y", "E243": 90000, "E244": 65, "E245": "s", "E48": 66, "F241": "y", "F243": 50000, "F244": 68, "F245": "s"}
     s = rpm.scenario(cells.get, federal_index=0.03)[0]
     held, later = (a.inherited.year for a in s.accounts if a.inherited)
     assert (held, later) == (2029, 2033)
-    assert project(s).rows[0].inherited_rmd == 9000  # entry 1, 1/10 of 90,000
+    assert project(s).rows[0].start["Inherited 1"] == 90000
+
+
+def test_a_ten_year_inheritance_at_the_current_age_arrives_at_year_end():
+    """RPM would pay entry 1 of 9,000 in plan year 1 and empty the account a year early (V48); the law has no
+    entry in the year inherited and the deadline is 10 years on, so the import keeps year 2030."""
+    cells = CELLS | {"E241": "y", "E243": 90000, "E244": 65, "E245": "t"}
+    s = rpm.scenario(cells.get, federal_index=0.03)[0]
+    assert [a.inherited.year for a in s.accounts if a.inherited] == [2030]
+    r = project(s).rows[0]
+    assert (r.start["Inherited 1"], r.inherited_rmd, r.end["Inherited 1"]) == (0, 0, 90000)

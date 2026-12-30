@@ -6,8 +6,9 @@ compares year by year again. Nothing here is in flywheel/. Only the errors the f
 - V21 (IRA contributions never deducted): the contributions are added back as AGI adjustments, which are taxable
   income that is not cash.
 - V48 (the inheritance year counts as year 1 of the 10-year schedule): an inheritance that arrives in the plan takes
-  each entry a year early, which is the schedule shifted one place with a final 0. The plan-year-1 half of RPM's
-  rule is input mapping, not an error (an inheritance at the current age is already in the start balance).
+  each entry a year early, which is the schedule shifted one place with a final 0. RPM's plan-year-1 case (a
+  ten-year IRA inherited at the current age pays entry 1 that year) is not emulated: no M6 case has one. A stretch IRA
+  at the current age is input mapping (the import holds it from the start, 7.4), not an error.
 - V53 (an inherited IRA held from plan year 1 is counted twice in the rebalancing) and V54 (an inherited IRA arriving
   in the plan is counted in the rebalancing total in its arrival year): the rebalancing's start and end balances are
   changed on the way in.

@@ -168,8 +168,8 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         if yes(f"{col}241") and num(f"{col}243"):
             rule = "ten_year" if str(cell(f"{col}245")).strip().lower() == "t" else "stretch"
             year, first = yr(age(f"{col}244")) or start, age(f"E{row}")
-            if year == start:  # RPM: an inheritance at the current age is already in the start balance (7.4)
-                year -= 1
+            if year == start and rule == "stretch":  # RPM holds it in the start balance; its first RMD age is entered (7.4)
+                year -= 1  # not for ten_year: RPM's entry 1 in plan year 1 is the V48 error, so that arrives at year end
             inh = Inherited(year, rule, None if first == year + 1 - b0 else first, sched)  # None: the engine's default, the same age
             accounts.append(Account(f"inh{n}", "ira", num(f"{col}243"), rates[f"ira{n}"], inherited=inh))
     flag(num("E70"), "Setup!E70: inherited IRA start balance is not read; enter inherited IRAs in the events section (E241:F245)")

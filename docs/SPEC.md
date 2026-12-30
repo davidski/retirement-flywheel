@@ -570,9 +570,11 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
   added at the end of that year, with no RMD or earnings that year; scheduled
   withdrawals and automatic withdrawals may draw it that year. The balance
   entered is the balance at that point. In `t-r` and `r-t` it is outside the
-  rebalancing portfolio that year and earns nothing, in every mode. RPM's
-  inheritance at the current age is already in its start balance, so the
-  import (11.2) maps it to the year before the plan.
+  rebalancing portfolio that year and earns nothing, in every mode. RPM holds
+  a stretch IRA inherited at the current age in its start balance, with the
+  first RMD age entered, so the import (11.2) maps that to the year before the
+  plan. A 10-year IRA inherited at the current age is not mapped: it arrives
+  at the end of plan year 1 with no entry that year (V48).
 - Stretch: RMD = start balance ÷ factor. The factor is the Single Life
   expectancy at the first RMD age (the owner's age in the year after the
   inheritance), less 1 for each later year. Below 1, the whole balance is paid.
@@ -1368,8 +1370,8 @@ SS block, future federal rate changes, and
 base-case withdrawal adjustments. Cash inheritances, asset sales, and
 expenditures (Setup rows 241-244) import as one-time events at the age in row
 244, sales and expenditures with their row 243 labels; a cash inheritance is the
-spouse's when F48 or F49 is `s`. An inherited IRA whose age (row 244) is your current age imports as held from the
-year before the plan (7.4). Benefits already started (E130) import as the
+spouse's when F48 or F49 is `s`. A stretch IRA whose age (row 244) is your current age imports as held from the
+year before the plan; a 10-year one keeps the plan's first year (7.4). Benefits already started (E130) import as the
 current benefit of each person whose start age is their first-year age, as RPM
 reads them. The second state is read from column G and the move age H283 as a
 year, at least the start year. The import does not reproduce V11 (RPM reads the
@@ -1604,10 +1606,9 @@ Moved from 13a (calculation or law errors):
   this is about whether the surcharge is charged. [medicare R10, C1]
 - **V48.** (Was P4.) RPM counts the inheritance year as year 1 of the 10-year
   schedule. Arriving in the plan, the account skips entry 1 and empties one year
-  early; an inheritance before the plan is counted the same way. (An inheritance
-  at the current age, which RPM opens with its balance and pays entry 1 that
-  year, is input mapping, not an error: the import makes it the year before
-  the plan, 7.4.) Law (IRC 401(a)(9)(H); Pub. 590-B): the deadline is December 31 of
+  early; an inheritance before the plan is counted the same way, and one at the
+  current age opens with its balance and pays entry 1 that year (the import
+  does not copy this, 7.4). Law (IRC 401(a)(9)(H); Pub. 590-B): the deadline is December 31 of
   the year containing the 10th anniversary of the owner's death. Here entry k
   applies in the k-th year after the year inherited and the balance arrives at
   year end (7.4). [conv R24, R26, Q11; rebal Q4]
