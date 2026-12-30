@@ -3,7 +3,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, Event, MedicareConfig, Person, Scenario, Spia, Withdrawal, aca_years, project
+from engine import Account, Event, MedicareConfig, Person, Scenario, Spia, Withdrawal, aca_eligible_years, project
 from engine.medicare import Medicare, aca_flags, medicare_table, poverty_guideline, tier_of
 
 BASE = Scenario(
@@ -48,7 +48,7 @@ def test_lookback_years_without_history_and_entered_magi():
     ages, none = [70], [None]
     y1 = m.begin(2026, ages, none, False)
     assert y1.irmaa == 0 and y1.lookback_magi == 0  # blank = 0: no surcharge
-    m.end(2026, ages, [True], 1, y1, D(200000))
+    m.end(2026, y1, D(200000))
     y2 = m.begin(2027, ages, none, False)  # entered 300,000 for plan year 2: above 212,000 (2027): four tiers
     assert y2.lookback_magi == 300000 and y2.tier == 4 and y2.irmaa == D("460.60") * 12
     assert m.begin(2028, ages, none, False).lookback_magi == 200000  # plan year 1's MAGI, two years later
@@ -78,16 +78,16 @@ def test_survivor_thresholds_follow_the_lookback_returns_status():
     deaths = [None, 2026]
     y0 = m.begin(2026, [70, 70], deaths, True)  # 300,000 joint is above 274,000: two tiers
     assert y0.tier == 2 and y0.enrolled == 2 and y0.irmaa == D("202.90") * 2 * 12
-    m.end(2026, [70, 70], [True, True], 2, y0, D(300000))
+    m.end(2026, y0, D(300000))
     # plan year 2 judges the entered pre-plan MAGI on plan year 1's (joint) status: tier 2, 83.70 + 125.70
     y1 = m.begin(2027, [71, 71], deaths, False)
     assert y1.tier == 2 and y1.enrolled == 1 and y1.irmaa == D("209.40") * 12
-    m.end(2027, [71, 71], [True, False], 1, y1, D(150000))
+    m.end(2027, y1, D(150000))
     # 2028 looks back to the 2026 return, filed jointly: 300,000 is between 282,000 and 354,000 -> tier 2
     # (2028 is past the data: increments 84 + 126, to $1)
     y2 = m.begin(2028, [72, 72], deaths, False)
     assert y2.tier == 2 and y2.irmaa == D(210) * 12
-    m.end(2028, [72, 72], [True, False], 1, y2, D(0))
+    m.end(2028, y2, D(0))
     y3 = m.begin(2029, [73, 73], deaths, False)  # the 2027 return, single: 150,000 is between 141,000 and 177,000 -> tier 2 (joint: none)
     assert y3.tier == 2 and y3.irmaa == D(210) * 12
 
@@ -99,11 +99,11 @@ def test_survivor_tiers_follow_the_year_before_and_death_year_magi():
     for year, magi, tier in ((2026, D(300000), 0), (2027, D(250000), 0)):  # married: lookback 50,000 < 224,000
         y = m.begin(year, [70, 70], deaths, True)
         assert y.tier == tier and y.enrolled == 2
-        m.end(year, [70, 70], [True, True], 2, y, magi)
+        m.end(year, y, magi)
     # 2028: the 2026 joint return, 300,000, between 282,000 and 354,000 -> tier 2: (84 + 126) x 1 x 12
     y = m.begin(2028, [72, 72], deaths, False)
     assert y.tier == 2 and y.enrolled == 1 and y.irmaa == D(210) * 12
-    m.end(2028, [72, 72], [True, False], 1, y, D(0))
+    m.end(2028, y, D(0))
     # 2029: the death-year (joint) return, 250,000, between 224,000 and 282,000 -> tier 1: 84 x 12
     # (single thresholds would put 250,000 in tier 4, above 212,000)
     y = m.begin(2029, [73, 73], deaths, False)
@@ -167,7 +167,7 @@ def test_aca_flags_band_and_guideline_indexing():
     ) == (False,)  # 4 x 15,650 = 62,600
 
 
-def test_aca_years_counts_in_a_projection():
+def test_aca_eligible_years_counts_in_a_projection():
     w = Withdrawal(D(30000), D(0), 60)  # 30,000 is between 100% and 400% of the guideline in 2026 and 2027
     s = dataclasses.replace(
         BASE,
@@ -178,8 +178,8 @@ def test_aca_years_counts_in_a_projection():
         accounts=(Account("ira", "ira", D(100000), D(0), withdrawals=(w,)),),
     )
     p = project(s)  # age 60-62; the IRA runs dry in year 4, but only 3 years are planned
-    assert [r.medicare.aca for r in p.rows] == [(True,)] * 3 and aca_years(p.rows) == (3,)
-    assert aca_years(project(dataclasses.replace(s, people=(Person(1953),))).rows) == (0,)  # 73: Medicare age
+    assert [r.aca_eligible for r in p.rows] == [(True,)] * 3 and aca_eligible_years(p.rows) == (3,)
+    assert aca_eligible_years(project(dataclasses.replace(s, people=(Person(1953),))).rows) == (0,)  # 73: Medicare age
 
 
 # --- SPIA -------------------------------------------------------------------------------------------

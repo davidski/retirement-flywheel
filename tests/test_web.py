@@ -549,7 +549,8 @@ def aca_on(c, **kw):
 
 
 def test_aca_shows_in_year_by_year_year_detail_and_compare(opened):
-    assert "health" not in opened.get(f"/s/{NAME}/results").text and "ACA" not in opened.get(f"/s/{NAME}/detail").text
+    off = opened.get(f"/s/{NAME}/results?cols=health").text  # the eligibility flags show without an ACA estimate
+    assert "ACA eligible" in off and "ACA premium tax credit" not in off and "ACA" not in opened.get(f"/s/{NAME}/detail").text
     aca_on(opened)
     html = opened.get(f"/s/{NAME}/results?cols=health").text
     assert "ACA premium tax credit" in html and "ACA net premium" in html and "Health insurance" in html

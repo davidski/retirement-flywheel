@@ -27,7 +27,7 @@ from .conversions import (
 from .events import Event, EventYear, Spia, SpiaState, SpiaYear, events_for
 from .household import Household, HouseholdYear, valid_household
 from .income import IncomeStream, SSBenefit, valid_income
-from .medicare import Aca, AcaConfig, AcaYear, Medicare, MedicareConfig, MedicareYear, aca_magi, medicare_magi
+from .medicare import Aca, AcaConfig, AcaYear, Medicare, MedicareConfig, MedicareYear, aca_flags, aca_magi, medicare_magi
 from .state import StateRules, state_schedule, state_tax, valid_states
 from .tax import LawChange, Tax, federal_tax, rnd, year_data
 from .warn import Warn
@@ -147,7 +147,7 @@ class Scenario:
     state_move_year: int | None = None
     conversions: Conversions | None = None  # SPEC 7.6
     qcds: tuple[Qcd, ...] = ()  # SPEC 7.5
-    medicare: MedicareConfig | None = None  # None = no IRMAA, premiums or ACA flags (SPEC 6)
+    medicare: MedicareConfig | None = None  # None = no IRMAA or base premiums (SPEC 6)
     aca: AcaConfig | None = None  # premium tax credit estimate (SPEC 6.2); needs no Medicare inputs
     spia: Spia | None = None  # SPEC 5.3
     events: tuple[Event, ...] = ()  # SPEC 5.4
@@ -263,6 +263,7 @@ class YearRow:
     qcd_rmd: Decimal = D(0)  # the part of `rmd` paid to charity as QCDs: it never reaches the taxable account (SPEC 7.5)
     basis: Decimal = D(0)  # taxable account's cost basis at year end (SPEC 4.5); parity: its balance (P18)
     realized_gain: Decimal = D(0)  # LTCG realized by selling to cover the year's outflows (SPEC 4.5)
+    aca_eligible: tuple[bool, ...] = ()  # per person: RPM's ACA flag (SPEC 6.2), whether or not the Medicare model is on
 
 
 @dataclass
@@ -638,7 +639,10 @@ def project(s: Scenario, data_for=None) -> Projection:
                 warns.append(Warn(text, "idle_accounts", year, dict(accounts=tuple(idle))))
         warns += [Warn(f"{year}: {k} ended negative ({v})", "negative", year, dict(account=k, balance=v)) for k, v in end.items() if v < 0]
         warns += inh.deadline_warnings(accts, end, year, s.start_year)
-        my = med.end(year, ages, hy.alive, 2 if hy.mfj else 1, iy, tax.agi, te, nontaxable_ss) if med else None
+        my = med.end(year, iy, tax.agi, te) if med else None
+        flags = aca_flags(
+            year, ages, hy.alive, 2 if hy.mfj else 1, medicare_magi(tax.agi, te, foreign, s.round_to), nontaxable_ss, s.federal_index
+        )
 
         rows.append(
             YearRow(
@@ -672,6 +676,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 sum(rmd.values(), D(0)) - sum(taxed_rmd.values(), D(0)),
                 basis,
                 gain,
+                flags,
             )
         )
         prev_taxable = taxable

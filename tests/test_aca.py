@@ -159,3 +159,32 @@ def test_excluded_foreign_income_still_counts_when_the_medicare_inputs_give_it()
     s = dataclasses.replace(BASE, medicare=MedicareConfig(excluded_foreign_income=((2026, D(10000)),)))
     a, b = project(s).rows[0].aca, project(BASE).rows[0].aca
     assert a.magi == b.magi + 10000 and a.credit < b.credit
+
+
+def test_eligible_years_shown_when_a_conversion_removes_them():
+    from app import views
+    from engine.conversions import Conversions
+
+    s = dataclasses.replace(
+        BASE,
+        medicare=MedicareConfig(),
+        accounts=(*BASE.accounts, Account("conv", "roth", D(0), D(0))),
+        conversions=Conversions("ira", "conv", entered=((2027, D(50000)),)),  # 23,475 + 50,000 is over 400% of 15,650 in year 2
+    )
+    c = compare(s)
+    dol = views.Dollars(True, s.inflation)
+    plan = views.figs(s, c.plan.rows, dol)
+    assert [f["aca_eligible_0"] for f in plan] == ["Yes", "", "Yes"]
+    assert [h for k, h, _ in views.column_sets(s)["health"][1] if k.startswith("aca_eligible")] == ["ACA eligible"]
+    assert views.year_table(s, plan, views.figs(s, c.baseline.rows, dol), "health").rows[1][-1] == ""
+    assert views.csv_text(s, plan, views.figs(s, c.baseline.rows, dol), dol).splitlines()[1].count("Yes") == 1
+    assert [r for r in views.summary_rows(c, s) if "ACA-eligible" in r[0]] == [("ACA-eligible years (RPM flag)", "2", "3", "−1")]
+    # the flags do not depend on the Medicare model or the credit estimate
+    bare = dataclasses.replace(s, medicare=None, aca=None)
+    cb = compare(bare)
+    assert [f["aca_eligible_0"] for f in views.figs(bare, cb.plan.rows, dol)] == ["Yes", "", "Yes"]
+    assert [h for _, h, _ in views.column_sets(bare)["health"][1]] == ["Year", "Ages", "ACA eligible"]
+    assert [r for r in views.summary_rows(cb, bare) if "ACA-eligible" in r[0]] == [("ACA-eligible years (RPM flag)", "2", "3", "−1")]
+    old = dataclasses.replace(bare, people=(Person(1950),))  # 76: nobody can be flagged, so nothing is shown
+    assert "health" not in views.column_sets(old)
+    assert not any("ACA-eligible" in r[0] for r in views.summary_rows(compare(old), old))

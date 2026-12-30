@@ -583,7 +583,7 @@ def create_app(folder=None) -> App:
                 a, b = views.figs(s, cmp.plan.rows, dol), views.figs(s, cmp.baseline.rows, dol)
                 ctx.update(
                     cmp=cmp,
-                    summary=views.summary_rows(cmp),
+                    summary=views.summary_rows(cmp, s),
                     label=label,
                     years=[
                         dict(

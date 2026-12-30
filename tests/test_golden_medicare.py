@@ -115,7 +115,7 @@ def test_golden_medicare():
             r.end["ira"],
         )
         assert got == want, r.year
-        assert m.enrolled == 1 and m.aca == (False,)
+        assert m.enrolled == 1 and r.aca_eligible == (False,)
     assert [r.spia.purchase for r in p.rows] == [D(100000), 0, 0]
     assert [r.events.ltcg for r in p.rows] == [D(8000), 0, 0]
     assert [r.tax.qd_tax for r in p.rows] == [D("1652.34"), D("471.56"), D("548.73")]

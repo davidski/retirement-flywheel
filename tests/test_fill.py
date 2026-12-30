@@ -67,7 +67,7 @@ def test_aca_limit_is_a_share_of_the_poverty_guideline():
     s = scen(Fill("aca", D("2.5")), born=1965, medicare=MedicareConfig())  # 61: under 65
     assert conv(s) == [D(39100)]  # 2.5 x 15,650 = 39,125, down to Round_To
     p = project(dataclasses.replace(s, conversions=Conversions("ira", "conv", fill=Fill("aca", D(4)))))
-    assert p.rows[0].conversion == D(62600) and p.rows[0].medicare.aca == (False,)  # exactly 400% is not "below" it
+    assert p.rows[0].conversion == D(62600) and p.rows[0].aca_eligible == (False,)  # exactly 400% is not "below" it
 
 
 def test_aca_fill_needs_no_medicare_model():
