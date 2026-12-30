@@ -16,6 +16,7 @@
 <figure class="fig">
   {{ chart.svg|safe }}
   <ul class="key" aria-label="Key to the chart">{% for cls, text in chart.key %}<li><i class="sw {{ cls }}"></i>{{ text }}</li>{% endfor %}</ul>
+  {% if chart_key == "wrate" %}<p class="note">Spending, premiums, and taxes not covered by income, as a share of the portfolio at the start of the year.</p>{% endif %}
   <details class="alt"><summary>Chart data as a table</summary>
     <div class="scroll"><table>
       <caption class="sr-only">{{ chart.label }}</caption>

@@ -428,7 +428,7 @@ CHART_GROUPS = {
     "Balances": {"balance": "Portfolio balance", "accounts": "Balance by account", "taxable_balance": "Taxable account balance"},
     "Income and spending": {"cashflow": "Income and expenses", "expense_share": "Expenses as a share of investments"},
     "Taxes": {"taxes": "Taxes and rates", "taxable_ss": "Taxable Social Security"},
-    "Withdrawals and RMDs": {"wrate": "Withdrawal rate", "rmds": "Required minimum distributions"},
+    "Withdrawals": {"wrate": "Portfolio withdrawal rate", "rmds": "Required minimum distributions"},
 }
 CHARTS = {k: label for g in CHART_GROUPS.values() for k, label in g.items()}
 

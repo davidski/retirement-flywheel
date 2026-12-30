@@ -1011,3 +1011,9 @@ def test_discard_drops_unsaved_edits_and_reopens_the_saved_file(opened):
     assert (r.status_code, r.headers["location"]) == (303, f"/s/{NAME}/results")
     page = opened.get(f"/s/{NAME}/setup").text
     assert state(page) == "clean" and f'name="living_expenses" value="{saved}"' in page
+
+
+def test_withdrawal_rate_chart_says_what_it_measures(opened):
+    html = opened.get(f"/s/{NAME}/results?chart=wrate").text
+    assert ">Withdrawals</span>" in html and "Portfolio withdrawal rate" in html
+    assert "not covered by income, as a share of the portfolio at the start of the year" in html

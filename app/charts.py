@@ -416,7 +416,7 @@ def taxes(ages, years, federal: list[float], state: list[float], avg: list[float
     )
 
 
-def rate(ages, years, plan: list[float], base: list[float] | None = None, name="Withdrawal rate") -> Chart:
+def rate(ages, years, plan: list[float], base: list[float] | None = None, name="Portfolio withdrawal rate") -> Chart:
     """A percentage line (so unaffected by the dollars toggle); with `base`, the baseline's line beside it."""
     pc = lambda x: f"{x * 100:.0f}%" if abs(x * 100 - round(x * 100)) < 1e-9 or x == 0 else f"{x * 100:.1f}%"
     pc1 = lambda x: "—" if x is None else f"{x * 100:.1f}%"  # None: no figure that year (no start balance)
