@@ -2,18 +2,32 @@ name: Release Please
 on:
   push:
     branches: [main]
-permissions:
-  contents: write
-  pull-requests: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions: {}
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    permissions: {} # uses the GitHub App token, so release PRs trigger CI
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       version: ${{ steps.release.outputs.major }}.${{ steps.release.outputs.minor }}.${{ steps.release.outputs.patch }}
     steps:
+      - name: Mint app token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-issues: write # release-please labels its PRs
+          permission-pull-requests: write
       - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
+        with:
+          token: ${{ steps.app-token.outputs.token }}
   docker:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
