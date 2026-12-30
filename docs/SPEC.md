@@ -1225,9 +1225,12 @@ Reads the Setup inputs of an RPM v26/v27 workbook into a scenario (optional
 workbook but the scenario: `app/rpm.py`, `flywheel --import WORKBOOK NAME`, or
 the library's import form. It uses the v27 cell map (v26 is read with it and
 flagged); the imported scenario has `parity` on, and it round-trips through the
-editor unchanged. Not imported, and flagged when set: SPIA, QCDs, asset sales
-and expenditures, the alternative SS block, future federal rate changes, and
-base-case withdrawal adjustments. Benefits already started (E130) import as the
+editor unchanged. Not imported, and flagged when set: SPIA, QCDs, the alternative
+SS block, future federal rate changes, and
+base-case withdrawal adjustments. Cash inheritances, asset sales, and
+expenditures (Setup rows 241-244) import as one-time events at the age in row
+244, sales and expenditures with their row 243 labels; a cash inheritance is the
+spouse's when F48 or F49 is `s`. Benefits already started (E130) import as the
 current benefit of each person whose start age is their first-year age, as RPM
 reads them. The second state is read from column G and the move age H283 as a
 year, at least the start year. The import does not reproduce V11 (RPM reads the
