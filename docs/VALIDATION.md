@@ -82,38 +82,28 @@ premium (`slcsp`). PolicyEngine then skips its own premium lookup by location.
 
 ### Results
 
-| Date       | PolicyEngine-US | Run                            | Households                                 | Largest tax-line difference |
-| ---------- | --------------- | ------------------------------ | ------------------------------------------ | --------------------------- |
-| 2026-12-30 | 2.299.11        | `just validate-pe` (seed 2026) | 678 (450 random + 228 boundary): all match | $0.01                       |
-| 2026-12-30 | 2.299.11        | `just validate-pe 1000 99`     | 1,728: all match                           | $0.01                       |
+| Date       | PolicyEngine-US | Run                            | Households                                                          | Largest difference |
+| ---------- | --------------- | ------------------------------ | ------------------------------------------------------------------- | ------------------ |
+| 2026-12-30 | 2.299.11        | `just validate-pe` (seed 2026) | 678 (450 random + 228 boundary; 418 with the ACA credit): all match | $0.01              |
+| 2026-12-30 | 2.299.11        | `just validate-pe 1000 99`     | 1,728 (890 with the ACA credit): all match                          | $0.01              |
 
-### Known difference: Form 8962 rounding
+### Form 8962 rounding (resolved)
 
-Retirement Flywheel interpolates the applicable percentage on the exact income
-ratio (SPEC 6.2). Form 8962 drops the fraction from the ratio (191.69% becomes
-191%) and rounds the applicable figure to four decimals, and PolicyEngine
-follows the form. The two credits match to the cent at 100% of the poverty
-line, at the 400% cliff, and above it. Between those points, Retirement
-Flywheel's credit can be a few dollars off.
-
-The harness recomputes Retirement Flywheel's credit with Form 8962's rounding.
-If that recomputed credit matches PolicyEngine within $1, the gap is counted as
-this known difference and not as a mismatch. Any other gap fails the run.
-
-| Run                            | ACA households | Differ only by Form 8962 rounding | Median gap | Largest gap |
-| ------------------------------ | -------------- | --------------------------------- | ---------- | ----------- |
-| `just validate-pe` (seed 2026) | 418            | 88                                | $9.46      | $21.55      |
-| `just validate-pe 1000 99`     | 890            | 177                               | $7.44      | $21.55      |
-
-The gap is less than 0.25% of a $9,000 benchmark, so it does not change a
-conversion decision. Adopting the form's rounding would remove it.
+The first ACA comparison found one difference. Retirement Flywheel read the
+applicable percentage at the exact income ratio. Form 8962, and PolicyEngine,
+drop the fraction from the ratio (191.69% becomes 191%) and round the
+applicable figure to four decimals. Credits in the middle tiers differed by
+$9.46 at the median and $21.55 at most, across 88 of 418 households. The two
+models agreed at 100% of the poverty line, at the 400% cliff, and above it.
+Retirement Flywheel now follows the form (SPEC 6.2, `tests/test_aca.py`), and
+the credits match.
 
 ### Can the harness detect errors?
 
 Yes. Changing the 2026 single 12% rate to 13% in `data/2026.toml` made 15 of
 100 households fail, which is every 2026 single filer in that sample. Raising
-one 2026 ACA applicable percentage by 0.1 point also made the run fail,
-because rounding does not explain the gaps it causes.
+the 2026 150% tier's initial applicable percentage from 4.19% to 4.29% made 13
+households fail, with a largest difference of $31.73.
 
 ## 4. Not yet checked externally
 

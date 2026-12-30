@@ -4,8 +4,7 @@ Not collected by pytest (needs policyengine-us, a large install). Run `just vali
 Synthetic, seeded households only. Exits 1 if any line differs by more than TOL.
 
 ACA: households aged 64 or under also compare the premium tax credit, with the web UI's default benchmark
-($9,000 a person, app/form.py) entered as PolicyEngine's SLCSP. Retirement Flywheel does not apply Form 8962's rounding (SPEC 6.2);
-a credit gap that this rounding explains is counted as that known divergence, not as a mismatch.
+($9,000 a person, app/form.py) entered as PolicyEngine's SLCSP.
 """
 
 import random
@@ -15,7 +14,7 @@ from decimal import Decimal as D
 from policyengine_us import Simulation
 
 from engine.income import taxable_ss
-from engine.medicare import aca_credit, aca_magi, applicable_percentage, poverty_guideline
+from engine.medicare import aca_credit, aca_magi, poverty_guideline
 from engine.tax import federal_tax, rnd, year_data
 
 YEARS = (2026, 2027)  # years with published reference data in data/
@@ -90,22 +89,11 @@ def rpmng(h) -> dict:
     if aca_household(h):
         size, magi = len(h["ages"]), aca_magi(t.agi, D(0), D(0), D(h["ss"]) - ss_tax, CENTS)
         out["aca_ptc"] = aca_credit(h["year"], size, magi, D(BENCHMARK * size), D(0), CENTS).credit
-        out["aca_ptc_8962"] = form_8962_credit(h["year"], size, magi, D(BENCHMARK * size))
     return out
 
 
 def aca_household(h) -> bool:
     return max(h["ages"]) <= 64
-
-
-def form_8962_credit(year, size, magi, benchmark) -> D:
-    """The credit with Form 8962's rounding, which Retirement Flywheel leaves out (SPEC 6.2): the income ratio to a whole
-    percent (fraction dropped), the applicable figure to 4 decimals. Eligibility still judged on the exact ratio."""
-    ratio = magi * 100 / poverty_guideline(year, size, D(0))
-    if applicable_percentage(year, ratio) is None:
-        return D(0)
-    figure = applicable_percentage(year, D(int(ratio))).quantize(D("0.0001"))
-    return max(D(0), benchmark - rnd(figure * magi, CENTS))
 
 
 def situation(hs, year: int) -> dict:
@@ -152,31 +140,22 @@ def policyengine(hs, year: int) -> list[dict]:
 def main(n: int = 300, seed: int = 2026) -> int:
     hs = list(households(n, seed)) + boundaries()
     n = len(hs)
-    bad, worst, n_aca, gaps = 0, 0.0, 0, []
+    bad, worst, n_aca = 0, 0.0, 0
     for year in YEARS:
         group = [h for h in hs if h["year"] == year]
         for h, pe in zip(group, policyengine(group, year)):
             ours = rpmng(h)
             keys = [*PE_VARS, "aca_ptc"] if aca_household(h) else list(PE_VARS)
             diffs = {k: (float(ours[k]), pe[k]) for k in keys if abs(float(ours[k]) - pe[k]) > TOL}
-            if "aca_ptc" in keys:
-                n_aca += 1
-                gap = abs(float(ours["aca_ptc"]) - pe["aca_ptc"])
-                if "aca_ptc" in diffs and abs(float(ours["aca_ptc_8962"]) - pe["aca_ptc"]) <= TOL:
-                    del diffs["aca_ptc"]  # the known Form 8962 rounding divergence
-                    gaps.append(gap)
-            worst = max(worst, *(abs(float(ours[k]) - pe[k]) for k in PE_VARS))
+            n_aca += "aca_ptc" in keys
+            worst = max(worst, *(abs(float(ours[k]) - pe[k]) for k in keys))
             if diffs:
                 bad += 1
                 print(f"MISMATCH {h}: " + ", ".join(f"{k} flywheel={a:.2f} pe={b:.2f}" for k, (a, b) in diffs.items()))
     print(
         f"{n - bad}/{n} households match PolicyEngine-US within ${TOL:.0f} (seed {seed}, incl. {len(boundaries())} boundary cases); "
-        f"largest tax-line difference ${worst:.2f}"
+        f"{n_aca} with the ACA credit; largest difference ${worst:.2f}"
     )
-    if gaps:
-        print(
-            f"ACA: {n_aca} households; {len(gaps)} differ only by Form 8962 rounding (largest ${max(gaps):.2f}, median ${sorted(gaps)[len(gaps) // 2]:.2f})"
-        )
     return 1 if bad else 0
 
 

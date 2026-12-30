@@ -432,8 +432,10 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
 - Applicable percentage: from the Section 36B(b)(3)(A)(i) table in the year's
   reference data. Each tier has an initial and a final percentage; within a
   tier the percentage rises in a straight line from initial at the tier's
-  lower bound to final at the next tier's lower bound. Form 8962's rounding of
-  the income ratio to a whole percent is not modeled.
+  lower bound to final at the next tier's lower bound. As on Form 8962, the
+  percentage is read at the income ratio with its fraction dropped (191.69%
+  reads at 191%) and rounded to four decimals as a fraction (6.1662% becomes
+  6.17%). Eligibility is still judged on the exact ratio.
 - Expected contribution = applicable percentage × ACA MAGI, rounded (3.2).
   Credit = benchmark − contribution, not below 0. Net premium = benchmark −
   credit: the household buys the benchmark plan, and takes the whole credit as
