@@ -134,6 +134,7 @@
   .setup .wide { margin: 14px 0 22px; }
   /* Setup: in order of use, left to right; the tall Accounts section takes two rows. Technical sections follow, collapsed. */
   .sgrid, .tech { display: grid; grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); gap: 0 44px; align-items: start; }
+  .sgrid { grid-auto-flow: dense; }  /* later sections fill the gap beside the tall Accounts or the two-column Taxes */
   .sgrid .tall { grid-row: span 2; }
   @media (min-width: 900px) {  /* two grid columns at least */
     .sgrid .span2 { grid-column: span 2; }
@@ -199,6 +200,7 @@
   .setup:has(#f-change_age:placeholder-shown) .when-glide,
   .setup:has(#f-people option[value="1"]:checked) .only-two,
   .setup:has(#f-people option[value="1"]:checked) select:not(#f-people) option[value="2"],
+  .setup:not(:has(#f-people option[value="1"]:checked)) .only-one,  /* a header that spans two person columns needs a one-column twin */
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
   .setup:has(#f-aca:not(:checked)) .when-aca,
   .setup:has(#f-exclude_taxes:checked) .when-taxes,
@@ -228,6 +230,7 @@
   /* tables */
   table { border-collapse: collapse; font-size: .9375rem; }
   table.accts input.amt { width: 6.5rem; } table.accts select { width: 8.5rem; }  /* constant: fits "Person 2 (out)" */ table.accts td.when-acct input.amt { width: 3.5rem; }  /* fits the narrow accounts column */
+  table.accts { width: 100%; } table.accts th, table.accts td { padding-left: 6px; padding-right: 6px; } table.accts th:first-child { text-align: left; padding-left: 0; }
   caption { text-align: left; font-weight: 700; padding: 10px 0 4px; }
   th, td { padding: 4px 10px; border-bottom: 1px solid var(--color-rule); text-align: right; vertical-align: middle; }
   th[scope=row], th:first-child { text-align: left; } th[scope=row], tbody th:first-child { font-weight: 400; }

@@ -100,7 +100,7 @@
   <p class="note">Accounts left out are never drawn automatically. An account can be listed only once.</p></div></div>
   <table class="accts">
     <caption class="sr-only">IRA and Roth accounts</caption>
-    <thead><tr><th scope="col">Account</th><th scope="col">Balance $</th><th scope="col">Owner</th><th scope="col" class="only-two">Spouse sole beneficiary</th></tr></thead>
+    <thead><tr><th scope="col">Account</th><th scope="col">Balance $</th><th scope="col">Owner</th><th scope="col" class="only-two" title="Spouse sole beneficiary">Joint Life</th></tr></thead>
     <tbody>
     {% for slug, label in (("p1_ira", "IRA 1"), ("p1_roth", "Roth 1"), ("p2_ira", "IRA 2"), ("p2_roth", "Roth 2")) %}
     <tr><th scope="row">{{ label }}</th>{{ cell(slug, label ~ " balance", money=True) }}{{ selcell(slug ~ "_owner", label ~ " owner", (("1", "Person 1"), ("2", "Person 2" if v.people == "2" else "Person 2 (out)"))) }}
@@ -108,7 +108,7 @@
     {% endfor %}
     </tbody>
   </table>
-  <p class="note">Any account can belong to either person. An account whose owner is not in the plan is left out. Tick "Spouse sole beneficiary" on an IRA to take its RMDs from the Joint Life table when the spouse is more than ten years younger and alive.</p>
+  <p class="note">Any account can belong to either person. An account whose owner is not in the plan is left out. Tick "Joint Life" (spouse sole beneficiary) on an IRA to take its RMDs from the Joint Life table when the spouse is more than ten years younger and alive.</p>
 </fieldset></details>
 
 <details open class="sect span2" id="s-taxes"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>
@@ -216,7 +216,7 @@
     <caption class="sr-only">Primary and alternate Social Security benefits</caption>
     <col><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
     <thead>
-      <tr><td></td><th scope="colgroup">Primary</th><td class="only-two"></td><th scope="colgroup">Alternate</th><td class="only-two"></td></tr>
+      <tr><td></td><th scope="colgroup" colspan="2" class="only-two">Primary</th><th scope="colgroup" class="only-one">Primary</th><th scope="colgroup" colspan="2" class="only-two">Alternate</th><th scope="colgroup" class="only-one">Alternate</th></tr>
       <tr><td></td><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th></tr>
     </thead>
     <tbody>
