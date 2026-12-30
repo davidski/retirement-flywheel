@@ -981,3 +981,12 @@ def test_results_name_their_assumptions_and_sources(opened):
     panel = re.search(r'id="assumptions".*?</section>', html, re.S).group(0)
     assert "2026 to 2027 data files" in panel and "Years after 2027 are projected" in panel
     assert "flat 4% of state AGI" in panel and "parity mode" not in panel.split("RPM v27 quirks:")[1][:40]
+
+
+def test_per_account_returns_sit_in_the_returns_group(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    returns = html.split('id="s-returns"', 1)[1].split("</details>", 1)[0]
+    elsewhere = html.replace(returns, "")
+    for key in ("taxable_return", "p1_ira_return", "p2_roth_return", "inh1_rate", "inh2_rate"):
+        assert f'name="{key}"' in returns
+        assert f'name="{key}"' not in elsewhere

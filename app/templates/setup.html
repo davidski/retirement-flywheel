@@ -85,7 +85,7 @@
 </fieldset></details>
 
 <details open class="sect tall" id="s-accounts"><summary><span>Accounts and balances</span></summary><fieldset><legend class="sr-only">Accounts and balances</legend>
-  {{ fld("taxable_balance", "Taxable balance", "$") }}{{ fld("taxable_return", "Taxable return", "%", "when-acct") }}
+  {{ fld("taxable_balance", "Taxable balance", "$") }}
   {{ fld("qualified_share", "Qualified share", "%") }}
   <p class="note">The qualified share of taxable earnings is taxed as qualified dividends.</p>
   {{ chk("auto", "Withdraw automatically", "Keeps the taxable account at its minimum.") }}
@@ -96,10 +96,10 @@
   <p class="note">Accounts left out are never drawn automatically. An account can be listed only once.</p></div></div>
   <table class="accts">
     <caption class="sr-only">IRA and Roth accounts</caption>
-    <thead><tr><th scope="col">Account</th><th scope="col">Balance $</th><th scope="col" class="when-acct">Return %</th><th scope="col">Owner</th></tr></thead>
+    <thead><tr><th scope="col">Account</th><th scope="col">Balance $</th><th scope="col">Owner</th></tr></thead>
     <tbody>
     {% for slug, label in (("p1_ira", "IRA 1"), ("p1_roth", "Roth 1"), ("p2_ira", "IRA 2"), ("p2_roth", "Roth 2")) %}
-    <tr><th scope="row">{{ label }}</th>{{ cell(slug, label ~ " balance", money=True) }}{{ cell(slug ~ "_return", label ~ " return", cls="when-acct") }}{{ selcell(slug ~ "_owner", label ~ " owner", (("1", "Person 1"), ("2", "Person 2" if v.people == "2" else "Person 2 (not in plan)"))) }}</tr>
+    <tr><th scope="row">{{ label }}</th>{{ cell(slug, label ~ " balance", money=True) }}{{ selcell(slug ~ "_owner", label ~ " owner", (("1", "Person 1"), ("2", "Person 2" if v.people == "2" else "Person 2 (not in plan)"))) }}</tr>
     {% endfor %}
     </tbody>
   </table>
@@ -251,7 +251,7 @@
   {% for k in (1, 2) %}
   <div class="grp"><h4>Inherited IRA {{ k }}</h4>
   {{ fld("inh%d_balance" % k, "Balance", "$") }}{{ sel("inh%d_owner" % k, "Owner", PEOPLE) }}
-  {{ fld("inh%d_rate" % k, "Return", "%", "when-acct") }}{{ fld("inh%d_year" % k, "Year inherited") }}
+  {{ fld("inh%d_year" % k, "Year inherited") }}
   {{ sel("inh%d_rule" % k, "Rule", (("ten_year", "Ten-year"), ("stretch", "Stretch"))) }}
   {{ fld("inh%d_first" % k, "First RMD age", ph="default") }}</div>
   {% endfor %}
@@ -351,7 +351,18 @@
   <div class="acct2">
   <div>
     {{ sel("ret_method", "Return method", (("a", "Per account"), ("c", "By asset class"))) }}
-    <p class="note">Per account uses the return typed next to each balance. By asset class gives each account a mix of four classes and its return is the mix-weighted class return, used exactly.</p>
+    <p class="note">Per account uses the return of each account in the table below. By asset class gives each account a mix of four classes and its return is the mix-weighted class return, used exactly.</p>
+    <div class="scroll when-acct"><table>
+      <caption>Return of each account</caption>
+      <thead><tr><th scope="col">Account</th><th scope="col">Return %</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Taxable</th>{{ cell("taxable_return", "Taxable return") }}</tr>
+      {% for slug, label in (("p1_ira", "IRA 1"), ("p1_roth", "Roth 1"), ("p2_ira", "IRA 2"), ("p2_roth", "Roth 2"), ("inh1_rate", "Inherited IRA 1 (if in use)"), ("inh2_rate", "Inherited IRA 2 (if in use)")) %}
+      {% set key = slug if slug.startswith("inh") else slug ~ "_return" %}
+      <tr><th scope="row">{{ label }}</th>{{ cell(key, label ~ " return") }}</tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
     <div class="when-class">
       <h4>Class returns</h4>
       {{ fld("cr_stocks", "Stocks", "%") }}{{ fld("cr_bonds", "Bonds", "%") }}{{ fld("cr_te", "Tax-exempt bonds", "%") }}{{ fld("cr_mm", "Money market", "%") }}
