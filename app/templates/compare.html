@@ -24,7 +24,7 @@
       <tbody>{% for a, p, b, d in summary %}<tr><th scope="row">{{ a }}</th><td>{{ p }}</td><td>{{ b }}</td><td>{{ d }}</td></tr>{% endfor %}</tbody>
     </table>
     <p class="sub">{{ name }} ends the year with a larger portfolio than {{ label }} in {{ cmp.years_above }} years and a smaller one in {{ cmp.years_below }}.</p>
-    <p class="sub">Heirs' tax avoided: {{ cmp.heirs_benefit|money }}. This is {{ label }}'s heirs' tax minus {{ name }}'s. You set the heirs' tax rate, draw-down pattern, and discount rate in Setup, under Comparison with the baseline.</p>
+    <p class="sub">Heirs' tax avoided: {{ cmp.heirs_benefit|money }}. This is {{ label }}'s heirs' tax minus {{ name }}'s. You set the heirs' tax rate, draw-down pattern, and discount rate in Setup, under Results and comparison.</p>
     <p class="sub">After-tax income is RPM's measure: account growth plus income, less tax. It isn't the income you can spend.</p>
   </section>
   <section aria-labelledby="h-yr">

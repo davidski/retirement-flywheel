@@ -510,7 +510,7 @@ def test_aca_works_with_the_medicare_model_off(opened):
 
 def test_compare_labels_the_ten_year_heirs_tax(opened):
     html = unescape(opened.get(f"/s/{NAME}/compare").text)
-    assert "Heirs' tax on the IRAs, drawn over 10 years after the plan, present value" in html and "Comparison with the baseline" in html
+    assert "Heirs' tax on the IRAs, drawn over 10 years after the plan, present value" in html and "Results and comparison" in html
     edit(opened, parity="1")
     assert "one-year estimate (RPM parity)" in unescape(opened.get(f"/s/{NAME}/compare").text)
     setup = unescape(opened.get(f"/s/{NAME}/setup").text)
