@@ -759,6 +759,7 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
         "temps": plural(temps, "expense"),
         "adjs": plural(adjs, "adjustment"),
         "state": state,
+        "law": f"from {v['law_year'].strip()}" if v["law_year"].strip() else "no change",
         "shares": share(odd("")),
         "m_shares": share(odd("m_")),
         "qcds": plural(qcds, "stream"),

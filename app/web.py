@@ -141,6 +141,7 @@ def create_app(folder=None) -> App:
         STREAM_LABELS=form.STREAM_LABELS,
         ACCOUNT_SLOTS=form.ACCOUNT_SLOTS,
         WO_KEYS=form.WO_KEYS,
+        LAW_KEYS=("law_year", *form.LAW_FIGURES),
         WO_OPTIONS=(("", "None"), *((n, n) for n in form.WO_NAMES)),
     )
 

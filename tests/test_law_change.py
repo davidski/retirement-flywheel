@@ -261,3 +261,20 @@ def test_a_law_change_rate_may_be_up_to_99_99_percent(rate, ok):
     assert (b.errors == {}) is ok
     if ok:
         assert b.scenario.law_change.rates[-1] == D("0.9999") and form.build(form.values_of(b.scenario, b.settings)).scenario == b.scenario
+
+
+def test_the_law_change_section_is_collapsed_until_it_has_values_or_a_message(tmp_path):
+    from starlette.testclient import TestClient
+
+    from app import store
+    from app.web import create_app
+
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    plain = form.build(form.DEFAULTS)
+    store.save("Plain", plain.scenario, plain.settings, folder=c.app.folder)
+    page = c.get("/s/plain/setup").text
+    assert '<details class="sect" id="s-law">' in page and 'id="sum-law">no change<' in page
+    b = form.build(values(**FIELDS))
+    store.save("Mine", b.scenario, b.settings, folder=c.app.folder)
+    page = c.get("/s/mine/setup").text
+    assert '<details class="sect" id="s-law" open>' in page and 'id="sum-law">from 2029<' in page
