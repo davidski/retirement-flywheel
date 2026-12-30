@@ -317,7 +317,7 @@ def create_app(folder=None) -> App:
             store.save(name, s, st, folder=pick(request))
         except (ValueError, RuntimeError, OSError, zipfile.BadZipFile, KeyError) as e:
             return oops(f"Import failed: {e}")
-        return back(name, error="Imported. Not imported from the workbook: " + "; ".join(flags) if flags else None)
+        return back(name, error="Imported. Check these notes against the workbook:\n" + "\n".join(flags) if flags else None)
 
     async def duplicate(request):
         name = name_of(request)
