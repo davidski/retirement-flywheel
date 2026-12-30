@@ -167,64 +167,76 @@ class Scenario:
         if bad := _bad_type(self, Scenario, "scenario"):  # SPEC 11: validated at the boundary
             raise ValueError(f"invalid type at {bad}: Decimal amounts and rates, int ages and years")
         names = [a.name for a in self.accounts]
-        ok = (
-            valid_household(self)
-            and isinstance(self.start_year, int)
-            and self.start_year >= 2026  # first flywheel/data/<year>.toml
-            and "taxable" not in names  # reserved for the taxable account
-            and all(len(a.withdrawals) <= 2 for a in self.accounts)  # SPEC 7.2
-            and 1 <= self.years <= 40  # SPEC 1
-            and self.round_to > 0
-            and all(len({y for y, _ in adj}) == len(adj) for adj in (self.expense_adjustments, self.agi_adjustments))  # one per year
-            and valid_states(self.states, self.state_move_year, self.start_year)
-            and self.living_expenses >= 0
-            and self.itemized >= 0
-            and self.itemized_change > -1
-            and (self.itemized_end_year is None or self.itemized_end_year >= self.start_year)
-            and self.taxable_minimum >= 0
-            and self.inflation > -1
-            and self.federal_index > -1
-            and (
+        # In order: a later rule may rely on an earlier one (e.g. account owners in range before indexing people).
+        rules = {
+            "people, ss, incomes: one or two people, death ages, single_year, benefits and incomes valid": lambda: valid_household(self),
+            "start_year: 2026 or later": lambda: isinstance(self.start_year, int) and self.start_year >= 2026,  # first data/<year>.toml
+            "accounts: 'taxable' is a reserved name": lambda: "taxable" not in names,
+            "accounts: at most two withdrawals each": lambda: all(len(a.withdrawals) <= 2 for a in self.accounts),  # SPEC 7.2
+            "years: 1 to 40": lambda: 1 <= self.years <= 40,  # SPEC 1
+            "round_to: above 0": lambda: self.round_to > 0,
+            "expense_adjustments, agi_adjustments: one per year": lambda: all(
+                len({y for y, _ in adj}) == len(adj) for adj in (self.expense_adjustments, self.agi_adjustments)
+            ),
+            "states, state_move_year: none, one, or two states with a move year after the start": lambda: valid_states(
+                self.states, self.state_move_year, self.start_year
+            ),
+            "living_expenses: 0 or more": lambda: self.living_expenses >= 0,
+            "itemized: 0 or more": lambda: self.itemized >= 0,
+            "itemized_change: above -100%": lambda: self.itemized_change > -1,
+            "itemized_end_year: the start year or later": lambda: (
+                self.itemized_end_year is None or self.itemized_end_year >= self.start_year
+            ),
+            "taxable_minimum: 0 or more": lambda: self.taxable_minimum >= 0,
+            "inflation: above -100%": lambda: self.inflation > -1,
+            "federal_index: above -100%": lambda: self.federal_index > -1,
+            "law_change: valid, in a year the plan covers": lambda: (
                 self.law_change is None
                 or (self.law_change.valid() and self.start_year <= self.law_change.year < self.start_year + self.years)
-            )
-            and all(pct > -1 for _, pct in self.steps)
-            and 0 <= self.qualified_share <= 1
-            and self.taxable_balance >= 0
-            and (self.taxable_basis is None or self.taxable_basis >= 0)
-            and self.taxable_return > -1
-            and len(set(names)) == len(names)
-            and all(a.kind in ("ira", "roth") and a.balance >= 0 and a.rate > -1 and 0 <= a.owner < len(self.people) for a in self.accounts)
-            and scenario_ok(self)
-            and all(
+            ),
+            "steps: each change above -100%": lambda: all(pct > -1 for _, pct in self.steps),
+            "qualified_share: 0 to 1": lambda: 0 <= self.qualified_share <= 1,
+            "taxable_balance: 0 or more": lambda: self.taxable_balance >= 0,
+            "taxable_basis: 0 or more": lambda: self.taxable_basis is None or self.taxable_basis >= 0,
+            "taxable_return: above -100%": lambda: self.taxable_return > -1,
+            "accounts: names must be unique": lambda: len(set(names)) == len(names),
+            "accounts: kind ira or roth, balance 0 or more, rate above -100%, owner a listed person": lambda: all(
+                a.kind in ("ira", "roth") and a.balance >= 0 and a.rate > -1 and 0 <= a.owner < len(self.people) for a in self.accounts
+            ),
+            "conversions, qcds, spouse_birth_year: need existing traditional IRAs and valid years and amounts": lambda: scenario_ok(self),
+            "accounts: spouse_birth_year must match the partner": lambda: all(
                 a.spouse_birth_year in (None, self.people[1 - a.owner].birth_year)  # a couple: the partner
                 for a in self.accounts
                 if len(self.people) == 2 and 0 <= a.owner < 2
-            )
-            and all(p.birth_year <= self.start_year for p in self.people)
-            and all(e.person < len(self.people) for e in self.events)
-            and (self.aca is None or len(self.aca.benchmark) == len(self.people))  # SPEC 6.2
-            and (self.spia is None or (self.spia.annuitant < len(self.people) and self.spia.kind(self.accounts) is not None))
-            and (self.allocation is None or self.allocation.valid_for(names))
-            and all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people)
-            and all(p.qcd_offset >= 0 for p in self.people)
-            and (
+            ),
+            "people: birth_year no later than start_year": lambda: all(p.birth_year <= self.start_year for p in self.people),
+            "events: person must be a listed person": lambda: all(e.person < len(self.people) for e in self.events),
+            "aca: one benchmark per person": lambda: self.aca is None or len(self.aca.benchmark) == len(self.people),  # SPEC 6.2
+            "spia: annuitant a listed person, paid from a valid account": lambda: (
+                self.spia is None or (self.spia.annuitant < len(self.people) and self.spia.kind(self.accounts) is not None)
+            ),
+            "allocation: must name existing accounts": lambda: self.allocation is None or self.allocation.valid_for(names),
+            "people: rmd_start_age 72 or more": lambda: all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people),
+            "people: qcd_offset 0 or more": lambda: all(p.qcd_offset >= 0 for p in self.people),
+            "withdrawal_order: existing accounts, each once": lambda: (
                 self.withdrawal_order is None
                 or (set(self.withdrawal_order) <= set(names) and len(set(self.withdrawal_order)) == len(self.withdrawal_order))
-            )
-            and inh.valid(self.accounts, self.people)
-            and (self.ss_baseline is None or valid_income(self, self.ss_baseline))
-            and self.ss_case in ("primary", "alternate", "none")
-            and valid_income(self, self.ss_alt)
-            and (self.ss_alt_cut is None or 0 <= self.ss_alt_cut[0] <= 1)
-            and len({(n, i) for n, i, _ in self.base_withdrawal_adjust}) == len(self.base_withdrawal_adjust)
-            and all(
+            ),
+            "accounts: inherited IRA settings": lambda: inh.valid(self.accounts, self.people),
+            "ss_baseline: one valid benefit per listed person": lambda: self.ss_baseline is None or valid_income(self, self.ss_baseline),
+            "ss_case: primary, alternate or none": lambda: self.ss_case in ("primary", "alternate", "none"),
+            "ss_alt: one valid benefit per listed person": lambda: valid_income(self, self.ss_alt),
+            "ss_alt_cut: 0 to 1": lambda: self.ss_alt_cut is None or 0 <= self.ss_alt_cut[0] <= 1,
+            "base_withdrawal_adjust: one per account and withdrawal": lambda: (
+                len({(n, i) for n, i, _ in self.base_withdrawal_adjust}) == len(self.base_withdrawal_adjust)
+            ),
+            "base_withdrawal_adjust: must name a traditional IRA withdrawal": lambda: all(
                 any(a.name == n and a.kind == "ira" and not a.inherited and 0 <= i < len(a.withdrawals) for a in self.accounts)
                 for n, i, _ in self.base_withdrawal_adjust
-            )  # SPEC 9.1: traditional IRAs
-        )
-        if not ok:
-            raise ValueError(f"invalid scenario: {self}")
+            ),  # SPEC 9.1: traditional IRAs
+        }
+        if broken := next((r for r, ok in rules.items() if not ok()), None):
+            raise ValueError(f"invalid scenario: {broken}")
 
     def data(self, year: int) -> dict:
         """The year's reference data under this scenario's indexing and law change (SPEC 8.1, 8 step 6)."""

@@ -29,17 +29,20 @@ class Settings:
 
     def __post_init__(self):
         names = [n for n, _ in self.heirs_returns]
-        if (bad := _bad_type(self, Settings, "settings")) or not (
-            self.discount_rate > -1
-            and 0 <= self.heirs_rate <= 1
-            and self.heirs_divisor > 0
-            and self.heirs_pattern in ("even", "rmd")
-            and (self.heirs_discount is None or self.heirs_discount > -1)
-            and 0 <= self.heirs_age <= 120
-            and len(set(names)) == len(names)
-            and all(x > -1 for _, x in self.heirs_returns)
-        ):
-            raise ValueError(f"invalid settings{f' at {bad}' if bad else ''}: {self}")
+        if bad := _bad_type(self, Settings, "settings"):
+            raise ValueError(f"invalid type at {bad}: Decimal amounts and rates, int ages and years")
+        rules = {
+            "discount_rate: above -100%": self.discount_rate > -1,
+            "heirs_rate: 0 to 1": 0 <= self.heirs_rate <= 1,
+            "heirs_divisor: above 0": self.heirs_divisor > 0,
+            "heirs_pattern: even or rmd": self.heirs_pattern in ("even", "rmd"),
+            "heirs_discount: above -100%": self.heirs_discount is None or self.heirs_discount > -1,
+            "heirs_age: 0 to 120": 0 <= self.heirs_age <= 120,
+            "heirs_returns: one per account": len(set(names)) == len(names),
+            "heirs_returns: each above -100%": all(x > -1 for _, x in self.heirs_returns),
+        }
+        if broken := next((r for r, ok in rules.items() if not ok), None):
+            raise ValueError(f"invalid settings: {broken}")
 
 
 @dataclass(frozen=True)
