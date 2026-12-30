@@ -206,8 +206,8 @@ helped shape the model.
 
 AI was used to extract the logic from the RPM v27 spreadsheet and reimplement
 it as code. I've worked with the agents to verify correctness, steer the
-design, and keep the slop down. Always review financial guidance from the
-internet carefully, human or otherwise!
+design, and keep the slop down. Always check financial tools from the
+internet carefully, human-made or otherwise!
 
 ### Contact
 
