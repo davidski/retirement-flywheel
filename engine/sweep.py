@@ -83,7 +83,7 @@ def outcome(s: Scenario, proj: Projection, settings: Settings, data_for=None) ->
 
 def fill_warnings(proj: Projection) -> int:
     """Fill warnings of a projection (SPEC 9.4): target already exceeded with no fill, or limited to what the IRA can convert."""
-    return sum(": fill " in w for w in proj.warnings)
+    return sum(getattr(w, "kind", None) in ("fill_over", "fill_capped") for w in proj.warnings)
 
 
 def default_ages(s: Scenario) -> tuple[int, int | None]:
