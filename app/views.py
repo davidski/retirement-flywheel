@@ -301,6 +301,7 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         ("QCD not excluded (IRA contribution offset)", d(r.qcd_taxable)),
         ("Taxable part of annuity payments (SPIA)", d(r.spia.taxable if r.spia else ZERO)),
         ("Long-term capital gain from cash events", d(r.events.ltcg if r.events else ZERO)),
+        ("Long-term capital gain from taxable-account sales", d(r.realized_gain)),
     ]
     ret[3:3] = [(a, x) for a, x in extra if x != 0]  # before the AGI they feed
     return {
@@ -314,6 +315,9 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         "names": names,
         "walk": walk,
         "tax_lines": ret,
+        "basis": None  # 4.5 is off with a blank basis input and under parity (P18)
+        if s.taxable_basis is None or s.parity
+        else [("Cost basis, end of year", d(r.basis)), ("Gain realized on sales", d(r.realized_gain))],
         "irmaa_tier": r.medicare.tier if r.medicare else None,
         "state": (s.states[1] if r.year >= s.state_move_year else s.states[0]).name
         if len(s.states) == 2
