@@ -124,9 +124,9 @@ def test_inherited_ira_keeps_its_schedule_after_the_beneficiarys_death():
     assert rows[2026].qcd == 5000 and rows[2026].tax.agi == D("6111.11")
 
 
-def test_couple_irmaa_joint_thresholds_then_survivor_hold():
+def test_couple_irmaa_joint_thresholds_then_survivor_lookback():
     """Couples x IRMAA (SPEC 6.1): joint thresholds and two enrolled while married; after person 2 dies in
-    2027 the survivor keeps the death-year tier for 2028-2029, then follows their own lookback (0)."""
+    2027 the survivor's 2028-2029 tiers follow the 2026-2027 returns (MAGI 0: no surcharge)."""
     s = Scenario(
         start_year=2026,
         years=5,
@@ -141,8 +141,9 @@ def test_couple_irmaa_joint_thresholds_then_survivor_hold():
     rows = project(s).rows
     m = [(r.medicare.tier, r.medicare.enrolled, r.medicare.irmaa) for r in rows]
     # 230,000 is tier 1 on the joint table (218,000 / 224,000), tier 4 on the single one
-    # 81.20 x 2 x 12; 83.70 x 2 x 12; from 2028 the indexed increment rounds to $1 (3.2): 84 x 1 x 12
-    assert m == [(1, 2, D("1948.80")), (1, 2, D("2008.80")), (1, 1, D(1008)), (1, 1, D(1008)), (0, 1, D(0))]
+    # 81.20 x 2 x 12; 83.70 x 2 x 12; from 2028 the lookback is the 2026-2027 returns, whose MAGI is 0: tier 0
+    # (the old rule held the death-year tier 1 for 2028-2029)
+    assert m == [(1, 2, D("1948.80")), (1, 2, D("2008.80")), (0, 1, D(0)), (0, 1, D(0)), (0, 1, D(0))]
     assert [r.living_expenses for r in rows] == [x[2] for x in m]
 
 

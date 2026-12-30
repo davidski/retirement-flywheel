@@ -73,20 +73,42 @@ def test_joint_thresholds_and_part_d():
     assert with_d.irmaa == (D("324.60") + D("60.40")) * 12
 
 
-def test_two_year_hold_after_a_death():
+def test_survivor_thresholds_follow_the_lookback_returns_status():
     m = med(prior_magi=(D(300000), D(300000)))
     deaths = [None, 2026]
     y0 = m.begin(2026, [70, 70], deaths, True)  # 300,000 joint is above 274,000: two tiers
     assert y0.tier == 2 and y0.enrolled == 2 and y0.irmaa == D("202.90") * 2 * 12
     m.end(2026, [70, 70], [True, True], 2, y0, D(300000))
-    # on its own the survivor's single thresholds would put the same MAGI in tier 4
-    assert med(prior_magi=(D(300000), D(300000))).begin(2027, [71], [None], False).tier == 4
-    for year, monthly in ((2027, D("209.40")), (2028, D(210))):  # death-year tier, one person, the year's table
-        y = m.begin(year, [71, 71], deaths, False)  # (2028 is past the data: increments 84 + 126, to $1)
-        assert y.tier == 2 and y.enrolled == 1 and y.irmaa == monthly * 12
-        m.end(year, [71, 71], [True, False], 1, y, D(0))
-    y3 = m.begin(2029, [73, 73], deaths, False)  # follows its own lookback (2027's MAGI, 0) and single thresholds
+    # 2027 judges the entered prior-year MAGI on the year's own status (single): above 212,000, tier 4;
+    # 83.70 + 125.70 + 125.60 + 125.60 = 460.60 a month, one person
+    y1 = m.begin(2027, [71, 71], deaths, False)
+    assert y1.tier == 4 and y1.enrolled == 1 and y1.irmaa == D("460.60") * 12
+    m.end(2027, [71, 71], [True, False], 1, y1, D(0))
+    # 2028 looks back to the 2026 return, filed jointly: 300,000 is between 224,000 and 282,000 -> tier 2
+    # (2028 is past the data: increments 84 + 126, to $1)
+    y2 = m.begin(2028, [72, 72], deaths, False)
+    assert y2.tier == 2 and y2.irmaa == D(210) * 12
+    m.end(2028, [72, 72], [True, False], 1, y2, D(0))
+    y3 = m.begin(2029, [73, 73], deaths, False)  # the 2027 return (single, MAGI 0)
     assert y3.tier == 0 and y3.irmaa == 0
+
+
+def test_survivor_tiers_follow_the_year_before_and_death_year_magi():
+    """Death in 2027. The old rule froze the 2027 tier (from 2025's 50,000: none) for 2028-2029."""
+    m = med(prior_magi=(D(50000), D(50000)))
+    deaths = [None, 2027]
+    for year, magi, tier in ((2026, D(300000), 0), (2027, D(250000), 0)):  # married: lookback 50,000 < 224,000
+        y = m.begin(year, [70, 70], deaths, True)
+        assert y.tier == tier and y.enrolled == 2
+        m.end(year, [70, 70], [True, True], 2, y, magi)
+    # 2028: the 2026 joint return, 300,000, between 282,000 and 354,000 -> tier 2: (84 + 126) x 1 x 12
+    y = m.begin(2028, [72, 72], deaths, False)
+    assert y.tier == 2 and y.enrolled == 1 and y.irmaa == D(210) * 12
+    m.end(2028, [72, 72], [True, False], 1, y, D(0))
+    # 2029: the death-year (joint) return, 250,000, between 224,000 and 282,000 -> tier 1: 84 x 12
+    # (single thresholds would put 250,000 in tier 4, above 212,000)
+    y = m.begin(2029, [73, 73], deaths, False)
+    assert y.tier == 1 and y.irmaa == D(84) * 12
 
 
 def test_parity_p2_surcharge_only_with_exactly_two_enrolled():
@@ -96,7 +118,7 @@ def test_parity_p2_surcharge_only_with_exactly_two_enrolled():
     assert par.begin(2026, [70, 64], [None, None], True).irmaa == 0  # one of two enrolled
     two = law.begin(2026, [70, 70], [None, None], True).irmaa
     assert two > 0 and par.begin(2026, [70, 70], [None, None], True).irmaa == two
-    assert par.begin(2027, [71, 71], [None, 2026], False).irmaa == 0  # a survivor pays nothing (held tier or not)
+    assert par.begin(2027, [71, 71], [None, 2026], False).irmaa == 0  # a survivor pays nothing
 
 
 def test_irmaa_in_expenses_option_and_default_off():
