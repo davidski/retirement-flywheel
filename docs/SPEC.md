@@ -1155,10 +1155,22 @@ Audience: an open-source successor to RPM for Bogleheads users.
   inherited IRAs as separate series. Each chart has its data table);
   **Conversion sweep** (9.5: one fill target per row against the baseline, a
   chart of one measure, run by a button; "Use this" sets the plan's conversions
-  to that target); **Cash flow** (RPM's portfolio cash-flow diagram: start and
-  end balances of the portfolio, taxable, IRAs, and Roths, with earnings,
-  income, expenses, taxes, withdrawals, RMDs, and conversions as arrows between
-  them, for the whole plan or one year; later); **Compare** (plan vs its
+  to that target); **Cash flow** (RPM's portfolio cash-flow diagram for the plan,
+  not the baseline, for the whole plan or one year (`?year=2031`). A server-rendered
+  SVG of scaled arrows: columns for the portfolio (start and end boxes), taxable,
+  IRAs, and Roth IRAs; arrow thickness is proportional to the amount on one scale
+  per diagram, labelled in thousands, and zero flows are left out. Earnings, Social
+  Security, other income, annuity payments, cash events, expenses (living,
+  temporary, premiums), taxes, QCDs, and annuity purchases enter or leave from
+  outside; withdrawals, RMDs, contributions, and conversions move between
+  accounts. Inherited IRAs count with the IRAs and a Conversion Roth with the Roths.
+  A balance table under it, the chart's data alternative, gives each group's start,
+  in, out, and end, and every column adds up exactly (whole dollars; any rounding
+  goes to the column's earnings). The portfolio row counts only money crossing the
+  household's edge. Anything else the taxable account gains or loses is an "Other"
+  arrow, so nothing is dropped. In today's dollars a whole plan carries each balance
+  from year to year at that year's prices, and an "Inflation" arrow is what that
+  takes off; one year has none. Works for read-only scenarios); **Compare** (plan vs its
   baseline, or any two scenarios). Only the tab row is pinned. A summary strip
   of plan-minus-baseline figures sits above each tab's content and scrolls with
   it; the Roth conversions mode and the Social Security case, which are inputs,
@@ -1246,7 +1258,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   scenario by accident.
 - **Dollars**: views default to today's dollars (deflated by the living-expense
   inflation rate, as in 9.2), with a nominal toggle remembered per scenario, shown
-  only on Results, Year detail, and Compare. The engine stays nominal. Figures that
+  only on Results, Year detail, Cash flow, and Compare. The engine stays nominal. Figures that
   are present value (9.2) say so with the discount rate: the summary strip, the
   Results headline, and the sweep. The strip's heirs' tax avoided stands at the
   plan's end (9.3); in present value it is divided by the 9.2 factor for N years,

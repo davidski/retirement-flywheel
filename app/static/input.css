@@ -36,7 +36,7 @@
     --color-surface: #212B32; --color-field: #141B20; --color-field-line: #6B7F8A; --color-hover: #2A363E;
     --color-notice: #242F36; --color-primary-hover: #C2CED4; --color-other: #4F7F93;
     --color-head: var(--color-paper); --color-head-ink: var(--color-ink); --color-head-mute: var(--color-mute);
-    --s0: #3F8FB0; --s1: #E5B56C; --s2: #C46A9C; --s3: #8FD0A8; --s4: #7378C8; --s5: #B4C0C8;
+    --s0: #3F8FB0; --s1: #E5B56C; --s2: #C46A9C; --s3: #8FD0A8; --s4: #7378C8; --s5: #B4C0C8; --cf-bar-op: .5;
   }
 }
 :root[data-theme=dark] {
@@ -45,7 +45,7 @@
   --color-surface: #212B32; --color-field: #141B20; --color-field-line: #6B7F8A; --color-hover: #2A363E;
   --color-notice: #242F36; --color-primary-hover: #C2CED4; --color-other: #4F7F93;
     --color-head: var(--color-paper); --color-head-ink: var(--color-ink); --color-head-mute: var(--color-mute);
-  --s0: #3F8FB0; --s1: #E5B56C; --s2: #C46A9C; --s3: #8FD0A8; --s4: #7378C8; --s5: #B4C0C8;
+  --s0: #3F8FB0; --s1: #E5B56C; --s2: #C46A9C; --s3: #8FD0A8; --s4: #7378C8; --s5: #B4C0C8; --cf-bar-op: .5;
 }
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] { color-scheme: dark; }
@@ -326,7 +326,7 @@
   .tabs2 { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
   .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 16px 32px; } .downloads h3 { grid-column: 1 / -1; margin-bottom: 0; } .downloads .btn { margin-bottom: 6px; }
   .fig { margin: 0 0 18px; }
-  .chart { font-family: var(--font-sans); width: 100%; height: auto; display: block; }
+  .chart { font-family: var(--font-sans); width: 100%; max-width: 1180px; height: auto; display: block; }  /* drawn about 1180 units wide: shrinks with the page, never grows past it */
   .alt summary { cursor: pointer; color: var(--color-plan); margin: 4px 0; }
   .alt .scroll { max-height: 22rem; overflow: auto; }
   .warns { margin: 0 0 16px; padding-left: 1.1rem; color: var(--color-bad); }
@@ -358,6 +358,7 @@
   .ch-marg { fill: none; stroke: var(--color-bad); stroke-width: 2; }
   .ch-avg { fill: none; stroke: var(--color-ink); stroke-width: 2; stroke-dasharray: 3 4; }
   .ch-stack { stroke: var(--color-paper); stroke-width: 1; }
+  .cf-t { fill: var(--color-ink); } .cf-m { fill: var(--color-mute); } .cf-box { fill: var(--color-surface); stroke: var(--color-rule); } .cf-bar { fill: var(--s0); opacity: var(--cf-bar-op, .18); }
   .f0 { fill: var(--s0); } .f1 { fill: var(--s1); } .f2 { fill: var(--s2); } .f3 { fill: var(--s3); } .f4 { fill: var(--s4); } .f5 { fill: var(--s5); }
   i.sw.f0 { background: var(--s0); } i.sw.f1 { background: var(--s1); } i.sw.f2 { background: var(--s2); } i.sw.f3 { background: var(--s3); } i.sw.f4 { background: var(--s4); } i.sw.f5 { background: var(--s5); }
   .k-plan, .k-base, .k-spend, .k-marg { height: 0 !important; vertical-align: middle; width: 22px !important; }

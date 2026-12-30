@@ -16,6 +16,7 @@ from app import charts, form, notes
 from app.form import _year_data
 from engine import Scenario, YearRow, rnd, sweep
 from engine.compare import _sub
+from engine.inherited import arrives
 from engine.medicare import ACA_HIGH, ACA_LOW, poverty_guideline
 
 D = Decimal
@@ -494,6 +495,210 @@ def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list
             ages, years, {"Owners' IRAs": [a - b for a, b in zip(fl("rmd"), inh)], "Inherited IRAs": inh}, "Required minimum distributions"
         )
     return charts.balance(ages, years, fl("end"), fl("end", base), marks(s, rows), unit=unit)
+
+
+# --- Cash flow ---------------------------------------------------------------------------------------------------
+
+# The groups of accounts, left to right in the diagram; "out" is everything outside the portfolio. A move is
+# {(label, from, to): amount}, always positive: a negative amount is the move the other way under its other name.
+GROUPS = {"taxable": "Taxable", "ira": "IRAs", "roth": "Roth IRAs"}
+NAMES = {"out": "Outside", **GROUPS}
+LEVEL = {"out": 0, "taxable": 1, "ira": 2, "roth": 3}
+MOVE_ORDER = (  # the order arrows stack in, within a lane
+    "Earnings", "Losses", "Social Security", "Other income", "Annuity payments", "Special events in", "Inherited IRA", "Inflation",
+    "Deflation", "Other", "Expenses", "Taxes", "Special events out", "QCDs", "Annuity purchase", "Withdrawals", "RMDs", "Contributions",
+    "Roth withdrawals", "Roth contributions", "Roth conversions",
+)  # fmt: skip
+CF_X = {"taxable": 450, "ira": 770, "roth": 1050}  # centre of each account column in the SVG
+CF_LANES = {"A": (150, 432), "B": (468, 752), "C": (788, 1032), "S": (468, 1032)}  # x range of each lane between columns; S spans two
+CF_BAR, CF_TOP, CF_MIN = 36, 96, 3  # column bar width, top of the arrows, thinnest arrow
+CF_CLASS = {"in": "f3", "out": "f2", "move": "f4", "conv": "f1"}
+CF_KEY = {"in": "From outside the portfolio", "out": "Spent or lost", "move": "Between accounts", "conv": "Roth conversions"}
+
+
+def _move(moves, label, src, dst, v, back=None):
+    if v < 0:
+        label, src, dst, v = back or label, dst, src, -v
+    if v:
+        moves[label, src, dst] = moves.get((label, src, dst), 0) + v
+
+
+def cash_year(s: Scenario, r: YearRow) -> dict[tuple[str, str, str], Decimal]:
+    """One year's moves among the three account groups and the outside, in nominal dollars. Named moves come from the
+    row's own figures; what the IRAs and Roths do with the taxable account is their year's change less those (so
+    withdrawals net against contributions within a year); anything the taxable account gained or lost beyond all of
+    it is the "Other" move, which stays empty while this mapping covers the engine."""
+    col = {"taxable": "taxable", **{a.name: a.kind for a in s.accounts}}
+    by = lambda d, c: sum((v for n, v in d.items() if col[n] == c), ZERO)
+    start, end, earn = ({c: by(d, c) for c in GROUPS} for d in (r.start, r.end, r.earnings))
+    h, ev, sp, cv = r.household, r.events, r.spia, s.conversions
+    arrive = sum(
+        (
+            rnd(a.balance, s.round_to)
+            for a in s.accounts
+            if a.inherited and a.inherited.year == r.year and arrives(a, s.start_year, s.parity)
+        ),
+        ZERO,
+    )  # an inherited IRA joins at the end of its year (SPEC 7.4)
+    rmd = r.rmd - r.qcd_rmd  # the RMDs that reach the taxable account; a QCD pays the rest
+    buy, buy_in = (sp.purchase, col[s.spia.funding]) if sp else (ZERO, None)
+    premiums = r.medicare.premiums if r.medicare else ZERO
+    aca = r.aca.premium if r.aca and s.aca.in_expenses else ZERO
+    m: dict = {}
+    for c in GROUPS:
+        _move(m, "Earnings", "out", c, earn[c], "Losses")
+    _move(m, "Social Security", "out", "taxable", sum(h.ss, ZERO))
+    _move(m, "Other income", "out", "taxable", h.ordinary)
+    _move(m, "Annuity payments", "out", "taxable", sp.payment if sp else ZERO)
+    _move(m, "Special events in", "out", "taxable", ev.cash_in if ev else ZERO)
+    _move(m, "Inherited IRA", "out", "ira", arrive)
+    _move(m, "Expenses", "taxable", "out", r.living_expenses + r.temporary_expenses + premiums + aca)
+    _move(m, "Taxes", "taxable", "out", r.tax.total)
+    _move(m, "Special events out", "taxable", "out", ev.cash_out if ev else ZERO)
+    _move(m, "QCDs", "ira", "out", r.qcd)
+    _move(m, "Annuity purchase", buy_in, "out", buy)
+    _move(m, "RMDs", "ira", "taxable", rmd)
+    if cv:
+        _move(m, "Roth conversions", col[cv.source], col[cv.target], r.conversion)
+    for c, pos, neg in (("ira", "Contributions", "Withdrawals"), ("roth", "Roth contributions", "Roth withdrawals")):
+        known = (arrive - rmd - r.qcd if c == "ira" else ZERO) - (buy if buy_in == c else ZERO)
+        if cv:
+            known += r.conversion * ((col[cv.target] == c) - (col[cv.source] == c))
+        _move(m, pos, "taxable", c, end[c] - start[c] - earn[c] - known, neg)
+    net = sum((v * ((b == "taxable") - (a == "taxable")) for (_, a, b), v in m.items()), ZERO)
+    _move(m, "Other", "out", "taxable", end["taxable"] - start["taxable"] - net, "Other")
+    return m
+
+
+def _absorb(q: dict, c: str, gap: int):
+    """Add a column's whole-dollar rounding gap to its Earnings move, or its Losses move when it has only that; the two
+    are netted into one only when the gap would take that move below zero."""
+    earn, loss = ("Earnings", "out", c), ("Losses", c, "out")
+    key, sign = (earn, 1) if q.get(earn) or not q.get(loss) else (loss, -1)
+    new = q.get(key, 0) + sign * gap
+    if new >= 0:
+        q.pop(key, None)
+        if new:
+            q[key] = new
+    else:
+        _move(q, "Earnings", "out", c, q.pop(earn, 0) - q.pop(loss, 0) + gap, "Losses")
+
+
+def cashflow(s: Scenario, rows: list[YearRow], dol: Dollars, year: int | None = None) -> dict:
+    """The Cash flow tab (SPEC 11.1) for the whole plan or one year, in whole dollars of the view's dollars: the arrows
+    and the balance table, which says the same in figures. Every column balances: start + in - out = end. In today's
+    dollars a whole plan's balances carry from year to year at that year's prices; the "Inflation" move is what that
+    restating takes off them."""
+    sel = [r for r in rows if year in (None, r.year)]
+    k = lambda r: r.year - s.start_year
+    col = {"taxable": "taxable", **{a.name: a.kind for a in s.accounts}}
+    by = lambda d, c, r: dol(sum((v for n, v in d.items() if col[n] == c), ZERO), k(r))
+    moves: dict = {}
+    for r in sel:
+        for key, v in cash_year(s, r).items():
+            moves[key] = moves.get(key, ZERO) + dol(v, k(r))
+    for r in sel[1:]:  # restating the balance carried in from last year at this year's prices
+        for c in GROUPS:
+            bal = sum((v for n, v in r.start.items() if col[n] == c), ZERO)
+            _move(moves, "Inflation", c, "out", dol(bal, k(r) - 1) - dol(bal, k(r)), "Deflation")
+    q = {key: round(v) for key, v in moves.items() if round(v)}
+    start = {c: round(by(sel[0].start, c, sel[0])) for c in GROUPS}
+    end = {c: round(by(sel[-1].end, c, sel[-1])) for c in GROUPS}
+    flow = lambda c: sum((v for (_, a, b), v in q.items() if b == c), 0) - sum((v for (_, a, b), v in q.items() if a == c), 0)
+    for c in GROUPS:  # whole dollars may be a few off; the column's earnings, the one move that is its own, take it up
+        if gap := end[c] - start[c] - flow(c):
+            _absorb(q, c, gap)
+    table = [
+        dict(name=GROUPS[c], start=start[c], into=sum(v for (_, a, b), v in q.items() if b == c), out=sum(v for (_, a, b), v in q.items() if a == c), end=end[c])
+        for c in GROUPS
+    ]  # fmt: skip
+    table.append(
+        dict(
+            name="Portfolio",
+            start=sum(start.values()),
+            into=sum(v for (_, a, _b), v in q.items() if a == "out"),
+            out=sum(v for (_, _a, b), v in q.items() if b == "out"),
+            end=sum(end.values()),
+        )
+    )
+    order = lambda kv: (MOVE_ORDER.index(kv[0][0]), LEVEL[kv[0][1]] + LEVEL[kv[0][2]])
+    arrows = []
+    for (label, src, dst), v in sorted(q.items(), key=order):
+        lo, hi = sorted((src, dst), key=LEVEL.get)
+        kind = "conv" if label == "Roth conversions" else "in" if src == "out" else "out" if dst == "out" else "move"
+        lane = {"taxable": "A", "ira": "B", "roth": "S" if lo == "taxable" else "C"}[hi]
+        arrows.append(
+            dict(
+                label=label, frm=NAMES[src], to=NAMES[dst], src=src, dst=dst, amount=v, kind=kind, lane=lane, right=LEVEL[dst] > LEVEL[src]
+            )
+        )
+    first, last = sel[0], sel[-1]
+    span = f"{first.year}" if year else f"Whole plan, {first.year}–{last.year}"
+    return dict(
+        arrows=arrows,
+        table=table,
+        span=span,
+        svg=cashflow_svg(arrows, table, span, dol.label),
+        key=[(CF_CLASS[kind], text) for kind, text in CF_KEY.items() if any(a["kind"] == kind for a in arrows)],
+    )
+
+
+def cashflow_svg(arrows: list[dict], table: list[dict], span: str, dollars: str) -> str:
+    """Scaled arrows (SPEC 11.1): thickness is proportional to the amount, on one scale for the diagram. Lanes sit between
+    the account columns; a move between the taxable account and the Roths spans the IRA column, under the other lanes."""
+    k = 60 / max((a["amount"] for a in arrows), default=1)  # the largest arrow is 60 px thick
+    thousands = lambda v: "0" if v == 0 else "<1" if abs(v) < 500 else f"{round(v / 1000):,}".replace("-", "−")
+    parts, bottoms = [], {}
+    for lane, (xa, xb) in CF_LANES.items():
+        y = max(bottoms.get("B", CF_TOP + 30), bottoms.get("C", CF_TOP + 30)) if lane == "S" else CF_TOP + 30
+        for a in (a for a in arrows if a["lane"] == lane):
+            t, right = max(CF_MIN, a["amount"] * k), a["right"]
+            y += 20
+            anchor, tx = ("start", xa + 4) if right else ("end", xb - 4)
+            parts.append(
+                f'<text class="cf-t" x="{tx}" y="{y:.0f}" font-size="14" text-anchor="{anchor}">{a["label"]} '
+                f'<tspan font-weight="700">{thousands(a["amount"])}</tspan></text>'
+            )
+            yc = y + 10 + t / 2
+            h, w = 12, 5  # head length, and how far it juts past the shaft
+            x0, x1 = (xa, xb - h) if right else (xb, xa + h)
+            tip = xb if right else xa
+            pts = [
+                (x0, yc - t / 2),
+                (x1, yc - t / 2),
+                (x1, yc - t / 2 - w),
+                (tip, yc),
+                (x1, yc + t / 2 + w),
+                (x1, yc + t / 2),
+                (x0, yc + t / 2),
+            ]
+            parts.append(f'<polygon class="{CF_CLASS[a["kind"]]}" points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}"></polygon>')
+            y = yc + t / 2 + 18
+        bottoms[lane] = y
+    bottom = max(bottoms.values()) + 10
+    bars = "".join(
+        f'<rect class="cf-bar" x="{x - CF_BAR / 2}" y="{CF_TOP + 56}" width="{CF_BAR}" height="{bottom - CF_TOP - 56:.1f}"></rect>'
+        for x in CF_X.values()
+    )
+
+    def box(cx, y, name, v):
+        return (
+            f'<rect class="cf-box" x="{cx - 75}" y="{y:.1f}" width="150" height="56" rx="8"></rect>'
+            f'<text class="cf-m" x="{cx}" y="{y + 23:.1f}" font-size="14" text-anchor="middle">{name}</text>'
+            f'<text class="cf-t" x="{cx}" y="{y + 44:.1f}" font-size="18" font-weight="700" text-anchor="middle">{thousands(v)}</text>'
+        )
+
+    xs = {"Portfolio": 75, **{GROUPS[c]: x for c, x in CF_X.items()}}
+    boxes = "".join(box(xs[r["name"]], CF_TOP - 40, r["name"], r["start"]) + box(xs[r["name"]], bottom, r["name"], r["end"]) for r in table)
+    labels = f'<text class="cf-m" x="0" y="{CF_TOP - 52}" font-size="13">Start</text><text class="cf-m" x="0" y="{bottom + 72:.1f}" font-size="13">End</text>'
+    label = (
+        f"Cash flow between the taxable account, IRAs and Roth IRAs, {span.lower() if span.startswith('Whole') else span}, {dollars.lower()}; "
+        "arrow thickness is proportional to the amount. The table below gives the balances."
+    )
+    return (
+        f'<svg class="chart" viewBox="0 {CF_TOP - 72} 1130 {bottom + 56:.0f}" role="img" aria-label="{label}">'
+        f"{bars}{''.join(parts)}{boxes}{labels}</svg>"
+    )
 
 
 # --- Summary strip and Compare ---------------------------------------------------------------------------------
