@@ -66,6 +66,7 @@ STEP_SLOTS, TEMP_SLOTS, BRACKET_ROWS, ADJ_SLOTS = (
     12,
     2,
 )  # rows shown to start with: expense steps, temporary expenses, state bracket rows (SPEC 8.2.1), one-off adjustments
+FX_SLOTS, ACAE_SLOTS = 2, 2  # excluded foreign income (SPEC 6.1) and entered ACA benchmarks (SPEC 6.2)
 # Numbered tables grow by "Add row" (and to fit a scenario that has more rows) up to MAX_ROWS. Key prefix -> (its fields, rows to start with);
 # "m_" prefixes the second state's inputs (the move, SPEC 8.2.1).
 MAX_ROWS = 40
@@ -74,6 +75,8 @@ ROWS = {
     "temp": (("amount", "start", "end"), TEMP_SLOTS),
     "xadj": (("year", "amount"), ADJ_SLOTS),  # one-off expense adjustments
     "aadj": (("year", "amount"), ADJ_SLOTS),  # one-off AGI adjustments
+    "fx": (("year", "amount"), FX_SLOTS),  # excluded foreign income, added to Medicare MAGI
+    "acae": (("year", "person", "amount"), ACAE_SLOTS),  # entered ACA benchmark premiums
     **{f"{m}{t}": (("lo", "rate"), BRACKET_ROWS) for m in ("", "m_") for t in ("sb", "sm")},
 }
 ROW_KEY = re.compile(r"(\w+?)(\d+)_(\w+)")
@@ -207,6 +210,9 @@ def _defaults() -> dict[str, str]:
         v.update({f"temp{i}_amount": "", f"temp{i}_start": "", f"temp{i}_end": ""})
     for pre in ("xadj", "aadj"):
         v.update({f"{pre}{i}_{f}": "" for i in range(1, ADJ_SLOTS + 1) for f in ("year", "amount")})
+    v.update({f"fx{i}_{f}": "" for i in range(1, FX_SLOTS + 1) for f in ("year", "amount")})
+    v.update({f"acae{i}_{f}": "1" if f == "person" else "" for i in range(1, ACAE_SLOTS + 1) for f in ("year", "person", "amount")})
+    v.update({f"hr_{slug}": "" for slug, _, _ in MIX_ROWS})  # heirs' return per account; blank: its final-year rate
     for pre in ("sb", "sm"):  # state brackets, single and joint; the first bound is always 0
         v.update({f"{pre}{i}_lo": "0" if i == 1 else "" for i in range(1, BRACKET_ROWS + 1)})
         v.update({f"{pre}{i}_rate": "" for i in range(1, BRACKET_ROWS + 1)})
@@ -389,7 +395,9 @@ def remove_row(v: dict[str, str], pre: str, i: int) -> bool:
 def removable(v: dict[str, str], pre: str, i: int) -> bool:
     """Whether Remove would change row `i`: a row past the starting rows goes; otherwise only when it or a later row has a value."""
     n = rows(v, pre)
-    return n > ROWS[pre][1] or any(v.get(f"{pre}{j}_{f}") for j in range(i, n + 1) for f in ROWS[pre][0] if (j, f) != (1, "lo"))
+    return n > ROWS[pre][1] or any(
+        v.get(f"{pre}{j}_{f}") for j in range(i, n + 1) for f in ROWS[pre][0] if (j, f) != (1, "lo") and f != "person"
+    )
 
 
 def accepts(key: str) -> bool:
@@ -735,6 +743,42 @@ def _adjustments(p: _Parse, v: dict[str, str], pre: str) -> tuple[tuple[int, Dec
     return tuple(out)
 
 
+def _foreign_income(p: _Parse, v: dict[str, str]) -> tuple[tuple[int, Decimal], ...]:
+    """SPEC 6.1 excluded foreign income: (year, amount) added to Medicare MAGI, one row per year; a row with neither is left out."""
+    out = []
+    for _, k in _rows(v, ("year", "amount"), "fx"):
+        year, amount = p.whole(k + "year", 1900, 2200), p.dec(k + "amount")
+        if year is not None and year in (y for y, _ in out):
+            p._fail(k + "year", "One amount a year")
+        elif None not in (year, amount):
+            out.append((year, amount))
+    return tuple(out)
+
+
+def _aca_entered(p: _Parse, v: dict[str, str], n: int) -> tuple[tuple[int, int, Decimal], ...]:
+    """SPEC 6.2 entered benchmarks: (year, person, annual amount), one row per year and person; a row with no year or amount is left out."""
+    out = []
+    for _, k in _rows(v, ("year", "amount"), "acae"):
+        year, who, amount = p.whole(k + "year", 1900, 2200), p.whole(k + "person", 1, 2), p.dec(k + "amount")
+        if who is not None and who > n:
+            p._fail(k + "person", "Person 2 is not in the plan")
+        elif year is not None and who is not None and (year, who - 1) in [(y, i) for y, i, _ in out]:
+            p._fail(k + "year", "One amount a year for each person")
+        elif None not in (year, who, amount):
+            out.append((year, who - 1, amount))
+    return tuple(out)
+
+
+def _heirs_returns(p: _Parse, v: dict[str, str], names: set[str]) -> tuple[tuple[str, Decimal], ...]:
+    """SPEC 9.3 heirs' returns: one optional rate per account, blank for its final-year rate. Every filled cell is checked; an account
+    that is not in the plan keeps no entry (the engine refuses one)."""
+    out = []
+    for slug, name, _ in MIX_ROWS:
+        if v[f"hr_{slug}"].strip() and (rate := p.pct(f"hr_{slug}")) is not None and (name == "taxable" or name in names):
+            out.append((name, rate))
+    return tuple(out)
+
+
 def _contribution(p: _Parse, v: dict[str, str], slug: str) -> Contribution | None:
     """SPEC 7.1: one contribution per IRA or Roth; blank amount, start and end age leave it out."""
     k = f"ctb_{slug}_"
@@ -1022,6 +1066,7 @@ def build(v: dict[str, str]) -> Built:
         heirs_pattern=v["heirs_pattern"],
         heirs_discount=p.pct("heirs_discount", -50, 100, blank_ok=True),
         heirs_age=50 if heirs_age is None else heirs_age,
+        heirs_returns=_heirs_returns(p, v, names),
     )
     plain = dict(
         taxable_balance=p.dec("taxable_balance"),
@@ -1035,11 +1080,13 @@ def build(v: dict[str, str]) -> Built:
     if v["aca"] == "1":  # SPEC 6.2: stands alone, with the Medicare model on or off
         bench = tuple(p.dec(f"aca_bench{i}") for i in (1, 2)[:n])
         growth = p.pct("aca_growth", -50, 100)
+        entered = _aca_entered(p, v, n)
         if not p.err:
-            aca = AcaConfig(bench, growth, in_expenses=v["aca_expenses"] == "1")
+            aca = AcaConfig(bench, growth, entered, in_expenses=v["aca_expenses"] == "1")
     if v["medicare"] == "1":  # SPEC 6: prior MAGI drives the first two years' IRMAA
         magi = (p.dec("magi_2"), p.dec("magi_1"))
         premium = p.dec("part_d_premium", D(0), D(10_000))
+        foreign = _foreign_income(p, v)
         if not p.err:
             medicare = MedicareConfig(
                 prior_magi=magi,
@@ -1047,6 +1094,7 @@ def build(v: dict[str, str]) -> Built:
                 part_d_premium=premium,
                 base_premiums=v["base_premiums"] == "1",
                 irmaa_in_expenses=v["irmaa_in_expenses"] == "1",
+                excluded_foreign_income=foreign,
             )
     order = None  # SPEC 7.7: the default order, unless the box is ticked; a blank slot is left out
     if v["wo_custom"] == "1":
@@ -1153,22 +1201,29 @@ def _alloc_values(al: Allocation) -> dict[str, str]:
 
 
 def _aca_values(a) -> dict[str, str]:
-    return (
-        dict(
-            aca="1",
-            aca_bench1=txt(a.benchmark[0]),
-            **({"aca_bench2": txt(a.benchmark[1])} if len(a.benchmark) == 2 else {}),
-            aca_growth=txt(a.growth * 100),
-            aca_expenses="1" if a.in_expenses else "0",
-        )
-        if a
-        else {}
+    if not a:
+        return {}
+    if len(a.entered) > MAX_ROWS:
+        raise ValueError("more entered benchmarks than rows")
+    return dict(
+        aca="1",
+        aca_bench1=txt(a.benchmark[0]),
+        **({"aca_bench2": txt(a.benchmark[1])} if len(a.benchmark) == 2 else {}),
+        aca_growth=txt(a.growth * 100),
+        aca_expenses="1" if a.in_expenses else "0",
+        **{
+            f"acae{i}_{f}": x
+            for i, (year, who, amount) in enumerate(a.entered, 1)
+            for f, x in (("year", str(year)), ("person", str(who + 1)), ("amount", txt(amount)))
+        },
     )
 
 
 def _medicare_values(m) -> dict[str, str]:
     if m is None:
         return {}
+    if len(m.excluded_foreign_income) > MAX_ROWS:
+        raise ValueError("more foreign income rows than rows")
     return dict(
         magi_2=txt(m.prior_magi[0]),
         magi_1=txt(m.prior_magi[1]),
@@ -1176,6 +1231,11 @@ def _medicare_values(m) -> dict[str, str]:
         base_premiums="1" if m.base_premiums else "0",
         part_d_premium=txt(m.part_d_premium),
         irmaa_in_expenses="1" if m.irmaa_in_expenses else "0",
+        **{
+            f"fx{i}_{f}": x
+            for i, (year, amount) in enumerate(m.excluded_foreign_income, 1)
+            for f, x in (("year", str(year)), ("amount", txt(amount)))
+        },
     )
 
 
@@ -1365,6 +1425,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             heirs_pattern=st.heirs_pattern,
             heirs_discount="" if st.heirs_discount is None else pct(st.heirs_discount),
             heirs_age=str(st.heirs_age),
+            **{f"hr_{slug}": pct(dict(st.heirs_returns)[name]) for slug, name, _ in MIX_ROWS if name in dict(st.heirs_returns)},
         )
         if len(s.people) == 1:
             v.update(PERSON2)
@@ -1471,7 +1532,8 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
         )
         if diff := [f for f in canon.__dataclass_fields__ if not _same_but_rounding(getattr(b.scenario, f), getattr(canon, f))]:
             raise _Unshown(f"The editor cannot show this scenario's {', '.join(f.replace('_', ' ') for f in diff)} exactly.")
-        if b.settings != st:
+        order = {name: i for i, (_, name, _) in enumerate(MIX_ROWS)}  # the engine reads the heirs' returns as a dict: their order is free
+        if b.settings != replace(st, heirs_returns=tuple(sorted(st.heirs_returns, key=lambda t: order.get(t[0], len(order))))):
             raise _Unshown("The editor cannot show this scenario's settings exactly.")
         return v
     except _Unshown:

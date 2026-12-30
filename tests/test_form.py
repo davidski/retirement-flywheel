@@ -446,15 +446,130 @@ def test_aca_works_with_the_medicare_model_off_and_needs_numbers():
     assert "aca_bench1" in form.build(values(aca="1", aca_bench1="")).errors
 
 
-def test_a_scenario_with_entered_aca_amounts_is_refused_not_misread():
-    import dataclasses
+# --- excluded foreign income, entered ACA benchmarks, heirs' returns ------------------------------------------
 
-    from engine import AcaConfig
+FX = dict(fx1_year="2030", fx1_amount="12000", fx2_year="2028", fx2_amount="500")
+ACAE = dict(acae1_year="2031", acae1_amount="9500", acae2_year="2029", acae2_person="2", acae2_amount="8800")
+HEIRS = dict(hr_tx="2.5", hr_p1_ira="6", hr_p2_roth="0")
 
-    b = form.build(values(aca="1"))
-    s = dataclasses.replace(b.scenario, aca=AcaConfig(b.scenario.aca.benchmark, entered=((2030, 0, D(1)),)))
-    with pytest.raises(ValueError):
-        form.values_of(s, b.settings)
+
+def test_excluded_foreign_income_builds_round_trips_and_stays_blank_by_default():
+    assert form.build(values()).scenario.medicare.excluded_foreign_income == ()
+    b = form.build(values(**FX))
+    assert not b.errors, b.errors
+    assert b.scenario.medicare.excluded_foreign_income == ((2030, D(12000)), (2028, D(500)))  # in the order entered
+    back = form.values_of(b.scenario, b.settings)
+    assert (back["fx1_year"], back["fx1_amount"], back["fx2_year"]) == ("2030", "12000", "2028")
+    assert (form.build(back).scenario, form.build(back).settings) == (b.scenario, b.settings)
+    more = dataclasses.replace(
+        b.scenario, medicare=dataclasses.replace(b.scenario.medicare, excluded_foreign_income=tuple((2030 + i, D(i)) for i in range(5)))
+    )
+    assert form.rows(form.values_of(more, b.settings), "fx") == 5  # rows grow to fit
+
+
+def test_excluded_foreign_income_raises_medicare_magi_and_is_unread_with_medicare_off():
+    magi = lambda **kw: {r.year: r.medicare.magi for r in form.build(values(**kw)).cmp.plan.rows}
+    assert (
+        magi(fx1_year="2030", fx1_amount="500000")[2030] == magi()[2030] + 500000
+        and magi(fx1_year="2030", fx1_amount="1")[2029] == magi()[2029]
+    )
+    assert form.build(values(medicare="0", fx1_year="2030", fx1_amount="abc")).errors == {}  # hidden: nothing is read
+
+
+@pytest.mark.parametrize(
+    "over, key",
+    [
+        (dict(fx1_year="2030"), "fx1_amount"),
+        (dict(fx1_amount="5"), "fx1_year"),
+        (dict(fx1_year="soon", fx1_amount="5"), "fx1_year"),
+        (dict(fx1_year="2030", fx1_amount="-5"), "fx1_amount"),
+        (dict(fx1_year="2030", fx1_amount="lots"), "fx1_amount"),
+        (dict(fx1_year="2030", fx1_amount="1", fx2_year="2030", fx2_amount="2"), "fx2_year"),
+    ],
+)
+def test_excluded_foreign_income_errors_name_the_field(over, key):
+    assert key in form.build(values(**over)).errors
+
+
+def test_entered_aca_benchmarks_build_round_trip_and_stay_empty_by_default():
+    assert form.build(values(aca="1")).scenario.aca.entered == ()
+    b = form.build(values(aca="1", **ACAE))
+    assert not b.errors, b.errors
+    assert b.scenario.aca.entered == ((2031, 0, D(9500)), (2029, 1, D(8800)))
+    back = form.values_of(b.scenario, b.settings)
+    assert (back["acae2_year"], back["acae2_person"], back["acae2_amount"]) == ("2029", "2", "8800")
+    assert (form.build(back).scenario, form.build(back).settings) == (b.scenario, b.settings)
+    assert form.build(values(aca="0", acae1_year="x", acae1_amount="y")).errors == {}  # off: nothing is read
+    assert form.build(values(aca="1", medicare="0", **ACAE)).scenario.aca.entered  # stands alone, with Medicare off
+
+
+def test_an_entered_aca_benchmark_replaces_that_years_figure():
+    bench = lambda **kw: {
+        r.year: r.aca.benchmark for r in form.build(values(aca="1", **kw)).cmp.plan.rows
+    }  # person 2 is covered through 2028
+    entered = bench(acae1_year="2028", acae1_person="2", acae1_amount="20000")
+    assert entered[2027] == bench()[2027] and entered[2028] == 20000 != bench()[2028]
+
+
+@pytest.mark.parametrize(
+    "over, key",
+    [
+        (dict(acae1_year="2030"), "acae1_amount"),
+        (dict(acae1_amount="5"), "acae1_year"),
+        (dict(acae1_year="2030", acae1_amount="-5"), "acae1_amount"),
+        (dict(acae1_year="2030", acae1_amount="x"), "acae1_amount"),
+        (dict(acae1_year="2030", acae1_amount="5", acae1_person="3"), "acae1_person"),
+        (dict(acae1_year="2030", acae1_amount="5", acae1_person=""), "acae1_person"),
+        (dict(acae1_year="2030", acae1_amount="5", acae2_year="2030", acae2_amount="6"), "acae2_year"),
+    ],
+)
+def test_entered_aca_errors_name_the_field(over, key):
+    assert key in form.build(values(aca="1", **over)).errors
+
+
+def test_entered_aca_for_person_2_is_refused_in_a_one_person_plan_and_one_per_person_year_is_fine():
+    assert "acae1_person" in form.build(values(aca="1", people="1", acae1_year="2030", acae1_amount="5", acae1_person="2")).errors
+    both = form.build(values(aca="1", acae1_year="2030", acae1_amount="5", acae2_year="2030", acae2_person="2", acae2_amount="6"))
+    assert not both.errors
+
+
+def test_heirs_returns_build_round_trip_and_are_blank_by_default():
+    assert form.build(values()).settings.heirs_returns == ()
+    b = form.build(values(**HEIRS))
+    assert not b.errors, b.errors
+    assert dict(b.settings.heirs_returns) == {"taxable": D("0.025"), "IRA 1": D("0.06"), "Roth 2": D(0)}  # 0 is a return, not blank
+    back = form.values_of(b.scenario, b.settings)
+    assert (back["hr_tx"], back["hr_p1_ira"], back["hr_p1_roth"], back["hr_p2_roth"]) == ("2.5", "6", "", "0")
+    again = form.build(back)
+    assert (again.scenario, again.settings) == (b.scenario, b.settings)
+
+
+def test_heirs_returns_in_any_order_open_editable():
+    b = form.build(values())
+    st = dataclasses.replace(b.settings, heirs_returns=(("IRA 2", D("0.03")), ("taxable", D("0.01")), ("IRA 1", D("0.05"))))
+    v = form.values_of(b.scenario, st)
+    assert (v["hr_p2_ira"], v["hr_tx"], v["hr_p1_ira"]) == ("3", "1", "5")
+
+
+def test_a_heirs_return_changes_the_heirs_tax_and_one_for_an_absent_account_is_dropped():
+    plain = form.build(values()).cmp.plan_heirs.ira_tax
+    assert form.build(values(hr_p1_ira="20")).cmp.plan_heirs.ira_tax != plain
+    absent = form.build(values(hr_inh1="9", hr_conv="9"))  # no inherited IRA or Conversion Roth in the plan
+    assert not absent.errors and absent.settings.heirs_returns == ()
+
+
+@pytest.mark.parametrize("over", [dict(hr_tx="x"), dict(hr_p1_ira="-60"), dict(hr_p1_ira="101"), dict(hr_inh2="n/a")])
+def test_heirs_return_errors_name_the_field(over):
+    (key,) = over
+    assert key in form.build(values(**over)).errors
+
+
+def test_the_new_rows_add_and_remove_like_the_other_tables():
+    v = dict(values(aca="1", **FX, **ACAE))
+    assert form.add_row(v, "fx") == "fx3_year" and form.add_row(v, "acae") == "acae3_year"
+    assert form.accepts("acae40_person") and not form.accepts("fx1_person") and form.accepts("hr_tx")
+    assert form.remove_row(v, "acae", 1) and (v["acae1_year"], v["acae1_person"]) == ("2029", "2") and form.rows(v, "acae") == 2
+    assert not form.removable(values(), "acae", 1)  # a blank row's person is not a value
 
 
 # --- scheduled withdrawals, QCDs, cash events and the SPIA -----------------------------------------------------
@@ -857,3 +972,28 @@ def test_rmd_start_age_errors_name_the_field(over, key):
 def test_the_inputs_are_ignored_for_one_person():
     b = form.build(values(people="1", p2_rmd_age="71", p1_ira_spouse="1"))
     assert not b.errors and b.scenario.accounts[0].spouse_birth_year is None  # no partner: the box means nothing
+
+
+def test_the_setup_page_shows_the_new_inputs_and_keeps_them_through_an_edit_and_a_bad_value(tmp_path):
+    from starlette.testclient import TestClient
+
+    from app import store
+    from app.web import create_app
+
+    b = form.build(values(aca="1", **FX, **ACAE, **HEIRS))
+    assert not b.errors, b.errors
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    store.save("Mine", b.scenario, b.settings, folder=c.app.folder)
+    page = c.get("/s/mine/setup").text
+    assert "can't be edited here yet" not in page
+    for key in ("fx1_year", "fx2_amount", "acae1_year", "acae2_person", "acae2_amount", "hr_tx", "hr_p1_ira", "hr_inh2"):
+        assert f'name="{key}"' in page, key
+    assert 'addrow?add=fx"' in page and 'addrow?add=acae"' in page
+    c.post("/s/mine/edit", data={"_tab": "setup", "fx1_amount": "x", "acae1_amount": "-1", "hr_tx": "abc"})
+    bad = c.get("/s/mine/setup").text
+    assert bad.count('aria-invalid="true"') >= 3 and "Enter a number" in bad
+    c.post("/s/mine/edit", data={"_tab": "setup", "fx1_amount": "700", "acae1_amount": "9600", "hr_tx": "3"})
+    assert c.post("/s/mine/save").status_code in (200, 303)
+    s, st = store.load("Mine", folder=c.app.folder)[:2]
+    assert s.medicare.excluded_foreign_income[0] == (2030, D(700)) and s.aca.entered[0] == (2031, 0, D(9600))
+    assert dict(st.heirs_returns)["taxable"] == D("0.03")
