@@ -696,7 +696,7 @@ def cashflow_svg(arrows: list[dict], table: list[dict], span: str, dollars: str)
         "arrow thickness is proportional to the amount. The table below gives the balances."
     )
     return (
-        f'<svg class="chart" viewBox="0 {CF_TOP - 60} 1130 {bottom + 44:.0f}" role="img" aria-label="{label}">'
+        f'<svg class="chart cf-chart" viewBox="0 {CF_TOP - 60} 1130 {bottom + 44:.0f}" role="img" aria-label="{label}">'
         f"{bars}{''.join(parts)}{boxes}{labels}</svg>"
     )
 
