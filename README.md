@@ -1,14 +1,16 @@
 # Retirement Flywheel
 
-> An open-source, locally hosted retirement cash-flow and tax projection model
-> for US retirees and pre-retirees. A tribute to [RPM](https://www.bogleheads.org/wiki/Retiree_Portfolio_Model).
+> An open-source, tax-aware retirement projection engine for US retirees and
+> pre-retirees, with a web interface that runs on your own machine.
+> A tribute to [RPM](https://www.bogleheads.org/wiki/Retiree_Portfolio_Model).
 
 Retirement Flywheel projects a household's finances year by year: balances,
 income, federal and state taxes, required minimum distributions (RMDs), Social
 Security timing, and Roth conversion what-ifs. Each plan is compared with a
-baseline: the same plan with no Roth conversions and the primary Social
-Security benefits. You see what a conversion schedule gains or costs in
-present value.
+baseline: the same plan with no Roth conversions. The baseline uses the
+plan's Social Security unless you give it its own settings. You see what a
+conversion schedule gains or costs in present value. It is a projection, not
+financial or tax advice.
 
 ![Results tab for a sample couple: portfolio balance of the plan against the no-conversion baseline, with Social Security and first-RMD markers, above the plan-minus-baseline chart](docs/images/results.png)
 
@@ -146,6 +148,28 @@ to decide whether you want each behavior. Differences that remain are listed
 under [documented divergences](docs/SPEC.md#13b-documented-divergences) and
 [RPM data differences](docs/SPEC.md#13c-known-rpm-v27-data-differences).
 
+## Programmatic use
+
+The projection engine is a Python package, `engine`, separate from the web
+app. You can call it directly, for example from a notebook, without running a
+server:
+
+```python
+from pathlib import Path
+
+from engine import compare, project
+from engine.serialize import loads
+
+scenario, settings = loads(Path("my-plan.json").read_text())  # see "Where your data lives"
+
+projection = project(scenario)  # .rows: one YearRow per year
+comparison = compare(scenario, settings=settings)  # plan against its baseline
+```
+
+Each `YearRow` holds that year's account balances, earnings, withdrawals,
+Roth conversion, and taxes. `engine.sweep` compares conversion schedules that
+fill to different tax targets.
+
 ## Develop
 
 From a source checkout, run the app with `uv run flywheel`. Other tasks:
@@ -182,8 +206,8 @@ helped shape the model.
 
 AI was used to extract the logic from the RPM v27 spreadsheet and reimplement
 it as code. I've worked with the agents to verify correctness, steer the
-design, and keep the slop down. Always review financial guidance from the
-internet carefully, human or otherwise!
+design, and keep the slop down. Always check financial tools from the
+internet carefully, human-made or otherwise!
 
 ### Contact
 
