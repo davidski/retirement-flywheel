@@ -301,7 +301,7 @@ def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings
     """Project both cases and compare them, plan minus baseline. `baseline=None` derives it from the plan
     (SPEC 9.1). Passing any second scenario diffs two arbitrary scenarios: the first minus the second. They
     must start in the same year and run the same number of years (also after deaths shorten a horizon), so
-    the summary and the year table cover the same years. The PV convention (parity P3) follows `plan.parity`."""
+    the summary and the year table cover the same years. The PV convention (parity P3) follows `plan.parity`; P3's missing baseline PV applies only to the derived baseline."""
     base = derive_baseline(plan) if baseline is None else baseline
     if (base.start_year, base.years) != (plan.start_year, plan.years):
         raise ValueError(
@@ -317,7 +317,7 @@ def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings
         raise ValueError(f"scenarios project different numbers of years: {len(pp.rows)} and {len(bp.rows)}")
     ps, ph = summarize(plan, pp, settings, plan.parity, data_for)
     bs, bh = summarize(base, bp, settings, plan.parity, data_for)
-    if plan.parity:  # P3: the ending portfolio's PV exists for the plan only
+    if plan.parity and baseline is None:  # P3: RPM gives its own baseline no ending PV; a second scenario is a full plan
         bs = replace(bs, ending_pv=None)
 
     names = ["taxable", *dict.fromkeys(a.name for sc in (plan, base) for a in sc.accounts)]
