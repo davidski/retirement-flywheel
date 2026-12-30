@@ -1142,3 +1142,10 @@ def test_text_fields_ask_for_a_text_keyboard_and_amounts_for_a_numeric_one(opene
         return re.search(rf'<input[^>]*id="f-{key}"[^>]*inputmode="(\w+)"', html).group(1)
 
     assert mode("ev1_label") == "text" and mode("ssp1_fra") == "text" and mode("ssp1_pia") == "decimal" and mode("ev1_age") == "decimal"
+
+
+def test_unit_words_are_in_the_label_and_inherited_groups_are_named(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    assert re.search(r'<label for="f-inflation">Inflation<span class="sr-only"> \(percent\)</span></label>', html)
+    assert re.search(r'<label for="f-taxable_balance">Taxable balance<span class="sr-only"> \(dollars\)</span></label>', html)
+    assert 'role="group" aria-labelledby="inh1-h"><h4 id="inh1-h">Inherited IRA 1' in html and 'aria-labelledby="inh2-h"' in html
