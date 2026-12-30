@@ -8,10 +8,12 @@ Ages in RPM are all "Your" age (person 1), so every schedule here is keyed to pe
 
 import re
 from dataclasses import replace
+from decimal import ROUND_HALF_UP
 from decimal import Decimal as D
 
 import openpyxl
 
+from app import form
 from engine import (
     Account,
     Allocation,
@@ -103,8 +105,8 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     growth, exempt = num("E273"), num("E274")
     net = growth - exempt
     # RPM rounds both shares to 2 decimals before using them (Setup F277, G276)
-    qualified = (num("E277") / net).quantize(D("0.01")) if net else D(0)
-    undistributed = (1 - num("E276") / net).quantize(D("0.01")) if net else D(0)
+    qualified = (num("E277") / net).quantize(D("0.01"), ROUND_HALF_UP) if net else D(0)
+    undistributed = (1 - num("E276") / net).quantize(D("0.01"), ROUND_HALF_UP) if net else D(0)
     has_change = age("E102") is not None
     if method == "c":
 
@@ -128,7 +130,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     else:
         flag(method != "a", f"Setup!E76: unknown return method {method!r}; used account rates (a)")
         flag(has_change, "Setup!E102: an allocation change age applies only to method c; ignored")
-        te = (exempt / growth).quantize(D("0.0001")) if growth else D(0)  # stored percentages keep 2 decimals
+        te = (exempt / growth).quantize(D("0.0001"), ROUND_HALF_UP) if growth else D(0)  # stored percentages keep 2 decimals
         allocation = Allocation(method="a", tax_exempt_share=te, undistributed_share=undistributed) if te or undistributed else None
 
     # accounts
@@ -305,7 +307,13 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     )
     s = from_data(Scenario, _named(to_data(s)))
     s = replace(s, accounts=tuple(sorted(s.accounts, key=lambda a: ORDER.index(a.name))))
-    return s, Settings(discount_rate=num("I31") or Settings().discount_rate), flags
+    settings = Settings(discount_rate=num("I31") or Settings().discount_rate)
+    try:  # store percentages as the editor does, to 2 decimals (a 3.125% rate becomes 3.13%), so the import stays editable
+        b = form.build(form.values_of(s, settings))
+        s, settings = b.scenario, b.settings
+    except ValueError:
+        pass  # inputs the editor cannot show: the scenario opens read-only and keeps the workbook's values
+    return s, settings, flags
 
 
 def _named(x):

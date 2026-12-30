@@ -6,7 +6,7 @@ or into per-field messages; `values_of` is its inverse and refuses a scenario th
 
 import re
 from dataclasses import dataclass, field, replace
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from functools import lru_cache
 
 from engine import (
@@ -491,7 +491,7 @@ class _Parse:
 
     def pct(self, k, lo=-50, hi=100, blank_ok=False):
         d = self.opt(k, D(lo), D(hi)) if blank_ok else self.dec(k, D(lo), D(hi))
-        return None if d is None else d.quantize(D("0.01")) / 100  # percentages are stored to 2 decimals (12.345 -> 12.35 %)
+        return None if d is None else d.quantize(D("0.01"), ROUND_HALF_UP) / 100  # percentages are stored to 2 decimals (12.345 -> 12.35 %)
 
 
 MAX_AGE = 999  # ages and spans: the engine sets no ceiling; with births from 1900 and 40-year plans no real value comes near
@@ -1118,7 +1118,7 @@ def _alloc_values(al: Allocation) -> dict[str, str]:
     """The inputs that build `al`. A glide-path target or second mix without a change age has no input to live in."""
     if al.change_age is None and (al.mixes_after is not None or al.target_after is not None):
         raise ValueError("second allocation without a change age")
-    pct = lambda d: "" if d is None else txt(d * 100)
+    pct = lambda d: "" if d is None else txt((d * 100).quantize(Decimal("0.01"), ROUND_HALF_UP))
     v = dict(ret_method=al.method, rebal=al.mode, te_share=pct(al.tax_exempt_share), undist_share=pct(al.undistributed_share))
     if al.method == "c":
         c = al.returns
@@ -1166,7 +1166,7 @@ def _medicare_values(m) -> dict[str, str]:
 def _feature_values(s: Scenario) -> dict[str, str]:
     """The inputs of scheduled withdrawals, QCDs, cash events and the SPIA. ValueError (or KeyError) when the form has no slot for one."""
     v = {}
-    pct = lambda d: txt(d * 100)
+    pct = lambda d: txt((d * 100).quantize(Decimal("0.01"), ROUND_HALF_UP))
     slug_of = {name: slug for slug, name, _ in MIX_ROWS}
     for a in s.accounts:
         for i, w in enumerate(a.withdrawals, 1):
@@ -1222,7 +1222,7 @@ def _feature_values(s: Scenario) -> dict[str, str]:
 
 def _rules_values(r: StateRules, inflation) -> dict[str, str]:
     """The inputs of one state's rules."""
-    pct = lambda d: txt(d * 100)
+    pct = lambda d: txt((d * 100).quantize(Decimal("0.01"), ROUND_HALF_UP))
     v = dict(
         state_name=r.name,
         state_deduction=r.deduction,
@@ -1259,7 +1259,7 @@ def _plan_values(s: Scenario) -> dict[str, str]:
     tax on Social Security ends and each Social Security benefit's extras."""
     if max(len(s.steps), len(s.temporary_expenses), len(s.expense_adjustments), len(s.agi_adjustments)) > MAX_ROWS:
         raise ValueError("more steps, expenses or adjustments than rows")
-    pct = lambda d: txt(d * 100)
+    pct = lambda d: txt((d * 100).quantize(Decimal("0.01"), ROUND_HALF_UP))
     v = dict(
         itemized=txt(s.itemized),
         itemized_change=pct(s.itemized_change),
@@ -1292,13 +1292,29 @@ def _plan_values(s: Scenario) -> dict[str, str]:
     return v
 
 
+def _same_but_rounding(a, b) -> bool:
+    """`a` (built from the form) equals `b` (stored), but for percentages `b` keeps to more than 2 decimals: a scenario
+    saved or imported before that limit opens in the editor, and saving it stores the rounded value."""
+    if a == b:
+        return True
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, Decimal):
+        return a == (b * 100).quantize(Decimal("0.01"), ROUND_HALF_UP) / 100
+    if isinstance(a, tuple):
+        return len(a) == len(b) and all(map(_same_but_rounding, a, b))
+    if hasattr(a, "__dataclass_fields__"):
+        return all(_same_but_rounding(getattr(a, f), getattr(b, f)) for f in a.__dataclass_fields__)
+    return False
+
+
 def values_of(s: Scenario, st: Settings) -> dict[str, str]:
     """The values that build to `s` and `st`, or ValueError when the form cannot show them exactly."""
     why = "This scenario uses inputs the editor does not show, such as a Social Security baseline that differs from the plan in more than claiming ages, or a state's AGI adjustments."
     try:
         v = {k: x for k, x in DEFAULTS.items() if not CONV_YEAR.fullmatch(k)}
         acct = {a.name: a for a in s.accounts}
-        pct = lambda d: txt(d * 100)
+        pct = lambda d: txt((d * 100).quantize(Decimal("0.01"), ROUND_HALF_UP))
         v.update(
             start_year=str(s.start_year),
             years=str(s.years),
@@ -1426,7 +1442,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             base_withdrawal_adjust=tuple(sorted(s.base_withdrawal_adjust, key=lambda t: t[:2])),  # the engine ignores order
             ss_baseline=None if s.ss_baseline == s.ss else s.ss_baseline,  # and treats a baseline equal to the plan's as none
         )
-        if b.scenario != canon or b.settings != st:
+        if not _same_but_rounding(b.scenario, canon) or b.settings != st:
             raise ValueError(why)
         return v
     except (ValueError, KeyError, IndexError, AttributeError, TypeError, ArithmeticError):

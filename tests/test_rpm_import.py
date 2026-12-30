@@ -1,11 +1,12 @@
 """RPM workbook import (milestone 8). Every value is invented; workbooks are built here, never read from disk."""
 
+from dataclasses import replace
 from decimal import Decimal as D
 
 import openpyxl
 import pytest
 
-from app import rpm, store
+from app import form, rpm, store
 from app.cli import main
 from app.store import load
 from engine import Event, project
@@ -197,3 +198,31 @@ def test_cash_events_are_imported():
         Event(72, 0, cash_in=D(250000), label="Sell the house"),
         Event(68, 0, cash_out=D(30000), label="New roof"),
     )
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {},
+        {"E130": "y", "G127": 65},  # a benefit already started
+        {"E241": 5000, "E244": 70},  # a cash event
+        {"E276": 1104.8302},  # undistributed share 0.88951698 -> RPM's 0.89
+        {"F173": 0.03125, "E81": 0.04375},  # three-decimal percentages
+    ],
+)
+def test_imports_open_in_the_editor(over):
+    """SPEC 11.2: an import round-trips through the editor, whatever precision the workbook's percentages have."""
+    s, settings, _ = rpm.scenario({**CELLS, **over}.get, federal_index=0.03)
+    assert form.build(form.values_of(s, settings)).scenario == s
+
+
+def test_imported_percentages_keep_two_decimals():
+    s, _, _ = rpm.scenario({**CELLS, "F173": 0.03125, "E276": 1104.8302}.get, federal_index=0.03)
+    assert s.inflation == D("0.0313") and s.allocation.undistributed_share == D("0.89")
+
+
+def test_a_scenario_saved_with_more_precision_opens_rounded():
+    s, settings, _ = rpm.scenario(CELLS.get, federal_index=0.03)
+    old = replace(s, inflation=D("0.0251234567"))  # saved before percentages kept to 2 decimals
+    v = form.values_of(old, settings)
+    assert v["inflation"] == "2.51" and form.build(v).scenario.inflation == D("0.0251")
