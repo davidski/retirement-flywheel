@@ -1,7 +1,7 @@
 # Golden example: inherited IRAs, single person, two years (2026-2027)
 
 Synthetic household. Slice golden test (`tests/test_golden_inherited.py`), `Round_To` = $0.01 so
-every line is exact cents. Worked from `data/2026.toml` and `data/2027.toml`. It covers SPEC 7.4: a
+every line is exact cents. Worked from `flywheel/data/2026.toml` and `flywheel/data/2027.toml`. It covers SPEC 7.4: a
 stretch IRA inherited before the plan (first RMD in plan year 1, Single Life factor falling 1 a
 year), a 10-year IRA inherited during the plan (arrives at the end of its year: no RMD or
 earnings, but a scheduled withdrawal may draw it; first schedule entry the next year), and the

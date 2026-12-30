@@ -4,9 +4,9 @@ import os
 import re
 from pathlib import Path
 
-from engine.compare import Settings
-from engine.core import Scenario
-from engine.serialize import dumps, loads
+from flywheel.engine.compare import Settings
+from flywheel.engine.core import Scenario
+from flywheel.engine.serialize import dumps, loads
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}")  # no path separators, no leading dot
 MAX_BYTES = 1 << 20

@@ -4,10 +4,10 @@ import dataclasses
 from decimal import ROUND_HALF_UP
 from decimal import Decimal as D
 
-from engine import Account, Person, Scenario, project
-from engine.allocation import Allocation, ClassReturns, Mix
-from engine.income import IncomeStream, SSBenefit
-from engine.medicare import MedicareConfig
+from flywheel.engine import Account, Person, Scenario, project
+from flywheel.engine.allocation import Allocation, ClassReturns, Mix
+from flywheel.engine.income import IncomeStream, SSBenefit
+from flywheel.engine.medicare import MedicareConfig
 from tests.test_golden_allocation import S as ALLOCATION
 
 BASE = Scenario(

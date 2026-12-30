@@ -170,7 +170,7 @@ class Scenario:
         ok = (
             valid_household(self)
             and isinstance(self.start_year, int)
-            and self.start_year >= 2026  # first data/<year>.toml
+            and self.start_year >= 2026  # first flywheel/data/<year>.toml
             and "taxable" not in names  # reserved for the taxable account
             and all(len(a.withdrawals) <= 2 for a in self.accounts)  # SPEC 7.2
             and 1 <= self.years <= 40  # SPEC 1

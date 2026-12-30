@@ -1,14 +1,14 @@
-"""Fill-to-target Roth conversions (SPEC 7.6.1). Synthetic households; figures hand-checked from data/2026.toml."""
+"""Fill-to-target Roth conversions (SPEC 7.6.1). Synthetic households; figures hand-checked from flywheel.data/2026.toml."""
 
 import dataclasses
 from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, IncomeStream, MedicareConfig, Person, Scenario, SSBenefit, Withdrawal, derive_baseline, project
-from engine.conversions import Contribution, Conversions, Fill, Schedule, fill_search
-from engine.medicare import AcaConfig
-from engine.serialize import dumps, loads
+from flywheel.engine import Account, IncomeStream, MedicareConfig, Person, Scenario, SSBenefit, Withdrawal, derive_baseline, project
+from flywheel.engine.conversions import Contribution, Conversions, Fill, Schedule, fill_search
+from flywheel.engine.medicare import AcaConfig
+from flywheel.engine.serialize import dumps, loads
 
 STEP = D(100)
 
@@ -272,7 +272,7 @@ def test_fill_search_candidates_stay_on_the_grid_above_an_off_grid_floor():
     """Review finding: an existing 0.50 conversion with a $1 grid and room for 2.00 must give 2.00, not 1.50."""
     from decimal import Decimal as D
 
-    from engine.conversions import fill_search
+    from flywheel.engine.conversions import fill_search
 
     limit = D(2)
     g = fill_search(D(1))
@@ -294,7 +294,7 @@ def test_trials_do_not_compound_living_expenses():
 
 
 def test_a_bracket_fill_needs_a_top_in_every_plan_year_under_a_law_change():
-    from engine import LawChange
+    from flywheel.engine import LawChange
 
     sunset = LawChange(2028, rates=tuple(D(r) for r in ("0.10", "0.15", "0.25", "0.28", "0.33", "0.35", "0.396")))
     ok = scen(Fill("bracket", D("0.10")), years=4, law_change=sunset)  # 10% has a top before and after

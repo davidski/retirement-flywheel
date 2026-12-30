@@ -3,8 +3,8 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, Event, MedicareConfig, Person, Scenario, Spia, Withdrawal, aca_eligible_years, project
-from engine.medicare import Medicare, aca_flags, medicare_table, poverty_guideline, tier_of
+from flywheel.engine import Account, Event, MedicareConfig, Person, Scenario, Spia, Withdrawal, aca_eligible_years, project
+from flywheel.engine.medicare import Medicare, aca_flags, medicare_table, poverty_guideline, tier_of
 
 BASE = Scenario(
     start_year=2026,

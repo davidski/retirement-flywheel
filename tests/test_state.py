@@ -1,11 +1,11 @@
-"""Unit tests for engine/state.py (SPEC 8.2). Synthetic states only."""
+"""Unit tests for flywheel/engine/state.py (SPEC 8.2). Synthetic states only."""
 
 from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, Person, Scenario, StateRules, Withdrawal, project, rnd, state_tax
-from engine.state import state_schedule
+from flywheel.engine import Account, Person, Scenario, StateRules, Withdrawal, project, rnd, state_tax
+from flywheel.engine.state import state_schedule
 
 R = D("0.01")
 BR = ((D(0), D("0.01")), (D(10000), D("0.05")))

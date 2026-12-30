@@ -1,6 +1,6 @@
 # Golden example M1: single retiree, one year (2027)
 
-Synthetic household. Hand-worked from `data/2027.toml`. Milestone 1 golden test.
+Synthetic household. Hand-worked from `flywheel/data/2027.toml`. Milestone 1 golden test.
 2027 is the first tax year built into RPM v27, so the example can be checked
 against it.
 
@@ -54,7 +54,7 @@ Retirement Flywheel reproduces it with:
 - the `parity` switch on, which here means quirk P11: no senior-deduction
   phase-out;
 - RPM's 2026 single brackets (D1) loaded in place of those in
-  `data/2027.toml` (10% to $12,400, 12% to $50,400). LTCG thresholds stay at
+  `flywheel/data/2027.toml` (10% to $12,400, 12% to $50,400). LTCG thresholds stay at
   2027 figures, as in RPM.
 
 | Line                | Working                                   |   RPM v27 |
@@ -76,6 +76,6 @@ Retirement Flywheel reproduces it with:
 | **Federal tax**     | 2,500 + 800                               | **3,300** |
 
 For reference, Retirement Flywheel's defaults (`Round_To` = 100, `parity` off,
-`data/2027.toml`) give $3,400: deduction 24,352 rounds to 24,400, ordinary
+`flywheel/data/2027.toml`) give $3,400: deduction 24,352 rounds to 24,400, ordinary
 taxable 23,800, ordinary tax 1,300 + 1,300, LTCG tax 5,350 × 15% = 802.50,
 rounded to 800.

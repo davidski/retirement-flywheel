@@ -1,7 +1,7 @@
 # Golden example M4: plan against baseline, summary metrics (2026-2028)
 
 Synthetic single filer. Golden test for scenario comparison (`tests/test_golden_m4.py`). Worked from
-`data/2026.toml` and `data/2027.toml`; the federal indexing rate is 0, so 2028 uses the 2027 tax figures.
+`flywheel/data/2026.toml` and `flywheel/data/2027.toml`; the federal indexing rate is 0, so 2028 uses the 2027 tax figures.
 `Round_To` = $1, so every amount is rounded to the dollar where it is computed, halves away from zero (SPEC sec.
 3.2); later steps use the rounded value. One person, so single-filer rules.
 

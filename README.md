@@ -111,8 +111,8 @@ authentication in front of it.
 
 ## Updating
 
-Tax figures live in data files, one per tax year: [`data/2026.toml`](data/2026.toml),
-[`data/2027.toml`](data/2027.toml) and so on. Each value cites its source, such
+Tax figures live in data files, one per tax year: [`flywheel/data/2026.toml`](flywheel/data/2026.toml),
+[`flywheel/data/2027.toml`](flywheel/data/2027.toml) and so on. Each value cites its source, such
 as an IRS revenue procedure. Updating to a new tax year is a data change, not a
 code change.
 
@@ -132,7 +132,7 @@ for the full list.
 
 To add a tax year yourself in a source checkout:
 
-1. Copy the latest file to `data/<year>.toml`, for example `data/2028.toml`.
+1. Copy the latest file to `flywheel/data/<year>.toml`, for example `flywheel/data/2028.toml`.
 2. Set `year` in the copy to match the file name.
 3. Update each value and its source citation from that year's publications.
 4. Run `just test`.
@@ -181,8 +181,8 @@ server:
 ```python
 from pathlib import Path
 
-from engine import compare, project
-from engine.serialize import loads
+from flywheel.engine import compare, project
+from flywheel.engine.serialize import loads
 
 scenario, settings = loads(Path("my-plan.json").read_text())  # see "Where your data lives"
 
@@ -230,7 +230,7 @@ From a source checkout, run the app with `uv run flywheel`. Other tasks:
 just test     # pytest
 just lint     # ruff check and format check
 just setup    # once: fetch the pinned Tailwind standalone CLI into .tools/
-just css      # rebuild app/static/app.css (committed); add --watch while editing templates
+just css      # rebuild flywheel/app/static/app.css (committed); add --watch while editing templates
 just validate-pe 300 2026  # compare federal tax with PolicyEngine-US on N seeded synthetic households
 ```
 

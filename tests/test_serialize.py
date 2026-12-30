@@ -7,8 +7,8 @@ from decimal import Decimal as D
 
 import pytest
 
-from app import store
-from engine import (
+from flywheel.app import store
+from flywheel.engine import (
     AcaConfig,
     Account,
     Allocation,
@@ -26,10 +26,10 @@ from engine import (
     StateRules,
     Withdrawal,
 )
-from engine.compare import Settings
-from engine.conversions import Contribution, Conversions, Fill, Qcd, Schedule
-from engine.core import Expense
-from engine.serialize import dumps, from_data, loads, to_data
+from flywheel.engine.compare import Settings
+from flywheel.engine.conversions import Contribution, Conversions, Fill, Qcd, Schedule
+from flywheel.engine.core import Expense
+from flywheel.engine.serialize import dumps, from_data, loads, to_data
 
 NAMES = ["ira1", "ira2", "roth1", "conv", "inh1", "inh2"]
 MIX = Mix(D("0.5"), D("0.25"))
@@ -381,7 +381,7 @@ def test_store_refuses_a_scenario_too_large_to_load(tmp_path):
 
 
 def test_default_dir_follows_xdg(tmp_path, monkeypatch):
-    from app.store import default_dir
+    from flywheel.app.store import default_dir
 
     for k in ("FLYWHEEL_SCENARIOS", "XDG_DATA_HOME"):
         monkeypatch.delenv(k, raising=False)
@@ -399,7 +399,7 @@ def test_default_dir_follows_xdg(tmp_path, monkeypatch):
 def test_pages_show_the_folder_with_a_tilde(tmp_path, monkeypatch):
     from pathlib import Path
 
-    from app.web import shown
+    from flywheel.app.web import shown
 
     monkeypatch.setenv("HOME", str(tmp_path))
     assert shown(tmp_path / ".local" / "share" / "flywheel" / "scenarios") == "~/.local/share/flywheel/scenarios"
@@ -407,7 +407,7 @@ def test_pages_show_the_folder_with_a_tilde(tmp_path, monkeypatch):
 
 
 def test_a_file_with_the_old_per_person_account_names_loads_renamed():
-    from app import form
+    from flywheel.app import form
 
     b = form.build(form.DEFAULTS)
     text = dumps(b.scenario, b.settings)

@@ -12,7 +12,7 @@ The external comparison tests whether the tax arithmetic is correct.
 
 ## 1. Reference data
 
-`data/<year>.toml` holds each year's federal figures: brackets, deductions,
+`flywheel/data/<year>.toml` holds each year's federal figures: brackets, deductions,
 capital-gains bands, NIIT, Social Security taxation, IRMAA tiers, poverty
 guidelines, and the ACA applicable-percentage table. Each figure cites the IRS
 publication, Revenue Procedure, CMS fact sheet, or Federal Register notice it
@@ -77,7 +77,7 @@ and $1 above each of these edges:
   start of each applicable-percentage tier, and at the 400% cliff
 
 **ACA benchmark:** the web UI's default of $9,000 a person a year
-(`app/form.py`), entered as PolicyEngine's second-lowest-cost silver plan
+(`flywheel/app/form.py`), entered as PolicyEngine's second-lowest-cost silver plan
 premium (`slcsp`). PolicyEngine then skips its own premium lookup by location.
 
 ### Results
@@ -100,7 +100,7 @@ the credits match.
 
 ### Can the harness detect errors?
 
-Yes. Changing the 2026 single 12% rate to 13% in `data/2026.toml` made 15 of
+Yes. Changing the 2026 single 12% rate to 13% in `flywheel/data/2026.toml` made 15 of
 100 households fail, which is every 2026 single filer in that sample. Raising
 the 2026 150% tier's initial applicable percentage from 4.19% to 4.29% made 13
 households fail, with a largest difference of $31.73.

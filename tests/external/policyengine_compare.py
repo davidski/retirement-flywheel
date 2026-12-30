@@ -4,7 +4,7 @@ Not collected by pytest (needs policyengine-us, a large install). Run `just vali
 Synthetic, seeded households only. Exits 1 if any line differs by more than TOL.
 
 ACA: households aged 64 or under also compare the premium tax credit, with the web UI's default benchmark
-($9,000 a person, app/form.py) entered as PolicyEngine's SLCSP.
+($9,000 a person, flywheel/app/form.py) entered as PolicyEngine's SLCSP.
 """
 
 import random
@@ -13,14 +13,14 @@ from decimal import Decimal as D
 
 from policyengine_us import Simulation
 
-from engine.income import taxable_ss
-from engine.medicare import aca_credit, aca_magi, poverty_guideline
-from engine.tax import federal_tax, rnd, year_data
+from flywheel.engine.income import taxable_ss
+from flywheel.engine.medicare import aca_credit, aca_magi, poverty_guideline
+from flywheel.engine.tax import federal_tax, rnd, year_data
 
-YEARS = (2026, 2027)  # years with published reference data in data/
+YEARS = (2026, 2027)  # years with published reference data in flywheel/data/
 TOL = 1.0  # dollars; Retirement Flywheel rounds each bracket to cents
 CENTS = D("0.01")
-BENCHMARK = 9000  # web UI default per person (app/form.py)
+BENCHMARK = 9000  # web UI default per person (flywheel/app/form.py)
 
 
 def households(n: int, seed: int):

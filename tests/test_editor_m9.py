@@ -8,11 +8,11 @@ from decimal import Decimal as D
 import pytest
 from starlette.testclient import TestClient
 
-from app import form, rpm, store
-from app.web import create_app
-from engine import Expense, StateRules
-from engine.inherited import DEFAULT_SCHEDULE
-from engine.serialize import dumps, loads
+from flywheel.app import form, rpm, store
+from flywheel.app.web import create_app
+from flywheel.engine import Expense, StateRules
+from flywheel.engine.inherited import DEFAULT_SCHEDULE
+from flywheel.engine.serialize import dumps, loads
 from tests.test_rpm_import import CELLS
 
 # the base synthetic couple plus every input milestone 9 adds, on the v27 Setup map

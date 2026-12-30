@@ -1,7 +1,7 @@
 """Engine warnings in plain words (SPEC 9.4, 11.1): one line per run of years with the same warning, and per year the
 note for that row's popover. Built from the structured `Warn`s the engine emits, never by parsing their text. Pure."""
 
-from engine import Scenario
+from flywheel.engine import Scenario
 
 MEASURES = {"bracket": "ordinary taxable income", "irmaa": "MAGI for the IRMAA tier", "aca": "ACA income", "agi": "AGI"}
 CONVERSION_KINDS = ("fill_over", "fill_capped", "conv_cap", "cwd_cap")  # what the Roth conversions tab shows

@@ -5,7 +5,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, Person, Scenario, load_year, project
+from flywheel.engine import Account, Person, Scenario, load_year, project
 
 S = Scenario(
     start_year=2027,

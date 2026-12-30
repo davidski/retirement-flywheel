@@ -12,7 +12,7 @@ conversion account), inh1, inh2 (inherited IRA 1 and 2). Shapes follow RPM v27's
 import dataclasses
 from decimal import Decimal as D
 
-from engine import (
+from flywheel.engine import (
     Account,
     Allocation,
     ClassReturns,
@@ -27,7 +27,7 @@ from engine import (
     StateRules,
     Withdrawal,
 )
-from engine.conversions import Contribution, Conversions, Schedule
+from flywheel.engine.conversions import Contribution, Conversions, Schedule
 
 START = 2026  # RPM v27's tax-factor year
 FED_INDEX = D("0.032")  # RPM's federal indexing rate as shipped

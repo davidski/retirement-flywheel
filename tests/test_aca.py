@@ -1,12 +1,12 @@
-"""ACA premium tax credit estimate (SPEC 6.2). Synthetic values; 2026 guideline 15,650 (one) / 21,150 (two), table in data/2026.toml."""
+"""ACA premium tax credit estimate (SPEC 6.2). Synthetic values; 2026 guideline 15,650 (one) / 21,150 (two), table in flywheel/data/2026.toml."""
 
 import dataclasses
 from decimal import Decimal as D
 
 import pytest
 
-from engine import AcaConfig, Account, IncomeStream, MedicareConfig, Person, Scenario, Withdrawal, compare, project
-from engine.medicare import aca_credit, applicable_percentage
+from flywheel.engine import AcaConfig, Account, IncomeStream, MedicareConfig, Person, Scenario, Withdrawal, compare, project
+from flywheel.engine.medicare import aca_credit, applicable_percentage
 
 CENTS = D("0.01")
 G1 = 15650  # 2026 guideline, one person
@@ -120,7 +120,7 @@ def test_summary_sums_the_years_and_validation():
 def test_files_saved_before_the_aca_block_still_load():
     import json
 
-    from engine.serialize import dumps, loads
+    from flywheel.engine.serialize import dumps, loads
 
     doc = json.loads(dumps(dataclasses.replace(BASE, aca=None)))
     doc["scenario"].pop("aca")  # a file from before the field existed
@@ -131,7 +131,7 @@ def test_files_saved_before_the_aca_block_still_load():
 def test_files_with_aca_inside_medicare_are_migrated_and_round_trip():
     import json
 
-    from engine.serialize import dumps, loads
+    from flywheel.engine.serialize import dumps, loads
 
     s = dataclasses.replace(with_aca(growth=D("0.03"), entered=((2027, 0, D(9500)),), in_expenses=True), medicare=MedicareConfig())
     doc = json.loads(dumps(s))
@@ -162,8 +162,8 @@ def test_excluded_foreign_income_still_counts_when_the_medicare_inputs_give_it()
 
 
 def test_eligible_years_shown_when_a_conversion_removes_them():
-    from app import views
-    from engine.conversions import Conversions
+    from flywheel.app import views
+    from flywheel.engine.conversions import Conversions
 
     s = dataclasses.replace(
         BASE,

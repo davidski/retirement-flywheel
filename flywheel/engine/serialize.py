@@ -1,4 +1,4 @@
-"""Scenario <-> JSON (SPEC 11), driven by the dataclass annotations. Pure: no file I/O (see app/store.py).
+"""Scenario <-> JSON (SPEC 11), driven by the dataclass annotations. Pure: no file I/O (see flywheel/app/store.py).
 
 Decimals are strings, so they round-trip exactly; a JSON number where a Decimal is expected is rejected.
 Loading is the trust boundary: strict types, unknown keys, bounded numbers, then the dataclasses' own validation.

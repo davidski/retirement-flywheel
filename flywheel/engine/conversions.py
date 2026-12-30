@@ -1,6 +1,6 @@
 """Contributions, Roth conversions, QCDs and RMD divisors (SPEC 7.1, 7.3, 7.5, 7.6).
 
-Pure helpers: engine/core.py calls them from the year loop and keeps the account balances.
+Pure helpers: flywheel/engine/core.py calls them from the year loop and keeps the account balances.
 """
 
 from dataclasses import dataclass

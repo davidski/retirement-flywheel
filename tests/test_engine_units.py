@@ -3,7 +3,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from engine import Account, Expense, Person, Scenario, Withdrawal, federal_tax, load_year, project, rnd, year_data
+from flywheel.engine import Account, Expense, Person, Scenario, Withdrawal, federal_tax, load_year, project, rnd, year_data
 from tests.test_golden_m2_core import S as GOLDEN
 
 BASE = Scenario(
@@ -45,7 +45,7 @@ def test_solver_converges_to_minimum(round_to):
 
 
 def test_solver_non_convergence_warns(monkeypatch):
-    monkeypatch.setattr("engine.core.MAX_ITER", 2)
+    monkeypatch.setattr("flywheel.engine.core.MAX_ITER", 2)
     p = project(GOLDEN)
     assert any("did not converge" in w and w.startswith("2028") for w in p.warnings)
     assert not any(w.startswith("2026") for w in p.warnings)
@@ -226,7 +226,7 @@ def test_review_round2_boundaries():
 
 def test_p13_parity_sizes_in_one_pass_without_the_withdrawal_or_ira_contributions():
     # taxable 10,000 at 10%, living 9,000, an IRA contribution of 1,000, minimum 1,000; taxes off
-    from engine.conversions import Contribution
+    from flywheel.engine.conversions import Contribution
 
     s = dataclasses.replace(
         BASE,

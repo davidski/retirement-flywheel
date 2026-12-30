@@ -1,7 +1,7 @@
 # Golden example: household (couple, death, survivor)
 
-Synthetic household. Test: `tests/test_golden_household.py`. Worked from `data/2026.toml` and
-`data/2027.toml`. The federal indexing rate is 0 (SPEC 8.1), so 2028 and 2029 use the 2027 figures
+Synthetic household. Test: `tests/test_golden_household.py`. Worked from `flywheel/data/2026.toml` and
+`flywheel/data/2027.toml`. The federal indexing rate is 0 (SPEC 8.1), so 2028 and 2029 use the 2027 figures
 unchanged. `Round_To` = $0.01, `parity` off. Every amount is rounded to the cent where it is
 computed (SPEC 3.2), halves away from zero, and later steps use the rounded value.
 

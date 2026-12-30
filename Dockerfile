@@ -3,9 +3,7 @@ WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_NO_DEV=1 FLYWHEEL_SCENARIOS=/data
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project
-COPY app app
-COPY engine engine
-COPY data data
+COPY flywheel flywheel
 RUN uv sync --frozen && chmod -R a+rX /app && useradd -u 1000 flywheel && mkdir /data && chown flywheel /data
 USER flywheel
 ARG FLYWHEEL_VERSION=dev

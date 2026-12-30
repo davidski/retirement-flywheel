@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from app import form, store, views
-from app.web import EXAMPLE, create_app
-from engine import StateRules
+from flywheel.app import form, store, views
+from flywheel.app.web import EXAMPLE, create_app
+from flywheel.engine import StateRules
 
 NAME = store.slug(EXAMPLE)
 
@@ -353,7 +353,7 @@ def test_strip_shows_whether_roth_conversions_are_on(opened):
 
 
 def test_exclude_taxes_zeroes_every_income_tax_and_shows_in_the_strip(opened):
-    from engine.core import project
+    from flywheel.engine.core import project
 
     on = project(form.build({**form.DEFAULTS, "exclude_taxes": "1"}).scenario)
     off = project(form.build(dict(form.DEFAULTS)).scenario)
@@ -425,10 +425,10 @@ def test_template_classes_do_not_collide_with_tailwind_utilities():
     """Tailwind generates a utility for any class name it sees (grid, sticky, inline...); utilities win over our rules."""
     from pathlib import Path
 
-    css = Path("app/static/app.css").read_text()
+    css = Path("flywheel/app/static/app.css").read_text()
     utilities = set(re.findall(r"\.([a-z][a-z0-9-]*)\{", css[css.index("@layer utilities") :]))
     used = set()
-    for f in Path("app/templates").glob("*.html"):
+    for f in Path("flywheel/app/templates").glob("*.html"):
         for cl in re.findall(r'class="([^"{]*)', f.read_text()):
             used |= set(cl.split())
     assert used & utilities <= {"sr-only"}
@@ -738,12 +738,12 @@ def test_only_the_tab_row_is_pinned_and_the_strip_holds_deltas_only(opened):
     strip = re.search(r'<div id="strip".*?</dl>', html, re.S).group(0)
     assert "Ending portfolio" in strip and "Roth conversions" not in strip and "Social Security" not in strip
     assert 'id="cases"' in html and "Roth conversions: By year · Social Security: Primary" in html
-    css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text()
     assert "scroll-padding-top: calc(var(--tabs-h)" in css and "height: var(--tabs-h)" in css  # one height drives both
 
 
 def test_a_short_page_keeps_the_footer_at_the_bottom_of_the_viewport():
-    css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text()
     body, main = re.search(r"\bbody \{([^}]*)\}", css).group(1), re.search(r"\bmain \{([^}]*)\}", css).group(1)
     assert "display: flex" in body and "flex-direction: column" in body and "min-height: 100dvh" in body and "flex: 1" in main
 
@@ -1000,7 +1000,7 @@ def test_a_clean_grid_has_no_warning_markers(opened):
 
 
 def test_warning_styles_follow_the_palette_in_both_themes():
-    css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text()
     assert "tr.warned" in css and ".wmark" in css and ".wpop" in css and "var(--color-bad)" in css.split(".wmark")[1].split("}")[0]
 
 
@@ -1053,7 +1053,7 @@ def test_year_detail_has_a_panel_for_that_year_only(opened):
 
 
 def test_warning_popovers_wrap_inside_the_nowrap_year_table():
-    css = (Path(__file__).parents[1] / "app/static/input.css").read_text()
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text()
     assert "white-space: normal" in css.split(".wpop {")[1].split("}")[0]  # table.years th/td are nowrap, and a popover inherits it
 
 

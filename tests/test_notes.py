@@ -1,11 +1,11 @@
-"""Engine warnings in plain words (app/notes.py) and on every screen that lists them (SPEC 9.4, 11.1)."""
+"""Engine warnings in plain words (flywheel/app/notes.py) and on every screen that lists them (SPEC 9.4, 11.1)."""
 
 from decimal import Decimal as D
 
 import pytest
 
-from app import form, notes
-from engine.warn import Warn
+from flywheel.app import form, notes
+from flywheel.engine.warn import Warn
 
 
 def w(kind, year, **data):
@@ -75,7 +75,7 @@ def test_plan_wide_warnings_have_a_line_and_no_marker():
 def test_every_screen_uses_the_shared_macro():
     from pathlib import Path
 
-    t = Path(__file__).parents[1] / "app/templates"
+    t = Path(__file__).parents[1] / "flywheel/app/templates"
     for f in ("results.html", "_conv_grid.html"):
         text = (t / f).read_text()
         assert '{% from "_warn.html" import lines, marker %}' in text and 'class="wmark"' not in text and "popover id" not in text
