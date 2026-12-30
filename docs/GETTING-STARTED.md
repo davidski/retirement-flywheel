@@ -123,8 +123,10 @@ example's value is in parentheses.
 
 What this shows:
 
-- **Conversions came out ahead in every case.** For this household, the
-  question is how much to convert, not whether to.
+- **In this example, conversions came out ahead in every variation above.**
+  That follows from this household's assumptions and the twelve one-at-a-time
+  changes tested, not a general rule. For your own plan, compare it with its
+  baseline; conversions can cost more than they save.
 - **Returns matter most among real-world inputs.** Higher returns grow the
   IRAs, so the RMDs and heirs' tax that conversions avoid also grow.
 - **The discount rate and inflation change the measurement, not the
