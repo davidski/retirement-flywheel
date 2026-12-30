@@ -1449,8 +1449,9 @@ parity scope, except P17, which keeps the RPM figure. Each has a test.
 
 ### 13b. Documented divergences
 
-Retirement Flywheel follows law or first principles; RPM does otherwise. None
-of these is reproduced, with `parity` on or off. The golden comparison with RPM
+In these cases, Retirement Flywheel follows the law or first principles, and its
+results differ from RPM's. The engine does not reproduce RPM's results here,
+regardless of any requested parity. The golden comparison with RPM
 puts back the ones its cases reach (V21, V48, V53, V54) in test-only code
 (`tests/rpm_errors.py`).
 
@@ -1530,7 +1531,7 @@ Withdrawals, RMDs, conversions, and QCDs:
   more than the IRA's distributions. [conv R21, R22, Q14]
 - **V25.** RPM's automatic-withdrawal shortfall leaves out taxable SPIA
   income, entered LTCG and Roth contributions, and adds back QCDs with the
-  wrong sign in its zero test. [loop R22, Q3, Q4]
+  opposite sign in its zero test. [loop R22, Q3, Q4]
 - **V26.** RPM never draws Roth 2 automatically. [loop R21]
 - **V27.** RPM does not cap a year-1 scheduled withdrawal or conversion at the
   available balance. [loop Q5; conv Q3]
@@ -1538,11 +1539,11 @@ Withdrawals, RMDs, conversions, and QCDs:
   one cap lowers all later years. [conv Q18]
 - **V29.** RPM's calculated conversions with a blank end age convert one year
   only. [loop Q11; conv Q4]
-- **V30.** RPM ignores the conversion account's opening balance, and its cap
-  on entered conversion-account withdrawals adds the wrong cell.
+- **V30.** RPM does not use the conversion account's opening balance, and its cap
+  on entered conversion-account withdrawals adds a different cell.
   [conv Q1, Q5]
 - **V31.** RPM's RMD table stops at age 109 (age 90 in year 1), a start age
-  under 72 gives an error, and its skip test ignores conversions.
+  under 72 gives an error, and its skip test does not count conversions.
   [conv Q7, Q17; loop Q16]
 
 Earnings and outputs:
@@ -1567,7 +1568,7 @@ Earnings and outputs:
   never fires. Retirement Flywheel taxes no Roth balance. [outputs R20, C5]
 - **V36.** RPM's entered LTCG for a sale is also added as cash; events fire
   after the person's death. [medicare E6, E7]
-- **V37.** RPM ignores a tax-exempt share in IRAs and Roths (that slice earns
+- **V37.** RPM does not apply a tax-exempt share in IRAs and Roths (that slice earns
   nothing), and under method `a` takes tax-exempt earnings from the class mix.
   [medicare F3, F5]
 - **V38.** RPM rounds end balances to whole dollars. Retirement Flywheel does
@@ -1595,7 +1596,7 @@ Earnings and outputs:
   tops, and standard deductions from one year, in every year it applies including
   the first (8, step 6). The importer flags RPM's option as not imported. [tax 18, Q-T18]
 
-Moved from 13a (calculation or law errors):
+Moved from 13a (where RPM departs from law or its own design):
 
 - **V47.** (Was P2.) RPM charges IRMAA only when exactly two people are
   enrolled: `Tax Tables!F65` zeroes every year with one enrollee, so there is no
@@ -1617,7 +1618,7 @@ Moved from 13a (calculation or law errors):
   it is capped at its balance. Not seen in practice. [rebal R13, Q11; medicare
   F4]
 - **V50.** (Was P7.) RPM splits inherited IRA 2's flows in rebalancing by IRA
-  1's stock share (the wrong column). Here each account uses its own. No effect
+  1's stock share (a different column). Here each account uses its own. No effect
   when the two shares are equal. [rebal R17, Q2]
 - **V51.** (Was P9.) From the allocation change age, RPM's start balance for the
   taxable account's tax-exempt earnings uses the second mix but its flows still
@@ -1626,7 +1627,7 @@ Moved from 13a (calculation or law errors):
 - **V52.** (Was P10.) RPM's Social Security benefit cut applies only to benefits
   paid in the cut year (and not in plan year 1) and carries forward through the
   base; a benefit that starts later, and any additional benefit, is never cut.
-  A first-principles inconsistency in a hypothetical scenario, not a law error.
+  A first-principles inconsistency in a hypothetical scenario, not a departure from law.
   Here every benefit is cut once (5.1). [ss R8, S1]
 - **V53.** (Was P12.) In `t-r` and `r-t`, plan year 1, RPM counts an inherited
   IRA that opens with its balance twice in the rebalancing, as that balance and
