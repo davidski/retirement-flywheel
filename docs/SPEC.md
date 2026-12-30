@@ -253,7 +253,7 @@ flows) is not reproduced.
    method `a`, an input "tax-exempt share of taxable earnings" (default 0)
    replaces this (parity: P8, P9).
 2. An undistributed share (input) of the non-tax-exempt earnings is never
-   taxed in the plan.
+   taxed as earnings; it is taxed when sold (4.5).
 3. A qualified-dividend/LTCG share (input) of the non-tax-exempt earnings is
    taxed at LTCG rates; it cannot exceed what the undistributed part leaves.
 4. What remains is ordinary interest and dividends.
@@ -262,6 +262,42 @@ Both shares are fixed for the whole plan, whatever the allocation.
 
 User-entered capital gains for a year (for example on an asset sale) are taxed
 as LTCG and are not cash (the sale amount is the cash).
+
+### 4.5 Taxable-account cost basis
+
+One input: the taxable account's opening cost basis. Blank means the opening
+balance (no embedded gain), so a scenario without it gives the same results as
+before. Basis is one average-cost figure for the whole account.
+
+Each year, in order:
+
+1. Add cash inflows: income, withdrawals and RMDs from other accounts
+   (scheduled and automatic), event cash, and SPIA payments. Cash carries its
+   own amount as basis.
+2. Add the taxed earnings: ordinary interest and dividends, the
+   qualified/LTCG share, and tax-exempt earnings (4.4). The undistributed share
+   adds no basis: it is the embedded gain.
+3. Net sale = max(0, outflows − cash inflows − taxed earnings), where outflows
+   are the taxable account's outflows in 3.1 (living expenses, contributions,
+   QCDs, taxable-funded SPIA purchase, tax, the net ACA premium when it counts
+   as an expense). Spending covered by the same year's cash sells nothing.
+4. Realized gain = net sale × (1 − basis / balance), where balance is the
+   start balance plus the year's inflows and earnings. Basis is reduced by
+   net sale × basis / balance. The gain is rounded (3.2).
+5. The realized gain is taxed as LTCG, like the qualified/LTCG share: it counts
+   in AGI, NIIT, Medicare MAGI, ACA MAGI and the Social Security worksheet.
+
+The gain depends on the year's tax and automatic withdrawal, so it is solved
+with them (8.3). Simplifications:
+
+- No realized losses: the gain is never below 0, and basis is capped at the
+  balance. Capital loss offsets and carryforwards are not modeled.
+- Rebalancing (4.3) inside the taxable account realizes nothing: it is assumed
+  done with new cash.
+- No step-up at the first death; the step-up at the last death is 9.3's.
+- A negative balance sets basis to 0.
+
+Parity: basis is ignored (P18).
 
 ## 5. Income
 
@@ -857,6 +893,8 @@ shortfall together.
 - A fill-to-target conversion (7.6.1) is an outer search around the year: each
   trial conversion runs the whole year, this solve included, so the target holds
   after the loop settles.
+- The realized gain on taxable-account sales (4.5) is part of each trial: a
+  larger withdrawal changes the net sale, the gain and the tax together.
 - `parity`: size the shortfall with the prior year's total tax, 0 in year 1
   (P1). The taxable account may then end below its minimum. The net ACA premium
   is not an RPM figure: it is always the year's own, at the automatic withdrawal
@@ -865,7 +903,8 @@ shortfall together.
 Not modeled in v1: AMT, deduction phase-outs other than the OBBBA 65+
 deduction's, credits, early-withdrawal penalties, Roth 5-year rules,
 non-deductible IRA basis, contribution limits, payroll tax, the Social Security
-earnings test, realization of undistributed gains, cost basis of sold assets.
+earnings test, capital losses and carryforwards. Cost basis is one average for
+the taxable account (4.5), not per lot.
 
 ## 9. Scenarios and outputs
 
@@ -1092,7 +1131,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
   conversion fall in the federal brackets, the top rate, room left in that
   bracket, AGI, and the source IRA and Roth year-end balances); **Year detail**
   (one year at a time: money in, money out, and the net to the taxable account;
-  each account's start, flows, earnings, tax, and end; the tax-return lines);
+  each account's start, flows, earnings, tax, and end; the taxable account's
+  basis and realized gain (4.5); the tax-return lines);
   **Results** (year table with switchable column sets; a chart picker, one row
   of plain links per labeled category with the current chart marked rather than
   linked, over one shared chart. Balances: portfolio balance with the baseline,
@@ -1351,6 +1391,9 @@ Each has a test.
   the traditional and inherited IRAs as one pool, balance / the RMD divisor
   (default 14.8), times the heirs' rate; Roth and the conversion account
   untaxed. Each step is rounded (3.2). Without parity: the 10-year projection.
+- **P18. No taxable-account cost basis.** Sales from the taxable account
+  realize no gain; only the qualified/LTCG share and entered gains are taxed.
+  The opening basis input is ignored. Without parity: 4.5.
 
 ### 13b. Documented divergences
 
