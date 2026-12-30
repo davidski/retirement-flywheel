@@ -10,7 +10,9 @@ Security timing, and Roth conversion what-ifs. Each plan is compared with a
 baseline: the same plan with no Roth conversions. The baseline uses the
 plan's Social Security unless you give it its own settings. You see what a
 conversion schedule gains or costs in present value. It is a projection, not
-financial or tax advice.
+financial or tax advice. Amounts are rounded to $100 by default; when you
+plan just under an ACA or IRMAA cliff, leave a margin or pick a smaller
+**Round to** (see [rounding](docs/SPEC.md#32-rounding)).
 
 ![Results tab for a sample couple: portfolio balance of the plan against the no-conversion baseline, with Social Security and first-RMD markers, above the plan-minus-baseline chart](docs/images/results.png)
 

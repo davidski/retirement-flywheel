@@ -8,7 +8,7 @@
   <li><i class="sw sw-other"></i>Other ordinary taxable income</li>
   <li><i class="sw sw-conv"></i>Conversion</li>
   <li>Marks: where the 12%, 22%, and 24% brackets start. The bar ends where the 32% bracket starts.</li>
-  {% if has_aca %}<li><i class="sw sw-aca"></i>ACA: where income reaches 100% or 400% of the poverty guideline (an estimate; the credit ends above 400%)</li>{% endif %}
+  {% if has_aca %}<li><i class="sw sw-aca"></i>ACA: where income reaches 100% or 400% of the poverty guideline (an estimate, to the nearest Round to amount; leave a margin below 400%, where the credit ends)</li>{% endif %}
 </ul>
 <p class="sub">Figures here are in each year's own dollars, as the tax brackets are. {{ "Your amounts are entered the same way." if mode == "entered" }}</p>
 <div class="scroll">
