@@ -3,8 +3,8 @@
 {% macro age(key, label, cls="") %}
 <td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><span class="age"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="range" min="62" max="70" step="1" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] or 67 }}" aria-describedby="err-{{ key }}"><output for="f-{{ key }}" aria-hidden="true">{{ v[key] or 67 }}</output></span><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
-{% macro cell(key, label, money=False, cls="") %}
-<td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="decimal" spellcheck="false"{% if money %} data-money{% endif %} class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
+{% macro cell(key, label, money=False, cls="", mode="decimal") %}
+<td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="{{ mode }}" spellcheck="false"{% if money %} data-money{% endif %} class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
 {% macro selcell(key, label, options) %}
 <td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><select id="f-{{ key }}" name="{{ key }}" aria-describedby="err-{{ key }}">{% for val, text in options %}<option value="{{ val }}"{% if v[key] == val %} selected{% endif %}>{{ text }}</option>{% endfor %}</select><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
@@ -147,7 +147,7 @@
     <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label, or amounts is left out.</p>
     {% for i in range(1, EVENT_SLOTS + 1) %}
     <div class="grp evs" role="group" aria-labelledby="ev{{ i }}-h"><h4 id="ev{{ i }}-h">Event {{ i }}</h4>
-    {{ fld("ev%d_age" % i, "Age") }}{{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_label" % i, "Label", ph="none") }}
+    {{ fld("ev%d_age" % i, "Age") }}{{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_label" % i, "Label", cls="txtf", ph="none", mode="text") }}
     {{ fld("ev%d_in" % i, "Cash in", "$") }}{{ fld("ev%d_out" % i, "Cash out", "$") }}{{ fld("ev%d_ltcg" % i, "Capital gain", "$") }}</div>
     {% endfor %}
   </fieldset></details>
@@ -228,7 +228,7 @@
         {% for i in (1, 2) %}{{ cell("ssb%d_age" % i, "Baseline claiming age, person %d" % i, cls="only-two" if i == 2 else "") }}{% endfor %}<td></td><td class="only-two"></td></tr>
       {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Standard monthly benefit age", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False), ("current", "Current benefit per year, already started", True)) %}
       <tr><th scope="row">{{ label }}</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls="only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls="only-two" if i == 2 else "", mode="text" if f == "fra" else "decimal") }}{% endfor %}{% endfor %}</tr>
       {% endfor %}
       <tr><th scope="row">Across-the-board cut</th>
         <td>{{ fld("ssp_cut", "Primary cut", "%", "bare") }}</td><td class="only-two"></td><td>{{ fld("ssa_cut", "Alternate cut", "%", "bare") }}</td><td class="only-two"></td></tr>

@@ -230,6 +230,7 @@
   .evs .fld { grid-template-columns: minmax(0, 1fr); }
   .evs .fld > label { color: var(--color-mute); font-size: .9375rem; }
   .evs .fld .err { text-align: left; }
+  .txtf input { text-align: left; }  /* free text is not an amount */
 
   /* tables */
   table { border-collapse: collapse; font-size: .9375rem; }

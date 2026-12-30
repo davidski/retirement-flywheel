@@ -1133,3 +1133,12 @@ def test_a_file_changed_on_disk_reopens_unless_the_draft_has_edits(opened):
     edit(opened, living_expenses="777")
     store.save(EXAMPLE, s, st, folder=folder)  # an unsaved edit is never thrown away
     assert 'name="living_expenses" value="777"' in opened.get(f"/s/{NAME}/setup").text
+
+
+def test_text_fields_ask_for_a_text_keyboard_and_amounts_for_a_numeric_one(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+
+    def mode(key):
+        return re.search(rf'<input[^>]*id="f-{key}"[^>]*inputmode="(\w+)"', html).group(1)
+
+    assert mode("ev1_label") == "text" and mode("ssp1_fra") == "text" and mode("ssp1_pia") == "decimal" and mode("ev1_age") == "decimal"
