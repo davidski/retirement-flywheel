@@ -268,6 +268,8 @@
   .pop[open] > summary { background: var(--color-hover); }
   .pop > form { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; background: var(--color-surface); border: 1px solid var(--color-rule); border-radius: 8px; padding: 12px; box-shadow: 0 4px 16px rgb(0 0 0 / .12); white-space: nowrap; }
   .pop.del > summary { padding: 4px 6px; }
+  .ctl:has(#save-state.clean) .discard { display: none; }  /* nothing to discard */
+  .ctl .pop > form { z-index: 11; }  /* above the sticky tab bar */
   .add { border: 1px solid var(--color-rule); border-radius: 8px; padding: 12px 16px; margin-top: 10px; }
   .add > summary { font-weight: 700; cursor: pointer; }
   .add .newform { margin-top: 10px; }

@@ -998,3 +998,16 @@ def test_setup_groups_shares_and_inflation(opened):
     assert 'name="qualified_share"' in section("s-returns") and 'name="undist_share"' in section("s-returns")
     assert 'name="inflation"' in section("s-plan")
     assert 'class="only-two"' not in section("s-returns").split("Mix of each account", 1)[1]
+
+
+def test_discard_drops_unsaved_edits_and_reopens_the_saved_file(opened):
+    state = lambda text: re.search(r'<span id="save-state"[^>]*class="state (\w+)"', text).group(1)
+    page = opened.get(f"/s/{NAME}/setup").text
+    saved = re.search(r'name="living_expenses" value="([^"]*)"', page).group(1)
+    assert f'action="/s/{NAME}/discard"' in page
+    edit(opened, living_expenses="123456")
+    assert 'value="123456"' in opened.get(f"/s/{NAME}/setup").text  # a reload keeps the edit
+    r = opened.post(f"/s/{NAME}/discard", data={"next": f"/s/{NAME}/results"}, follow_redirects=False)
+    assert (r.status_code, r.headers["location"]) == (303, f"/s/{NAME}/results")
+    page = opened.get(f"/s/{NAME}/setup").text
+    assert state(page) == "clean" and f'name="living_expenses" value="{saved}"' in page
