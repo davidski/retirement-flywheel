@@ -15,7 +15,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run rumdl check .
+      - run: uv run rumdl check . --exclude CHANGELOG.md  # release-please writes it
       - run: uv run pytest -q
       # Keep in step with the actionlint-py rev in .pre-commit-config.yaml.
       - run: uvx --from actionlint-py==1.7.12.25 actionlint
