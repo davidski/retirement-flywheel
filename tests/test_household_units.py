@@ -249,6 +249,15 @@ def test_joint_brackets_and_niit_threshold():
     assert j.niit == D(1900) and s.niit == D(3800)  # 3.8% x min(NII, AGI - 250,000 joint / 200,000 single)
 
 
+def test_niit_threshold_counts_excluded_foreign_income():
+    """SPEC 8 step 5, IRC 1411(d): AGI 150,000 is under 200,000, but MAGI 250,000 with 100,000 excluded foreign
+    income is over it: 3.8% x min(100,000, 50,000) = 1,900. Parity too (V45)."""
+    d = year_data(2027)
+    for parity in (False, True):
+        t = federal_tax(d, 50, D(50000), D(100000), D(100000), CENTS, parity, foreign=D(100000))
+        assert (t.agi, t.niit) == (D(150000), D(1900))
+
+
 def test_wrong_inputs_rejected():
     ok = dataclasses.replace(COUPLE, people=(Person(1960, death_age=70), Person(1960)))
     inc = lambda **kw: dict(incomes=(IncomeStream(**{"kind": "other", "amount": D(1), **kw}),))

@@ -94,7 +94,7 @@ def federal_tax(
     """Single or joint filer (`mfj`; `ages` = ages of the living filers, default `(age,)`). `ordinary` is ordinary income before the deduction (interest, IRA
     distributions, ...); `qd` is qualified dividends/LTCG; `nii` is net investment income
     for NIIT (interest + qd). `itemized` replaces the standard deduction when larger (SPEC 8 step 3);
-    `foreign` is excluded foreign income, in the senior-deduction and SALT-cap MAGI. `state_tax` is the year's
+    `foreign` is excluded foreign income, in the senior-deduction, SALT-cap and NIIT MAGI. `state_tax` is the year's
     state income tax, allocated to NII when itemizing (step 5). Parity = quirk P11 (no senior phase-out)."""
     r = lambda x: rnd(x, round_to)
     fed = d["federal"]
@@ -139,6 +139,6 @@ def federal_tax(
         sc = fed["salt_cap"]
         cap = max(sc["floor"], sc["cap"] - sc["phase_down"] * max(D(0), agi + foreign - sc["threshold"]))
         nii = max(D(0), nii - min(state_tax, cap) * min(D(1), nii / agi))
-    niit = r(fed["niit"]["rate"] * max(D(0), min(nii, agi - fed["niit"][st])))
+    niit = r(fed["niit"]["rate"] * max(D(0), min(nii, agi + foreign - fed["niit"][st])))
     total = ordinary_tax + qd_tax + niit
     return Tax(agi, deduction, taxable_income, ordinary_taxable, ordinary_tax, in0, qd_tax, niit, total)
