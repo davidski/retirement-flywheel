@@ -7,9 +7,9 @@
 Retirement Flywheel projects a household's finances year by year: balances,
 income, federal and state taxes, required minimum distributions (RMDs), Social
 Security timing, and Roth conversion what-ifs. Each plan is compared with a
-baseline: the same plan with no Roth conversions and the primary Social
-Security benefits. You see what a conversion schedule gains or costs in
-present value.
+baseline: the same plan with no Roth conversions. The baseline uses the
+plan's Social Security unless you give it its own settings. You see what a
+conversion schedule gains or costs in present value.
 
 ![Results tab for a sample couple: portfolio balance of the plan against the no-conversion baseline, with Social Security and first-RMD markers, above the plan-minus-baseline chart](docs/images/results.png)
 
@@ -159,7 +159,7 @@ from pathlib import Path
 from engine import compare, project
 from engine.serialize import loads
 
-scenario, settings = loads(Path("my-plan.json").read_text())  # a file saved by the app
+scenario, settings = loads(Path("my-plan.json").read_text())  # see "Where your data lives"
 
 projection = project(scenario)  # .rows: one YearRow per year
 comparison = compare(scenario, settings=settings)  # plan against its baseline
