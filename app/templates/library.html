@@ -17,7 +17,7 @@
         <form method="post" action="/s/{{ n|slug }}/duplicate" class="inrow"><label for="dup-{{ loop.index }}">Name for the copy</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="dup-{{ loop.index }}" name="to" required maxlength="64" class="txt" value="{{ n }} copy"><button class="primary">Duplicate</button></form></details>
       <details class="pop"><summary class="btn">Rename<span class="sr-only"> {{ n }}</span></summary>
         <form method="post" action="/s/{{ n|slug }}/rename" class="inrow"><label for="ren-{{ loop.index }}">New name</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="ren-{{ loop.index }}" name="to" required maxlength="64" class="txt" value="{{ n }}"><button class="primary">Rename</button></form></details>
-      <details class="pop del"><summary>Delete<span class="sr-only"> {{ n }}</span></summary><form method="post" action="/s/{{ n|slug }}/delete"><p>Delete {{ n }} for good?</p><button class="danger">Delete {{ n }}</button></form></details>
+      <details class="pop del"><summary>Delete<span class="sr-only"> {{ n }}</span></summary><form method="post" action="/s/{{ n|slug }}/delete"><p>Delete {{ n }} permanently?</p><button class="danger">Delete {{ n }}</button></form></details>
     </div>
   </li>
   {% endfor %}
