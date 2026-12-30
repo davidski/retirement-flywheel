@@ -208,12 +208,18 @@ def test_cash_events_are_imported():
         {"E241": 5000, "E244": 70},  # a cash event
         {"E276": 1104.8302},  # undistributed share 0.88951698 -> RPM's 0.89
         {"F173": 0.03125, "E81": 0.04375},  # three-decimal percentages
+        {"E46": 73, "E47": 80},  # RMD start ages other than SECURE 2.0's 75 for these birth years
     ],
 )
 def test_imports_open_in_the_editor(over):
     """SPEC 11.2: an import round-trips through the editor, whatever precision the workbook's percentages have."""
     s, settings, _ = rpm.scenario({**CELLS, **over}.get, federal_index=0.03)
     assert form.build(form.values_of(s, settings)).scenario == s
+
+
+def test_an_imported_rmd_start_age_shows_in_the_editor():
+    s, settings, _ = rpm.scenario({**CELLS, "E46": 73}.get, federal_index=0.03)
+    assert s.people[0].rmd_start_age == 73 and form.values_of(s, settings)["p1_rmd_age"] == "73"
 
 
 def test_imported_percentages_keep_two_decimals():

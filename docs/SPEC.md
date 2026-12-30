@@ -1190,7 +1190,9 @@ Audience: an open-source successor to RPM for Bogleheads users.
   (5.3). State brackets, IRA contributions, step changes, temporary expenses
   and the itemized deduction, a second state, each person's Social Security
   COLA, FRA, extra benefit, and current benefit, one-off expense and AGI
-  adjustments, and the year federal tax on Social Security ends have fields too.
+  adjustments, the year federal tax on Social Security ends, each person's RMD
+  start age (blank: the SECURE 2.0 age), and a "Spouse sole beneficiary" box on each
+  IRA of a couple (Joint Life, 7.3; it stores the partner's birth year) have fields too.
   Expense steps, temporary expenses, bracket rows, and each adjustment table
   start with 4, 4, 12, and 2 rows; **Add row** gives one more (a button that
   posts the current fields to `/s/<name>/addrow` and sends the page to the new

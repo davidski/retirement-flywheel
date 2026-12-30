@@ -84,6 +84,8 @@
   {{ fld("p1_birth", "Person 1 birth year") }}{{ fld("p1_death", "Person 1 death age", ph="none") }}
   {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ fld("p2_death", "Person 2 death age", cls="only-two", ph="none") }}
   {{ fld("single_year", "Survivor files single from", cls="only-two", ph="after first death") }}
+  {{ fld("p1_rmd_age", "Person 1 RMD start age", ph="SECURE 2.0") }}{{ fld("p2_rmd_age", "Person 2 RMD start age", cls="only-two", ph="SECURE 2.0") }}
+  <p class="note">Blank uses the SECURE 2.0 age for the birth year (72 to 75). A later age, such as 75 for someone born in 1955, delays RMDs.</p>
 </fieldset></details>
 
 <details open class="sect tall" id="s-accounts"><summary><span>Accounts and balances</span></summary><fieldset><legend class="sr-only">Accounts and balances</legend>
@@ -98,14 +100,15 @@
   <p class="note">Accounts left out are never drawn automatically. An account can be listed only once.</p></div></div>
   <table class="accts">
     <caption class="sr-only">IRA and Roth accounts</caption>
-    <thead><tr><th scope="col">Account</th><th scope="col">Balance $</th><th scope="col">Owner</th></tr></thead>
+    <thead><tr><th scope="col">Account</th><th scope="col">Balance $</th><th scope="col">Owner</th><th scope="col" class="only-two">Spouse sole beneficiary</th></tr></thead>
     <tbody>
     {% for slug, label in (("p1_ira", "IRA 1"), ("p1_roth", "Roth 1"), ("p2_ira", "IRA 2"), ("p2_roth", "Roth 2")) %}
-    <tr><th scope="row">{{ label }}</th>{{ cell(slug, label ~ " balance", money=True) }}{{ selcell(slug ~ "_owner", label ~ " owner", (("1", "Person 1"), ("2", "Person 2" if v.people == "2" else "Person 2 (out)"))) }}</tr>
+    <tr><th scope="row">{{ label }}</th>{{ cell(slug, label ~ " balance", money=True) }}{{ selcell(slug ~ "_owner", label ~ " owner", (("1", "Person 1"), ("2", "Person 2" if v.people == "2" else "Person 2 (out)"))) }}
+      <td class="only-two">{% if slug.endswith("_ira") %}<input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="{{ slug }}_spouse" value="0"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="f-{{ slug }}_spouse" name="{{ slug }}_spouse" value="1"{% if v[slug ~ "_spouse"] == "1" %} checked{% endif %} aria-describedby="err-{{ slug }}_spouse"><label class="sr-only" for="f-{{ slug }}_spouse">{{ label }}: spouse is the sole beneficiary</label><div id="err-{{ slug }}_spouse" class="err">{% if errors[slug ~ "_spouse"] %}<span class="sr-only">Problem: </span>{{ errors[slug ~ "_spouse"] }}{% endif %}</div>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>
-  <p class="note">Any account can belong to either person. An account whose owner is not in the plan is left out.</p>
+  <p class="note">Any account can belong to either person. An account whose owner is not in the plan is left out. Tick "Spouse sole beneficiary" on an IRA to take its RMDs from the Joint Life table when the spouse is more than ten years younger and alive.</p>
 </fieldset></details>
 
 <details open class="sect" id="s-taxes"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>

@@ -240,7 +240,7 @@ def _defaults() -> dict[str, str]:
                 v[f"wd_{slug}_{i}_badj"] = ""
     for i in range(1, QCD_SLOTS + 1):
         v.update({f"qcd{i}_source": "p1_ira", f"qcd{i}_start": "", f"qcd{i}_amount": "", f"qcd{i}_years": ""})
-    v.update(p1_qcd_offset="0", p2_qcd_offset="0")
+    v.update(p1_qcd_offset="0", p2_qcd_offset="0", p1_rmd_age="", p2_rmd_age="", p1_ira_spouse="0", p2_ira_spouse="0")
     for i in range(1, EVENT_SLOTS + 1):
         v.update({f"ev{i}_age": "", f"ev{i}_person": "1", f"ev{i}_in": "0", f"ev{i}_out": "0", f"ev{i}_ltcg": "0", f"ev{i}_label": ""})
     v.update(  # SPEC 5.3: these only seed the section until the user turns the annuity on
@@ -279,6 +279,8 @@ EXAMPLE = {  # the shipped example: large IRAs and Social Security at 70, so ten
 CHECKBOXES = (
     "auto",
     "wo_custom",
+    "p1_ira_spouse",
+    "p2_ira_spouse",
     "parity",
     "medicare",
     "ss_spousal",
@@ -822,13 +824,16 @@ def build(v: dict[str, str]) -> Built:
     years = p.whole("years", 1, 40)
     round_to = p.dec("round_to", D("0.01"), D(10000))
     ppl = [(p.whole(f"p{i}_birth", 1900, 2100), p.whole(f"p{i}_death", 0, 120, blank_ok=True)) for i in (1, 2)[:n]]
+    rmd_ages = [p.whole(f"p{i}_rmd_age", 72, 120, blank_ok=True) for i in (1, 2)[:n]]  # blank: SECURE 2.0 by birth year (SPEC 7.3)
     offsets = [p.dec(f"p{i}_qcd_offset") or D(0) for i in (1, 2)[:n]]
     for i, (b, dead) in enumerate(ppl, 1):
         if start and b and b > start:
             p._fail(f"p{i}_birth", "Born after the start year")
         if start and b and dead is not None and b + dead < start:
             p._fail(f"p{i}_death", "Death age is before the start year")
-    people = tuple(Person(b or 1960, death_age=dead, qcd_offset=off) for (b, dead), off in zip(ppl, offsets))
+    people = tuple(
+        Person(b or 1960, rmd_start_age=ra, death_age=dead, qcd_offset=off) for ((b, dead), off, ra) in zip(ppl, offsets, rmd_ages)
+    )
     single_year = p.whole("single_year", 1900, 2200, blank_ok=True) if n == 2 else None  # blank: the year after the first death
     if single_year is not None and all(b for b, _ in ppl):
         deaths = [b + dead for b, dead in ppl if b and dead is not None]
@@ -842,8 +847,19 @@ def build(v: dict[str, str]) -> Built:
     for slug, name, kind in ACCOUNT_SLOTS:  # a slot is in the plan when its owner is (RPM: any account, either person)
         owner = int(v[f"{slug}_owner"])
         if owner <= n:
+            spouse = (
+                ppl[2 - owner][0] if kind == "ira" and n == 2 and v[f"{slug}_spouse"] == "1" else None
+            )  # the partner's birth year (SPEC 7.3)
             accounts.append(
-                Account(name, kind, p.dec(slug) or D(0), p.pct(f"{slug}_return") or D(0), owner - 1, contribution=_contribution(p, v, slug))
+                Account(
+                    name,
+                    kind,
+                    p.dec(slug) or D(0),
+                    p.pct(f"{slug}_return") or D(0),
+                    owner - 1,
+                    contribution=_contribution(p, v, slug),
+                    spouse_birth_year=spouse,
+                )
             )
     mode, fill_on = v["conv_mode"], v["fill"] == "1"
     years_in_plan = range(start or 2027, (start or 2027) + (years or 1))
@@ -1354,9 +1370,12 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             v.update(PERSON2)
         for i, pe in enumerate(s.people, 1):
             v[f"p{i}_birth"], v[f"p{i}_death"] = str(pe.birth_year), "" if pe.death_age is None else str(pe.death_age)
+            v[f"p{i}_rmd_age"] = "" if pe.rmd_start_age is None else str(pe.rmd_start_age)
         for slug, name, _ in ACCOUNT_SLOTS:
             if a := acct.get(name):
                 v.update({slug: txt(a.balance), f"{slug}_return": pct(a.rate), f"{slug}_owner": str(a.owner + 1)})
+                if a.spouse_birth_year is not None:
+                    v[f"{slug}_spouse"] = "1"  # build checks it is the partner's birth year; any other scenario opens read-only
                 if c := a.contribution:
                     v.update(
                         {
