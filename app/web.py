@@ -652,6 +652,21 @@ def create_app(folder=None) -> App:
         d.saved = dict(d.values)
         return RedirectResponse(safe_next(request, (await body(request)).get("next")) or f"/s/{store.slug(name)}/setup", 303)
 
+    async def save_as(request):
+        """Save the draft under a new name; the original goes back to its last save and the new scenario opens."""
+        name = name_of(request)
+        d = editable(request, name)
+        if not d.built.cmp:
+            return back(name, "setup", error="Fix the highlighted inputs before saving.")
+        to = (await body(request)).get("to", "").strip()
+        try:
+            check_new(request, to)
+            store.save(to, d.built.scenario, d.built.settings, folder=pick(request))
+        except (ValueError, OSError) as e:
+            return back(name, "setup", error=f"Could not save: {e}")
+        request.app.drafts.pop(name, None)
+        return back(to)
+
     async def discard(request):
         """Drop the unsaved edits: the next request reloads the scenario from its file."""
         name = name_of(request)
@@ -749,6 +764,7 @@ def create_app(folder=None) -> App:
         Route("/s/{name}/addrow", addrow, methods=["POST"]),
         Route("/s/{name}/removerow", removerow, methods=["POST"]),
         Route("/s/{name}/save", save, methods=["POST"]),
+        Route("/s/{name}/save_as", save_as, methods=["POST"]),
         Route("/s/{name}/discard", discard, methods=["POST"]),
         Route("/s/{name}/dollars", dollars, methods=["POST"]),
         Route("/s/{name}/conversions/mode", conv_mode, methods=["POST"]),
