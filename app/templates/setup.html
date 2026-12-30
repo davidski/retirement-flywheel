@@ -101,7 +101,7 @@
     <thead><tr><th scope="col">Account</th><th scope="col">Balance $</th><th scope="col">Owner</th></tr></thead>
     <tbody>
     {% for slug, label in (("p1_ira", "IRA 1"), ("p1_roth", "Roth 1"), ("p2_ira", "IRA 2"), ("p2_roth", "Roth 2")) %}
-    <tr><th scope="row">{{ label }}</th>{{ cell(slug, label ~ " balance", money=True) }}{{ selcell(slug ~ "_owner", label ~ " owner", (("1", "Person 1"), ("2", "Person 2" if v.people == "2" else "Person 2 (not in plan)"))) }}</tr>
+    <tr><th scope="row">{{ label }}</th>{{ cell(slug, label ~ " balance", money=True) }}{{ selcell(slug ~ "_owner", label ~ " owner", (("1", "Person 1"), ("2", "Person 2" if v.people == "2" else "Person 2 (out)"))) }}</tr>
     {% endfor %}
     </tbody>
   </table>

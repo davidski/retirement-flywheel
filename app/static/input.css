@@ -221,7 +221,7 @@
 
   /* tables */
   table { border-collapse: collapse; font-size: .9375rem; }
-  table.accts input.amt { width: 6.5rem; } table.accts select { width: 11.5rem; }  /* constant: fits "Person 2 (not in plan)" */ table.accts td.when-acct input.amt { width: 3.5rem; }  /* fits the narrow accounts column */
+  table.accts input.amt { width: 6.5rem; } table.accts select { width: 8.5rem; }  /* constant: fits "Person 2 (out)" */ table.accts td.when-acct input.amt { width: 3.5rem; }  /* fits the narrow accounts column */
   caption { text-align: left; font-weight: 700; padding: 10px 0 4px; }
   th, td { padding: 4px 10px; border-bottom: 1px solid var(--color-rule); text-align: right; vertical-align: middle; }
   th[scope=row], th:first-child { text-align: left; } th[scope=row], tbody th:first-child { font-weight: 400; }
