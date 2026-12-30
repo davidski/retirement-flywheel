@@ -109,6 +109,9 @@ delete, or import an RPM workbook. Results recalculate as you type; click
 New to the app? [Getting started](docs/GETTING-STARTED.md) walks through the
 example couple: which inputs matter most and what each result means.
 
+You can also [run the engine from the command line](#programmatic-use) or
+[connect an AI agent](#use-with-an-ai-agent).
+
 ### Where your data lives
 
 Scenarios are JSON files in `$XDG_DATA_HOME/flywheel/scenarios`, by default
@@ -211,9 +214,16 @@ fill to different tax targets.
 
 ### Use with an AI agent
 
-The [`skills/flywheel`](skills/flywheel/SKILL.md) skill teaches an agent such
-as Claude Code to write scenarios, run `flywheel run`, and read its results.
-To install it globally, for every agent it detects:
+> [!CAUTION]
+> An agent sends what it reads to its AI provider. That includes your
+> scenario's balances, income, ages, and results. Check your provider's data
+> policy before you give an agent your real figures, or use rounded or made-up
+> numbers. The app itself never sends your data anywhere.
+
+The [`flywheel` skill](skills/flywheel/SKILL.md) teaches an agent such as
+Claude Code to write scenarios, run `flywheel run`, and read its results.
+
+Install the skill globally with the [Skills CLI](https://skills.sh/docs/cli):
 
 ```sh
 npx skills add davidski/retirement-flywheel --skill flywheel --global
@@ -221,11 +231,14 @@ npx skills add davidski/retirement-flywheel --skill flywheel --global
 
 With pnpm, use `pnpx` in place of `npx`.
 
-> [!CAUTION]
-> An agent sends what it reads to its AI provider. That includes your
-> scenario's balances, income, ages, and results. Check your provider's data
-> policy before you give an agent your real figures, or use rounded or made-up
-> numbers. The app itself never sends your data anywhere.
+After installing the skill, give your agent a scenario file or the name of a
+saved scenario, then try a request like this:
+
+> Run my "Example couple" plan against its baseline and tell me whether the
+> conversions pay off in present value.
+
+Update or remove it later with `npx skills update --global` or
+`npx skills remove --global flywheel`.
 
 ## Develop
 
