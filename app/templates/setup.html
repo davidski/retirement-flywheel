@@ -127,7 +127,7 @@
     <p class="note">A flat amount a year, not inflated, added to living expenses from the first year through the last year. A row with nothing in it is left out.</p>
     <div class="scroll"><table class="rows">
       <caption class="sr-only">Temporary expenses</caption>
-      <thead><tr><th scope="col">Expense</th><th scope="col">Amount per year</th><th scope="col">First year</th><th scope="col">Last year</th><td></td></tr></thead>
+      <thead><tr><th scope="col">Expense</th><th scope="col">Amount per year $</th><th scope="col">First year</th><th scope="col">Last year</th><td></td></tr></thead>
       <tbody>{% for i in range(1, ROWS(v, "temp") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("temp%d_amount" % i, "Amount of temporary expense %d" % i, money=True) }}{{ cell("temp%d_start" % i, "First year of temporary expense %d" % i) }}{{ cell("temp%d_end" % i, "Last year of temporary expense %d" % i) }}{{ rm("temp", i, "temporary expense") }}</tr>{% endfor %}</tbody>
     </table></div>
     {{ addrow("temp", "Temporary expenses") }}
@@ -196,7 +196,7 @@
   <p class="note">Ages are the owner's. The stream is paid from the start age through the end age. A blank start age means from the plan's first year; a blank end age means to the end of the plan.</p>
   <div class="scroll"><table>
     <caption class="sr-only">Pensions, other income and earned income</caption>
-    <thead><tr><th scope="col">Stream</th><th scope="col">Owner</th><th scope="col">Amount per year</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
+    <thead><tr><th scope="col">Stream</th><th scope="col">Owner</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
     <tbody>
     {% for slot, label in (("pension1", "Pension 1"), ("pension2", "Pension 2"), ("other1", "Other income 1"), ("other2", "Other income 2"), ("earned1", "Earned income, person 1"), ("earned2", "Earned income, person 2")) %}
     <tr{% if slot == "earned2" %} class="earned2"{% endif %}><th scope="row">{{ label }}</th>
@@ -223,18 +223,18 @@
       <tr><td></td><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th></tr>
     </thead>
     <tbody>
-      <tr><th scope="row">Annual benefit at standard monthly benefit age</th>
+      <tr><th scope="row">Annual benefit at standard monthly benefit age $</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Annual benefit in dollars, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), money=True, cls="only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Claiming age</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), "only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Baseline claiming age</th>
         {% for i in (1, 2) %}{{ cell("ssb%d_age" % i, "Baseline claiming age, person %d" % i, cls="only-two" if i == 2 else "") }}{% endfor %}<td></td><td class="only-two"></td></tr>
       {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Standard monthly benefit age", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False), ("current", "Current benefit per year, already started", True)) %}
-      <tr><th scope="row">{{ label }}</th>
+      <tr><th scope="row">{{ label }}{% if money %} ${% endif %}</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls="only-two" if i == 2 else "", mode="text" if f == "fra" else "decimal") }}{% endfor %}{% endfor %}</tr>
       {% endfor %}
-      <tr><th scope="row">Across-the-board cut</th>
-        <td>{{ fld("ssp_cut", "Primary cut", "%", "bare") }}</td><td class="only-two"></td><td>{{ fld("ssa_cut", "Alternate cut", "%", "bare") }}</td><td class="only-two"></td></tr>
+      <tr><th scope="row">Across-the-board cut %</th>
+        <td>{{ fld("ssp_cut", "Primary cut, percent", "", "bare") }}</td><td class="only-two"></td><td>{{ fld("ssa_cut", "Alternate cut, percent", "", "bare") }}</td><td class="only-two"></td></tr>
       <tr><th scope="row">Cut starts in</th>
         <td>{{ fld("ssp_cut_year", "Primary cut year", "", "bare") }}</td><td class="only-two"></td><td>{{ fld("ssa_cut_year", "Alternate cut year", "", "bare") }}</td><td class="only-two"></td></tr>
     </tbody>
@@ -313,7 +313,7 @@
   <p class="note">Paid from the taxable account into an IRA or Roth, in first-year dollars, growing by the yearly change. Ages are the account owner's; a blank start age means from the first year and a blank end age means to the end of the plan. Leave a row blank to leave it out. A conversion's target Roth takes none.</p>
   <div class="scroll"><table>
     <caption class="sr-only">Contributions by account</caption>
-    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
+    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
     <tbody>
     {% for slug, label, _ in ACCOUNT_SLOTS %}{% set k = "ctb_%s_" % slug %}
     <tr><th scope="row">{{ label }}</th>
@@ -329,7 +329,7 @@
   <p class="note">The baseline adjustment, for your own IRAs only, is added to a filled-in withdrawal in the baseline but not in the plan. Enter a negative amount to cut it (never below 0), or leave it blank for none.</p>
   <div class="scroll"><table>
     <caption class="sr-only">Scheduled withdrawals by account</caption>
-    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th><th scope="col">Baseline adjustment</th></tr></thead>
+    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th><th scope="col">Baseline adjustment $</th></tr></thead>
     <tbody>
     {% for slug, name, label, count in WD_ROWS %}{% for i in range(1, count + 1) %}
     {% set k = "wd_%s_%d_" % (slug, i) %}{% set what = label ~ (", withdrawal %d" % i if count > 1 else "") %}
@@ -346,7 +346,7 @@
   <p class="note">A QCD goes from an IRA to charity, counts toward that IRA's RMD, and is left out of AGI. Each stream pays a flat amount a year for a number of years from the IRA owner's start age. A QCD before age 70½ (the age reached in the year, so 71), over the yearly limit, or over the IRA's balance is cut, with a warning. Leave a row blank to leave it out.</p>
   <div class="scroll"><table>
     <caption class="sr-only">QCD streams</caption>
-    <thead><tr><th scope="col">Stream</th><th scope="col">From IRA</th><th scope="col">Start age</th><th scope="col">Amount per year</th><th scope="col">Years</th></tr></thead>
+    <thead><tr><th scope="col">Stream</th><th scope="col">From IRA</th><th scope="col">Start age</th><th scope="col">Amount per year $</th><th scope="col">Years</th></tr></thead>
     <tbody>
     {% for i in range(1, QCD_SLOTS + 1) %}
     <tr><th scope="row">Stream {{ i }}</th>
