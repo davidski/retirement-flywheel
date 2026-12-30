@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from decimal import ROUND_CEILING, Decimal
 
 from .medicare import medicare_table, poverty_guideline, tier_of
-from .tax import DATA_DIR, rnd, year_data
+from .tax import DATA_DIR, rnd
 from .warn import Warn
 
 D = Decimal
@@ -125,7 +125,7 @@ def fill_ok_for(s, f: Fill) -> bool:
     """An IRMAA target needs the Medicare inputs; the ACA one needs nothing (6.2); a bracket rate must be one with a top."""
     if f.kind == "irmaa":
         return s.medicare is not None
-    brackets = year_data(s.start_year, s.federal_index, s.round_to)["federal"]["brackets"]["single"]
+    brackets = s.data(s.start_year)["federal"]["brackets"]["single"]
     return f.kind != "bracket" or f.value in [rate for _, rate in brackets[:-1]]
 
 

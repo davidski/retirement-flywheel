@@ -8,7 +8,7 @@ from dataclasses import dataclass, fields, replace
 from decimal import Decimal
 
 from .core import Projection, Scenario, YearRow, _bad_type, project
-from .tax import rnd, year_data
+from .tax import rnd
 
 D = Decimal
 
@@ -279,7 +279,7 @@ def summarize(
     else:
         table = None
         if settings.heirs_pattern == "rmd":  # reference data is needed only for the Single Life factors
-            table = (data_for or (lambda y: year_data(y, s.federal_index, s.round_to)))(last.year)["inherited"]["single_life"]
+            table = (data_for or s.data)(last.year)["inherited"]["single_life"]
         heirs = heirs_projection(s, last, settings, table)
     ending = figs[-1].end
     return Summary(

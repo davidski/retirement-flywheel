@@ -7,7 +7,7 @@ from .income import IncomeStream, SSBenefit, taxable_ss
 from .inherited import Inherited
 from .medicare import AcaConfig, AcaYear, MedicareConfig, aca_years
 from .state import StateRules, StateTax, state_tax
-from .tax import Tax, federal_tax, load_year, rnd, year_data
+from .tax import LawChange, Tax, federal_tax, load_year, rnd, year_data
 
 __all__ = [
     "Account",
@@ -40,6 +40,7 @@ __all__ = [
     "compare",
     "derive_baseline",
     "federal_tax",
+    "LawChange",
     "load_year",
     "project",
     "rnd",

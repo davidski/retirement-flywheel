@@ -32,7 +32,7 @@ from engine.compare import Comparison, compare
 from engine.conversions import Contribution, Conversions, Fill, Qcd, Schedule
 from engine.inherited import DEFAULT_SCHEDULE
 from engine.state import STREAMS
-from engine.tax import year_data
+from engine.tax import LawChange, year_data
 
 D = Decimal
 BIG = D(10) ** 12
@@ -79,6 +79,12 @@ ROWS = {
     "acae": (("year", "person", "amount"), ACAE_SLOTS),  # entered ACA benchmark premiums
     **{f"{m}{t}": (("lo", "rate"), BRACKET_ROWS) for m in ("", "m_") for t in ("sb", "sm")},
 }
+# A scheduled federal law change (SPEC 8 step 6): seven ordinary rates, six bracket tops per filing status, two standard deductions.
+LAW_RATES, LAW_TOPS = (
+    tuple(f"law_r{i}" for i in range(1, 8)),
+    {"s": tuple(f"law_ts{i}" for i in range(1, 7)), "m": tuple(f"law_tm{i}" for i in range(1, 7))},
+)
+LAW_FIGURES = (*LAW_RATES, *LAW_TOPS["s"], *LAW_TOPS["m"], "law_std_s", "law_std_m")
 ROW_BLANK = {"person": "1"}  # what a blank row holds where its field is a select with no empty option (the browser posts the first)
 ROW_KEY = re.compile(r"(\w+?)(\d+)_(\w+)")
 STREAM_LABELS = {  # the state's income shares (SPEC 8.2): label of each stream in engine.state.STREAMS
@@ -214,6 +220,7 @@ def _defaults() -> dict[str, str]:
     v.update({f"fx{i}_{f}": "" for i in range(1, FX_SLOTS + 1) for f in ("year", "amount")})
     v.update({f"acae{i}_{f}": "1" if f == "person" else "" for i in range(1, ACAE_SLOTS + 1) for f in ("year", "person", "amount")})
     v.update({f"hr_{slug}": "" for slug, _, _ in MIX_ROWS})  # heirs' return per account; blank: its final-year rate
+    v.update({k: "" for k in ("law_year", *LAW_FIGURES)})  # blank: no change in tax law
     for pre in ("sb", "sm"):  # state brackets, single and joint; the first bound is always 0
         v.update({f"{pre}{i}_lo": "0" if i == 1 else "" for i in range(1, BRACKET_ROWS + 1)})
         v.update({f"{pre}{i}_rate": "" for i in range(1, BRACKET_ROWS + 1)})
@@ -431,12 +438,12 @@ def clean(key: str, text: str) -> str:
 
 
 @lru_cache(maxsize=1024)
-def _year_data(year, index, round_to):  # parsing the TOML dominates a projection; the engine never changes what it gets
-    return year_data(year, index, round_to)
+def _year_data(year, index, round_to, law=None):  # parsing the TOML dominates a projection; the engine never changes what it gets
+    return year_data(year, index, round_to, law)
 
 
 def data_for(s: Scenario):
-    return lambda year: _year_data(year, s.federal_index, s.round_to)
+    return lambda year: _year_data(year, s.federal_index, s.round_to, s.law_change)
 
 
 @dataclass
@@ -780,6 +787,35 @@ def _heirs_returns(p: _Parse, v: dict[str, str], names: set[str]) -> tuple[tuple
     return tuple(out)
 
 
+def _law_change(p: _Parse, v: dict[str, str], start: int | None, years: int | None) -> LawChange | None:
+    """SPEC 8 step 6: the year and the figures it replaces; blank figures keep the reference ones. The rates are all seven or none,
+    and so are a status's six bracket tops (the engine needs the whole ladder). Blank year and figures: no change."""
+
+    def group(keys, parse):
+        have = [bool(v[k].strip()) for k in keys]
+        for k, h in zip(keys, have):
+            if not h and any(have):
+                p._fail(k, f"Enter all {len(keys)}, or none")
+        return tuple(parse(k) for k in keys) if all(have) else ()
+
+    rates = group(LAW_RATES, lambda k: p.pct(k, 0, 99))
+    tops = {st: group(ks, lambda k: p.dec(k, D(1))) for st, ks in LAW_TOPS.items()}
+    for st, ks in LAW_TOPS.items():
+        for k, lo, hi in zip(ks[1:], tops[st], tops[st][1:]):
+            if lo is not None and hi is not None and hi <= lo:
+                p._fail(k, "Enter more than the bracket before")
+    std = {st: p.opt(f"law_std_{st}") for st in "sm"}
+    year = p.whole("law_year", 1900, 2200, blank_ok=True)
+    if not any(v[k].strip() for k in LAW_FIGURES):
+        return None if year is None else p._fail("law_year", "Enter the figures that change, or clear the year")
+    if year is None:
+        return p._fail("law_year", "Enter the year the change starts")
+    if start and years and not start <= year < start + years:
+        return p._fail("law_year", f"Enter a year from {start} to {start + years - 1}")
+    if not p.err:
+        return LawChange(year, rates, tops["s"], tops["m"], std["s"], std["m"])
+
+
 def _contribution(p: _Parse, v: dict[str, str], slug: str) -> Contribution | None:
     """SPEC 7.1: one contribution per IRA or Roth; blank amount, start and end age leave it out."""
     k = f"ctb_{slug}_"
@@ -1054,6 +1090,7 @@ def build(v: dict[str, str]) -> Built:
     if start and itemized_end is not None and itemized_end < start:
         p._fail("itemized_end", "Ends before the start year")
     fed_index = p.pct("fed_index", -10, 50, blank_ok=True)  # blank: the plan's inflation
+    law = _law_change(p, v, start, years)
     steps, temps = _steps(p, v), _temps(p, v)
     expense_adj, agi_adj = _adjustments(p, v, "xadj"), _adjustments(p, v, "aadj")
     ss_tax_ends = p.whole("ss_tax_ends", 1900, 2200, blank_ok=True)  # blank: never
@@ -1125,6 +1162,7 @@ def build(v: dict[str, str]) -> Built:
             base_withdrawal_adjust=base_adj,
             round_to=round_to,
             federal_index=inflation if fed_index is None else fed_index,
+            law_change=law,
             steps=steps,
             temporary_expenses=temps,
             expense_adjustments=expense_adj,
@@ -1331,6 +1369,17 @@ def _state_values(s: Scenario) -> dict[str, str]:
     return v
 
 
+def _law_values(law: LawChange | None, pct) -> dict[str, str]:
+    if law is None:
+        return {}
+    return {
+        "law_year": str(law.year),
+        **{k: pct(r) for k, r in zip(LAW_RATES, law.rates)},
+        **{k: txt(t) for st, ts in (("s", law.tops_single), ("m", law.tops_mfj)) for k, t in zip(LAW_TOPS[st], ts)},
+        **{f"law_std_{st}": txt(x) for st, x in (("s", law.deduction_single), ("m", law.deduction_mfj)) if x is not None},
+    }
+
+
 def _plan_values(s: Scenario) -> dict[str, str]:
     """The inputs of expense steps, temporary expenses, one-off adjustments, the itemized deduction, the federal indexing rate, the year the
     tax on Social Security ends and each Social Security benefit's extras."""
@@ -1343,6 +1392,7 @@ def _plan_values(s: Scenario) -> dict[str, str]:
         itemized_end="" if s.itemized_end_year is None else str(s.itemized_end_year),
         fed_index="" if s.federal_index == s.inflation else pct(s.federal_index),
         ss_tax_ends="" if s.ss_tax_ends is None else str(s.ss_tax_ends),
+        **_law_values(s.law_change, pct),
         single_year="" if s.single_year is None else str(s.single_year),
     )
     for pre, adj in (("xadj", s.expense_adjustments), ("aadj", s.agi_adjustments)):

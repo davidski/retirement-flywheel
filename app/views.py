@@ -37,7 +37,7 @@ class Dollars:
 
 
 def brackets(s: Scenario, year: int, mfj: bool):
-    return _year_data(year, s.federal_index, s.round_to)["federal"]["brackets"]["mfj" if mfj else "single"]
+    return _year_data(year, s.federal_index, s.round_to, s.law_change)["federal"]["brackets"]["mfj" if mfj else "single"]
 
 
 def marginal(s: Scenario, row: YearRow) -> Decimal:
