@@ -990,3 +990,11 @@ def test_per_account_returns_sit_in_the_returns_group(opened):
     for key in ("taxable_return", "p1_ira_return", "p2_roth_return", "inh1_rate", "inh2_rate"):
         assert f'name="{key}"' in returns
         assert f'name="{key}"' not in elsewhere
+
+
+def test_setup_groups_shares_and_inflation(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    section = lambda sid: html.split(f'id="{sid}"', 1)[1].split("</details>", 1)[0]  # noqa: E731
+    assert 'name="qualified_share"' in section("s-returns") and 'name="undist_share"' in section("s-returns")
+    assert 'name="inflation"' in section("s-plan")
+    assert 'class="only-two"' not in section("s-returns").split("Mix of each account", 1)[1]

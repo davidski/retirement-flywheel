@@ -15,7 +15,7 @@
   <thead><tr><th scope="col">Account</th><th scope="col">Stocks %</th><th scope="col">Bonds %</th><th scope="col">Tax-exempt bonds %</th><th scope="col">Money market % (the rest)</th></tr></thead>
   <tbody>
   {% for slug, name, label in MIX_ROWS %}
-  <tr{% if slug.startswith("p2") %} class="only-two"{% endif %}><th scope="row">{{ label }}</th>
+  <tr><th scope="row">{{ label }}</th>
     {{ cell(pre ~ "_" ~ slug ~ "_stocks", "Stocks, " ~ label) }}{{ cell(pre ~ "_" ~ slug ~ "_bonds", "Bonds, " ~ label) }}
     {% if slug == "tx" %}{{ cell(pre ~ "_tx_te", "Tax-exempt bonds, " ~ label) }}{% else %}<td><span aria-hidden="true">–</span><span class="sr-only">Tax-exempt bonds are allowed only in the taxable account</span></td>{% endif %}
     <td id="rest-{{ pre }}_{{ slug }}">{{ rest[pre ~ "_" ~ slug] }}</td>
@@ -76,6 +76,8 @@
 <details open class="sect" id="s-plan"><summary><span>Plan</span></summary><fieldset><legend class="sr-only">Plan</legend>
   {{ fld("start_year", "Start year") }}{{ fld("years", "Years", ph="1 to 40") }}{{ sel("round_to", "Round to", ((("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")) if v.round_to in ("1", "10", "100", "1000") else ((v.round_to, "$" ~ v.round_to), ("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")))) }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
+  {{ fld("inflation", "Inflation", "%") }}
+  <p class="note">Inflation grows living expenses, and is the default for federal tax indexing, state escalation, Social Security cost-of-living adjustments, and the heirs' discount rate.</p>
 </fieldset></details>
 
 <details open class="sect" id="s-household"><summary><span>Household</span></summary><fieldset><legend class="sr-only">Household</legend>
@@ -86,8 +88,6 @@
 
 <details open class="sect tall" id="s-accounts"><summary><span>Accounts and balances</span></summary><fieldset><legend class="sr-only">Accounts and balances</legend>
   {{ fld("taxable_balance", "Taxable balance", "$") }}
-  {{ fld("qualified_share", "Qualified share", "%") }}
-  <p class="note">The qualified share of taxable earnings is taxed as qualified dividends.</p>
   {{ chk("auto", "Withdraw automatically", "Keeps the taxable account at its minimum.") }}
   <div class="when-auto">{{ fld("taxable_minimum", "Taxable minimum", "$") }}
   <p class="note">What automatic withdrawals keep in the taxable account.</p>
@@ -123,7 +123,7 @@
 </fieldset></details>
 
 <details open class="sect" id="s-spending"><summary><span>Spending</span></summary><fieldset><legend class="sr-only">Spending</legend>
-  {{ fld("living_expenses", "Living expenses", "$") }}{{ fld("inflation", "Inflation", "%") }}
+  {{ fld("living_expenses", "Living expenses", "$") }}
   <p class="note">Living expenses are for the first year.</p>
   <details class="sect" id="s-steps"><summary><span>Expense steps</span><span class="sum" id="sum-steps">{{ sums.steps }}</span></summary><fieldset><legend class="sr-only">Expense steps</legend>
     <p class="note">A permanent change in living expenses in the year person 1 reaches the age: 10 means 10% more, -20 means 20% less. A row with no age or change is left out.</p>
@@ -377,13 +377,13 @@
     </div>
     <h4>Taxable account earnings</h4>
     {{ fld("te_share", "Tax-exempt share", "%", "when-acct") }}
-    {{ fld("undist_share", "Undistributed share", "%") }}
-    <p class="note">The tax-exempt share applies to one return per account only. The undistributed share of the non-tax-exempt earnings is never taxed. The qualified share is under Accounts and balances. Both stay fixed for the whole plan.</p>
+    {{ fld("qualified_share", "Qualified share", "%") }}{{ fld("undist_share", "Undistributed share", "%") }}
+    <p class="note">The tax-exempt share applies to one return per account only. The qualified share of taxable earnings is taxed as qualified dividends. The undistributed share of the non-tax-exempt earnings is never taxed. All three stay fixed for the whole plan.</p>
   </div>
   <div class="when-class">
     {{ mixtable("mx", "Mix of each account") }}
     {{ mixtable("m2", "Mix of each account from the change age", "when-glide") }}
-    <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account. Rows for Person 2 and the inherited IRAs show up once they are in the plan.</p>
+    <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account..</p>
   </div>
   </div>
 </fieldset></details>
