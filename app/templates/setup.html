@@ -109,7 +109,7 @@
 </fieldset></details>
 
 <details open class="sect" id="s-taxes"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>
-  {{ chk("exclude_taxes", "Exclude income taxes", "Federal, capital gains, NIIT, and state tax are all 0.") }}
+  {{ chk("exclude_taxes", "Exclude income taxes", "Federal and state income taxes are excluded.") }}
   {{ fld("fed_index", "Bracket growth", "%", ph="inflation") }}
   <p class="note">Bracket growth is the yearly growth of the federal brackets and deductions after the last year of tax data; blank follows inflation, 0 freezes them.</p>
   {{ fld("ss_tax_ends", "Social Security tax-free from", ph="never") }}
