@@ -63,7 +63,7 @@ def test_hand_checked_12_percent_row():
     assert r.diff.ending == D(-5600)
     assert r.plan.heirs_tax < base.heirs_tax and r.diff.net == r.diff.ending - r.diff.heirs_tax  # the IRA left to the heirs shrank
     assert r.plan.net == r.plan.ending - r.plan.heirs_tax
-    assert row(sw, None, 0).diff == Outcome(*[0] * 7)  # no fill, nothing to differ from the baseline
+    assert row(sw, None, 0).diff == Outcome(*[0] * 6)  # no fill, nothing to differ from the baseline
 
 
 def test_each_row_is_the_plan_run_with_that_fill():
