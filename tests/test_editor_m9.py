@@ -753,12 +753,49 @@ def test_pia_and_current_are_typed_per_month_and_kept_per_year():
     assert [x.pia for x in form.build(form.DEFAULTS).scenario.ss] == [36000, 24000]  # the example's yearly amounts are unchanged
 
 
-def test_a_yearly_amount_that_is_not_whole_cents_a_month_opens_rounded_to_the_cent():
+@pytest.mark.parametrize("yearly", [D(25000), D("36000.50"), D("18000.50")])
+def test_a_yearly_amount_that_is_not_whole_cents_a_month_survives_opening_unchanged(yearly):
     b = form.build(form.DEFAULTS)
-    odd = replace(b.scenario, ss=(replace(b.scenario.ss[0], pia=D("36000.50"), current=D("100")),))
-    v = form.values_of(odd, b.settings)  # 36000.50 / 12 = 3000.041666...
-    assert (v["ssp1_pia"], v["ssp1_current"]) == ("3000.04", "8.33")
-    assert form.build(v).scenario.ss[0].pia == D("36000.48")  # off by at most 6 cents a year, and only once the form builds it
+    odd = replace(b.scenario, ss=(replace(b.scenario.ss[0], pia=yearly, current=yearly),), ss_alt=(replace(b.scenario.ss[0], pia=yearly),))
+    v = form.values_of(odd, b.settings)
+    assert v["ssp1_pia"] == form.txt(form._monthly(yearly)) and v["ssp1_pia_y"] == form.txt(yearly)
+    again = form.build(v)
+    assert (again.scenario.ss[0].pia, again.scenario.ss[0].current, again.scenario.ss_alt[0].pia) == (yearly, yearly, yearly)
+    assert again.scenario == odd
+    assert form.build(v | dict(ssp1_pia="2100", ssp1_current="2100")).scenario.ss[0].pia == 25200  # an edit is monthly x 12
+    assert form.build(v | dict(ssp1_current="2100")).scenario.ss[0].pia == yearly  # the other input keeps its exact amount
+
+
+def test_the_exact_yearly_field_is_ignored_once_stale_or_invalid():
+    v = form.DEFAULTS | dict(ssp1_pia="2083.33", ssp1_pia_y="25000")
+    assert form.build(v).scenario.ss[0].pia == 25000
+    for y in ("30000", "-5", "x", "1e999", "NaN", ""):  # not what the monthly input shows, or not a valid amount
+        assert form.build(v | dict(ssp1_pia_y=y)).scenario.ss[0].pia == D("2083.33") * 12, y
+
+
+def test_an_rpm_style_import_keeps_a_yearly_amount_that_is_not_whole_cents_a_month():
+    s, settings, _ = rpm.scenario(
+        (RICH | {"E127": 30500}).get, federal_index=0.032, schedule=SCHEDULE
+    )  # rpm.scenario rebuilds through the form
+    assert s.ss[0].pia == 30500
+    v = form.values_of(s, settings)
+    assert v["ssp1_pia"] == "2541.67" and v["ssp1_pia_y"] == "30500"
+    assert form.build(v).scenario == s
+
+
+def test_a_web_open_and_save_of_a_saved_file_keeps_its_yearly_amount(tmp_path):
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    b = form.build(form.DEFAULTS)
+    odd = replace(b.scenario, ss=(replace(b.scenario.ss[0], pia=D(25000)),) + b.scenario.ss[1:])
+    store.save("Odd", odd, b.settings, folder=c.app.folder)
+    page = c.get("/s/odd/setup").text
+    assert 'name="ssp1_pia" value="2083.33"' in page and 'name="ssp1_pia_y" value="25000"' in page
+    c.post("/s/odd/edit", data={"_tab": "setup", "ssp1_age": "68"})  # touch something else, as the page posts every field
+    assert c.post("/s/odd/save").status_code in (200, 303)
+    assert store.load("Odd", folder=c.app.folder)[0].ss[0].pia == 25000
+    c.post("/s/odd/edit", data={"_tab": "setup", "ssp1_pia": "2100"})
+    assert c.post("/s/odd/save").status_code in (200, 303)
+    assert store.load("Odd", folder=c.app.folder)[0].ss[0].pia == 25200
 
 
 def test_a_bad_monthly_amount_names_its_own_input():
@@ -781,6 +818,7 @@ def test_the_social_security_table_has_the_monthly_labels_the_order_and_the_copy
     assert "Already receiving benefits? Use Current benefit below instead." in page
     assert 'data-ss-copy="p:a"' in page and "Copy primary to alternate" in page
     assert 'data-ss-copy="a:p"' in page and "Copy alternate to primary" in page
+    assert page.count('type="hidden" name="ssa2_pia_y"') == 1 and page.count('name="ssp1_current_y"') == 1
     assert 'name="ssp1_pia" value="3000"' in page
     c.post("/s/demo/edit", data={"_tab": "setup", "ssp1_pia": "3100", "ssa1_current": "1234.56"})
     assert c.post("/s/demo/save").status_code in (200, 303)

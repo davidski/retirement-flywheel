@@ -231,7 +231,7 @@
     <tbody>
       {% set SS_NOTES = {"months": "Months paid in the first benefit year; 12 for a full year.", "fra": "Formerly full retirement age. Years and months, such as 66y 6m; blank takes it from the birth year.", "extra_to": "The extra benefit is paid outside the model's rules, in today's dollars, from the \"from\" age (blank: now) to the \"to\" age (blank: the end of the plan), and grows by the same adjustment.", "current": "A benefit already being paid: the monthly amount today, grown by the cost-of-living adjustment, paid for a full first year. It overrides the claiming age and first-year months; the PIA is then needed only for spousal top-ups. Leave blank if not yet started."} %}
       {% macro ssrow(f, label, money, mode="decimal") %}
-      <tr><th scope="row">{{ label }}{% if money %} ${% endif %}</th>
+      <tr><th scope="row">{{ label }}{% if money %} ${% endif %}{% if f in ("pia", "current") %}{% for tag in ("p", "a") %}{% for i in (1, 2) %}<input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="ss{{ tag }}{{ i }}_{{ f }}_y" value="{{ v["ss%s%d_%s_y" % (tag, i, f)] }}">{% endfor %}{% endfor %}{% endif %}</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls=("only-two " if i == 2 else "") ~ ("alt" if tag == "a" else ""), mode=mode) }}{% endfor %}{% endfor %}</tr>
       {% if f in SS_NOTES %}
       <tr class="rownote"><td colspan="5"><p class="note">{{ SS_NOTES[f] }}</p></td></tr>{% endif %}
