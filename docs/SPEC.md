@@ -1475,12 +1475,12 @@ rows 138-139; COLA E140; started E141; automatic spousal E142; additional benefi
 rows 143-144; cut E145:F145) imports as the alternate benefit set whenever it
 holds a benefit, and E29 `y` selects it as the case (`n` keeps Primary). The
 engine has one spousal setting and escalates additional benefits at the set's own COLA,
-so a differing E142, or a differing E140 with an additional benefit, is flagged as
+so a differing E142 in a couple (E142 is followed when E29 is `y`, E131 otherwise), or a differing E140 with an additional benefit, is flagged as
 changed. QCDs (D249; streams in columns E and F, rows 250-254: source `i1`, `i2`,
 `h1`, or `h2`, first age, amount, years) import as QCD streams, each with Include
 set from D249; a stream with a missing source IRA is flagged and left out, a stream on
-a spouse-owned IRA has its first age converted from your age to the owner's (flagged
-as changed), and a check flag notes that RPM pays QCDs with no age test, limit, or offset
+a spouse-owned IRA has its first age converted from your age to the owner's,
+and a check flag notes that RPM pays QCDs with no age test, limit, or offset
 (V24). Cash inheritances, asset sales, and
 expenditures (Setup rows 241-244) import as one-time events at the age in row
 244, sales and expenditures with their row 243 labels; a cash inheritance is the

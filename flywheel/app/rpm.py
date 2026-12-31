@@ -242,11 +242,12 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         )
     alt_cut = (num("E145"), age("F145")) if num("E145") and age("F145") else None
     use_alt = yes("E29")
+    spousal = "E142" if use_alt else "E131"  # the plan's set; the baseline shares the setting
     flag(
-        ss_alt and yes("E142") != yes("E131"),
+        two and ss_alt and yes("E142") != yes("E131"),
         "changed",
         "Setup!E142",
-        "automatic spousal benefits are one setting for both sets; followed E131",
+        f"automatic spousal benefits are one setting for both sets; followed {spousal}",
     )
     flag(
         any(b.extra and b.cola != num("E129") for b in ss_alt),
@@ -317,16 +318,12 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         name = {"i1": "ira1", "i2": "ira2", "h1": "inh1", "h2": "inh2"}.get(src)
         who = next((a.owner for a in accounts if a.name == name), None)
         if who is None:
-            flag(
-                yes("D249"),
-                "not imported",
-                f"Setup!{col}250:{col}254",
-                f"QCD source {src!r} is not an IRA in the plan; the stream is left out",
+            flags.append(
+                Flag("not imported", f"Setup!{col}250:{col}254", f"QCD source {src!r} is not an IRA in the plan; the stream is left out")
             )
             continue
         if who:  # RPM's first age is your age; the engine's is the IRA owner's
             first = max(0, b0 + first - births[who])
-            flag(yes("D249"), "changed", f"Setup!{col}251", "QCD first age converted from your age to the spouse-owned IRA's owner")
         qcds.append(Qcd(name, first, amount, yrs, yes("D249")))
     flag(
         yes("D249") and qcds,
@@ -373,7 +370,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         ss_alt=ss_alt,
         ss_alt_cut=alt_cut,
         ss_case="alternate" if use_alt else "primary",
-        ss_spousal=two and yes("E131"),  # RPM replaces the own benefit; the engine adds the excess (V4)
+        ss_spousal=two and yes(spousal),  # RPM replaces the own benefit; the engine adds the excess (V4)
         ss_cut=(num("E134"), age("F134")) if num("E134") and age("F134") else None,
         ss_tax_ends=age("E135"),
         incomes=incomes,

@@ -340,6 +340,21 @@ def test_a_started_alternative_benefit_and_its_differences_are_flagged():
     assert {(f.ref, f.category) for f in flags} == {("Setup!E142", "changed"), ("Setup!E143:E144", "changed")}
 
 
+@pytest.mark.parametrize(("case", "spousal"), [("y", True), ("n", False)])
+def test_the_spousal_setting_follows_the_set_the_plan_uses(case, spousal):
+    cells = CELLS | ALT | {"E29": case, "E131": "n", "E142": "y"}
+    s, _, flags = rpm.scenario(cells.get)
+    assert s.ss_spousal is spousal
+    assert [f.message for f in flags if f.ref == "Setup!E142"] == [
+        f"automatic spousal benefits are one setting for both sets; followed {'E142' if spousal else 'E131'}"
+    ]
+
+
+def test_the_spousal_difference_is_not_flagged_for_one_person():
+    one = {k: v for k, v in CELLS.items() if k not in ("E42", "F47")} | ALT | {"E142": "y", "E131": "n", "E262": "s"}
+    assert not any(f.ref == "Setup!E142" for f in rpm.scenario(one.get)[2])
+
+
 @pytest.mark.parametrize("on", ["y", "n"])
 def test_imported_alternative_benefits_open_in_the_editor(on):
     s, settings, _ = rpm.scenario((CELLS | ALT | {"E29": on}).get, federal_index=0.03)
@@ -355,7 +370,7 @@ def test_qcd_streams_import_on():
     s, _, flags = rpm.scenario((CELLS | QCD).get)
     # IRA 2 belongs to the spouse (F47 `s`, two years younger): age 76 of yours is 74 of theirs
     assert s.qcds == (Qcd("IRA 1", 75, D(6000), 4, True), Qcd("IRA 2", 74, D(2500), 3, True))
-    assert {(f.ref, f.category) for f in flags} == {("Setup!F251", "changed"), ("Setup!D249", "check")}
+    assert {(f.ref, f.category) for f in flags} == {("Setup!D249", "check")}
     assert len(project(s).rows) == 20
 
 
@@ -371,6 +386,12 @@ def test_a_qcd_from_an_inherited_ira_follows_its_heir_and_a_missing_source_is_fl
     s, _, flags = rpm.scenario(cells.get)
     assert [q.source for q in s.qcds] == ["Inherited 1"]  # h2 has no balance
     assert [f.category for f in flags if f.ref == "Setup!E250:E254"] == ["not imported"]
+
+
+def test_a_qcd_with_a_missing_source_is_flagged_even_when_switched_off():
+    s, _, flags = rpm.scenario((CELLS | QCD | {"D249": "n", "F250": "h1"}).get)  # no inherited IRA
+    assert [q.source for q in s.qcds] == ["IRA 1"]
+    assert [f.category for f in flags if f.ref == "Setup!F250:F254"] == ["not imported"]
 
 
 @pytest.mark.parametrize("on", ["y", "n"])
