@@ -173,7 +173,7 @@
   .setup .part > h3 { margin: 0 0 6px; font-size: 1rem; }
   /* three heading levels: group titles largest, section names bold, subheadings plain and muted */
   #setup > .sect > summary { font-size: 1.15rem; }
-  .setup h4, .setup .part > h3 { font-weight: 500; color: var(--color-mute); font-size: 1rem; margin-top: 14px; }
+  .setup h4, .setup .part > h3 { font-weight: 700; color: var(--color-ink); font-size: 1.05rem; margin: 18px 0 4px; }  /* above the field labels (400, 1rem), below the group title (1.15rem) */
   tr.rownote td { padding: 0 8px 8px; border-top: 0; text-align: left; }
   tr.rownote .note { margin: 0; }
   .sect .sect { margin: 0 0 10px; padding-left: 14px; border-left: 2px solid var(--color-rule); }
