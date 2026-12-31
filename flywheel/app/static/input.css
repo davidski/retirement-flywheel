@@ -124,7 +124,7 @@
   .notice p { margin: 0; max-width: 100ch; }
   main { flex: 1; padding: 22px 28px 12px; }
   .foot { padding: 14px 28px 28px; color: var(--color-mute); font-size: .9375rem; }
-  ::placeholder { color: var(--color-mute); opacity: 1; }
+  ::placeholder { color: var(--color-mute); opacity: .8; font-family: var(--font-sans); font-style: italic; }  /* a blank field reads as blank, not as a typed value */
   .sub { color: var(--color-mute); max-width: 78ch; margin: 0 0 14px; }
   .note { color: var(--color-mute); font-size: .9375rem; margin: 2px 0 6px; max-width: 70ch; }
 
@@ -171,6 +171,11 @@
   /* A section inside a section reads as part of it: indented, smaller, no rule. */
   .setup .part { margin: 4px 0 18px; }
   .setup .part > h3 { margin: 0 0 6px; font-size: 1rem; }
+  /* three heading levels: group titles largest, section names bold, subheadings plain and muted */
+  #setup > .sect > summary { font-size: 1.15rem; }
+  .setup h4, .setup .part > h3 { font-weight: 500; color: var(--color-mute); font-size: 1rem; margin-top: 14px; }
+  tr.rownote td { padding: 0 8px 8px; border-top: 0; text-align: left; }
+  tr.rownote .note { margin: 0; }
   .sect .sect { margin: 0 0 10px; padding-left: 14px; border-left: 2px solid var(--color-rule); }
   .sect .sect > summary { background: none; font-size: .9375rem; }
   .fld { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; column-gap: 12px; align-items: center; padding: 3px 0 0; }

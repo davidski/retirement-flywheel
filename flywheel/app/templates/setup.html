@@ -51,7 +51,7 @@
 {% endmacro %}
 {% set PEOPLE = (("1", "Person 1"), ("2", "Person 2")) %}
 {% block tab %}
-<h2>Setup</h2>
+<h2 class="sr-only">Setup</h2>
 <p class="sub">Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%).</p>
 <p id="conv-errors" class="problem-line" role="status">{% if conv_errors %}Some Roth conversion inputs need fixing; open the Roth conversions tab.{% endif %}</p>
 <nav class="sindex" aria-label="Jump to a group of Setup">
@@ -226,27 +226,27 @@
     <tbody>
       <tr><th scope="row">Annual benefit at standard monthly benefit age $</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Annual benefit in dollars, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), money=True, cls=("only-two " if i == 2 else "") ~ ("alt" if tag == "a" else "")) }}{% endfor %}{% endfor %}</tr>
+      <tr class="rownote"><td colspan="5"><p class="note">Per year, 0 for none. Grows by the person's cost-of-living adjustment (blank: the inflation rate) until claiming.</p></td></tr>
       <tr><th scope="row">Claiming age</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), ("only-two " if i == 2 else "") ~ ("alt" if tag == "a" else "")) }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Baseline claiming age</th>
         {% for i in (1, 2) %}{{ cell("ssb%d_age" % i, "Baseline claiming age, person %d" % i, cls="only-two" if i == 2 else "") }}{% endfor %}<td class="alt"></td><td class="only-two alt"></td></tr>
+      <tr class="rownote"><td colspan="5"><p class="note">62 to 70, whole years: the age the baseline claims at. Blank means the plan's age.</p></td></tr>
+      {% set SS_NOTES = {"months": "Months paid in the first benefit year; 12 for a full year.", "fra": "Formerly full retirement age. Years and months, such as 66y 6m; blank takes it from the birth year.", "extra_to": "The extra benefit is paid outside the model's rules, in today's dollars, from the \"from\" age (blank: now) to the \"to\" age (blank: the end of the plan), and grows by the same adjustment.", "current": "A benefit already being paid: the yearly amount today, grown by the cost-of-living adjustment, paid for a full first year. It overrides the claiming age and first-year months; the standard-age benefit is then needed only for spousal top-ups. Leave blank if not yet started."} %}
       {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Standard monthly benefit age", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False), ("current", "Current benefit per year, already started", True)) %}
       <tr><th scope="row">{{ label }}{% if money %} ${% endif %}</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls=("only-two " if i == 2 else "") ~ ("alt" if tag == "a" else ""), mode="text" if f == "fra" else "decimal") }}{% endfor %}{% endfor %}</tr>
+      {% if f in SS_NOTES %}
+      <tr class="rownote"><td colspan="5"><p class="note">{{ SS_NOTES[f] }}</p></td></tr>{% endif %}
       {% endfor %}
       <tr><th scope="row">Across-the-board cut %</th>
-        <td>{{ fld("ssp_cut", "Primary cut, percent", "", "bare") }}</td><td class="only-two"></td><td class="alt">{{ fld("ssa_cut", "Alternate cut, percent", "", "bare") }}</td><td class="only-two alt"></td></tr>
+        {{ cell("ssp_cut", "Primary cut, percent") }}<td class="only-two"></td>{{ cell("ssa_cut", "Alternate cut, percent", cls="alt") }}<td class="only-two alt"></td></tr>
       <tr><th scope="row">Cut starts in</th>
-        <td>{{ fld("ssp_cut_year", "Primary cut year", "", "bare") }}</td><td class="only-two"></td><td class="alt">{{ fld("ssa_cut_year", "Alternate cut year", "", "bare") }}</td><td class="only-two alt"></td></tr>
+        {{ cell("ssp_cut_year", "Primary cut year") }}<td class="only-two"></td>{{ cell("ssa_cut_year", "Alternate cut year", cls="alt") }}<td class="only-two alt"></td></tr>
+      <tr class="rownote"><td colspan="5"><p class="note">0 or blank means no cut.</p></td></tr>
     </tbody>
   </table></div>
-  <p class="note"><strong>A current benefit</strong> is one already being paid: the yearly amount today, grown by the cost-of-living adjustment, paid for a full first year. The claiming ages and first-year months are then ignored, and the benefit at standard monthly benefit age is needed only for spousal top-ups. Leave it blank for a benefit not yet started.</p>
   {{ chk("ss_spousal", "Add spousal top-ups", "Needs both benefits entered.") }}
-  <p class="note"><strong>Benefits</strong> are per year, 0 for none, and grow by the person's cost-of-living adjustment (blank: the inflation rate) until claiming.</p>
-  <p class="note"><strong>First-year months</strong> are the months paid in the first benefit year, 12 for a full year. <strong>Standard monthly benefit age</strong> (formerly full retirement age) is years and months, such as 66y 6m; blank takes it from the birth year.</p>
-  <p class="note"><strong>Baseline claiming age</strong> (62 to 70, whole years) is the age the baseline claims at; blank means the plan's age.</p>
-  <p class="note"><strong>The extra benefit</strong> is paid outside the model's rules, in today's dollars, from the age in "from" (blank: now) to the age in "to" (blank: the end of the plan), and grows by the same adjustment.</p>
-  <p class="note"><strong>A cut</strong> of 0 means none.</p>
 </section>
 <details class="sect" id="s-spia"><summary><span>Annuity (SPIA)</span><span class="sum" id="sum-spia">{{ sums.spia }}</span></summary><fieldset><legend class="sr-only">Single-premium immediate annuity</legend>
   {{ chk("spia", "Include an immediate annuity", "One single-premium annuity; its payments go to the taxable account.") }}
