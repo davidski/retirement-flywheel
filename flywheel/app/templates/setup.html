@@ -55,7 +55,7 @@
     {{ fld(m ~ "state_std", "Standard deduction per person", "$") }}{{ fld(m ~ "state_exempt", "Exemption per person", "$") }}
     {{ fld(m ~ "state_escalation", "Bracket growth", "%", ph="inflation") }}
     <p class="note">Bracket growth is the yearly growth of the state brackets, deduction, and exemption from the second year; blank follows inflation, 0 freezes them.</p>
-    <details class="sect" id="s-{{ m }}shares"><summary><span>Income the state taxes</span><span class="sum" id="sum-{{ m }}shares">{{ sums[m ~ "shares"] }}</span></summary><fieldset><legend class="sr-only">Income the state taxes</legend>
+    <details class="sect" id="s-{{ m }}shares"><summary><span>Income the state taxes{{ ", second state" if m }}</span><span class="sum" id="sum-{{ m }}shares">{{ sums[m ~ "shares"] }}</span></summary><fieldset><legend class="sr-only">Income the state taxes{{ ", second state" if m }}</legend>
       <p class="note">The share of each part of federal AGI that the state includes. 100% leaves it as it is in federal AGI. Tax-exempt interest is outside federal AGI, so its share adds it back (default 0%).</p>
       {% for s, label in STREAM_LABELS.items() %}{% if s == "ss" %}{{ sel(m ~ "state_inc_ss", label, (("100", "Taxed"), ("0", "Not taxed"))) }}{% else %}{{ fld(m ~ "state_inc_" ~ s, label, "%") }}{% endif %}{% endfor %}
     </fieldset></details>
@@ -75,7 +75,7 @@
 
 <details open class="sect" id="s-who"><summary><span>Who and when</span></summary><fieldset><legend class="sr-only">Who and when</legend>
 <div class="gcol">
-  {{ fld("start_year", "Start year") }}{{ fld("years", "Plan length (years)", ph="1 to 40") }}{{ sel("round_to", "Round to", ((("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")) if v.round_to in ("1", "10", "100", "1000") else ((v.round_to, "$" ~ v.round_to), ("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")))) }}
+  {{ fld("start_year", "Start year") }}{{ fld("years", "Plan length (years)", ph="1 to 40") }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
   {{ fld("p1_birth", "Person 1 birth year") }}{{ fld("p1_death", "Person 1 death age", ph="none") }}
   {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ fld("p2_death", "Person 2 death age", cls="only-two", ph="none") }}
@@ -222,37 +222,37 @@
     <label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="radio" name="ss_case" value="{{ val }}"{% if v.ss_case == val %} checked{% endif %}> {{ text }}</label>
     {% endfor %}
   </div>
-  <p class="note">The baseline always uses the primary benefits. Pick Alternate to run the plan with the other set (for example a cut), or None to leave Social Security out.</p>
-  <div class="scroll"><table>
+  <p class="note">The baseline always uses the primary benefits. Pick Alternate to show and run the plan with the other set (for example a cut), or None to leave Social Security out.</p>
+  <div class="scroll"><table class="ss{% if (v.ssa1_pia or "0").strip() not in ("", "0") or (v.ssa2_pia or "0").strip() not in ("", "0") %} alt-set{% endif %}">
     <caption class="sr-only">Primary and alternate Social Security benefits</caption>
     <col><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
     <thead>
-      <tr><td></td><th scope="colgroup" colspan="2" class="only-two">Primary</th><th scope="colgroup" class="only-one">Primary</th><th scope="colgroup" colspan="2" class="only-two">Alternate</th><th scope="colgroup" class="only-one">Alternate</th></tr>
-      <tr><td></td><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th></tr>
+      <tr><td></td><th scope="colgroup" colspan="2" class="only-two">Primary</th><th scope="colgroup" class="only-one">Primary</th><th scope="colgroup" colspan="2" class="only-two alt">Alternate</th><th scope="colgroup" class="only-one alt">Alternate</th></tr>
+      <tr><td></td><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th><th scope="col" class="alt">Person 1</th><th scope="col" class="only-two alt">Person 2</th></tr>
     </thead>
     <tbody>
       <tr><th scope="row">Annual benefit at standard monthly benefit age $</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Annual benefit in dollars, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), money=True, cls="only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_pia" % (tag, i), "Annual benefit in dollars, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), money=True, cls=("only-two " if i == 2 else "") ~ ("alt" if tag == "a" else "")) }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Claiming age</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), "only-two" if i == 2 else "") }}{% endfor %}{% endfor %}</tr>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), ("only-two " if i == 2 else "") ~ ("alt" if tag == "a" else "")) }}{% endfor %}{% endfor %}</tr>
       <tr><th scope="row">Baseline claiming age</th>
-        {% for i in (1, 2) %}{{ cell("ssb%d_age" % i, "Baseline claiming age, person %d" % i, cls="only-two" if i == 2 else "") }}{% endfor %}<td></td><td class="only-two"></td></tr>
+        {% for i in (1, 2) %}{{ cell("ssb%d_age" % i, "Baseline claiming age, person %d" % i, cls="only-two" if i == 2 else "") }}{% endfor %}<td class="alt"></td><td class="only-two alt"></td></tr>
       {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Standard monthly benefit age", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False), ("current", "Current benefit per year, already started", True)) %}
       <tr><th scope="row">{{ label }}{% if money %} ${% endif %}</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls="only-two" if i == 2 else "", mode="text" if f == "fra" else "decimal") }}{% endfor %}{% endfor %}</tr>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls=("only-two " if i == 2 else "") ~ ("alt" if tag == "a" else ""), mode="text" if f == "fra" else "decimal") }}{% endfor %}{% endfor %}</tr>
       {% endfor %}
       <tr><th scope="row">Across-the-board cut %</th>
-        <td>{{ fld("ssp_cut", "Primary cut, percent", "", "bare") }}</td><td class="only-two"></td><td>{{ fld("ssa_cut", "Alternate cut, percent", "", "bare") }}</td><td class="only-two"></td></tr>
+        <td>{{ fld("ssp_cut", "Primary cut, percent", "", "bare") }}</td><td class="only-two"></td><td class="alt">{{ fld("ssa_cut", "Alternate cut, percent", "", "bare") }}</td><td class="only-two alt"></td></tr>
       <tr><th scope="row">Cut starts in</th>
-        <td>{{ fld("ssp_cut_year", "Primary cut year", "", "bare") }}</td><td class="only-two"></td><td>{{ fld("ssa_cut_year", "Alternate cut year", "", "bare") }}</td><td class="only-two"></td></tr>
+        <td>{{ fld("ssp_cut_year", "Primary cut year", "", "bare") }}</td><td class="only-two"></td><td class="alt">{{ fld("ssa_cut_year", "Alternate cut year", "", "bare") }}</td><td class="only-two alt"></td></tr>
     </tbody>
   </table></div>
+  <p class="note"><strong>A current benefit</strong> is one already being paid: the yearly amount today, grown by the cost-of-living adjustment, paid for a full first year. The claiming ages and first-year months are then ignored, and the benefit at standard monthly benefit age is needed only for spousal top-ups. Leave it blank for a benefit not yet started.</p>
   {{ chk("ss_spousal", "Add spousal top-ups", "Needs both benefits entered.") }}
   <p class="note"><strong>Benefits</strong> are per year, 0 for none, and grow by the person's cost-of-living adjustment (blank: the inflation rate) until claiming.</p>
   <p class="note"><strong>First-year months</strong> are the months paid in the first benefit year, 12 for a full year. <strong>Standard monthly benefit age</strong> (formerly full retirement age) is years and months, such as 66y 6m; blank takes it from the birth year.</p>
   <p class="note"><strong>Baseline claiming age</strong> (62 to 70, whole years) is the age the baseline claims at; blank means the plan's age.</p>
   <p class="note"><strong>The extra benefit</strong> is paid outside the model's rules, in today's dollars, from the age in "from" (blank: now) to the age in "to" (blank: the end of the plan), and grows by the same adjustment.</p>
-  <p class="note"><strong>A current benefit</strong> is one already being paid: the yearly amount today, grown by the cost-of-living adjustment, paid for a full first year. The claiming ages and first-year months are then ignored, and the benefit at standard monthly benefit age is needed only for spousal top-ups. Leave it blank for a benefit not yet started.</p>
   <p class="note"><strong>A cut</strong> of 0 means none.</p>
 </section>
 <details class="sect" id="s-spia"><summary><span>Annuity (SPIA)</span><span class="sum" id="sum-spia">{{ sums.spia }}</span></summary><fieldset><legend class="sr-only">Single-premium immediate annuity</legend>
@@ -270,6 +270,7 @@
   <p class="note">Ages are the annuitant's. The price is paid in the purchase year if the account holds that much at the start of the year, otherwise there is no annuity and a warning. A purchase age before the plan means it is already owned: enter the income only (and, if taxable-funded, the unrecovered price). A single life pays nothing after the annuitant dies (0); enter 50 for a joint annuity that pays half.</p>
   </div>
 </fieldset></details>
+<p class="note">An inheritance or sale proceeds? Enter it under <a href="#s-events">Cash events</a> in Money out.</p>
 </fieldset></details>
 
 <details open class="sect" id="s-out"><summary><span>Money out</span></summary><fieldset><legend class="sr-only">Money out</legend>
@@ -299,7 +300,7 @@
   </fieldset></details>
   <details class="sect" id="s-adjs"><summary><span>One-off adjustments</span><span class="sum" id="sum-adjs">{{ sums.adjs }}</span></summary><fieldset><legend class="sr-only">One-off adjustments</legend>
     <p class="note">An amount for one year, in that year's dollars, one row a year; negative amounts allowed. An expense adjustment adds to that year's expenses only. An AGI adjustment adds to that year's ordinary income without being cash. A row with no year or amount is left out.</p>
-    {% for pre, caption, what in (("xadj", "Expense adjustments", "expense"), ("aadj", "AGI adjustments", "AGI")) %}
+    {% for pre, caption, what in (("xadj", "Expense adjustments", "expense"), ("aadj", "AGI adjustments (no cash)", "AGI")) %}
     <div class="scroll"><table class="rows">
       <caption>{{ caption }}</caption>
       <thead><tr><th scope="col">Row</th><th scope="col">Year</th><th scope="col">Amount</th><td></td></tr></thead>
@@ -417,6 +418,7 @@
 <div class="gcol">
   {{ fld("discount_rate", "Real discount rate", "%") }}
   <p class="note">Every present value, for each case and for the comparison, takes out inflation, then discounts by this real rate.</p>
+  {{ sel("round_to", "Calculation rounding", ((("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")) if v.round_to in ("1", "10", "100", "1000") else ((v.round_to, "$" ~ v.round_to), ("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")))) }}
 </div>
 <details class="sect" id="s-comparison"><summary><span>Heirs' tax</span><span class="sum" id="sum-comparison">{{ sums.comparison }}</span></summary><fieldset><legend class="sr-only">Heirs' tax</legend>
   <div class="grp">

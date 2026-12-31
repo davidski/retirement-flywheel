@@ -793,7 +793,7 @@ def test_setup_has_six_groups_in_order_and_the_index_matches_them(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     expected = [x for key, _ in GROUPS for x in (key, *SECTIONS[key])]
     assert re.findall(r'<details[^>]* id="s-(\w+)"', html) == expected
-    assert re.findall(r'<a href="#s-(\w+)">([^<]+)</a>', html) == list(GROUPS)
+    assert re.findall(r'<a href="#s-(\w+)">([^<]+)</a>', html.split('class="sindex"', 1)[1].split("</nav>", 1)[0]) == list(GROUPS)
     opens = {sid: "open" in attrs for attrs, sid in re.findall(r'<details([^>]*) id="s-(\w+)"', html)}
     assert {k for k, o in opens.items() if o} == {k for k, _ in GROUPS} | OPEN  # the rest start collapsed
     assert '<span class="sum" id="sum-health">ACA off, Medicare on</span>' in html and "none</span>" in html

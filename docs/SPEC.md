@@ -1182,7 +1182,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   Security, always shown under plain subheadings, and Annuity (SPIA). Money out
   holds living expenses, inflation, expense steps, temporary expenses, one-off
   adjustments, cash events, Health insurance, and QCDs. How results are valued
-  shows the real discount rate, then Heirs' tax and RPM compatibility, which
+  shows the real discount rate and calculation rounding, then Heirs' tax and RPM compatibility, which
   holds every parity option. The sections that hold rarely changed settings are collapsed
   inside their group with a one-line summary of their values. A sticky index links to the six groups (one line, wrapping on a phone); a collapsed section with a message
   opens itself. From 900px wide, Taxes puts its basic
@@ -1231,7 +1231,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
 - **Social Security cases**: primary and alternate benefit sets (benefit,
   claiming age, cut and cut year per person), and a case selector: Primary,
   Alternate, or None (no Social Security at all). As in RPM, the baseline always
-  uses the primary set. The year-by-year conversion amounts are entered
+  uses the primary set. Setup shows the alternate columns only when Alternate
+  is picked or an alternate benefit is entered. The year-by-year conversion amounts are entered
   conversions (7.6). The Roth conversions tab owns all conversion inputs: the
   mode (entered, calculated schedule, none), the converting person, the
   calculated schedule's fields, and the fill-to-target settings (7.6.1: kind, a

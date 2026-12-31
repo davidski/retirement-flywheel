@@ -213,6 +213,7 @@
   .setup:has(#f-auto:not(:checked)) .when-auto,.setup:has(#f-wo_custom:not(:checked)) .when-custom,
   .setup:has(#f-base_premiums:not(:checked)) .when-base,
   .setup:has(#f-heirs_pattern option[value=even]:checked) .when-rmd,
+  .setup:not(:has(input[name=ss_case][value=alternate]:checked)) table.ss:not(.alt-set) .alt:not(:has(.err:not(:empty))),  /* Alternate shows when picked or filled in */
   .setup:has(#f-state_method option[value=none]:checked) .when-state,
   .setup:not(:has(#f-state_method option[value=flat]:checked)) .when-flat,
   .setup:not(:has(#f-state_method option[value=brackets]:checked)) .when-brackets,
