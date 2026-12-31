@@ -213,7 +213,7 @@ def present_value(series, factor: Decimal, round_to: Decimal) -> Decimal:
 
 def _heirs_rates(s: Scenario, last: YearRow, settings: Settings) -> dict:
     """Each account's heirs' return: its final-year rate (the allocation's mix-weighted one) unless entered."""
-    rates = {"taxable": s.taxable_return, **{a.name: a.rate for a in s.accounts}}
+    rates = {"taxable": s.taxable_return, **{a.name: a.rate for a in s.live}}
     if s.allocation:
         rates = s.allocation.rates(last.age, rates)
     return {**rates, **dict(settings.heirs_returns)}
@@ -226,7 +226,7 @@ def heirs_tax(s: Scenario, last: YearRow, settings: Settings) -> Heirs:
     rate = _heirs_rates(s, last, settings)["taxable"]
     taxable = max(D(0), last.end["taxable"])
     earnings = r(taxable * rate)
-    ira = sum((max(D(0), last.end[a.name]) for a in s.accounts if a.kind == "ira"), D(0))
+    ira = sum((max(D(0), last.end[a.name]) for a in s.live if a.kind == "ira"), D(0))
     rmd = r(ira / settings.heirs_divisor)
     return Heirs(
         taxable, rate, earnings, r(earnings * (1 - s.qualified_share) * settings.heirs_rate), ira, rmd, r(rmd * settings.heirs_rate)
@@ -242,7 +242,7 @@ def heirs_projection(s: Scenario, last: YearRow, settings: Settings, single_life
     `single_life` (age -> factor) is needed for the "rmd" pattern."""
     r = lambda x: rnd(x, s.round_to)
     rates = _heirs_rates(s, last, settings)
-    bal = {a.name: max(D(0), last.end[a.name]) for a in s.accounts if a.kind == "ira"}
+    bal = {a.name: max(D(0), last.end[a.name]) for a in s.live if a.kind == "ira"}
     first = settings.heirs_age
     years = []
     for k in range(1, HEIRS_YEARS + 1):
@@ -329,7 +329,7 @@ def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings
     if plan.parity and baseline is None:  # P3: RPM gives its own baseline no ending PV; a second scenario is a full plan
         bs = replace(bs, ending_pv=None)
 
-    names = ["taxable", *dict.fromkeys(a.name for sc in (plan, base) for a in sc.accounts)]
+    names = ["taxable", *dict.fromkeys(a.name for sc in (plan, base) for a in sc.live)]
     years = [
         YearDiff(p.year, _sub(figures(p), figures(b)), {n: p.end.get(n, D(0)) - b.end.get(n, D(0)) for n in names})
         for p, b in zip(pp.rows, bp.rows)

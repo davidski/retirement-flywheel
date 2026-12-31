@@ -588,6 +588,13 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
   missed-RMD warning (9.4), once.
 - Each inherited IRA has at most one scheduled withdrawal (7.2). Reports show
   inherited RMDs apart from the owners' RMDs (9.2).
+- Include switch (RPM's include y/n): `Account.include`, true unless set. A
+  switched-off account keeps its inputs but takes no part in the plan or the
+  baseline: no balance, RMD, earnings, withdrawals, place in the withdrawal
+  order, heirs' tax, or total. The result equals the scenario without the
+  account. It cannot be a QCD source (7.5) or the conversion source (7.6); the
+  engine refuses such a scenario. A scenario file omits `include` when true, so
+  files from before the switch load as included and are written unchanged.
 - Ordinary income. No rollover, no conversion, no contributions. May fund a
   QCD. The beneficiary's death changes nothing: the account keeps its
   schedule and the beneficiary's age timeline (section 3's survivor rule is
@@ -1290,6 +1297,11 @@ Audience: an open-source successor to RPM for Bogleheads users.
   A scenario the editor cannot show exactly opens read-only: Results, Detail,
   and Compare work; Setup, Roth conversions, and Conversion sweep show why it
   cannot be edited, and every edit is refused. It is never half shown.
+  - Inherited IRAs: each slot has an **Include** box, ticked by default. Cleared,
+    the slot keeps every input (balance included) through edits, saving and
+    reopening, but is off in the plan (7.4). Its withdrawal rows and yearly
+    shares are not checked, and a QCD row that names the slot is an error
+    ("Inherited IRA 1 is switched off"). The section summary counts it as off.
   - Scheduled withdrawals: a table of the two schedules per IRA and Roth and the
     one per inherited IRA (amount, yearly change, start and end age). A schedule
     is a row with any of amount, start or end age filled; the first of an

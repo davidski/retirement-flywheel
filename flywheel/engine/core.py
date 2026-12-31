@@ -100,6 +100,7 @@ class Account:
     contribution: Contribution | None = None  # SPEC 7.1
     spouse_birth_year: int | None = None  # IRA whose sole beneficiary is this spouse: Joint Life RMD (SPEC 7.3)
     inherited: inh.Inherited | None = None  # inherited IRA (SPEC 7.4); kind must be "ira"
+    include: bool = True  # False: the account keeps its inputs but takes no part in the plan or the baseline (SPEC 7.4)
 
 
 @dataclass(frozen=True)
@@ -238,6 +239,11 @@ class Scenario:
         if broken := next((r for r, ok in rules.items() if not ok()), None):
             raise ValueError(f"invalid scenario: {broken}")
 
+    @property
+    def live(self) -> tuple[Account, ...]:
+        """The accounts in the projection: those switched on (SPEC 7.4)."""
+        return tuple(a for a in self.accounts if a.include)
+
     def data(self, year: int) -> dict:
         """The year's reference data under this scenario's indexing and law change (SPEC 8.1, 8 step 6)."""
         return year_data(year, self.federal_index, self.round_to, self.law_change)
@@ -321,11 +327,11 @@ def project(s: Scenario, data_for=None) -> Projection:
     s = with_ss_case(s)
     r = lambda x: rnd(x, s.round_to)
     data_for = functools.cache(data_for or s.data)  # read-only within a run
-    accts = {a.name: a for a in s.accounts}
+    accts = {a.name: a for a in s.live}
     conv_acct = s.conversions.target if s.conversions else None
     # SPEC 7.7 default: person 1 IRA, person 2 IRA, inherited IRAs, person 1 Roth, person 2 Roth, conversion account
     rank = lambda n: (1, 0) if accts[n].inherited else (3, 0) if n == conv_acct else (2 * (accts[n].kind == "roth"), accts[n].owner)
-    order = s.withdrawal_order if s.withdrawal_order is not None else tuple(sorted(accts, key=rank))
+    order = tuple(n for n in s.withdrawal_order if n in accts) if s.withdrawal_order is not None else tuple(sorted(accts, key=rank))
     bal = {n: D(0) if inh.arrives(a, s.start_year) else r(a.balance) for n, a in accts.items()}
     taxable = r(s.taxable_balance)
     # Blank basis leaves 4.5 off, so a plan without the input keeps its old results even with an undistributed share (4.4);

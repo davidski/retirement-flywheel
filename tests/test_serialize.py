@@ -64,7 +64,9 @@ SINK = Scenario(
             inherited=Inherited(2024, "ten_year", None, (D("0.05"),) * 9 + (D(1),)),
             withdrawals=(Withdrawal(D(300), D(0), 64, 70),),
         ),
-        Account("inh2", "ira", D(10000), D("0.03"), owner=1, inherited=Inherited(2030)),  # default 1/10 .. 1/1 schedule
+        Account(
+            "inh2", "ira", D(10000), D("0.03"), owner=1, inherited=Inherited(2030), include=False
+        ),  # default 1/10 .. 1/1 schedule; switched off
     ),
     taxable_balance=D(250000),
     taxable_basis=D(180000),
@@ -209,6 +211,14 @@ def test_round_trip_scenario(obj):
     assert repr(back.accounts[0].balance) == "Decimal('100000.10')"
     assert back.accounts[5].inherited.schedule == obj.accounts[5].inherited.schedule
     assert [repr(x) for x in back.accounts[5].inherited.schedule] == [repr(x) for x in obj.accounts[5].inherited.schedule]
+
+
+def test_include_is_written_only_when_off_and_a_file_without_it_loads_included():
+    doc = json.loads(dumps(SINK))["scenario"]["accounts"]
+    assert ["include" in a for a in doc] == [False] * 5 + [True] and doc[5]["include"] is False
+    on = dataclasses.replace(SINK, accounts=tuple(dataclasses.replace(a, include=True) for a in SINK.accounts))
+    assert not any("include" in a for a in json.loads(dumps(on))["scenario"]["accounts"])  # old and new files are byte-compatible
+    assert all(a.include for a in loads(dumps(on))[0].accounts)
 
 
 def test_decimals_are_strings_in_the_file():
