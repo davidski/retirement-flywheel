@@ -1119,14 +1119,11 @@ def test_a_switched_off_inherited_ira_keeps_its_inputs_through_a_round_trip():
     assert b.cmp == form.build(values(inh1_balance="0")).cmp  # the same comparison as with no slot
 
 
-def test_a_switched_off_slot_ignores_rows_and_shares_that_would_be_errors():
-    bad = dict(
-        inh1_on="0", inh1_balance="40000", wd_inh1_1_amount="x", wd_inh1_1_end="1", wd_inh1_1_start="9", inh1_s1="50"
-    )  # one share of ten
-    assert form.build(values(**bad)).errors == {}
-    assert form.build(values(**{**bad, "inh1_on": "1"})).errors  # on, the same rows are refused
-    empty = dict(inh2_on="0", wd_inh2_1_amount="5", inh2_balance="0")  # a row on a slot with no balance
-    assert form.build(values(**empty)).errors == {}
+def test_a_switched_off_slot_is_checked_like_an_on_slot():
+    for bad in (dict(inh1_s1="50"), dict(wd_inh1_1_amount="bad"), dict(wd_inh1_1_amount="1", wd_inh1_1_start="9", wd_inh1_1_end="1")):
+        off = form.build(values(inh1_on="0", inh1_balance="40000", **bad)).errors
+        assert off and off == form.build(values(inh1_on="1", inh1_balance="40000", **bad)).errors, bad
+    assert form.build(values(inh1_on="0", inh1_balance="40000", wd_inh1_1_amount="3000")).errors == {}
 
 
 def test_a_switched_off_slot_cannot_be_a_qcd_source():

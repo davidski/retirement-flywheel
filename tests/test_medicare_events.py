@@ -282,3 +282,11 @@ def test_event_validation():
     ):
         with pytest.raises(ValueError):
             make()
+
+
+def test_a_spia_cannot_be_funded_from_a_switched_off_account():
+    s = spia_scn(funding="ira")
+    assert project(s).rows
+    off = tuple(dataclasses.replace(a, include=a.name != "ira") for a in s.accounts)
+    with pytest.raises(ValueError):
+        dataclasses.replace(s, accounts=off)

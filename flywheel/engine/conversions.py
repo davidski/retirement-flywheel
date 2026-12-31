@@ -111,6 +111,7 @@ def scenario_ok(s) -> bool:
                 and not accts[c.source].inherited  # 7.4: no conversion
                 and c.target in accts
                 and accts[c.target].kind == "roth"
+                and accts[c.target].include
                 and accts[c.source].owner == accts[c.target].owner
                 and accts[c.target].contribution is None
                 and not (c.entered and c.schedule)

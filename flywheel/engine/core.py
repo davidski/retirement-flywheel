@@ -214,7 +214,7 @@ class Scenario:
             "events: person must be a listed person": lambda: all(e.person < len(self.people) for e in self.events),
             "aca: one benchmark per person": lambda: self.aca is None or len(self.aca.benchmark) == len(self.people),  # SPEC 6.2
             "spia: annuitant a listed person, paid from a valid account": lambda: (
-                self.spia is None or (self.spia.annuitant < len(self.people) and self.spia.kind(self.accounts) is not None)
+                self.spia is None or (self.spia.annuitant < len(self.people) and self.spia.kind(self.live) is not None)
             ),
             "allocation: must name existing accounts": lambda: self.allocation is None or self.allocation.valid_for(names),
             "people: rmd_start_age 72 or more": lambda: all(p.rmd_start_age is None or p.rmd_start_age >= 72 for p in self.people),
@@ -349,7 +349,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     h = Household(s, data_for)
     med = Medicare(s.medicare, s.inflation, s.federal_index, s.round_to, s.start_year) if s.medicare else None
     credit = Aca(s.aca, s.federal_index, s.round_to) if s.aca else None
-    spia = SpiaState(s.spia, s.spia.kind(s.accounts), r) if s.spia else None
+    spia = SpiaState(s.spia, s.spia.kind(s.live), r) if s.spia else None
     rows, warns = [], []
     qcd_offset = [p.qcd_offset for p in s.people]
     state_years = state_schedule(

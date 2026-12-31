@@ -212,3 +212,12 @@ def test_validation_accounts():
             Contribution(**bad)
     with pytest.raises(ValueError):
         Qcd("ira", 73, D(1), 0)
+
+
+def test_a_switched_off_account_cannot_take_a_conversion():
+    off = lambda a: dataclasses.replace(a, include=False)
+    c = Conversions("ira", "conv", entered=((2026, D(1000)),))
+    scen((ira(100000), CONV), conversions=c)  # both on: fine
+    for accts in ((off(ira(100000)), CONV), (ira(100000), off(CONV))):  # a switched-off source or target
+        with pytest.raises(ValueError):
+            scen(accts, conversions=c)

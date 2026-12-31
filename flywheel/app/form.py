@@ -604,17 +604,16 @@ def _zero(text: str) -> bool:
 
 
 def _off(v: dict[str, str]) -> set[str]:
-    """The inherited IRA slots switched off (SPEC 7.4): their rows and shares are kept when they read cleanly, never blamed."""
+    """The inherited IRA slots switched off (SPEC 7.4)."""
     return {f"Inherited {k}" for k in (1, 2) if v[f"inh{k}_on"] != "1"}
 
 
-def _withdrawals(p0: _Parse, v: dict[str, str], n: int, names: set[str]) -> dict[str, tuple[Withdrawal, ...]]:
+def _withdrawals(p: _Parse, v: dict[str, str], n: int, names: set[str]) -> dict[str, tuple[Withdrawal, ...]]:
     """SPEC 7.2 inputs. A slot with no amount, start or end age is left out; the first of two is filled before the second,
     because the conversion falls between them (3.1) and the engine numbers them in order. Person 2's rows are hidden in a one-person plan."""
-    out, off = {}, _off(v)
+    out = {}
     for slug, name, _, count in WD_ROWS:
         row, gap = [], False
-        p = _Parse(v) if name in off else p0  # a switched-off slot reads into a scratch parser: its errors are dropped
         for i in range(1, count + 1):
             k = f"wd_{slug}_{i}_"
             if all(v[k + f].strip() == "" for f in ("amount", "start", "end")):
@@ -998,7 +997,7 @@ def build(v: dict[str, str]) -> Built:
                         year or 2024,
                         v[f"inh{k}_rule"],
                         p.whole(f"inh{k}_first", 0, MAX_AGE, blank_ok=True),
-                        _schedule(p if on else _Parse(v), v, k),
+                        _schedule(p, v, k),
                     ),
                     include=on,
                 )

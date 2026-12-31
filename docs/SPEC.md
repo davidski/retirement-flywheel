@@ -1300,7 +1300,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   - Inherited IRAs: each slot has an **Include** box, ticked by default. Cleared,
     the slot keeps every input (balance included) through edits, saving and
     reopening, but is off in the plan (7.4). Its withdrawal rows and yearly
-    shares are not checked, and a QCD row that names the slot is an error
+    shares are checked like an on slot's, and a QCD row that names the slot is an error
     ("Inherited IRA 1 is switched off"). The section summary counts it as off.
   - Scheduled withdrawals: a table of the two schedules per IRA and Roth and the
     one per inherited IRA (amount, yearly change, start and end age). A schedule
