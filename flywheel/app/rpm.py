@@ -192,8 +192,9 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
             year, first = yr(age(f"{col}244")) or start, age(f"E{row}")
             if year == start and rule == "stretch":  # RPM holds it in the start balance; its first RMD age is entered (7.4)
                 year -= 1  # not for ten_year: RPM's entry 1 in plan year 1 is the V48 error, so that arrives at year end
-            inh = Inherited(year, rule, None if first == year + 1 - b0 else first, sched)  # None: the engine's default, the same age
-            accounts.append(Account(f"inh{n}", "ira", num(f"{col}243"), rates[f"ira{n}"], inherited=inh))
+            o = int(two and str(cell(f"F{row}") or "").strip().lower() == "s")  # the heir; E48/E49 is the heir's first RMD age
+            inh = Inherited(year, rule, None if first == year + 1 - people[o].birth_year else first, sched)  # None: the engine's default
+            accounts.append(Account(f"inh{n}", "ira", num(f"{col}243"), rates[f"ira{n}"], owner=o, inherited=inh))
     flag(
         num("E70"),
         "not imported",
@@ -325,6 +326,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         parity=True,  # reproduce RPM's quirks; turn off to use the engine's own rules
         single_year=age("E264"),  # a year, despite the helper's name
         ss=tuple(ss),
+        ss_spousal=two and yes("E131"),  # RPM replaces the own benefit; the engine adds the excess (V4)
         ss_cut=(num("E134"), age("F134")) if num("E134") and age("F134") else None,
         ss_tax_ends=age("E135"),
         incomes=incomes,

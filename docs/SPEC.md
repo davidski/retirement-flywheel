@@ -1430,10 +1430,12 @@ SS block, future federal rate changes, inherited IRA scheduled withdrawals
 (rows 216-217), and base-case withdrawal adjustments (rows 221-224). Cash inheritances, asset sales, and
 expenditures (Setup rows 241-244) import as one-time events at the age in row
 244, sales and expenditures with their row 243 labels; a cash inheritance is the
-spouse's when F48 or F49 is `s`. A stretch IRA whose age (row 244) is your current age imports as held from the
+spouse's when F48 or F49 is `s`, and so is the inherited IRA itself, its first RMD age (E48 or E49) read
+against the spouse's ages. A stretch IRA whose age (row 244) is your current age imports as held from the
 year before the plan; a 10-year one keeps the plan's first year (7.4). Benefits already started (E130) import as the
 current benefit of each person whose start age is their first-year age, as RPM
-reads them. The second state is read from column G and the move age H283 as a
+reads them. Automatic spousal benefits (E131 `y`) import as spousal top-ups for a couple; the
+engine adds the excess where RPM replaces the own benefit (V4). The second state is read from column G and the move age H283 as a
 year, at least the start year. The import does not reproduce V11 (RPM reads the
 first state's deduction choice for the second): the second state keeps its own.
 
