@@ -101,7 +101,8 @@
   .tabs { display: flex; flex-wrap: wrap; gap: 0 .125rem; }
   .tabs a { display: flex; align-items: center; min-height: var(--tabs-h); white-space: nowrap; padding: 0 .875rem; color: var(--color-mute); text-decoration: none; border-bottom: 3px solid transparent; }
   .tabs a { flex-direction: column; justify-content: center; }
-  .tabs a::after { content: attr(data-label) / ""; font-weight: 700; height: 0; overflow: hidden; visibility: hidden; }  /* reserves the bold width, so the current tab does not shift its neighbours */
+  [data-label]::after { content: attr(data-label) / ""; display: block; font-weight: 700; height: 0; overflow: hidden; visibility: hidden; }  /* reserves the bold width, so the current item does not shift its neighbours */
+  .picker [data-label], .tabs2 nav a { display: inline-block; }
   .tabs a:hover { color: var(--color-ink); }
   .tabs a:focus-visible { outline-offset: -3px; }  /* the ring stays inside the row, so a wrapped or top-edge tab is never clipped */
   .tabs a[aria-current=page] { color: var(--color-ink); font-weight: 700; border-color: var(--color-plan); }
