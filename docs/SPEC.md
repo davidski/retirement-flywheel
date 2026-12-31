@@ -438,7 +438,7 @@ Per person:
 - Medicare MAGI = AGI + tax-exempt interest + excluded foreign income (an
   input row). Non-taxable Social Security is not added.
 - The year's surcharge uses Medicare MAGI from two years earlier. Plan years 1
-  and 2 use two entered prior-year MAGIs (blank = 0, no surcharge), in calendar
+  and 2 use two entered prior-year MAGIs (default 0, no surcharge), in calendar
   order: the older year's applies to plan year 1.
 - Thresholds are single or joint by the filing status of the lookback year's
   return (plan years 1 and 2: plan year 1's status, as the entered
@@ -735,7 +735,7 @@ gives exactly the same results as before.
 ### 7.7 Automatic withdrawals
 
 - Off by default. When on, if the taxable account would end the year below a
-  minimum (input; blank = 0), withdraw the shortfall.
+  minimum (input; default 0), withdraw the shortfall.
 - Default order: person 1 IRA, person 2 IRA, inherited IRA 1, inherited IRA 2,
   person 1 Roth, person 2 Roth, conversion account (configurable), whatever
   the order the accounts are entered in. Each account
