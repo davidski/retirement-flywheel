@@ -52,12 +52,12 @@ Open **Results**. Read it from the top down.
 The headline at the top of **Results** has this form, with your figures in
 place of the ellipses:
 
-> With these conversions you end $… better off after all taxes; they pay off
+> With these conversions you end $… better off after all taxes. Conversions pay off
 > from …, at ages … / ….
 
 The amount is the strip's Value of conversions, in present value.
 The second part is the break-even age: "and ahead from the first year" when
-the plan never falls behind, or "they don't pay off before the plan ends".
+the plan never falls behind, or "Conversions don't pay off before the plan ends".
 
 For the example, you end about **$168,000 better off**, ahead from the first
 year.
