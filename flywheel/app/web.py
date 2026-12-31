@@ -355,7 +355,8 @@ def create_app(folder=None) -> App:
             store.save(name, s, st, folder=pick(request))
         except (ValueError, RuntimeError, OSError, zipfile.BadZipFile, KeyError) as e:
             return oops(f"Import failed: {e}")
-        lines = [f"{c} ({len(g)}):\n" + "\n".join(f"  {f}" for f in g) for c, g in rpm.grouped(flags)]
+        heads = {"not imported": "Not imported", "changed": "Changed on import", "check": "Check by hand"}
+        lines = [f"\n{heads[c]}:\n" + "\n".join(f"• {f.message} ({f.ref})" for f in g) for c, g in rpm.grouped(flags)]
         return back(name, note="\n".join(["Imported."] + lines))
 
     async def duplicate(request):

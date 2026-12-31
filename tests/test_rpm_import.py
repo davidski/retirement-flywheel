@@ -173,14 +173,19 @@ def test_web_import_saves_the_scenario_and_lists_what_was_left_out(tmp_path):
     data = book(tmp_path / "rpm.xlsx").read_bytes()
     r = c.post("/import", data={"name": "From RPM"}, files={"book": ("rpm.xlsx", data)})
     assert r.status_code == 200 and r.url.path == "/s/from_rpm/setup"
-    assert "All scenarios" in r.text and ">Imported.</p>" in r.text and "not imported" not in r.text
+    assert "All scenarios" in r.text and ">Imported. RPM compatibility is on" in r.text and "Not imported" not in r.text
+    assert 'href="/s/from_rpm/setup#f-parity"' in r.text  # the import warns that RPM quirks are on
     assert load("From RPM", folder=tmp_path / "scn") == rpm.scenario(CELLS.get, federal_index=0.03)[:2]
 
     wb = openpyxl.load_workbook(tmp_path / "rpm.xlsx")
     wb["Setup"]["E150"] = 50000  # a SPIA: not imported
     wb.save(tmp_path / "spia.xlsx")
     r = c.post("/import", data={"name": "With SPIA"}, files={"book": ("spia.xlsx", (tmp_path / "spia.xlsx").read_bytes())})
-    assert 'role="status"' in r.text and "Imported.\nnot imported (1):\n  Setup!E150: the SPIA" in r.text and 'role="alert"' not in r.text
+    assert (
+        'role="status"' in r.text
+        and "for the engine's own rules.\n\nNot imported:\n• the SPIA is not imported (Setup!E150)" in r.text
+        and 'role="alert"' not in r.text
+    )
 
 
 def test_web_import_refuses_a_file_that_is_not_a_workbook(tmp_path):
