@@ -530,7 +530,9 @@ def create_app(folder=None) -> App:
             rows = ctx["cmp"].plan.rows
             want = request.query_params.get("year", "")
             year = next((r.year for r in rows if str(r.year) == want), None)  # by string: int() takes digits like "²" and "٣"
-            ctx.update(cf=views.cashflow(ctx["s"], rows, ctx["dol"], year), year=year, years=[(r.year, r.age) for r in rows])
+            years = [(r.year, r.age) for r in rows]
+            i = next((k for k, (y, _) in enumerate(years) if y == year), None)  # the selected year's place, for previous and next
+            ctx.update(cf=views.cashflow(ctx["s"], rows, ctx["dol"], year), year=year, years=years, i=i)
         return page(request, "cashflow.html", **ctx)
 
     async def results(request):
