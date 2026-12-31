@@ -6,7 +6,7 @@
   {% if s.exclude_taxes %}<div><dt>Income taxes</dt><dd class="bad">Excluded</dd></div>{% endif %}
   </dl>
   {% for c in cash %}<p class="cash {{ c.level }}">
-    <span aria-hidden="true">{{ "⚠" if c.level == "short" else "△" }}</span><span class="sr-only">{{ "Warning:" if c.level == "short" else "Caution:" }}</span>
+    <span aria-hidden="true">{{ "⚠" if c.level == "short" else "ⓘ" }}</span><span class="sr-only">{{ "Warning:" if c.level == "short" else "Caution:" }}</span>
     {{ c.case }}: {{ c.text }} in
     {%- if c.case != "Baseline" %} <a href="/s/{{ name|slug }}/results#yr-{{ c.year }}">{{ c.years }}</a>{% else %} {{ c.years }}{% endif %}
   </p>{% endfor %}
