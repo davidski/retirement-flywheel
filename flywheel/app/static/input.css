@@ -464,7 +464,7 @@
   th.nw { white-space: nowrap; }  /* "Amount per year $" stays on one line */
   table.sweeptab thead th { white-space: normal; max-width: 11rem; }
   table.sweeptab td form { margin: 0; }
-  table.sweeptab td button { padding: 2px 10px; }
+  table.sweeptab td button { padding: 2px 10px; font-weight: 400; }  /* the best row is bold; keep every button the same size */
   table.sweeptab td button:disabled { opacity: .5; cursor: default; }
   .ch-good { fill: var(--color-plan); }
   .ch-worse { fill: var(--color-bad); }
