@@ -41,8 +41,10 @@ def import_book(path, name):
     except (ValueError, RuntimeError, OSError) as e:
         raise SystemExit(f"import failed: {e}") from None
     print(f"saved {out}")
-    for f in flags:
-        print(f"  not imported: {f}")
+    for category, group in rpm.grouped(flags):
+        print(f"{category} ({len(group)}):")
+        for f in group:
+            print(f"  {f}")
     return 0
 
 

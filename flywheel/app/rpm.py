@@ -10,6 +10,7 @@ import re
 from dataclasses import replace
 from decimal import ROUND_HALF_UP
 from decimal import Decimal as D
+from typing import NamedTuple
 
 import openpyxl
 
@@ -49,7 +50,24 @@ HOSTS = ("taxable", "ira1", "ira2", "roth1", "roth2", "conv")  # rows 81-86 / 91
 ENTERED = range(344, 384)  # entered conversions (C) and conversion-account withdrawals (D), plan years 1-40
 
 
-def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tuple[Scenario, Settings, list[str]]:
+CATEGORIES = ("not imported", "changed", "check")  # the order the import report lists them in
+
+
+class Flag(NamedTuple):
+    category: str  # "not imported": input dropped; "changed": interpreted or overridden; "check": verify by hand
+    ref: str  # the workbook cell, or the account the note is about
+    message: str
+
+    def __str__(self):
+        return f"{self.ref}: {self.message}"
+
+
+def grouped(flags) -> list[tuple[str, list[Flag]]]:
+    """The flags by category in report order; categories with no flags are left out."""
+    return [(c, g) for c in CATEGORIES if (g := [f for f in flags if f.category == c])]
+
+
+def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tuple[Scenario, Settings, list[Flag]]:
     """Build the scenario from Setup cells. `cell("E39")` returns the cell's value (None when blank)."""
     flags = []
 
@@ -68,21 +86,25 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     def yes(ref) -> bool:
         return str(cell(ref) or "").strip().lower() == "y"
 
-    def flag(on, what):
+    def flag(on, category, ref, what):
         if on:
-            flags.append(what)
+            flags.append(Flag(category, ref, what))
 
     if version != "27":
-        flags.append(f"RPM v{version}: read with the v27 cell map; check every input against the workbook")
+        flag(True, "check", "Readme!E1", f"RPM v{version} read with the v27 cell map; check every input against the workbook")
     start, years, age0 = age("E39"), age("E40"), age("E41")
     if not (start and years and age0):
         raise ValueError("Setup!E39:E41: first year, years to forecast and your age are required")
     b0 = start - age0
     yr = lambda a: None if a is None else b0 + a
     two = age("E42") is not None
-    if two != (str(cell("E262") or "").strip().lower() == "m"):
-        flags.append("Setup!E262: filing status disagrees with the spouse age; followed the spouse age")
-    flag(age("F41") and age("F42"), "Setup!F41:F42: both end ages set (RPM error F43); kept both")
+    flag(
+        two != (str(cell("E262") or "").strip().lower() == "m"),
+        "changed",
+        "Setup!E262",
+        "filing status disagrees with the spouse age; followed the spouse age",
+    )
+    flag(age("F41") and age("F42"), "changed", "Setup!F41:F42", "both end ages set (RPM error F43); kept both")
 
     # RMD start ages: keep RPM's only where it differs from the birth-year table
     table = year_data(start)["rmd"]["start_age_by_birth_year"]
@@ -96,7 +118,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         a, o = age(f"E{r}"), owner[name]
         if a and a != max(x for by, x in table if by <= births[o]):
             if rmd[o] not in (None, a):
-                flags.append(f"Setup!E{r}: two RMD start ages for one person; kept {rmd[o]}")
+                flag(True, "changed", f"Setup!E{r}", f"two RMD start ages for one person; kept {rmd[o]}")
             rmd[o] = rmd[o] or a
     people = tuple(Person(b, rmd_start_age=rmd[i], death_age=age(f"F{41 + i}")) for i, b in enumerate(births))
 
@@ -128,8 +150,8 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
             undistributed_share=undistributed,
         )
     else:
-        flag(method != "a", f"Setup!E76: unknown return method {method!r}; used account rates (a)")
-        flag(has_change, "Setup!E102: an allocation change age applies only to method c; ignored")
+        flag(method != "a", "changed", "Setup!E76", f"unknown return method {method!r}; used account rates (a)")
+        flag(has_change, "changed", "Setup!E102", "an allocation change age applies only to method c; ignored")
         te = (exempt / growth).quantize(D("0.0001"), ROUND_HALF_UP) if growth else D(0)  # stored percentages keep 2 decimals
         allocation = Allocation(method="a", tax_exempt_share=te, undistributed_share=undistributed) if te or undistributed else None
 
@@ -158,9 +180,9 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         w, c = flows(wrows), crow and contribution(crow)
         if num(bal) or w or c or two or name in ("ira1", "roth1"):  # the editor's layout: slot 1 always, all four for a couple
             o = owner.get(name, 1 if name == "roth2" and two else 0)
-            flag(o and (w or c), f"{name}: RPM schedules use your age; the spouse-owned account's schedule is kept as is")
+            flag(o and (w or c), "changed", name, "RPM schedules use your age; the spouse-owned account's schedule is kept as is")
             accounts.append(Account(name, kind, num(bal), rates[name], owner=o, withdrawals=w, contribution=c or None))
-    flag(num("E69"), "Setup!E69: RPM ignores a Roth Conversion opening balance (V30); ignored")
+    flag(num("E69"), "not imported", "Setup!E69", "RPM ignores a Roth Conversion opening balance (V30)")
     if convert:
         accounts.append(Account("conv", "roth", D(0), rates["conv"], owner=owner["ira1"]))
     sched = schedule or Inherited.__dataclass_fields__["schedule"].default
@@ -172,7 +194,12 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
                 year -= 1  # not for ten_year: RPM's entry 1 in plan year 1 is the V48 error, so that arrives at year end
             inh = Inherited(year, rule, None if first == year + 1 - b0 else first, sched)  # None: the engine's default, the same age
             accounts.append(Account(f"inh{n}", "ira", num(f"{col}243"), rates[f"ira{n}"], inherited=inh))
-    flag(num("E70"), "Setup!E70: inherited IRA start balance is not read; enter inherited IRAs in the events section (E241:F245)")
+    flag(
+        num("E70"),
+        "not imported",
+        "Setup!E70",
+        "inherited IRA start balance is not read; enter inherited IRAs in the events section (E241:F245)",
+    )
     if allocation and allocation.method == "c":  # RPM: inherited IRA n follows IRA n's mix
         keep = {a.name for a in accounts} | {"taxable"}
         pick = lambda m: {**{n: x for n, x in m.items() if n in keep}, **{f"inh{i}": m[f"ira{i}"] for i in (1, 2) if f"inh{i}" in keep}}
@@ -202,9 +229,11 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
             )
     flag(
         yes("E130") and not any(b.current is not None for b in ss),
-        "Setup!E130: benefits started, but no start age equals the person's age (RPM shows an error)",
+        "check",
+        "Setup!E130",
+        "benefits started, but no start age equals the person's age (RPM shows an error)",
     )
-    flag(yes("E29"), "Setup!E29: the alternative SS benefits (rows 138-144) are not imported")
+    flag(yes("E29"), "not imported", "Setup!E29", "the alternative SS benefits (rows 138-144) are not imported")
 
     # income streams
     incomes = tuple(
@@ -253,14 +282,14 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         else:
             entered = tuple((start + k, num(f"C{r}")) for k, r in enumerate(ENTERED) if num(f"C{r}"))
             conversions = Conversions("ira1", "conv", entered=entered, withdrawals=withdrawals)
-        flag(num("F332"), "Setup!F332:F335: calculated conversion-account withdrawals are not imported")
+        flag(num("F332"), "not imported", "Setup!F332:F335", "calculated conversion-account withdrawals are not imported")
 
     # Medicare: RPM always works out IRMAA; E185 says whether it is a living expense
     medicare = MedicareConfig(prior_magi=(num("E182"), num("F182")), part_d=num("E181") > 0, irmaa_in_expenses=yes("E185"))
 
     # features with no import yet
-    flag(num("E150"), "Setup!E150: the SPIA is not imported")
-    flag(yes("D249"), "Setup!D249: QCDs are not imported")
+    flag(num("E150"), "not imported", "Setup!E150", "the SPIA is not imported")
+    flag(yes("D249"), "not imported", "Setup!D249", "QCDs are not imported")
     events = []  # Setup rows 241-244: cash inheritances (E, F), asset sales (G, H), expenditures (I, J); RPM adds them untaxed
     for col in "EFGHIJ":
         amount, at = abs(num(f"{col}242")), age(f"{col}244")
@@ -270,8 +299,13 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         label = "" if col in "EF" else str(cell(f"{col}243") or "").strip()[:120]
         out = col in "IJ"
         events.append(Event(at, int(heir), cash_in=D(0) if out else amount, cash_out=amount if out else D(0), label=label))
-    flag(yes("E33"), "Setup!E33: future federal rate changes are not imported")
-    flag(any(num(f"E{r}") for r in (216, 217, 221, 222, 224)), "Setup!E216:E224: base-case withdrawal adjustments are not imported")
+    flag(yes("E33"), "not imported", "Setup!E33", "future federal rate changes are not imported")
+    flag(
+        any(num(f"E{r}") for r in (216, 217, 221, 222, 224)),
+        "not imported",
+        "Setup!E216:E224",
+        "base-case withdrawal adjustments are not imported",
+    )
 
     temp = num("E177")
     s = Scenario(
@@ -351,5 +385,5 @@ def read(path) -> tuple[Scenario, Settings, list[str]]:
         wb.close()
     s, settings, flags = scenario(grid.get, m[1], index, sched)
     if index is None:
-        flags.append("Tax Tables!D10: federal indexing rate not found; set to 0")
+        flags.append(Flag("check", "Tax Tables!D10", "federal indexing rate not found; set to 0"))
     return s, settings, flags

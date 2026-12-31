@@ -101,9 +101,26 @@ def test_cells_become_the_scenario():
 def test_unmapped_inputs_are_flagged():
     cells = {**CELLS, "E150": 50000, "D249": "y", "E29": "y"}
     _, _, flags = rpm.scenario(cells.get, version="26")
-    cited = " ".join(flags)
+    cited = " ".join(map(str, flags))
     for ref in ("v26", "E150", "D249", "E29"):
         assert ref in cited
+
+
+def test_flags_get_one_category_each():
+    cells = {
+        **CELLS,
+        "E150": 50000,
+        "E262": "s",
+        "E70": 5000,
+    }  # SPIA, a filing status that disagrees with the spouse age, an inherited balance
+    _, _, flags = rpm.scenario(cells.get, version="26")
+    assert {f.ref: f.category for f in flags} == {
+        "Readme!E1": "check",
+        "Setup!E262": "changed",
+        "Setup!E70": "not imported",
+        "Setup!E150": "not imported",
+    }
+    assert [(c, len(g)) for c, g in rpm.grouped(flags)] == [("not imported", 2), ("changed", 1), ("check", 1)]
 
 
 def test_a_missing_first_year_is_refused():
@@ -149,14 +166,14 @@ def test_web_import_saves_the_scenario_and_lists_what_was_left_out(tmp_path):
     data = book(tmp_path / "rpm.xlsx").read_bytes()
     r = c.post("/import", data={"name": "From RPM"}, files={"book": ("rpm.xlsx", data)})
     assert r.status_code == 200 and r.url.path == "/s/from_rpm/setup"
-    assert "All scenarios" in r.text and "Not imported" not in r.text
+    assert "All scenarios" in r.text and ">Imported.</p>" in r.text and "not imported" not in r.text
     assert load("From RPM", folder=tmp_path / "scn") == rpm.scenario(CELLS.get, federal_index=0.03)[:2]
 
     wb = openpyxl.load_workbook(tmp_path / "rpm.xlsx")
     wb["Setup"]["E150"] = 50000  # a SPIA: not imported
     wb.save(tmp_path / "spia.xlsx")
     r = c.post("/import", data={"name": "With SPIA"}, files={"book": ("spia.xlsx", (tmp_path / "spia.xlsx").read_bytes())})
-    assert "Check these notes against the workbook:\nSetup!E150" in r.text
+    assert 'role="status"' in r.text and "Imported.\nnot imported (1):\n  Setup!E150: the SPIA" in r.text and 'role="alert"' not in r.text
 
 
 def test_web_import_refuses_a_file_that_is_not_a_workbook(tmp_path):
@@ -168,9 +185,9 @@ def test_web_import_refuses_a_file_that_is_not_a_workbook(tmp_path):
 
 def test_started_benefits_import_for_the_person_whose_start_age_is_their_age():
     s, _, flags = rpm.scenario({**CELLS, "E130": "y", "G127": 65}.get)  # person 1 is 65 in 2030
-    assert [b.current for b in s.ss] == [D(24000), None] and not any("E130" in f for f in flags)
+    assert [b.current for b in s.ss] == [D(24000), None] and not any(f.ref == "Setup!E130" for f in flags)
     _, _, flags = rpm.scenario({**CELLS, "E130": "y"}.get)  # nobody's start age is their age
-    assert any("E130" in f for f in flags)
+    assert [f.category for f in flags if f.ref == "Setup!E130"] == ["check"]
 
 
 def test_cash_events_are_imported():
