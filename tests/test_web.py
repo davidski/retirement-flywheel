@@ -142,6 +142,14 @@ def test_edit_recalculates_but_does_not_save(opened):
     assert "Saved" in edit(opened, living_expenses="120000").text
 
 
+def test_save_with_nothing_changed_leaves_the_page_and_file_alone(opened):
+    opened.get(f"/s/{NAME}/sweep")
+    path = store._path(EXAMPLE, opened.app.folder)
+    before = path.stat().st_mtime_ns
+    assert opened.post(f"/s/{NAME}/save", data={"next": f"/s/{NAME}/sweep"}, follow_redirects=False).status_code == 204
+    assert path.stat().st_mtime_ns == before
+
+
 def test_save_refuses_to_overwrite_a_file_changed_on_disk(opened):
     edit(opened, living_expenses="120000")
     path = store._path(EXAMPLE, opened.app.folder)

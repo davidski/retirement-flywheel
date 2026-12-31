@@ -95,7 +95,7 @@ def test_the_editor_form_posts_an_imported_scenario_back_unchanged(tmp_path):
     ):
         assert f'name="{key}"' in page.text, key
     c.post("/s/imported/edit", data={"_tab": "setup", "years": str(s.years)})  # an edit that changes nothing
-    assert c.post("/s/imported/save").status_code in (200, 303)
+    assert c.post("/s/imported/save").status_code in (200, 204, 303)
     assert store.load("Imported", folder=c.app.folder) == (s, settings)
 
 
@@ -402,7 +402,7 @@ def test_the_add_row_button_adds_a_row_to_the_page(tmp_path):
     assert c.post("/s/imported/addrow?add=nope").status_code == 422 and c.post("/s/imported/addrow").status_code == 422
     # a value typed into the new row is read, and saves with the scenario
     c.post("/s/imported/edit", data={"_tab": "setup", "step5_age": "85", "step5_pct": "-10"})
-    assert c.post("/s/imported/save").status_code in (200, 303)
+    assert c.post("/s/imported/save").status_code in (200, 204, 303)
     assert store.load("Imported", folder=c.app.folder)[0].steps[-1] == (85, D("-0.1"))
 
 
@@ -579,7 +579,7 @@ def test_an_import_with_the_tax_end_year_round_trips_and_the_editor_shows_the_ne
         assert f'name="{key}"' in page, key
     assert 'hx-post="/s/imported/addrow?add=xadj"' in page and 'hx-post="/s/imported/addrow?add=aadj"' in page
     c.post("/s/imported/edit", data={"_tab": "setup", "xadj1_year": "2031", "xadj1_amount": "-500", "ssp1_current": "1750"})
-    assert c.post("/s/imported/save").status_code in (200, 303)
+    assert c.post("/s/imported/save").status_code in (200, 204, 303)
     saved = store.load("Imported", folder=c.app.folder)[0]
     assert saved.expense_adjustments == ((2031, D(-500)),) and saved.ss[0].current == 21000 and saved.ss_tax_ends == 2040
 
