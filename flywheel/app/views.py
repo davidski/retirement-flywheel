@@ -443,7 +443,7 @@ def marks(s: Scenario, rows: list[YearRow]) -> list[tuple[int, str]]:
 
 
 def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list[dict], unit: str = ""):
-    ages, years = [f["age"] for f in plan], [f["year"] for f in plan]
+    ages, years = [charts.Age(f["age"], f["ages"]) for f in plan], [f["year"] for f in plan]
     fl = lambda key, src=plan: [float(f[key]) for f in src]
     if which == "accounts":
         names = ["taxable", *(a.name for a in s.live)]

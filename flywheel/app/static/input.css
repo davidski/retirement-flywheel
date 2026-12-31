@@ -395,6 +395,12 @@
   td.n, th.n { text-align: right; }
   table.years td, table.years th { white-space: nowrap; }
   .ch-grid { stroke: var(--color-rule); }
+  /* hover by year: a transparent cell per year (its data-tip is shown by app.js) and a guide rule while it is hovered or focused */
+  .ch-hit { fill: transparent; touch-action: pan-y; } .ch-hit:focus { outline: none; }
+  .ch-guide { stroke: var(--color-ink); stroke-width: 1; opacity: 0; pointer-events: none; }
+  .ch-hit:hover + .ch-guide, .ch-hit:focus + .ch-guide { opacity: .6; }
+  .tip { position: fixed; z-index: 50; max-width: min(22rem, calc(100vw - 8px)); padding: 6px 10px; font-size: .875rem; line-height: 1.35; white-space: pre-line; pointer-events: none; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-mute); border-radius: 4px; box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
+  .tip[hidden] { display: none; }
   .ch-tick { stroke: var(--color-ink); }
   .ch-ax { font-size: 13px; fill: var(--color-mute); }
   .ch-ax2 { font-size: 12px; fill: var(--color-mute); }

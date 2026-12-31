@@ -152,3 +152,22 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("change", (e) => {
   if (e.target.matches?.("select[data-autosubmit]")) e.target.form.requestSubmit();
 });
+
+// Tooltips: any element with data-tip (the chart's per-year cells) shows its text, lines split on newlines, in one floating
+// box on hover, on a tap, and on keyboard focus. Delegated, so charts swapped in by htmx work with no setup.
+const tip = Object.assign(document.createElement("div"), { className: "tip", role: "tooltip", hidden: true });
+document.body.append(tip);
+const showTip = (el, x, y) => {
+  tip.textContent = el.dataset.tip; tip.hidden = false;
+  const r = tip.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+  tip.style.left = `${Math.max(4, Math.min(x + 14, vw - r.width - 4))}px`;
+  tip.style.top = `${y + 14 + r.height > innerHeight ? Math.max(4, y - r.height - 14) : y + 14}px`; // above the pointer near the bottom
+};
+const tipAt = (e) => e.target.closest?.("[data-tip]");
+const hideTip = () => { tip.hidden = true; };
+for (const t of ["pointerover", "pointermove", "pointerdown"]) document.addEventListener(t, (e) => { const el = tipAt(e); if (el) showTip(el, e.clientX, e.clientY); else hideTip(); });
+document.addEventListener("pointerout", (e) => { if (e.pointerType === "mouse" && tipAt(e)) hideTip(); }); // a touch tip stays until the next tap elsewhere
+document.addEventListener("focusin", (e) => { const el = tipAt(e); if (el) { const r = el.getBoundingClientRect(); showTip(el, r.left + r.width / 2, r.top); } });
+document.addEventListener("focusout", hideTip);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
+document.addEventListener("htmx:beforeSwap", hideTip);
