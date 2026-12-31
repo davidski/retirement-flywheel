@@ -1,5 +1,66 @@
 # Changelog
 
+## [0.4.0](https://github.com/davidski/retirement-flywheel/compare/v0.3.0...v0.4.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* imports change from engine/app to flywheel.engine/flywheel.app.
+
+### Features
+
+* add an include switch for each inherited IRA ([2a345b6](https://github.com/davidski/retirement-flywheel/commit/2a345b640846d53fe11e9eaa57aa895b6ec9cd4f))
+* add include switches for QCD streams and cash events ([725628c](https://github.com/davidski/retirement-flywheel/commit/725628c08ca51035bc2b00dc91c22d7ae69722fb))
+* **app:** flag cash shortfalls and running out of money in the summary strip ([e0224e7](https://github.com/davidski/retirement-flywheel/commit/e0224e7056b075a48eee9cc9850f8ae08e57ba2b))
+* **app:** flag cash shortfalls in the summary strip ([89dfd43](https://github.com/davidski/retirement-flywheel/commit/89dfd431bb2fa37b0d44594a84665fe4a7aebbab))
+* **app:** merge the plan and baseline cash lines when they match ([af9eb41](https://github.com/davidski/retirement-flywheel/commit/af9eb419e22726be4d5ebbac5e471de000855533))
+* **engine,app:** add an include switch for each cash event ([1a95617](https://github.com/davidski/retirement-flywheel/commit/1a9561756ddc79129d4dc9f1b3f055c3ad8a7fb4))
+* **engine,app:** add an include switch for each inherited IRA ([330aa7a](https://github.com/davidski/retirement-flywheel/commit/330aa7af63b15b26c0fa456f5ec8eeaf0de53d40))
+* **engine,app:** add an include switch for each QCD stream ([2156c28](https://github.com/davidski/retirement-flywheel/commit/2156c287fba0bb5d0ddce4aadf90a358d6f3bdec))
+* **setup:** give the taxable account, IRAs, and withdrawals their own headings ([1ffb4ed](https://github.com/davidski/retirement-flywheel/commit/1ffb4edeeb89e6e46596782fd42b05654fd33fea))
+* **setup:** group withdrawal settings, flatten Money in, show discount rate ([18ed06c](https://github.com/davidski/retirement-flywheel/commit/18ed06c929a764f12688f5f31ca9e6f923992e17))
+* **setup:** lay out Taxes as federal, a per-state table, and tax law ([9eb5898](https://github.com/davidski/retirement-flywheel/commit/9eb5898d3c37a6a5e7d68efb2360e83943e79a4b))
+* **setup:** order What you own as holdings, growth, contributions, withdrawals ([fd75dca](https://github.com/davidski/retirement-flywheel/commit/fd75dca0fdca7f80b6c2c19ca11afe5922ae9946))
+* **setup:** regroup Setup into six groups ([9f647df](https://github.com/davidski/retirement-flywheel/commit/9f647dfb716b08105d81192aa53913288b8d6be2))
+* **setup:** rework the Setup page into six groups ([61c1d1f](https://github.com/davidski/retirement-flywheel/commit/61c1d1fd37d095e818bf67efb7034ec649e3daf6))
+* **setup:** show Alternate only when used, move rounding, label state copies ([d1ddd2a](https://github.com/davidski/retirement-flywheel/commit/d1ddd2ae9d25da131ef23527fc3355efe5482783))
+
+
+### Bug Fixes
+
+* **app:** give the QCD Include box an error slot and the event Include box its own row ([e3b3ede](https://github.com/davidski/retirement-flywheel/commit/e3b3edeefd0426a2155caea2844f780d4a8996d0))
+* **app:** show the first cash shortfall, year runs, and quiet strip lines ([9e48a83](https://github.com/davidski/retirement-flywheel/commit/9e48a83d09ffb29f01a377c0509d44b8a5790579))
+* **docker:** send the flywheel package to the build context ([ab4b8ba](https://github.com/davidski/retirement-flywheel/commit/ab4b8ba6905dcb082f6e04d396b77f0b760c61f6))
+* **docker:** send the flywheel package to the build context ([9c72c26](https://github.com/davidski/retirement-flywheel/commit/9c72c26b86b7e8da09dab7b73f34d1901ec14698))
+* **engine,app:** refuse an off IRA's baseline adjustment, keep empty-slot messages ([b525693](https://github.com/davidski/retirement-flywheel/commit/b525693b1d9283f14959435190361b306840debb))
+* **engine,app:** refuse switched-off conversion targets and SPIA funding, check off slots ([1d56caa](https://github.com/davidski/retirement-flywheel/commit/1d56caa488b6872e2a9fee97f553f8a61373b14f))
+* **engine:** index the joint standard deduction as twice single; keep M6 comparison exact ([9801081](https://github.com/davidski/retirement-flywheel/commit/9801081f0d308f0e012f46100ea03b8cf8bb08ab))
+* **engine:** name the broken rule instead of dumping the whole scenario ([#88](https://github.com/davidski/retirement-flywheel/issues/88)) ([f77c3e7](https://github.com/davidski/retirement-flywheel/commit/f77c3e71022f7d6fe6a652ad4315a5ac0dcfe927))
+* **engine:** stop reproducing RPM calculation and law errors under parity ([ec29b07](https://github.com/davidski/retirement-flywheel/commit/ec29b077af6f031726b068c5b742623b0b29a01e))
+* **engine:** stop reproducing RPM v27 calculation and law errors under parity ([9ca9148](https://github.com/davidski/retirement-flywheel/commit/9ca9148cde942baa29c9f111021a6844be051d2b))
+* **import:** hold only stretch inheritances at the current age from the start ([dee4459](https://github.com/davidski/retirement-flywheel/commit/dee445902b0f773946a73cbefac5a92b13abf092))
+* **setup:** rename Taxable minimum to Minimum taxable balance ([da16119](https://github.com/davidski/retirement-flywheel/commit/da16119ecf90cad11a346da4c677f7e0f7208042))
+* **web:** refuse to save over a scenario file changed on disk ([#87](https://github.com/davidski/retirement-flywheel/issues/87)) ([c136e61](https://github.com/davidski/retirement-flywheel/commit/c136e61e4507ae32278811dcf0ee6992bd0d07b0))
+
+
+### Documentation
+
+* **readme:** point to the renamed 13b anchor ([007bda9](https://github.com/davidski/retirement-flywheel/commit/007bda918df925fa29870855b9059f4df54ca0e8))
+* **spec:** apply technical-writing review to sections 2, 12, and 13 ([f59fa09](https://github.com/davidski/retirement-flywheel/commit/f59fa093309fa563be3f809bf5ab3a6d71a7dbc7))
+* **spec:** drop per-entry former-ID tags from 13b ([70be298](https://github.com/davidski/retirement-flywheel/commit/70be298cf5721d0cafd4fa6d1e20d73bcb397890))
+* **spec:** explain how the golden comparison re-applies RPM's behavior ([7a2a0e4](https://github.com/davidski/retirement-flywheel/commit/7a2a0e40692b9d0c0178265550935820c11bdc60))
+* **spec:** list RPM's include switches ([b7d2b49](https://github.com/davidski/retirement-flywheel/commit/b7d2b497c10926a05cd0733b24cebe33b9d30334))
+* **spec:** list RPM's include switches and plan their Flywheel equivalents ([a5c071c](https://github.com/davidski/retirement-flywheel/commit/a5c071ca7a3cd808ad373fa09ec718b600e831f1))
+* **spec:** mark the inherited IRA include switch done ([54fca9c](https://github.com/davidski/retirement-flywheel/commit/54fca9cc869513df46733b3549289cf3f2b8da4f))
+* **spec:** reclassify RPM v27 quirks by error versus modeling choice ([0518e86](https://github.com/davidski/retirement-flywheel/commit/0518e863649cc73cfef86c736faf7fc00ae67803))
+* **spec:** restate D4 and D6, scope the parity cases, split input mapping from V48 ([394e73b](https://github.com/davidski/retirement-flywheel/commit/394e73bf8943420e6c59c7d0771cf9ad768d5f78))
+* **spec:** soften the wording of the 13b divergences ([8a2f2db](https://github.com/davidski/retirement-flywheel/commit/8a2f2db3e197860921a8653e46ef9bc993b17db6))
+
+
+### Miscellaneous
+
+* move app, engine and data under a flywheel package ([#85](https://github.com/davidski/retirement-flywheel/issues/85)) ([5004902](https://github.com/davidski/retirement-flywheel/commit/5004902bd2179c2c07efaf922a66bf0435a51b49))
+
 ## [0.3.0](https://github.com/davidski/retirement-flywheel/compare/v0.2.0...v0.3.0) (2026-12-30)
 
 
