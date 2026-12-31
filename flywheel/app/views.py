@@ -902,10 +902,9 @@ def summary_rows(cmp, s: Scenario) -> list[tuple[str, str, str, str, bool]]:
 # --- Sweep -----------------------------------------------------------------------------------------------------
 
 SWEEP_MEASURES = {  # Outcome field -> (name, unit); years are counts, the rest present value (SPEC 9.5)
-    "ending": ("Ending portfolio", "$"),
+    "net": ("Ending portfolio less heirs' tax", "$"),  # first: the default
     "taxes": ("Lifetime tax with Medicare surcharges", "$"),
     "heirs_tax": ("Heirs' tax", "$"),
-    "net": ("Ending portfolio less heirs' tax", "$"),
     "irmaa_years": ("Years with a Medicare surcharge", "years"),
     "aca_years": ("Years without the ACA credit", "years"),
 }
