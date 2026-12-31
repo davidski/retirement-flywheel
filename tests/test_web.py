@@ -1257,9 +1257,10 @@ def test_prior_magi_boxes_name_their_years(opened):
 
 def test_cash_flow_year_has_previous_and_next_like_year_detail(opened):
     first = opened.get(f"/s/{NAME}/cashflow").text
-    assert "Previous year" not in first and "Next year" not in first  # the whole plan: no neighbours
     y = opened.app.drafts[EXAMPLE].built.cmp.plan.rows[0].year
+    assert "Previous year" not in first and f'href="?year={y}" aria-label="First year, {y}"' in first  # the whole plan leads to year 1
     one = opened.get(f"/s/{NAME}/cashflow?year={y}").text
-    assert "Previous year" not in one and f'href="?year={y + 1}" aria-label="Next year, {y + 1}"' in one  # the first year
+    assert "Previous year" not in one and 'href="?" aria-label="Whole plan"' in one  # and year 1 back to it
+    assert f'href="?year={y + 1}" aria-label="Next year, {y + 1}"' in one
     mid = opened.get(f"/s/{NAME}/cashflow?year={y + 1}").text
     assert f'href="?year={y}" aria-label="Previous year, {y}"' in mid and f'href="?year={y + 2}"' in mid
