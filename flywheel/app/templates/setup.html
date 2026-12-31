@@ -10,7 +10,7 @@
 <td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><select id="f-{{ key }}" name="{{ key }}" aria-describedby="err-{{ key }}">{% for val, text in options %}<option value="{{ val }}"{% if v[key] == val %} selected{% endif %}>{{ text }}</option>{% endfor %}</select><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
 {% macro chkcell(key, label) %}
-<td><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="{{ key }}" value="0"><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="f-{{ key }}" name="{{ key }}" value="1"{% if v[key] == "1" %} checked{% endif %}></td>
+<td><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="{{ key }}" value="0"><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="f-{{ key }}" name="{{ key }}" value="1"{% if v[key] == "1" %} checked{% endif %} aria-describedby="err-{{ key }}"><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
 {% macro mixtable(pre, caption, cls="") %}
 <div class="scroll {{ cls }}"><table>

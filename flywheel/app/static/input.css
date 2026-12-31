@@ -236,10 +236,11 @@
   .setup:has(#f-state_move_year:placeholder-shown) .c-move { display: none; }
   table.stx th.sub { padding-top: 14px; font-weight: 700; text-align: left; }
   .scroll.when-glide { margin-top: 22px; }
-  /* Cash events sit in the narrow Spending column: each event is two rows of three fields, labels above the inputs */
+  /* Cash events sit in the narrow Spending column: each event is an Include row, then two rows of three fields, labels above the inputs */
   .evs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding-bottom: 6px; }
   .evs > h4 { grid-column: 1 / -1; }
   .evs .fld { grid-template-columns: minmax(0, 1fr); }
+  .evs > .fld.chk { grid-column: 1 / -1; grid-template-columns: auto 1fr; }  /* its own row, the box beside its label */
   .evs .fld > label { color: var(--color-mute); font-size: .9375rem; }
   .evs .fld .err { text-align: left; }
   .txtf input { text-align: left; }  /* free text is not an amount */

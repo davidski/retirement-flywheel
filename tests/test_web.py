@@ -847,7 +847,18 @@ FEATURES = dict(
 
 def test_setup_has_inputs_and_one_line_summaries_for_the_four_features(opened):
     html = opened.get(f"/s/{NAME}/setup").text
-    for key in ("wd_p1_ira_1_amount", "wd_inh2_1_end", "qcd4_years", "p2_qcd_offset", "ev6_label", "ev1_person", "spia", "spia_exclusion"):
+    for key in (
+        "wd_p1_ira_1_amount",
+        "wd_inh2_1_end",
+        "qcd1_on",
+        "qcd4_years",
+        "p2_qcd_offset",
+        "ev1_on",
+        "ev6_label",
+        "ev1_person",
+        "spia",
+        "spia_exclusion",
+    ):
         assert f'name="{key}"' in html and f'id="err-{key}"' in html, key
     assert 'name="wd_inh1_2_amount"' not in html  # one schedule per inherited IRA
     for sec in ("withdrawals", "qcds", "events", "spia"):
