@@ -1215,3 +1215,20 @@ def test_setup_summary_counts_events_that_are_off():
     assert views.setup_sums(values(**EVENTS, ev2_on="0"))["events"] == "1 event, 1 off"
     assert views.setup_sums(values(**EVENTS, ev1_on="0", ev2_on="0"))["events"] == "none, 2 off"
     assert views.setup_sums(values(ev1_on="0"))["events"] == "none"  # an empty row is not an event
+
+
+def test_unfavourable_differences_are_flagged_by_direction():
+    assert views.worse(D(5), False) and views.worse(D(-5), True)  # more tax, less portfolio
+    assert not views.worse(D(5), True) and not views.worse(D(0), False) and not views.worse(D(-5), None) and not views.worse(None, True)
+    b = form.build(form.DEFAULTS)
+    s, cmp = b.scenario, b.cmp
+    rows = {r[0]: r for r in views.summary_rows(cmp, s)}
+    d = cmp.diff
+    assert rows["Federal tax, lifetime"][4] == (d.federal_tax > 0)
+    assert rows["Ending portfolio"][4] == (d.ending < 0)
+    assert not rows["RMDs from your IRAs, lifetime"][4]
+    dol = views.Dollars(True, s.inflation)
+    plan, base = views.figs(s, cmp.plan.rows, dol), views.figs(s, cmp.baseline.rows, dol)
+    which, cols = next((k, [c[0] for c in cs]) for k, (_, cs) in views.column_sets(s).items() if any(c[0] == "vs" for c in cs))
+    t, j = views.year_table(s, plan, base, which), cols.index("vs")
+    assert {(i, j) for i, r in enumerate(t.rows) if r[j].startswith("−")} == t.bad

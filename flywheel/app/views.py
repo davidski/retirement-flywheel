@@ -130,6 +130,7 @@ class Table:
     rows: list[list[str]]
     right: set  # column indexes that are numbers
     years: list[int] = field(default_factory=list)  # the year of each row
+    bad: set = field(default_factory=set)  # (row, column) of unfavourable differences (SPEC 9.2)
 
 
 def aca_possible(s: Scenario) -> bool:
@@ -213,11 +214,14 @@ def column_sets(s: Scenario) -> dict[str, tuple[str, list[tuple[str, str, str]]]
 
 def year_table(s: Scenario, plan: list[dict], base: list[dict], which: str) -> Table:
     cols = column_sets(s)[which][1]
-    rows = []
-    for p, b in zip(plan, base):
+    rows, bad = [], set()
+    for i, (p, b) in enumerate(zip(plan, base)):
         p = {**p, "vs": p["end"] - b["end"]}
         rows.append([_cell(kind, p["acct_end"][k.split(":")[1]] if k.startswith("acct_end:") else p[k], s.round_to) for k, _, kind in cols])
-    return Table([h for _, h, _ in cols], rows, {i for i, (_, _, kind) in enumerate(cols) if kind != "text"}, [p["year"] for p in plan])
+        bad |= {(i, j) for j, (k, _, _) in enumerate(cols) if k == "vs" and worse(rnd(p[k], s.round_to), True)}
+    return Table(
+        [h for _, h, _ in cols], rows, {i for i, (_, _, kind) in enumerate(cols) if kind != "text"}, [p["year"] for p in plan], bad
+    )
 
 
 def csv_text(s: Scenario, plan: list[dict], base: list[dict], dol: Dollars) -> str:
@@ -725,6 +729,11 @@ def cashflow_svg(arrows: list[dict], table: list[dict], span: str, dollars: str)
 # --- Summary strip and Compare ---------------------------------------------------------------------------------
 
 
+def worse(x, higher_is_better: bool | None) -> bool:
+    """Whether a plan-minus-baseline difference is unfavourable (SPEC 9.2). None: a neutral measure, never flagged."""
+    return higher_is_better is not None and x is not None and x != 0 and (x > 0) != higher_is_better
+
+
 def signed(x) -> str:
     x = round(x)
     return "0" if x == 0 else f"{'+' if x > 0 else '−'}{abs(x):,}"
@@ -742,9 +751,9 @@ def strip(cmp, s: Scenario, nominal: bool, settings) -> list[dict]:
         ("Investment growth and income, after tax", d.after_tax_income if nominal else d.after_tax_income_pv, 1),
         ("Heirs' tax avoided" + (", at plan end" if nominal else ""), heirs, 1),
     ]
-    return [
-        {"label": a, "value": "not available" if x is None else signed(x), "bad": bool(x) and (x > 0) != (g > 0)} for a, x, g in items
-    ] + [{"label": "Years ahead of baseline", "value": f"{cmp.years_above} of {len(cmp.years)}", "bad": False}]
+    return [{"label": a, "value": "not available" if x is None else signed(x), "bad": worse(x, g > 0)} for a, x, g in items] + [
+        {"label": "Years ahead of baseline", "value": f"{cmp.years_above} of {len(cmp.years)}", "bad": False}
+    ]
 
 
 def _spans(years: list[int]) -> str:
@@ -849,34 +858,44 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
     }
 
 
-def summary_rows(cmp, s: Scenario) -> list[tuple[str, str, str, str]]:
+def summary_rows(cmp, s: Scenario) -> list[tuple[str, str, str, str, bool]]:
     p, b, d = cmp.plan_summary, cmp.baseline_summary, cmp.diff
     f = lambda x: "not available" if x is None else f"{round(x):,}".replace("-", "−")
     rows = [
-        ("Ending portfolio", "ending"),
-        ("Ending portfolio, present value", "ending_pv"),
-        ("Federal tax, lifetime", "federal_tax"),
-        ("State tax, lifetime", "state_tax"),
-        ("Federal and state tax, present value", "taxes_pv"),
-        ("Medicare surcharges, lifetime (not in taxes)", "irmaa"),
-        ("After-tax income, lifetime", "after_tax_income"),
-        ("After-tax income, present value", "after_tax_income_pv"),
-        ("RMDs from your IRAs, lifetime", "rmds"),
+        ("Ending portfolio", "ending", True),
+        ("Ending portfolio, present value", "ending_pv", True),
+        ("Federal tax, lifetime", "federal_tax", False),
+        ("State tax, lifetime", "state_tax", False),
+        ("Federal and state tax, present value", "taxes_pv", False),
+        ("Medicare surcharges, lifetime (not in taxes)", "irmaa", False),
+        ("After-tax income, lifetime", "after_tax_income", True),
+        ("After-tax income, present value", "after_tax_income_pv", True),
+        ("RMDs from your IRAs, lifetime", "rmds", None),
         (
             "Heirs' tax on the IRAs, drawn over 10 years after the plan, present value"
             if cmp.plan_heirs.years
             else "Heirs' tax, one-year estimate (RPM parity)",
             "heirs_tax",
+            False,
         ),
     ]
     if p.aca_credit or p.aca_premium or b.aca_credit or b.aca_premium:  # SPEC 6.2: shown only when the ACA estimate is on
-        rows += [("ACA premium tax credit, lifetime", "aca_credit"), ("ACA net premium, lifetime", "aca_premium")]
+        rows += [("ACA premium tax credit, lifetime", "aca_credit", True), ("ACA net premium, lifetime", "aca_premium", False)]
     out = [
-        (a, f(getattr(p, k)), f(getattr(b, k)), signed(getattr(d, k)) if getattr(d, k) is not None else "not available") for a, k in rows
+        (
+            a,
+            f(getattr(p, k)),
+            f(getattr(b, k)),
+            signed(getattr(d, k)) if getattr(d, k) is not None else "not available",
+            worse(getattr(d, k), g),
+        )
+        for a, k, g in rows
     ]
     pe, be = aca_eligible_years(cmp.plan.rows), aca_eligible_years(cmp.baseline.rows)
     for i, (x, y) in enumerate(zip(pe, be) if aca_possible(s) else ()):
-        out.append((f"ACA-eligible years (RPM flag){f', person {i + 1}' * (len(pe) > 1)}", f(x), f(y), signed(x - y)))
+        out.append(
+            (f"ACA-eligible years (RPM flag){f', person {i + 1}' * (len(pe) > 1)}", f(x), f(y), signed(x - y), False)
+        )  # neutral: an RPM flag, not an outcome
     return out
 
 
@@ -943,7 +962,7 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int])
         vals = [getattr(r.diff, m) for r in sw.rows]
         if len(set(vals)) > 1:  # a measure no target moves has no best
             best[m] = sw.best(m).target
-    cells = lambda d: [(signed(getattr(d, m)), bool(getattr(d, m)) and (getattr(d, m) > 0) != sweep.HIGHER_IS_BETTER[m]) for m in measures]
+    cells = lambda d: [(signed(getattr(d, m)), worse(getattr(d, m), sweep.HIGHER_IS_BETTER[m])) for m in measures]
     rows = [
         dict(
             key=target_key(r.target),
