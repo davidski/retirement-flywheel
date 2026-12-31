@@ -724,6 +724,8 @@ def cash_flags(cmp) -> list[dict]:
             out.append({"case": case, "level": "short", "year": neg[0], "count": len(set(neg)), "text": "taxable account negative"})
         elif low:
             out.append({"case": case, "level": "low", "year": low[0], "count": len(set(low)), "text": "taxable account below its minimum"})
+    if len(out) == 2 and {k: v for k, v in out[0].items() if k != "case"} == {k: v for k, v in out[1].items() if k != "case"}:
+        out = [{**out[0], "case": "Plan and baseline"}]  # the same problem from the same year: one line
     return out
 
 
