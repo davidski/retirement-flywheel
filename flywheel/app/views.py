@@ -709,6 +709,24 @@ def strip(cmp, s: Scenario, nominal: bool, settings) -> list[dict]:
     ]
 
 
+def cash_flags(cmp) -> list[dict]:
+    """The first year each case runs short of cash (SPEC 9.4): all accounts together at or below 0 ("out of money") or taxable negative
+    ("short", bad), or taxable below its minimum ("low", caution)."""
+    out = []
+    for case, proj in (("Plan", cmp.plan), ("Baseline", cmp.baseline)):
+        ws = [w for w in proj.warnings if getattr(w, "kind", None) in ("negative", "taxable_min")]
+        neg = [w.year for w in ws if w.kind == "negative" and w.data["account"] == "taxable"]
+        low = [w.year for w in ws if w.kind == "taxable_min"]
+        out_of = [r.year for r in proj.rows if sum(r.end.values()) <= 0]
+        if out_of:
+            out.append({"case": case, "level": "short", "year": out_of[0], "count": len(out_of), "text": "out of money"})
+        elif neg:
+            out.append({"case": case, "level": "short", "year": neg[0], "count": len(set(neg)), "text": "taxable account negative"})
+        elif low:
+            out.append({"case": case, "level": "low", "year": low[0], "count": len(set(low)), "text": "taxable account below its minimum"})
+    return out
+
+
 def setup_sums(v: dict[str, str]) -> dict[str, str]:
     """One line per collapsed Setup section: its current values, from the form's text."""
 

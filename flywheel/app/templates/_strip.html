@@ -5,6 +5,7 @@
   {% for it in strip %}<div><dt>{{ it.label }}</dt><dd{% if it.bad %} class="bad"{% endif %}>{{ it.value }}</dd></div>{% endfor %}
   {% if s.exclude_taxes %}<div><dt>Income taxes</dt><dd class="bad">Excluded</dd></div>{% endif %}
   </dl>
+  {% for c in cash %}<p class="cash {{ c.level }}"{% if c.level == "short" %} role="alert"{% endif %}><span aria-hidden="true">{{ "⚠" if c.level == "short" else "△" }}</span> {{ c.case }}: {{ c.text }} from {% if c.case == "Plan" %}<a href="/s/{{ name|slug }}/results#yr-{{ c.year }}">{{ c.year }}</a>{% else %}{{ c.year }}{% endif %}{% if c.count > 1 %} ({{ c.count }} years){% endif %}</p>{% endfor %}
   {% if stale %}<p class="stale" role="status">Showing the last inputs that worked. Fix the highlighted inputs in Setup.</p>{% endif %}
 {% else %}
   <p class="stale" role="status">Fix the highlighted inputs in Setup to see results.</p>
