@@ -258,6 +258,8 @@ def doc(**over):
         ("[1]", "not a Retirement Flywheel"),
         ('{"format": "other", "version": 1, "scenario": {}}', "not a Retirement Flywheel"),
         (doc().replace('"version": 1', '"version": 2'), "version"),
+        (doc().replace('"version": 1', '"version": true'), "version"),  # True == 1 in Python
+        (doc().replace('"version": 1', '"version": 1.0'), "version"),
         (doc(taxable_balance=250000), "taxable_balance: expected a decimal string"),  # a JSON number is never exact
         (doc(taxable_balance="1e999"), "out of range"),
         (doc(taxable_balance="NaN"), "out of range"),

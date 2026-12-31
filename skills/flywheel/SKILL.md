@@ -16,23 +16,26 @@ source checkout, use `uv run flywheel`.
 
 ```sh
 flywheel run --example > plan.json      # a complete scenario file to copy and edit
-flywheel run plan.json                  # the plan's projection: {rows, warnings}
+flywheel run plan.json                  # the projection, in .results: {rows, warnings}
 flywheel run plan.json --compare        # plan against its no-conversion baseline
 flywheel run plan.json --sweep          # one run per conversion fill target
 flywheel run "Example couple" --compare # a scenario saved in the web app, by name
 cat plan.json | flywheel run -          # a scenario from stdin
 ```
 
-Output is JSON on stdout. An invalid scenario exits with status 1 and a
+Output is JSON on stdout: an envelope with `format` (`"flywheel-results"`),
+`schema` (check it is `1`), `app_version`, `tax_data_years`, `scenario`,
+`settings`, and `results`, which holds the run. An invalid scenario exits with status 1 and a
 `run failed: <reason>` message on stderr. Output is large (one row per year,
 every account): pipe it through `jq` or a short Python script and pull only
 the fields you need, for example
-`flywheel run plan.json --compare | jq '{diff, heirs_benefit, years_above}'`.
+`flywheel run plan.json --compare | jq '.results | {diff, heirs_benefit, years_above}'`.
 
 ## Write a scenario
 
-Start from `flywheel run --example` and change values. Don't write a file from
-scratch: every field must be present. The rules:
+Start from `flywheel run --example` and change values. A field left out takes
+its default from `docs/PARAMETERS.md`; fields without a default must be present.
+The rules:
 
 - Numbers that are money or rates are **strings** (`"90000"`, `"0.05"`). Rates
   are fractions: 5% is `"0.05"`. Years and ages are plain integers.
@@ -55,6 +58,8 @@ The specification, `docs/SPEC.md` in the project repository, defines every input
 ## Read the results
 
 All money is a decimal string in nominal dollars unless the field ends in `_pv`.
+
+The fields below are inside `results`.
 
 **Projection** (`flywheel run plan.json`): `rows` holds one entry per year.
 

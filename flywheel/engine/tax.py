@@ -10,6 +10,7 @@ from pathlib import Path
 D = Decimal
 HUNDRED, FIFTY = D(100), D(50)
 DATA_DIR = Path(__file__).parent.parent / "data"
+DATA_YEARS = sorted(int(p.stem) for p in DATA_DIR.glob("*.toml"))
 
 
 def rnd(x: Decimal, unit: Decimal) -> Decimal:
