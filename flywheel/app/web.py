@@ -33,8 +33,8 @@ from starlette.templating import Jinja2Templates
 from flywheel.app import form, notes, rpm, store, views
 from flywheel.engine import compare, project, sweep
 from flywheel.engine.conversions import Conversions
-from flywheel.engine.serialize import to_data
-from flywheel.engine.tax import DATA_DIR
+from flywheel.engine.serialize import results_doc
+from flywheel.engine.tax import DATA_YEARS
 
 HERE = Path(__file__).parent
 MAX_BODY = 64_000
@@ -128,7 +128,7 @@ def create_app(folder=None) -> App:
         CSS_V=int((HERE / "static" / "app.css").stat().st_mtime),
         JS_V=int((HERE / "static" / "app.js").stat().st_mtime),
         MAX_YEAR=2100,
-        DATA_YEARS=sorted(int(p.stem) for p in DATA_DIR.glob("*.toml")),
+        DATA_YEARS=DATA_YEARS,
         MIX_ROWS=form.MIX_ROWS,
         WD_ROWS=form.WD_ROWS,
         BASE_ADJ_SLUGS=form.BASE_ADJ_SLUGS,
@@ -761,16 +761,7 @@ def create_app(folder=None) -> App:
         if not ctx["sh"]:
             raise HTTPException(409, "Fix the inputs first.")
         sh = ctx["sh"]
-        body = {
-            "format": "flywheel-results",
-            "schema": 1,
-            "app_version": templates.env.globals["VERSION"],
-            "tax_data_years": templates.env.globals["DATA_YEARS"],
-            "dollars": "nominal",
-            "scenario": to_data(sh.scenario),
-            "settings": to_data(sh.settings),
-            "results": to_data(sh.cmp),
-        }
+        body = results_doc(sh.cmp, sh.scenario, sh.settings, templates.env.globals["VERSION"])
         fname = re.sub(r"[^A-Za-z0-9._-]", "_", name_of(request))
         return Response(
             json.dumps(body, indent=2) + "\n",

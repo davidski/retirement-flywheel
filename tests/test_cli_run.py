@@ -17,12 +17,14 @@ def test_run_matches_engine(tmp_path, capsys):
     path.write_text(_run(capsys, "--example"))
     scenario, settings = loads(path.read_text())
 
-    rows = json.loads(_run(capsys, str(path)))["rows"]
+    doc = json.loads(_run(capsys, str(path)))
+    assert (doc["format"], doc["schema"]) == ("flywheel-results", 1) and doc["scenario"] == to_data(scenario)
+    rows = doc["results"]["rows"]
     assert rows[0]["year"] == scenario.start_year
 
-    got = json.loads(_run(capsys, str(path), "--compare"))
+    got = json.loads(_run(capsys, str(path), "--compare"))["results"]
     want = to_data(compare(scenario, settings=settings))
     assert got["diff"] == want["diff"] and got["heirs_benefit"] == want["heirs_benefit"]
 
-    sw = json.loads(_run(capsys, str(path), "--sweep"))
+    sw = json.loads(_run(capsys, str(path), "--sweep"))["results"]
     assert sw["rows"][0]["target"] == [None, "0"]  # first row: no conversions at all

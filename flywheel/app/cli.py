@@ -58,7 +58,7 @@ def run(argv):
     mode.add_argument("--example", action="store_true", help="print the built-in example couple's scenario file, a template to edit")
     args = ap.parse_args(argv)
     from flywheel.engine import compare, project
-    from flywheel.engine.serialize import dumps, loads, to_data
+    from flywheel.engine.serialize import dumps, loads, results_doc
     from flywheel.engine.sweep import sweep
 
     if args.example:
@@ -87,7 +87,9 @@ def run(argv):
             out = project(scenario)
     except (ValueError, OSError) as e:
         raise SystemExit(f"run failed: {e}") from None
-    json.dump(to_data(out), sys.stdout, indent=1)
+    from flywheel.app.web import app_version
+
+    json.dump(results_doc(out, scenario, settings, app_version()), sys.stdout, indent=1)
     print()
     return 0
 

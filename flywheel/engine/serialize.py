@@ -16,8 +16,25 @@ from .core import Account, Scenario
 from .events import Event
 
 FORMAT, VERSION = "flywheel-scenario", 1
+RESULTS_FORMAT, RESULTS_SCHEMA = "flywheel-results", 1
 OLD_NAMES = {"P1 IRA": "IRA 1", "P1 Roth": "Roth 1", "P2 IRA": "IRA 2", "P2 Roth": "Roth 2"}
 MAX_DIGITS = 64  # longest decimal string `loads` accepts
+
+
+def results_doc(results, scenario, settings, app_version: str) -> dict:
+    """A run's results (projection, comparison or sweep) in the versioned envelope the CLI and web download share."""
+    from .tax import DATA_YEARS
+
+    return {
+        "format": RESULTS_FORMAT,
+        "schema": RESULTS_SCHEMA,
+        "app_version": app_version,
+        "tax_data_years": DATA_YEARS,
+        "dollars": "nominal",
+        "scenario": to_data(scenario),
+        "settings": to_data(settings),
+        "results": to_data(results),
+    }
 
 
 def to_data(v):
@@ -158,7 +175,7 @@ def loads(text: str) -> tuple[Scenario, Settings]:
         raise ValueError(f"not valid JSON: {e}") from None
     if not isinstance(doc, dict) or doc.get("format") != FORMAT:
         raise ValueError("not a Retirement Flywheel scenario file")
-    if doc.get("version") != VERSION:
+    if type(doc.get("version")) is not int or doc["version"] != VERSION:  # JSON true and 1.0 equal 1 in Python
         raise ValueError(f"unsupported scenario file version: {doc.get('version')!r}")
     if doc.keys() - {"format", "version", "scenario", "settings"} or "scenario" not in doc:
         raise ValueError("scenario file needs exactly: format, version, scenario, settings")

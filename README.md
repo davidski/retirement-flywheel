@@ -166,7 +166,9 @@ under [documented divergences](docs/SPEC.md#13b-divergences) and
 ## Programmatic use
 
 `flywheel run` runs the engine from the command line, without a server, and
-prints the results as JSON:
+prints the results as JSON, in the same versioned envelope as the web app's
+results download (`format`, `schema`, then the scenario, settings, and
+`results`):
 
 ```sh
 flywheel run --example > my-plan.json   # a scenario file to edit
