@@ -961,8 +961,8 @@ def summary_rows(cmp, s: Scenario, ref: Scenario | None = None) -> list[tuple[st
     pe, be = aca_eligible_years(cmp.plan.rows), aca_eligible_years(cmp.baseline.rows)
     for i, (x, y) in enumerate(zip(pe, be) if aca_possible(s) else ()):
         out.append(
-            (f"ACA-eligible years (RPM flag){f', person {i + 1}' * (len(pe) > 1)}", f(x), f(y), signed(x - y), False)
-        )  # neutral: an RPM flag, not an outcome
+            (f"ACA-eligible years{f', person {i + 1}' * (len(pe) > 1)}", f(x), f(y), signed(x - y), False)
+        )  # neutral: an eligibility count (6.2), not an outcome
     return out
 
 
