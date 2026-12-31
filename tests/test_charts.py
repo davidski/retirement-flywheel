@@ -147,3 +147,8 @@ def test_bars_leave_out_a_series_that_is_zero_every_year():
 def test_mix_shares_sum_to_one_and_skip_empty_years():
     ch = charts.stacked([65, 66], [2027, 2028], {"Pre-tax": [300.0, 0.0], "Roth": [100.0, 0.0]}, share=True)
     assert ch.rows == [["65", "2027", "75%", "25%"], ["66", "2028", "0%", "0%"]]
+
+
+def test_sweep_bars_carry_hover_tips():
+    ch = charts.sweep(["No fill", "12%"], [0.0, 46e3], charts.money, 1, True, "Ending portfolio")
+    assert 'data-tip="12%\nEnding portfolio: ' in ch.svg and "\nBest target" in ch.svg
