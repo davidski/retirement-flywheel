@@ -25,6 +25,7 @@
   </div>
   <div class="fillbox">
   {{ chk("fill", "Fill to a target: each year, convert the most that keeps one measure at or under it") }}
+  <p class="note">Unsure which target to use? <a href="/s/{{ name|slug }}/sweep">Test targets</a> without changing your plan.</p>
   <div class="when-fill">
   {{ sel("fill_kind", "Target", (("bracket", "Federal bracket top"), ("irmaa", "IRMAA tier"), ("aca", "ACA limit"), ("agi", "AGI amount"))) }}
   <div class="k-bracket">{{ sel("fill_bracket", "Fill to the top of the bracket taxed at", (("10", "10%"), ("12", "12%"), ("22", "22%"), ("24", "24%"), ("32", "32%"), ("35", "35%"))) }}</div>

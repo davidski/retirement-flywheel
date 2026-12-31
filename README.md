@@ -21,8 +21,8 @@ plan just under an ACA or IRMAA cliff, leave a margin or pick a smaller
 ## Features
 
 - **Roth conversion what-ifs** - Enter conversions year by year, or fill each
-  year to a federal bracket, IRMAA tier, ACA limit, or AGI. The Conversion
-  sweep tab tries every target against the baseline and applies the best one
+  year to a federal bracket, IRMAA tier, ACA limit, or AGI. The Test
+  targets tab tries every target against the baseline and applies the best one
   with a click.
 - **Tax-aware projections** - Federal and state income tax, NIIT, taxable
   Social Security, RMDs, IRMAA surcharges, and the ACA premium tax credit,
@@ -84,7 +84,7 @@ the **Retirement Flywheel** title), where you can also rename, duplicate,
 delete, or import an RPM workbook. Results recalculate as you type; click
 **Save** to keep your changes.
 
-![Setup tab for the example couple: plan, household, spending, and account inputs](docs/images/setup.png)
+![Setup tab for the example couple: the section index and the Who and when inputs, with the What you own section below](docs/images/setup.png)
 
 *The Setup tab for the same example.*
 

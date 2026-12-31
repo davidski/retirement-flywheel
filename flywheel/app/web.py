@@ -42,9 +42,9 @@ MAX_BOOK = 32 << 20  # an RPM workbook is about 3 MB
 TABS = (
     ("setup", "Setup"),
     ("conversions", "Roth conversions"),
+    ("sweep", "Test targets"),
     ("detail", "Year detail"),
     ("results", "Results"),
-    ("sweep", "Conversion sweep"),
     ("cashflow", "Cash flow"),
     ("compare", "Compare"),
 )

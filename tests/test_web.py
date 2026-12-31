@@ -640,7 +640,7 @@ def sweep(c, **kw):
 
 def test_sweep_tab_waits_for_the_button(opened):
     r = opened.get(f"/s/{NAME}/sweep")
-    assert r.status_code == 200 and "Run sweep" in r.text and "<svg" not in r.text.split('id="sweep-result"')[1]
+    assert r.status_code == 200 and "Test targets</button>" in r.text and "<svg" not in r.text.split('id="sweep-result"')[1]
 
 
 def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened):
@@ -648,7 +648,7 @@ def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened
     body = r.text.split('id="sweep-result"')[1]
     # the example has Medicare inputs but no ACA block: six measures (no "years without the ACA credit")
     assert r.status_code == 200 and body.count('<div class="mchart') == 6 and "Years without the ACA credit" not in body
-    assert body.count(">Use this</button>") == 7 and "current plan" in body and ">best<" in body
+    assert body.count(">Use in plan</button>") == 7 and "current plan" in body and ">best<" in body
     assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
     assert body.count("<tr") == 1 + 1 + 7  # header, the plan as it stands (entered amounts), 7 targets
     assert body.count("IRMAA tier") == 0 and "IRMAA tier" in sweep(opened, irmaa="1").text
@@ -683,7 +683,7 @@ def test_use_this_sets_the_aca_and_agi_fill_fields(opened):
     )
     f = d.built.scenario.conversions.fill
     assert (f.kind, f.value, f.start_age, f.end_age) == ("aca", D("2.5"), 60, 64)
-    # the plan's own AGI fill is a row of the sweep, and Use this over other ages keeps its amount and yearly change
+    # the plan's own AGI fill is a row of the sweep, and Use in plan over other ages keeps its amount and yearly change
     edit(
         opened,
         tab="conversions",
@@ -697,7 +697,7 @@ def test_use_this_sets_the_aca_and_agi_fill_fields(opened):
     )
     body = sweep(opened, **{"from": "62", "to": "66"}).text
     assert "AGI at $90,000 (the plan&#39;s own amount)" in body or "AGI at $90,000 (the plan's own amount)" in body
-    assert body.count(">Use this</button>") == 7 + 1
+    assert body.count(">Use in plan</button>") == 7 + 1
     opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
     f = d.built.scenario.conversions.fill
     assert (f.kind, f.value, f.change, f.start_age, f.end_age) == ("agi", D(90000), D("0.02"), 62, 66)
@@ -1182,3 +1182,18 @@ def test_a_switched_off_event_saves_and_reopens_editable(opened):
     assert "can't be edited here yet" not in page and 'name="ev1_label" value="Gift"' in page
     for key, checked in (("ev1_on", False), ("ev2_on", True)):
         assert (" checked" in re.search(rf'<input[^>]*type="checkbox" id="f-{key}"[^>]*>', page)[0]) is checked, key
+
+
+def test_test_targets_tab_sits_after_roth_conversions_and_is_linked_whatever_the_fill_mode(opened):
+    import re
+
+    r = opened.get(f"/s/{NAME}/sweep")
+    labels = re.findall(
+        r"<a href=\"/s/[^/]+/\w+\"(?: aria-current=\"page\")?>([^<]+)</a>", r.text.split('class="tabs"')[1].split("</nav>")[0]
+    )
+    assert labels == ["Setup", "Roth conversions", "Test targets", "Year detail", "Results", "Cash flow", "Compare"]
+    assert "Test targets for Roth conversions" in r.text and "Run sweep" not in r.text
+    for fill in ("0", "1"):
+        opened.post(f"/s/{NAME}/edit", data={"fill": fill, "_tab": "conversions"})
+        page = opened.get(f"/s/{NAME}/conversions").text
+        assert f'<a href="/s/{NAME}/sweep">Test targets</a> without changing your plan' in page
