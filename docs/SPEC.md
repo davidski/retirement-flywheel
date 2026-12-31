@@ -1422,7 +1422,7 @@ saved before a switch existed load with the item on.
 
 | RPM switch                     | RPM cell            | Retirement Flywheel                                     | Status  |
 | ------------------------------ | ------------------- | ------------------------------------------------------- | ------- |
-| Include each inherited IRA     | E241 / F241         | Include box per inherited IRA slot (7.4)                | Planned |
+| Include each inherited IRA     | E241 / F241         | Include box per inherited IRA slot (7.4)                | Done    |
 | Include each of the six events | row 241, per event  | Include box per cash event (5.4)                        | Planned |
 | QCDs on or off                 | D249                | Include box per QCD stream (7.5), not one master switch | Planned |
 | Include Roth conversions?      | E28 (Include_Roth)  | Roth conversions mode None (7.6)                        | Done    |
