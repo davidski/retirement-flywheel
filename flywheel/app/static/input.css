@@ -94,11 +94,12 @@
   .back { padding-left: 18px; border-left: 1px solid var(--color-rule); white-space: nowrap; }
   .sname { font-weight: 500; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 18px; border-left: 1px solid var(--color-rule); }
   /* Only the tab row stays in view. One height drives the pin and the anchor offset; Setup adds its section index. */
-  .tabbar { position: sticky; top: 0; z-index: 10; min-height: var(--tabs-h); padding: 0 14px; background: var(--color-paper); border-bottom: 1px solid var(--color-rule); }
+  .tabbar { position: sticky; top: 0; z-index: 10; min-height: var(--tabs-h); padding: 0 .875rem; background: var(--color-paper); border-bottom: 1px solid var(--color-rule); }
+  /* Tab bar: one row is 46.5em wide at any font size (all em), so the 48em unpin point below keeps it pinned only while it fits on one row. */
   html { scroll-padding-top: calc(var(--tabs-h) + var(--index-h, 0px) + .5rem); }  /* focused fields and anchors are not hidden under the pinned rows */
   html:has(.sindex) { --index-h: 2.4rem; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 0 2px; }
-  .tabs a { display: flex; align-items: center; min-height: var(--tabs-h); white-space: nowrap; padding: 0 14px; color: var(--color-mute); text-decoration: none; border-bottom: 3px solid transparent; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 0 .125rem; }
+  .tabs a { display: flex; align-items: center; min-height: var(--tabs-h); white-space: nowrap; padding: 0 .875rem; color: var(--color-mute); text-decoration: none; border-bottom: 3px solid transparent; }
   .tabs a:hover { color: var(--color-ink); }
   .tabs a:focus-visible { outline-offset: -3px; }  /* the ring stays inside the row, so a wrapped or top-edge tab is never clipped */
   .tabs a[aria-current=page] { color: var(--color-ink); font-weight: 700; border-color: var(--color-plan); }
@@ -140,7 +141,7 @@
   .sindex a { color: var(--color-mute); text-decoration: none; padding: 2px 0; border-bottom: 2px solid transparent; }
   .sindex a:hover { color: var(--color-ink); border-color: var(--color-plan); }
   .sindex .sep { align-self: center; width: 1px; height: 1.1em; background: var(--color-rule); }
-  @media (max-height: 600px), (max-width: 900px) { .tabbar, .sindex { position: static; } html { scroll-padding-top: .5rem; } }  /* after the pinned rules so it wins; nothing is pinned, so nothing to clear */
+  @media (max-height: 600px), (max-width: 48em) { .tabbar, .sindex { position: static; } html { scroll-padding-top: .5rem; } }  /* after the pinned rules so it wins; nothing is pinned, so nothing to clear */
   @media (max-width: 1559px) {
     table.convs .bar { width: 220px; }
     .chart .ch-ax, .chart .ch-ml { font-size: 15px; } .chart .ch-ax2 { font-size: 14px; }  /* charts scale down with the page */
