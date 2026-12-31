@@ -1135,3 +1135,9 @@ def test_setup_summary_says_a_slot_is_off():
     assert views.setup_sums(values(inh1_balance="5", inh2_balance="5"))["inherited"] == "2 inherited IRAs"
     assert views.setup_sums(values(inh1_balance="5", inh2_balance="5", inh2_on="0"))["inherited"] == "1 inherited IRA, 1 off"
     assert views.setup_sums(values(inh1_balance="5", inh1_on="0"))["inherited"] == "none, 1 off"
+
+
+def test_an_empty_slot_gives_the_same_qcd_message_whether_or_not_it_is_ticked():
+    q = dict(qcd1_source="inh1", qcd1_amount="1", qcd1_start="72", qcd1_years="3")
+    errs = [form.build(values(inh1_on=on, inh1_balance="0", **q)).errors for on in ("1", "0")]
+    assert errs[0] == errs[1] == {"qcd1_source": "This inherited IRA has no balance"}

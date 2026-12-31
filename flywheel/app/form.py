@@ -604,8 +604,15 @@ def _zero(text: str) -> bool:
 
 
 def _off(v: dict[str, str]) -> set[str]:
-    """The inherited IRA slots switched off (SPEC 7.4)."""
-    return {f"Inherited {k}" for k in (1, 2) if v[f"inh{k}_on"] != "1"}
+    """The inherited IRA slots switched off (SPEC 7.4). An empty slot (balance 0 or blank) is never off: the box does not change its messages."""
+
+    def empty(k):
+        try:
+            return not D(re.sub(r"[,$\s]", "", v[f"inh{k}_balance"]) or 0)
+        except InvalidOperation:
+            return False
+
+    return {f"Inherited {k}" for k in (1, 2) if v[f"inh{k}_on"] != "1" and not empty(k)}
 
 
 def _withdrawals(p: _Parse, v: dict[str, str], n: int, names: set[str]) -> dict[str, tuple[Withdrawal, ...]]:

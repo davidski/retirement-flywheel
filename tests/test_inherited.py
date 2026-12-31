@@ -157,3 +157,11 @@ def test_a_switched_off_inherited_ira_leaves_no_trace_in_the_comparison():
 def test_a_switched_off_account_cannot_be_a_qcd_source():
     with pytest.raises(ValueError):
         scen(dataclasses.replace(h("Inherited 1"), include=False), qcds=(Qcd("Inherited 1", 70, D(1000), 1),))
+
+
+def test_a_baseline_withdrawal_adjustment_cannot_name_a_switched_off_ira():
+    ira = Account("IRA 1", "ira", D(100000), D(0), withdrawals=(Withdrawal(D(1000)),))
+    kw = dict(base_withdrawal_adjust=(("IRA 1", 0, D(500)),))
+    scen(ira, **kw)
+    with pytest.raises(ValueError):
+        scen(dataclasses.replace(ira, include=False), **kw)

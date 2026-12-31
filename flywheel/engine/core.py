@@ -232,7 +232,9 @@ class Scenario:
                 len({(n, i) for n, i, _ in self.base_withdrawal_adjust}) == len(self.base_withdrawal_adjust)
             ),
             "base_withdrawal_adjust: must name a traditional IRA withdrawal": lambda: all(
-                any(a.name == n and a.kind == "ira" and not a.inherited and 0 <= i < len(a.withdrawals) for a in self.accounts)
+                any(
+                    a.name == n and a.kind == "ira" and a.include and not a.inherited and 0 <= i < len(a.withdrawals) for a in self.accounts
+                )
                 for n, i, _ in self.base_withdrawal_adjust
             ),  # SPEC 9.1: traditional IRAs
         }

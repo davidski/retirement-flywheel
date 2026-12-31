@@ -592,8 +592,9 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
   switched-off account keeps its inputs but takes no part in the plan or the
   baseline: no balance, RMD, earnings, withdrawals, place in the withdrawal
   order, heirs' tax, or total. The result equals the scenario without the
-  account. It cannot be a QCD source (7.5) or the conversion source (7.6); the
-  engine refuses such a scenario. A scenario file omits `include` when true, so
+  account. The engine refuses a scenario that names one as a QCD source (7.5),
+  a conversion source or target (7.6), the funding of the SPIA (5.3), or the
+  account of a baseline withdrawal adjustment (9.1). A scenario file omits `include` when true, so
   files from before the switch load as included and are written unchanged.
 - Ordinary income. No rollover, no conversion, no contributions. May fund a
   QCD. The beneficiary's death changes nothing: the account keeps its
