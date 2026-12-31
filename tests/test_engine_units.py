@@ -264,3 +264,10 @@ def test_year_data_indexing_does_not_leak_into_later_calls():
     first = year_data(2030, D("0.05"))["federal"]["standard_deduction"]
     assert year_data(2030, D("0.05"))["federal"]["standard_deduction"] == first
     assert year_data(2027)["federal"] == load_year(2027)["federal"]
+
+
+def test_loss_never_exceeds_balance():
+    # SPEC 4.1: 1,140 less a 1,000 withdrawal leaves 140; -30% on the (1,140 + 140) / 2 average would be -192
+    roth = Account("roth", "roth", D(1140), D("-0.30"), withdrawals=(Withdrawal(D(1000)),))
+    p = project(dataclasses.replace(BASE, years=1, accounts=(roth,)))
+    assert p.rows[0].earnings["roth"] == D(-140) and p.rows[0].end["roth"] == 0

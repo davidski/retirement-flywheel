@@ -264,7 +264,7 @@ def heirs_projection(s: Scenario, last: YearRow, settings: Settings, single_life
             draw = {n: b if f < 1 else min(b, r(b / f)) for n, b in bal.items()}
         total = sum(draw.values(), D(0))
         years.append(HeirsYear(k, sum(bal.values(), D(0)), total, r(total * settings.heirs_rate)))
-        bal = {n: b - draw[n] + (r(rates[n] * (2 * b - draw[n]) / 2) if b > draw[n] else D(0)) for n, b in bal.items()}
+        bal = {n: b - draw[n] + (max(draw[n] - b, r(rates[n] * (2 * b - draw[n]) / 2)) if b > draw[n] else D(0)) for n, b in bal.items()}
     disc = s.inflation if settings.heirs_discount is None else settings.heirs_discount
     tax = present_value([y.tax for y in years], 1 + disc, s.round_to)
     start = years[0].start

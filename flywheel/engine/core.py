@@ -308,10 +308,11 @@ class Projection:
 
 
 def _earnings(rate, start, end_before, r):
-    """SPEC 4.1: rate x average of start and end-before-earnings; nothing if that end is <= 0."""
+    """SPEC 4.1: rate x average of start and end-before-earnings; nothing if that end is <= 0;
+    a loss never exceeds that end."""
     if end_before <= 0:
         return D(0)
-    return r(rate * (start + end_before) / 2)
+    return max(-end_before, r(rate * (start + end_before) / 2))
 
 
 def _account_earnings(rate, start, avail, take, cap, r):
@@ -321,7 +322,7 @@ def _account_earnings(rate, start, avail, take, cap, r):
         return D(0)
     if take > 0 and take >= cap:
         return take - avail
-    return r(rate * (start + avail - take) / 2)
+    return max(take - avail, r(rate * (start + avail - take) / 2))
 
 
 def _drain_cap(rate, start, avail, r):

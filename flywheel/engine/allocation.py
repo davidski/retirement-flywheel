@@ -177,7 +177,9 @@ class Allocation:
             # non-stock dollars keep the account's non-stock mix; 100% stocks has none to keep, so bonds.
             # P8: all non-stock dollars earn the bond return.
             w = (D(1), D(0), D(0)) if parity or rest == 0 else (m.bonds / rest, m.tax_exempt / rest, m.money_market / rest)
-            earn[n] = r(c.stocks * avg_stock + avg_rest * (w[0] * c.bonds + w[1] * c.tax_exempt + w[2] * c.money_market))
+            earn[n] = max(
+                -end_before[n], r(c.stocks * avg_stock + avg_rest * (w[0] * c.bonds + w[1] * c.tax_exempt + w[2] * c.money_market))
+            )
             if n == "taxable":
                 te = r(avg_rest * w[1] * c.tax_exempt)
         return earn, te
