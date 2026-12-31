@@ -1173,13 +1173,19 @@ Audience: an open-source successor to RPM for Bogleheads users.
   delete, import an RPM workbook (11.2), data folder shown; a new scenario
   starts blank unless the example is chosen), and per scenario a tab bar:
   **Setup** (the whole page given to inputs, grouped by spec section,
-  field-level validation messages; sections in order of use: Plan, Household,
-  Accounts and balances, Spending, Taxes, Income, Social Security, then Health
-  insurance, Inherited IRAs, Scheduled withdrawals, QCDs, Annuity (SPIA), Comparison, and Returns and allocation, collapsed with a one-line
-  summary of their values, and RPM compatibility last, holding every parity
-  option; a sticky one-line index links to the six everyday sections and, as
-  "More settings", to the collapsed block; a collapsed section with a message
-  opens itself. Taxes spans two grid columns from 900px wide, with its basic
+  field-level validation messages; six groups in order of use: Who and when, What you own, Money in,
+  Money out, Taxes, and Judging results. Who and when holds the plan years, the
+  people, and their birth years, death ages, and RMD start ages. What you own
+  holds the taxable account, the IRA and Roth table, Inherited IRAs,
+  Contributions, and Returns and allocation. Money in holds the income streams,
+  Social Security, and Annuity (SPIA). Money out holds living expenses, inflation,
+  expense steps, temporary expenses, one-off adjustments, cash events, Health
+  insurance, QCDs, Scheduled withdrawals, and the withdrawal order. Judging
+  results holds Results and comparison and RPM compatibility, which holds every
+  parity option. The sections that hold rarely changed settings are collapsed
+  inside their group with a one-line summary of their values. A sticky one-line
+  index links to the six groups; a collapsed section with a message
+  opens itself. From 900px wide, Taxes puts its basic
   settings on the left and Change in tax law, a collapsible section that opens
   itself when it holds values or a message, on the right. With one person, owner
   choices for person 2 read "Person 2 (out)", the spousal top-ups box is hidden
@@ -1298,7 +1304,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
     warnings.
   - QCDs: four stream rows (IRA, start age, amount, years) and each person's
     offset carried in.
-  - Cash events: six rows inside Spending (age, person, cash in, cash out,
+  - Cash events: six rows inside Money out (age, person, cash in, cash out,
     capital gain, label of up to 120 characters); a row with an age, label or
     amount is an event.
   - SPIA: one annuity, with its fields read only while it is on; the exclusion

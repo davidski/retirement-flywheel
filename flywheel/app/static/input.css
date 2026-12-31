@@ -130,16 +130,11 @@
 
   /* forms */
   .setup .sect { margin-bottom: 22px; }
-  .setup .wide { margin: 14px 0 22px; }
-  /* Setup: in order of use, left to right; the tall Accounts section takes two rows. Technical sections follow, collapsed. */
-  .sgrid, .tech { display: grid; grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); gap: 0 44px; align-items: start; }
-  .sgrid .tall { grid-row: span 2; }
+  /* Setup: six groups in order of use, one under the other; a group's own fields stay in a narrow column, its tables and collapsed sections use the width. */
+  .setup .gcol, .setup .sect .sect .fld { max-width: 27rem; }
   @media (min-width: 900px) {  /* two grid columns at least */
-    .sgrid .span2 { grid-column: span 2; }
     .tax2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 44px; align-items: start; }
   }
-  .tech { grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr)); margin-top: 22px; }
-  .tech .wide { grid-column: 1 / -1; margin: 0 0 22px; }
   .sindex { position: sticky; top: var(--tabs-h); z-index: 9; display: flex; align-items: center; gap: 4px 18px; height: var(--index-h); margin: 0 -28px 14px; padding: 0 28px; overflow-x: auto; white-space: nowrap; background: var(--color-paper); border-bottom: 1px solid var(--color-rule); scrollbar-width: none; }
   .sindex a { color: var(--color-mute); text-decoration: none; padding: 2px 0; border-bottom: 2px solid transparent; }
   .sindex a:hover { color: var(--color-ink); border-color: var(--color-plan); }

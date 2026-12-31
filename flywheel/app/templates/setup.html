@@ -66,38 +66,33 @@
 <h2>Setup</h2>
 <p class="sub">Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%).</p>
 <p id="conv-errors" class="problem-line" role="status">{% if conv_errors %}Some Roth conversion inputs need fixing; open the Roth conversions tab.{% endif %}</p>
-<nav class="sindex" aria-label="Jump to a section of Setup">
-  <a href="#s-plan">Plan</a><a href="#s-household">Household</a><a href="#s-accounts">Accounts</a><a href="#s-spending">Spending</a><a href="#s-taxes">Taxes</a><a href="#s-income">Income</a><a href="#s-ss">Social Security</a><span class="sep" aria-hidden="true"></span><a href="#s-more">More settings</a>
+<nav class="sindex" aria-label="Jump to a group of Setup">
+  <a href="#s-who">Who and when</a><a href="#s-own">What you own</a><a href="#s-in">Money in</a><a href="#s-out">Money out</a><a href="#s-tax">Taxes</a><a href="#s-judge">Judging results</a>
 </nav>
 <form id="setup" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace" class="setup">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="setup">
 
-<div class="sgrid">
-<details open class="sect" id="s-plan"><summary><span>Plan</span></summary><fieldset><legend class="sr-only">Plan</legend>
+
+<details open class="sect" id="s-who"><summary><span>Who and when</span></summary><fieldset><legend class="sr-only">Who and when</legend>
+<div class="gcol">
   {{ fld("start_year", "Start year") }}{{ fld("years", "Plan length (years)", ph="1 to 40") }}{{ sel("round_to", "Round to", ((("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")) if v.round_to in ("1", "10", "100", "1000") else ((v.round_to, "$" ~ v.round_to), ("1", "$1"), ("10", "$10"), ("100", "$100"), ("1000", "$1,000")))) }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
-  {{ fld("inflation", "Inflation", "%") }}
-  <p class="note">Inflation grows living expenses, and is the default for federal and state bracket growth, Social Security cost-of-living adjustments, and the heirs' discount rate.</p>
-</fieldset></details>
-
-<details open class="sect" id="s-household"><summary><span>Household</span></summary><fieldset><legend class="sr-only">Household</legend>
   {{ fld("p1_birth", "Person 1 birth year") }}{{ fld("p1_death", "Person 1 death age", ph="none") }}
   {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ fld("p2_death", "Person 2 death age", cls="only-two", ph="none") }}
   {{ fld("single_year", "Survivor files single from", cls="only-two", ph="after first death") }}
   {{ fld("p1_rmd_age", "Person 1 RMD start age", ph="SECURE 2.0") }}{{ fld("p2_rmd_age", "Person 2 RMD start age", cls="only-two", ph="SECURE 2.0") }}
   <p class="note">Blank uses the SECURE 2.0 age for the birth year (72 to 75). A later age, such as 75 for someone born in 1955, delays RMDs.</p>
+</div>
 </fieldset></details>
 
-<details open class="sect tall" id="s-accounts"><summary><span>Accounts and balances</span></summary><fieldset><legend class="sr-only">Accounts and balances</legend>
+<details open class="sect" id="s-own"><summary><span>What you own</span></summary><fieldset><legend class="sr-only">What you own</legend>
+<div class="gcol">
   {{ fld("taxable_balance", "Taxable balance", "$") }}
   {{ fld("taxable_basis", "Taxable cost basis", "$", ph="blank: ignore basis") }}
   <p class="note">One average-cost basis for the whole account. Leave it blank to ignore basis, so sales realize no gain. With a figure, selling to cover spending realizes a long-term capital gain. The undistributed share of earnings (see Returns and allocation) is the gain already in the balance.</p>
   {{ chk("auto", "Withdraw automatically", "Keeps the taxable account at its minimum.") }}
-  <div class="when-auto">{{ fld("taxable_minimum", "Taxable minimum", "$") }}
-  <p class="note">What automatic withdrawals keep in the taxable account.</p>
-  {{ chk("wo_custom", "Choose the withdrawal order", "Off: IRAs first, then Roths. Each account is drawn to zero before the next.") }}
-  <div class="when-custom">{% for k in WO_KEYS %}{{ sel(k, "Draw " ~ loop.index, WO_OPTIONS) }}{% endfor %}
-  <p class="note">Accounts left out are never drawn automatically. An account can be listed only once.</p></div></div>
+<div class="when-auto">{{ fld("taxable_minimum", "Taxable minimum", "$") }}
+  <p class="note">What automatic withdrawals keep in the taxable account.</p></div>
   <table class="accts">
     <caption class="sr-only">IRA and Roth accounts</caption>
     <thead><tr><th scope="col">Account</th><th scope="col">Balance $</th><th scope="col">Owner</th><th scope="col" class="only-two" title="Spouse sole beneficiary">Joint Life</th></tr></thead>
@@ -109,89 +104,82 @@
     </tbody>
   </table>
   <p class="note">Any account can belong to either person. An account whose owner is not in the plan is left out. Tick "Joint Life" (spouse sole beneficiary) on an IRA to take its RMDs from the Joint Life table when the spouse is more than ten years younger and alive.</p>
-</fieldset></details>
-
-<details open class="sect" id="s-spending"><summary><span>Spending</span></summary><fieldset><legend class="sr-only">Spending</legend>
-  {{ fld("living_expenses", "Living expenses", "$") }}
-  <p class="note">Living expenses are for the first year.</p>
-  <details class="sect" id="s-steps"><summary><span>Expense steps</span><span class="sum" id="sum-steps">{{ sums.steps }}</span></summary><fieldset><legend class="sr-only">Expense steps</legend>
-    <p class="note">A permanent change in living expenses in the year person 1 reaches the age: 10 means 10% more, -20 means 20% less. A row with no age or change is left out.</p>
-    <div class="scroll"><table class="rows">
-      <caption class="sr-only">Expense steps</caption>
-      <thead><tr><th scope="col">Step</th><th scope="col">Person 1's age</th><th scope="col">Change %</th><td></td></tr></thead>
-      <tbody>{% for i in range(1, ROWS(v, "step") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("step%d_age" % i, "Age of step %d" % i) }}{{ cell("step%d_pct" % i, "Change of step %d" % i) }}{{ rm("step", i, "step") }}</tr>{% endfor %}</tbody>
-    </table></div>
-    {{ addrow("step", "Expense steps") }}
-  </fieldset></details>
-  <details class="sect" id="s-temps"><summary><span>Temporary expenses</span><span class="sum" id="sum-temps">{{ sums.temps }}</span></summary><fieldset><legend class="sr-only">Temporary expenses</legend>
-    <p class="note">A flat amount a year, not inflated, added to living expenses from the first year through the last year. A row with nothing in it is left out.</p>
-    <div class="scroll"><table class="rows">
-      <caption class="sr-only">Temporary expenses</caption>
-      <thead><tr><th scope="col">Expense</th><th scope="col">Amount per year $</th><th scope="col">First year</th><th scope="col">Last year</th><td></td></tr></thead>
-      <tbody>{% for i in range(1, ROWS(v, "temp") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("temp%d_amount" % i, "Amount of temporary expense %d" % i, money=True) }}{{ cell("temp%d_start" % i, "First year of temporary expense %d" % i) }}{{ cell("temp%d_end" % i, "Last year of temporary expense %d" % i) }}{{ rm("temp", i, "temporary expense") }}</tr>{% endfor %}</tbody>
-    </table></div>
-    {{ addrow("temp", "Temporary expenses") }}
-  </fieldset></details>
-  <details class="sect" id="s-adjs"><summary><span>One-off adjustments</span><span class="sum" id="sum-adjs">{{ sums.adjs }}</span></summary><fieldset><legend class="sr-only">One-off adjustments</legend>
-    <p class="note">An amount for one year, in that year's dollars, one row a year; negative amounts allowed. An expense adjustment adds to that year's expenses only. An AGI adjustment adds to that year's ordinary income without being cash. A row with no year or amount is left out.</p>
-    {% for pre, caption, what in (("xadj", "Expense adjustments", "expense"), ("aadj", "AGI adjustments", "AGI")) %}
-    <div class="scroll"><table class="rows">
-      <caption>{{ caption }}</caption>
-      <thead><tr><th scope="col">Row</th><th scope="col">Year</th><th scope="col">Amount</th><td></td></tr></thead>
-      <tbody>{% for i in range(1, ROWS(v, pre) + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("%s%d_year" % (pre, i), "Year of %s adjustment %d" % (what, i)) }}{{ cell("%s%d_amount" % (pre, i), "Amount of %s adjustment %d" % (what, i), money=True) }}{{ rm(pre, i, what ~ " adjustment") }}</tr>{% endfor %}</tbody>
-    </table></div>
-    {{ addrow(pre, caption) }}
-    {% endfor %}
-  </fieldset></details>
-  <details class="sect" id="s-events"><summary><span>Cash events</span><span class="sum" id="sum-events">{{ sums.events }}</span></summary><fieldset><legend class="sr-only">Cash events</legend>
-    <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label, or amounts is left out.</p>
-    {% for i in range(1, EVENT_SLOTS + 1) %}
-    <div class="grp evs" role="group" aria-labelledby="ev{{ i }}-h"><h4 id="ev{{ i }}-h">Event {{ i }}</h4>
-    {{ fld("ev%d_age" % i, "Age") }}{{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_label" % i, "Label", cls="txtf", ph="none", mode="text") }}
-    {{ fld("ev%d_in" % i, "Cash in", "$") }}{{ fld("ev%d_out" % i, "Cash out", "$") }}{{ fld("ev%d_ltcg" % i, "Capital gain", "$") }}</div>
-    {% endfor %}
-  </fieldset></details>
-</fieldset></details>
 </div>
-
-<details open class="sect span2" id="s-taxes"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>
-  <div class="tax2"><div>
-  {{ chk("exclude_taxes", "Exclude income taxes", "Federal and state income taxes are excluded.") }}
-  {{ fld("fed_index", "Bracket growth", "%", ph="inflation") }}
-  <p class="note">Bracket growth is the yearly growth of the federal brackets and deductions after the last year of tax data; blank follows inflation, 0 freezes them.</p>
-  {{ fld("ss_tax_ends", "Social Security tax-free from", ph="never") }}
-  <p class="note">A possible change in tax law: from this year on, no Social Security counts toward AGI, so neither federal nor state tax applies to it. Blank keeps current law.</p>
-  <div class="when-taxes">
-  <h4>Itemized deduction</h4>
-  {{ fld("itemized", "Itemized deduction", "$") }}{{ fld("itemized_change", "Yearly change", "%") }}{{ fld("itemized_end", "Last year", ph="none") }}
-  <p class="note">First-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
-  </div></div>
-  <div class="when-taxes">
-  {% set law = namespace(open=false) %}{% for k in LAW_KEYS %}{% if v[k].strip() or errors[k] %}{% set law.open = true %}{% endif %}{% endfor %}
-  <details class="sect" id="s-law"{% if law.open %} open{% endif %}><summary><span>Change in tax law</span><span class="sum" id="sum-law">{{ sums.law }}</span></summary><fieldset><legend class="sr-only">Change in tax law</legend>
-  <p class="note">Model a future change in federal tax law, such as a sunset. Enter the year it takes effect, which must be within the plan; with no year, nothing changes. From that year, the figures you enter replace the built-in ones in both the plan and its baseline. Enter them in that year's dollars. Later years grow from them at the bracket growth rate.</p>
-  <p class="note">Leave a figure blank to keep the built-in one. Enter all seven rates or none, and for each of the Single and Joint columns, all six tops or none.</p>
-  {{ fld("law_year", "Change in", ph="no change") }}
-  <div class="scroll"><table class="rows">
-    <caption>New federal ordinary brackets</caption>
-    <thead><tr><th scope="col">Bracket</th><th scope="col">Rate %</th><th scope="col">Single, top $</th><th scope="col">Joint, top $</th></tr></thead>
-    <tbody>{% for i in range(1, 8) %}<tr><th scope="row">{{ i }}</th>{{ cell("law_r%d" % i, "New rate of bracket %d" % i) }}{% if i < 7 %}{{ cell("law_ts%d" % i, "New top of bracket %d, single" % i, money=True) }}{{ cell("law_tm%d" % i, "New top of bracket %d, joint" % i, money=True) }}{% else %}<td colspan="2">no top</td>{% endif %}</tr>{% endfor %}</tbody>
+<details class="sect" id="s-inherited"><summary><span>Inherited IRAs</span><span class="sum" id="sum-inherited">{{ sums.inherited }}</span></summary><fieldset><legend class="sr-only">Inherited IRAs</legend>
+  <p class="note">A balance of 0 leaves the slot empty. Up to two. RMDs follow the ten-year rule or the stretch table (life expectancy).</p>
+  {% for k in (1, 2) %}
+  <div class="grp" role="group" aria-labelledby="inh{{ k }}-h"><h4 id="inh{{ k }}-h">Inherited IRA {{ k }}</h4>
+  {{ fld("inh%d_balance" % k, "Balance", "$") }}{{ sel("inh%d_owner" % k, "Owner", PEOPLE) }}
+  {{ fld("inh%d_year" % k, "Year inherited") }}
+  {{ sel("inh%d_rule" % k, "Rule", (("ten_year", "Ten-year"), ("stretch", "Stretch"))) }}
+  {{ fld("inh%d_first" % k, "First RMD age", ph="default") }}</div>
+  {% endfor %}
+  <p class="note">The first RMD age is the owner's age in the first year an RMD is due (the stretch rule); blank is the year after the inheritance.</p>
+  <div class="scroll"><table>
+    <caption>Ten-year schedule</caption>
+    <thead><tr><th scope="col">Year after inheriting</th><th scope="col">Inherited IRA 1 %</th><th scope="col">Inherited IRA 2 %</th></tr></thead>
+    <tbody>{% for j in range(1, 11) %}<tr><th scope="row">{{ j }}</th>{% for k in (1, 2) %}{{ cell("inh%d_s%d" % (k, j), "Share in year %d, inherited IRA %d" % (j, k)) }}{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>
-  {{ fld("law_std_s", "Standard deduction, single", "$") }}{{ fld("law_std_m", "Standard deduction, joint", "$") }}
-  </fieldset></details>
-  </div></div>
-  <div class="when-taxes">
-  <details class="sect" id="s-state"><summary><span>State income tax</span><span class="sum" id="sum-state">{{ sums.state }}</span></summary><fieldset><legend class="sr-only">State income tax</legend>
-    {{ statebox("", "") }}
-    <h4>Move to a second state</h4>
-    {{ fld("state_move_year", "Move in", ph="no move") }}
-    <p class="note">The year you move. The second state applies from then on, with its own method and figures below. Leave blank for no move.</p>
-    <div class="when-move" id="s-state2">{{ statebox("m_", "2") }}</div>
-  </fieldset></details>
+  <p class="note">The share of the year's starting balance the ten-year rule takes out. Leave all blank for 1/10, 1/9, and so on to the whole balance in year 10.</p>
+</fieldset></details>
+<details class="sect" id="s-contributions"><summary><span>Contributions</span><span class="sum" id="sum-contributions">{{ sums.contributions }}</span></summary><fieldset><legend class="sr-only">Contributions</legend>
+  <p class="note">Paid from the taxable account into an IRA or Roth, in first-year dollars, growing by the yearly change. Ages are the account owner's; a blank start age means from the first year and a blank end age means to the end of the plan. Leave a row blank to leave it out. A conversion's target Roth takes none.</p>
+  <div class="scroll"><table>
+    <caption class="sr-only">Contributions by account</caption>
+    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
+    <tbody>
+    {% for slug, label, _ in ACCOUNT_SLOTS %}{% set k = "ctb_%s_" % slug %}
+    <tr><th scope="row">{{ label }}</th>
+      {{ cell(k ~ "amount", "Contribution to " ~ label, money=True) }}{{ cell(k ~ "change", "Yearly change of contribution to " ~ label) }}{{ cell(k ~ "start", "Start age of contribution to " ~ label) }}{{ cell(k ~ "end", "End age of contribution to " ~ label) }}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</fieldset></details>
+<details class="sect" id="s-returns"><summary><span>Returns and allocation</span><span class="sum" id="sum-returns">{{ sums.returns }}</span></summary><fieldset><legend class="sr-only">Returns and allocation</legend>
+  <div class="acct2">
+  <div>
+    {{ sel("ret_method", "Return method", (("a", "Per account"), ("c", "By asset class"))) }}
+    <p class="note">Per account uses the return of each account in the table below. By asset class gives each account a mix of four classes and its return is the mix-weighted class return, used exactly.</p>
+    <div class="scroll when-acct"><table>
+      <caption>Return of each account</caption>
+      <thead><tr><th scope="col">Account</th><th scope="col">Return %</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Taxable</th>{{ cell("taxable_return", "Taxable return") }}</tr>
+      {% for slug, label in (("p1_ira", "IRA 1"), ("p1_roth", "Roth 1"), ("p2_ira", "IRA 2"), ("p2_roth", "Roth 2"), ("inh1_rate", "Inherited IRA 1 (if in use)"), ("inh2_rate", "Inherited IRA 2 (if in use)")) %}
+      {% set key = slug if slug.startswith("inh") else slug ~ "_return" %}
+      <tr><th scope="row">{{ label }}</th>{{ cell(key, label ~ " return") }}</tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="when-class">
+      <h4>Class returns</h4>
+      {{ fld("cr_stocks", "Stocks", "%") }}{{ fld("cr_bonds", "Bonds", "%") }}{{ fld("cr_te", "Tax-exempt bonds", "%") }}{{ fld("cr_mm", "Money market", "%") }}
+      <h4>Rebalancing</h4>
+      {{ sel("rebal", "Rebalancing", (("o", "Keep each mix"), ("t-r", "Taxable first"), ("r-t", "Roth first"))) }}
+      {{ fld("stock_target", "Portfolio stock target", "%") }}
+      <p class="note">The stock target is needed to rebalance.</p>
+      <h4>Glide path</h4>
+      {{ fld("change_age", "Change at person 1's age", "", "", "none") }}
+      {{ fld("stock_target_after", "Stock target after change", "%", "when-glide") }}
+      <p class="note when-glide">From that year each account uses the second mix. Class returns do not change.</p>
+    </div>
+    <h4>Taxable account earnings</h4>
+    {{ fld("te_share", "Tax-exempt share", "%", "when-acct") }}
+    {{ fld("qualified_share", "Qualified share", "%") }}{{ fld("undist_share", "Undistributed share", "%") }}
+    <p class="note">The tax-exempt share applies to one return per account only. The qualified share of taxable earnings is taxed as qualified dividends. The undistributed share of the non-tax-exempt earnings is never taxed. All three stay fixed for the whole plan.</p>
+  </div>
+  <div class="when-class">
+    {{ mixtable("mx", "Mix of each account") }}
+    {{ mixtable("m2", "Mix of each account from the change age", "when-glide") }}
+    <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account.</p>
+  </div>
   </div>
 </fieldset></details>
+</fieldset></details>
 
-<details open class="sect wide" id="s-income"><summary><span>Income</span></summary><fieldset><legend class="sr-only">Income</legend>
+<details open class="sect" id="s-in"><summary><span>Money in</span></summary><fieldset><legend class="sr-only">Money in</legend>
+<details open class="sect" id="s-income"><summary><span>Income</span></summary><fieldset><legend class="sr-only">Income</legend>
   <p class="note">Enter each amount as the yearly payment in the first year it's paid. After that, it changes each year by the yearly change. To leave a stream out, set its amount to 0.</p>
   <p class="note">Ages are the owner's. The stream is paid from the start age through the end age. A blank start age means from the plan's first year; a blank end age means to the end of the plan.</p>
   <div class="scroll"><table>
@@ -207,8 +195,7 @@
     </tbody>
   </table></div>
 </fieldset></details>
-
-<details open class="sect wide" id="s-ss"><summary><span>Social Security</span></summary><fieldset><legend class="sr-only">Social Security</legend>
+<details open class="sect" id="s-ss"><summary><span>Social Security</span></summary><fieldset><legend class="sr-only">Social Security</legend>
   <div class="seg" role="radiogroup" aria-label="Social Security case for the plan">
     {% for val, text in (("primary", "Primary"), ("alternate", "Alternate"), ("none", "None")) %}
     <label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="radio" name="ss_case" value="{{ val }}"{% if v.ss_case == val %} checked{% endif %}> {{ text }}</label>
@@ -247,8 +234,67 @@
   <p class="note"><strong>A current benefit</strong> is one already being paid: the yearly amount today, grown by the cost-of-living adjustment, paid for a full first year. The claiming ages and first-year months are then ignored, and the benefit at standard monthly benefit age is needed only for spousal top-ups. Leave it blank for a benefit not yet started.</p>
   <p class="note"><strong>A cut</strong> of 0 means none.</p>
 </fieldset></details>
+<details class="sect" id="s-spia"><summary><span>Annuity (SPIA)</span><span class="sum" id="sum-spia">{{ sums.spia }}</span></summary><fieldset><legend class="sr-only">Single-premium immediate annuity</legend>
+  {{ chk("spia", "Include an immediate annuity", "One single-premium annuity; its payments go to the taxable account.") }}
+  <div class="when-spia">
+  {{ sel("spia_annuitant", "Annuitant", PEOPLE) }}
+  {{ sel("spia_funding", "Paid from", (("taxable", "Taxable account"), ("ira", "Annuitant's IRA"), ("roth", "Annuitant's Roth"))) }}
+  {{ fld("spia_price", "Price", "$") }}
+  {{ fld("spia_purchase_age", "Purchase age") }}{{ fld("spia_start_age", "First payment age") }}
+  {{ fld("spia_income", "Income per year", "$") }}{{ fld("spia_end_age", "Last payment age", ph="none") }}
+  {{ fld("spia_cola", "Yearly increase (COLA)", "%") }}
+  {{ fld("spia_exclusion", "Exclusion ratio", "%", "when-taxed") }}
+  <p class="note when-taxed">The exclusion ratio is the share of the first payment left out of tax until the price is recovered. It applies to a taxable-funded annuity only.</p>
+  {{ fld("spia_survivor", "Paid after the annuitant dies", "%") }}
+  <p class="note">Ages are the annuitant's. The price is paid in the purchase year if the account holds that much at the start of the year, otherwise there is no annuity and a warning. A purchase age before the plan means it is already owned: enter the income only (and, if taxable-funded, the unrecovered price). A single life pays nothing after the annuitant dies (0); enter 50 for a joint annuity that pays half.</p>
+  </div>
+</fieldset></details>
+</fieldset></details>
 
-<div class="tech" id="s-more">
+<details open class="sect" id="s-out"><summary><span>Money out</span></summary><fieldset><legend class="sr-only">Money out</legend>
+<div class="gcol">
+  {{ fld("living_expenses", "Living expenses", "$") }}
+  <p class="note">Living expenses are for the first year.</p>
+  {{ fld("inflation", "Inflation", "%") }}
+  <p class="note">Inflation grows living expenses, and is the default for federal and state bracket growth, Social Security cost-of-living adjustments, and the heirs' discount rate.</p>
+</div>
+  <details class="sect" id="s-steps"><summary><span>Expense steps</span><span class="sum" id="sum-steps">{{ sums.steps }}</span></summary><fieldset><legend class="sr-only">Expense steps</legend>
+    <p class="note">A permanent change in living expenses in the year person 1 reaches the age: 10 means 10% more, -20 means 20% less. A row with no age or change is left out.</p>
+    <div class="scroll"><table class="rows">
+      <caption class="sr-only">Expense steps</caption>
+      <thead><tr><th scope="col">Step</th><th scope="col">Person 1's age</th><th scope="col">Change %</th><td></td></tr></thead>
+      <tbody>{% for i in range(1, ROWS(v, "step") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("step%d_age" % i, "Age of step %d" % i) }}{{ cell("step%d_pct" % i, "Change of step %d" % i) }}{{ rm("step", i, "step") }}</tr>{% endfor %}</tbody>
+    </table></div>
+    {{ addrow("step", "Expense steps") }}
+  </fieldset></details>
+  <details class="sect" id="s-temps"><summary><span>Temporary expenses</span><span class="sum" id="sum-temps">{{ sums.temps }}</span></summary><fieldset><legend class="sr-only">Temporary expenses</legend>
+    <p class="note">A flat amount a year, not inflated, added to living expenses from the first year through the last year. A row with nothing in it is left out.</p>
+    <div class="scroll"><table class="rows">
+      <caption class="sr-only">Temporary expenses</caption>
+      <thead><tr><th scope="col">Expense</th><th scope="col">Amount per year $</th><th scope="col">First year</th><th scope="col">Last year</th><td></td></tr></thead>
+      <tbody>{% for i in range(1, ROWS(v, "temp") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("temp%d_amount" % i, "Amount of temporary expense %d" % i, money=True) }}{{ cell("temp%d_start" % i, "First year of temporary expense %d" % i) }}{{ cell("temp%d_end" % i, "Last year of temporary expense %d" % i) }}{{ rm("temp", i, "temporary expense") }}</tr>{% endfor %}</tbody>
+    </table></div>
+    {{ addrow("temp", "Temporary expenses") }}
+  </fieldset></details>
+  <details class="sect" id="s-adjs"><summary><span>One-off adjustments</span><span class="sum" id="sum-adjs">{{ sums.adjs }}</span></summary><fieldset><legend class="sr-only">One-off adjustments</legend>
+    <p class="note">An amount for one year, in that year's dollars, one row a year; negative amounts allowed. An expense adjustment adds to that year's expenses only. An AGI adjustment adds to that year's ordinary income without being cash. A row with no year or amount is left out.</p>
+    {% for pre, caption, what in (("xadj", "Expense adjustments", "expense"), ("aadj", "AGI adjustments", "AGI")) %}
+    <div class="scroll"><table class="rows">
+      <caption>{{ caption }}</caption>
+      <thead><tr><th scope="col">Row</th><th scope="col">Year</th><th scope="col">Amount</th><td></td></tr></thead>
+      <tbody>{% for i in range(1, ROWS(v, pre) + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("%s%d_year" % (pre, i), "Year of %s adjustment %d" % (what, i)) }}{{ cell("%s%d_amount" % (pre, i), "Amount of %s adjustment %d" % (what, i), money=True) }}{{ rm(pre, i, what ~ " adjustment") }}</tr>{% endfor %}</tbody>
+    </table></div>
+    {{ addrow(pre, caption) }}
+    {% endfor %}
+  </fieldset></details>
+  <details class="sect" id="s-events"><summary><span>Cash events</span><span class="sum" id="sum-events">{{ sums.events }}</span></summary><fieldset><legend class="sr-only">Cash events</legend>
+    <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label, or amounts is left out.</p>
+    {% for i in range(1, EVENT_SLOTS + 1) %}
+    <div class="grp evs" role="group" aria-labelledby="ev{{ i }}-h"><h4 id="ev{{ i }}-h">Event {{ i }}</h4>
+    {{ fld("ev%d_age" % i, "Age") }}{{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_label" % i, "Label", cls="txtf", ph="none", mode="text") }}
+    {{ fld("ev%d_in" % i, "Cash in", "$") }}{{ fld("ev%d_out" % i, "Cash out", "$") }}{{ fld("ev%d_ltcg" % i, "Capital gain", "$") }}</div>
+    {% endfor %}
+  </fieldset></details>
 <details class="sect" id="s-health"><summary><span>Health insurance</span><span class="sum" id="sum-health">{{ sums.health }}</span></summary><fieldset><legend class="sr-only">Health insurance</legend>
   <div class="grp"><h4>Before 65: ACA</h4>
   {{ chk("aca", "Model ACA premium tax credits", "For people aged 64 or under.") }}
@@ -290,59 +336,7 @@
   </div>
   </div>
 </fieldset></details>
-
-<details class="sect" id="s-inherited"><summary><span>Inherited IRAs</span><span class="sum" id="sum-inherited">{{ sums.inherited }}</span></summary><fieldset><legend class="sr-only">Inherited IRAs</legend>
-  <p class="note">A balance of 0 leaves the slot empty. Up to two. RMDs follow the ten-year rule or the stretch table (life expectancy).</p>
-  {% for k in (1, 2) %}
-  <div class="grp" role="group" aria-labelledby="inh{{ k }}-h"><h4 id="inh{{ k }}-h">Inherited IRA {{ k }}</h4>
-  {{ fld("inh%d_balance" % k, "Balance", "$") }}{{ sel("inh%d_owner" % k, "Owner", PEOPLE) }}
-  {{ fld("inh%d_year" % k, "Year inherited") }}
-  {{ sel("inh%d_rule" % k, "Rule", (("ten_year", "Ten-year"), ("stretch", "Stretch"))) }}
-  {{ fld("inh%d_first" % k, "First RMD age", ph="default") }}</div>
-  {% endfor %}
-  <p class="note">The first RMD age is the owner's age in the first year an RMD is due (the stretch rule); blank is the year after the inheritance.</p>
-  <div class="scroll"><table>
-    <caption>Ten-year schedule</caption>
-    <thead><tr><th scope="col">Year after inheriting</th><th scope="col">Inherited IRA 1 %</th><th scope="col">Inherited IRA 2 %</th></tr></thead>
-    <tbody>{% for j in range(1, 11) %}<tr><th scope="row">{{ j }}</th>{% for k in (1, 2) %}{{ cell("inh%d_s%d" % (k, j), "Share in year %d, inherited IRA %d" % (j, k)) }}{% endfor %}</tr>{% endfor %}</tbody>
-  </table></div>
-  <p class="note">The share of the year's starting balance the ten-year rule takes out. Leave all blank for 1/10, 1/9, and so on to the whole balance in year 10.</p>
-</fieldset></details>
-
-<details class="sect wide" id="s-contributions"><summary><span>Contributions</span><span class="sum" id="sum-contributions">{{ sums.contributions }}</span></summary><fieldset><legend class="sr-only">Contributions</legend>
-  <p class="note">Paid from the taxable account into an IRA or Roth, in first-year dollars, growing by the yearly change. Ages are the account owner's; a blank start age means from the first year and a blank end age means to the end of the plan. Leave a row blank to leave it out. A conversion's target Roth takes none.</p>
-  <div class="scroll"><table>
-    <caption class="sr-only">Contributions by account</caption>
-    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
-    <tbody>
-    {% for slug, label, _ in ACCOUNT_SLOTS %}{% set k = "ctb_%s_" % slug %}
-    <tr><th scope="row">{{ label }}</th>
-      {{ cell(k ~ "amount", "Contribution to " ~ label, money=True) }}{{ cell(k ~ "change", "Yearly change of contribution to " ~ label) }}{{ cell(k ~ "start", "Start age of contribution to " ~ label) }}{{ cell(k ~ "end", "End age of contribution to " ~ label) }}
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-</fieldset></details>
-
-<details class="sect wide" id="s-withdrawals"><summary><span>Scheduled withdrawals</span><span class="sum" id="sum-withdrawals">{{ sums.withdrawals }}</span></summary><fieldset><legend class="sr-only">Scheduled withdrawals</legend>
-  <p class="note">Each IRA and Roth can have up to two withdrawal schedules, and each inherited IRA one. Amounts are per year in first-year dollars and grow by the yearly change. Ages are the owner's. A blank start age means the first year, and a blank end age means the end of the plan. Withdrawals are paid on top of RMDs and go to the taxable account. Leave a row blank to skip it. Fill in an account's first withdrawal before its second, because a Roth conversion falls between them.</p>
-  <p class="note">The baseline adjustment, for your own IRAs only, is added to a filled-in withdrawal in the baseline but not in the plan. Enter a negative amount to cut it (never below 0), or leave it blank for none.</p>
-  <div class="scroll"><table>
-    <caption class="sr-only">Scheduled withdrawals by account</caption>
-    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th><th scope="col">Baseline adjustment $</th></tr></thead>
-    <tbody>
-    {% for slug, name, label, count in WD_ROWS %}{% for i in range(1, count + 1) %}
-    {% set k = "wd_%s_%d_" % (slug, i) %}{% set what = label ~ (", withdrawal %d" % i if count > 1 else "") %}
-    <tr><th scope="row">{{ what }}</th>
-      {{ cell(k ~ "amount", "Amount of " ~ what, money=True) }}{{ cell(k ~ "change", "Yearly change of " ~ what) }}{{ cell(k ~ "start", "Start age of " ~ what) }}{{ cell(k ~ "end", "End age of " ~ what) }}
-      {% if slug in BASE_ADJ_SLUGS %}{{ cell(k ~ "badj", "Baseline adjustment of " ~ what, money=True) }}{% else %}<td><span aria-hidden="true">–</span><span class="sr-only">No baseline adjustment for this account</span></td>{% endif %}
-    </tr>
-    {% endfor %}{% endfor %}
-    </tbody>
-  </table></div>
-</fieldset></details>
-
-<details class="sect wide" id="s-qcds"><summary><span>Qualified charitable distributions (QCDs)</span><span class="sum" id="sum-qcds">{{ sums.qcds }}</span></summary><fieldset><legend class="sr-only">Qualified charitable distributions</legend>
+<details class="sect" id="s-qcds"><summary><span>Qualified charitable distributions (QCDs)</span><span class="sum" id="sum-qcds">{{ sums.qcds }}</span></summary><fieldset><legend class="sr-only">Qualified charitable distributions</legend>
   <p class="note">A QCD goes from an IRA to charity, counts toward that IRA's RMD, and is left out of AGI. Each stream pays a flat amount a year for a number of years from the IRA owner's start age. A QCD before age 70½ (the age reached in the year, so 71), over the yearly limit, or over the IRA's balance is cut, with a warning. Leave a row blank to leave it out.</p>
   <div class="scroll"><table>
     <caption class="sr-only">QCD streams</caption>
@@ -359,23 +353,68 @@
   {{ fld("p1_qcd_offset", "Person 1 offset carried in", "$") }}{{ fld("p2_qcd_offset", "Person 2 offset carried in", "$", "only-two") }}
   <p class="note">The offset is the deductible traditional IRA contributions made from age 70½ before the plan, less QCD reductions already made. It reduces the part of a QCD left out of AGI; 0 for none.</p>
 </fieldset></details>
+<details class="sect" id="s-withdrawals"><summary><span>Scheduled withdrawals</span><span class="sum" id="sum-withdrawals">{{ sums.withdrawals }}</span></summary><fieldset><legend class="sr-only">Scheduled withdrawals</legend>
+  <p class="note">Each IRA and Roth can have up to two withdrawal schedules, and each inherited IRA one. Amounts are per year in first-year dollars and grow by the yearly change. Ages are the owner's. A blank start age means the first year, and a blank end age means the end of the plan. Withdrawals are paid on top of RMDs and go to the taxable account. Leave a row blank to skip it. Fill in an account's first withdrawal before its second, because a Roth conversion falls between them.</p>
+  <p class="note">The baseline adjustment, for your own IRAs only, is added to a filled-in withdrawal in the baseline but not in the plan. Enter a negative amount to cut it (never below 0), or leave it blank for none.</p>
+  <div class="scroll"><table>
+    <caption class="sr-only">Scheduled withdrawals by account</caption>
+    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th><th scope="col">Baseline adjustment $</th></tr></thead>
+    <tbody>
+    {% for slug, name, label, count in WD_ROWS %}{% for i in range(1, count + 1) %}
+    {% set k = "wd_%s_%d_" % (slug, i) %}{% set what = label ~ (", withdrawal %d" % i if count > 1 else "") %}
+    <tr><th scope="row">{{ what }}</th>
+      {{ cell(k ~ "amount", "Amount of " ~ what, money=True) }}{{ cell(k ~ "change", "Yearly change of " ~ what) }}{{ cell(k ~ "start", "Start age of " ~ what) }}{{ cell(k ~ "end", "End age of " ~ what) }}
+      {% if slug in BASE_ADJ_SLUGS %}{{ cell(k ~ "badj", "Baseline adjustment of " ~ what, money=True) }}{% else %}<td><span aria-hidden="true">–</span><span class="sr-only">No baseline adjustment for this account</span></td>{% endif %}
+    </tr>
+    {% endfor %}{% endfor %}
+    </tbody>
+  </table></div>
+</fieldset></details>
+<div class="gcol"><div class="when-auto">
+  {{ chk("wo_custom", "Choose the withdrawal order", "Off: IRAs first, then Roths. Each account is drawn to zero before the next.") }}
+  <div class="when-custom">{% for k in WO_KEYS %}{{ sel(k, "Draw " ~ loop.index, WO_OPTIONS) }}{% endfor %}
+  <p class="note">Accounts left out are never drawn automatically. An account can be listed only once.</p></div></div>
+</div>
+</fieldset></details>
 
-<details class="sect" id="s-spia"><summary><span>Annuity (SPIA)</span><span class="sum" id="sum-spia">{{ sums.spia }}</span></summary><fieldset><legend class="sr-only">Single-premium immediate annuity</legend>
-  {{ chk("spia", "Include an immediate annuity", "One single-premium annuity; its payments go to the taxable account.") }}
-  <div class="when-spia">
-  {{ sel("spia_annuitant", "Annuitant", PEOPLE) }}
-  {{ sel("spia_funding", "Paid from", (("taxable", "Taxable account"), ("ira", "Annuitant's IRA"), ("roth", "Annuitant's Roth"))) }}
-  {{ fld("spia_price", "Price", "$") }}
-  {{ fld("spia_purchase_age", "Purchase age") }}{{ fld("spia_start_age", "First payment age") }}
-  {{ fld("spia_income", "Income per year", "$") }}{{ fld("spia_end_age", "Last payment age", ph="none") }}
-  {{ fld("spia_cola", "Yearly increase (COLA)", "%") }}
-  {{ fld("spia_exclusion", "Exclusion ratio", "%", "when-taxed") }}
-  <p class="note when-taxed">The exclusion ratio is the share of the first payment left out of tax until the price is recovered. It applies to a taxable-funded annuity only.</p>
-  {{ fld("spia_survivor", "Paid after the annuitant dies", "%") }}
-  <p class="note">Ages are the annuitant's. The price is paid in the purchase year if the account holds that much at the start of the year, otherwise there is no annuity and a warning. A purchase age before the plan means it is already owned: enter the income only (and, if taxable-funded, the unrecovered price). A single life pays nothing after the annuitant dies (0); enter 50 for a joint annuity that pays half.</p>
+<details open class="sect" id="s-tax"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>
+  <div class="tax2"><div>
+  {{ chk("exclude_taxes", "Exclude income taxes", "Federal and state income taxes are excluded.") }}
+  {{ fld("fed_index", "Bracket growth", "%", ph="inflation") }}
+  <p class="note">Bracket growth is the yearly growth of the federal brackets and deductions after the last year of tax data; blank follows inflation, 0 freezes them.</p>
+  {{ fld("ss_tax_ends", "Social Security tax-free from", ph="never") }}
+  <p class="note">A possible change in tax law: from this year on, no Social Security counts toward AGI, so neither federal nor state tax applies to it. Blank keeps current law.</p>
+  <div class="when-taxes">
+  <h4>Itemized deduction</h4>
+  {{ fld("itemized", "Itemized deduction", "$") }}{{ fld("itemized_change", "Yearly change", "%") }}{{ fld("itemized_end", "Last year", ph="none") }}
+  <p class="note">First-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
+  </div></div>
+  <div class="when-taxes">
+  {% set law = namespace(open=false) %}{% for k in LAW_KEYS %}{% if v[k].strip() or errors[k] %}{% set law.open = true %}{% endif %}{% endfor %}
+  <details class="sect" id="s-law"{% if law.open %} open{% endif %}><summary><span>Change in tax law</span><span class="sum" id="sum-law">{{ sums.law }}</span></summary><fieldset><legend class="sr-only">Change in tax law</legend>
+  <p class="note">Model a future change in federal tax law, such as a sunset. Enter the year it takes effect, which must be within the plan; with no year, nothing changes. From that year, the figures you enter replace the built-in ones in both the plan and its baseline. Enter them in that year's dollars. Later years grow from them at the bracket growth rate.</p>
+  <p class="note">Leave a figure blank to keep the built-in one. Enter all seven rates or none, and for each of the Single and Joint columns, all six tops or none.</p>
+  {{ fld("law_year", "Change in", ph="no change") }}
+  <div class="scroll"><table class="rows">
+    <caption>New federal ordinary brackets</caption>
+    <thead><tr><th scope="col">Bracket</th><th scope="col">Rate %</th><th scope="col">Single, top $</th><th scope="col">Joint, top $</th></tr></thead>
+    <tbody>{% for i in range(1, 8) %}<tr><th scope="row">{{ i }}</th>{{ cell("law_r%d" % i, "New rate of bracket %d" % i) }}{% if i < 7 %}{{ cell("law_ts%d" % i, "New top of bracket %d, single" % i, money=True) }}{{ cell("law_tm%d" % i, "New top of bracket %d, joint" % i, money=True) }}{% else %}<td colspan="2">no top</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table></div>
+  {{ fld("law_std_s", "Standard deduction, single", "$") }}{{ fld("law_std_m", "Standard deduction, joint", "$") }}
+  </fieldset></details>
+  </div></div>
+  <div class="when-taxes">
+  <details class="sect" id="s-state"><summary><span>State income tax</span><span class="sum" id="sum-state">{{ sums.state }}</span></summary><fieldset><legend class="sr-only">State income tax</legend>
+    {{ statebox("", "") }}
+    <h4>Move to a second state</h4>
+    {{ fld("state_move_year", "Move in", ph="no move") }}
+    <p class="note">The year you move. The second state applies from then on, with its own method and figures below. Leave blank for no move.</p>
+    <div class="when-move" id="s-state2">{{ statebox("m_", "2") }}</div>
+  </fieldset></details>
   </div>
 </fieldset></details>
 
+<details open class="sect" id="s-judge"><summary><span>Judging results</span></summary><fieldset><legend class="sr-only">Judging results</legend>
 <details class="sect" id="s-comparison"><summary><span>Results and comparison</span><span class="sum" id="sum-comparison">{{ sums.comparison }}</span></summary><fieldset><legend class="sr-only">Results and comparison</legend>
   {{ fld("discount_rate", "Real discount rate", "%") }}
   <p class="note">Every present value, for each case and for the comparison, takes out inflation, then discounts by this real rate.</p>
@@ -394,54 +433,12 @@
   </table></div>
   <p class="note">Each account the heirs draw down grows at its rate over the 10 years. Blank uses the account's return in the plan's final year. Only traditional and inherited IRAs are drawn (Taxable's rate matters under RPM parity); an account that is not in the plan is ignored.</p></div>
 </fieldset></details>
-
-<details class="sect wide" id="s-returns"><summary><span>Returns and allocation</span><span class="sum" id="sum-returns">{{ sums.returns }}</span></summary><fieldset><legend class="sr-only">Returns and allocation</legend>
-  <div class="acct2">
-  <div>
-    {{ sel("ret_method", "Return method", (("a", "Per account"), ("c", "By asset class"))) }}
-    <p class="note">Per account uses the return of each account in the table below. By asset class gives each account a mix of four classes and its return is the mix-weighted class return, used exactly.</p>
-    <div class="scroll when-acct"><table>
-      <caption>Return of each account</caption>
-      <thead><tr><th scope="col">Account</th><th scope="col">Return %</th></tr></thead>
-      <tbody>
-      <tr><th scope="row">Taxable</th>{{ cell("taxable_return", "Taxable return") }}</tr>
-      {% for slug, label in (("p1_ira", "IRA 1"), ("p1_roth", "Roth 1"), ("p2_ira", "IRA 2"), ("p2_roth", "Roth 2"), ("inh1_rate", "Inherited IRA 1 (if in use)"), ("inh2_rate", "Inherited IRA 2 (if in use)")) %}
-      {% set key = slug if slug.startswith("inh") else slug ~ "_return" %}
-      <tr><th scope="row">{{ label }}</th>{{ cell(key, label ~ " return") }}</tr>
-      {% endfor %}
-      </tbody>
-    </table></div>
-    <div class="when-class">
-      <h4>Class returns</h4>
-      {{ fld("cr_stocks", "Stocks", "%") }}{{ fld("cr_bonds", "Bonds", "%") }}{{ fld("cr_te", "Tax-exempt bonds", "%") }}{{ fld("cr_mm", "Money market", "%") }}
-      <h4>Rebalancing</h4>
-      {{ sel("rebal", "Rebalancing", (("o", "Keep each mix"), ("t-r", "Taxable first"), ("r-t", "Roth first"))) }}
-      {{ fld("stock_target", "Portfolio stock target", "%") }}
-      <p class="note">The stock target is needed to rebalance.</p>
-      <h4>Glide path</h4>
-      {{ fld("change_age", "Change at person 1's age", "", "", "none") }}
-      {{ fld("stock_target_after", "Stock target after change", "%", "when-glide") }}
-      <p class="note when-glide">From that year each account uses the second mix. Class returns do not change.</p>
-    </div>
-    <h4>Taxable account earnings</h4>
-    {{ fld("te_share", "Tax-exempt share", "%", "when-acct") }}
-    {{ fld("qualified_share", "Qualified share", "%") }}{{ fld("undist_share", "Undistributed share", "%") }}
-    <p class="note">The tax-exempt share applies to one return per account only. The qualified share of taxable earnings is taxed as qualified dividends. The undistributed share of the non-tax-exempt earnings is never taxed. All three stay fixed for the whole plan.</p>
-  </div>
-  <div class="when-class">
-    {{ mixtable("mx", "Mix of each account") }}
-    {{ mixtable("m2", "Mix of each account from the change age", "when-glide") }}
-    <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account.</p>
-  </div>
-  </div>
-</fieldset></details>
-
 <details class="sect" id="s-rpm"><summary><span>RPM compatibility</span><span class="sum" id="sum-rpm">{{ sums.rpm }}</span></summary><fieldset><legend class="sr-only">RPM compatibility</legend>
   {{ chk("parity", "Reproduce RPM v27 quirks", "Parity mode, for checking results against RPM.") }}
   {{ fld("heirs_divisor", "Heirs' RMD divisor") }}
   <p class="note">The divisor is used only by the one-year estimate under RPM parity.</p>
 </fieldset></details>
-</div>
+</fieldset></details>
 
 </form>
 {% endblock %}
