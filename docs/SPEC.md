@@ -198,6 +198,8 @@ Flows in the average, per account:
 An account whose end balance before earnings is zero or less earns nothing,
 except one that automatic withdrawals draw past its balance before earnings
 (7.7): it keeps earning on the average above.
+A loss (negative earnings) never exceeds the end balance before earnings: a
+negative return takes an account to zero at most, never below.
 In the rebalancing modes (4.3) earnings come from the rebalancing calculation.
 
 ### 4.2 Returns and allocation
