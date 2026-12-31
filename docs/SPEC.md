@@ -1263,7 +1263,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
   per-set input from one set to the other (nothing is saved until Save). The PIA
   and the current benefit are typed per month and kept per year (monthly × 12; the
   monthly figure is shown to the cent, and a yearly amount that is not whole cents
-  a month is carried exactly beside it until the monthly input is edited).
+  a month is carried exactly beside it and used while the monthly input still
+  shows that amount to the cent).
   The year-by-year conversion amounts are entered
   conversions (7.6). The Roth conversions tab owns all conversion inputs: the
   mode (entered, calculated schedule, none), the converting person, the
