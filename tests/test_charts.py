@@ -29,7 +29,7 @@ def test_taxes_is_two_aligned_panels_with_the_year_axis_once():
 def test_balance_starts_at_zero_fills_to_zero_and_adds_a_difference_panel():
     plan, base = [1.60e6, 1.62e6, 1.65e6, 1.70e6, 1.72e6, 1.75e6], [1.61e6, 1.63e6, 1.64e6, 1.66e6, 1.70e6, 1.71e6]
     ch = charts.balance(AGES, YEARS, plan, base, [])
-    assert "$0" in ytick_labels(ch.svg) and ch.svg.count(">Plan minus baseline</text>") == 1
+    assert "$0" in ytick_labels(ch.svg) and ch.svg.count(">Balances, plan minus baseline</text>") == 1
     f = charts.Frame(AGES, YEARS, 0, max(plan + base) * 1.04, h=230)  # the main panel's frame
     area = re.search(r'<polygon points="([^"]*)" class="ch-area"', ch.svg).group(1).split()
     assert area[0].endswith(f",{f.y(0):.1f}") and area[-1].endswith(f",{f.y(0):.1f}")  # the area is filled to $0
@@ -40,7 +40,7 @@ def test_balance_starts_at_zero_fills_to_zero_and_adds_a_difference_panel():
 def test_balance_difference_panel_names_its_dollars_and_labels_the_final_value():
     plan, base = [1.60e6, 1.62e6, 1.65e6, 1.70e6, 1.72e6, 1.75e6], [1.61e6, 1.63e6, 1.64e6, 1.66e6, 1.70e6, 1.65e6]
     ch = charts.balance(AGES, YEARS, plan, base, [], unit="today's dollars")
-    assert "Plan minus baseline, today&#x27;s dollars" in ch.svg and ">+$100k</text>" in ch.svg
+    assert "Balances, plan minus baseline, today&#x27;s dollars" in ch.svg and ">+$100k</text>" in ch.svg
 
 
 def test_balance_below_zero_gets_a_zero_rule():

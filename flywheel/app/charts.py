@@ -360,7 +360,7 @@ def balance(ages, years, plan, base, marks, base_label="Baseline: the same plan 
             d_hi * 1.1 or -d_lo * 0.1 or 1,
             lambda f: _signed(f, diff) + _last(f, diff[-1], last),
             110,
-            f"Plan minus baseline, {unit}" if unit else "Plan minus baseline",
+            f"Balances, plan minus baseline, {unit}" if unit else "Balances, plan minus baseline",
         ),
     ]
     label = f"Portfolio balance, plan against baseline, ages {ages[0]} to {ages[-1]}, and the difference beneath. Data table below."

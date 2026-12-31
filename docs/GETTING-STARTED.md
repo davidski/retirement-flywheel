@@ -52,11 +52,15 @@ Open **Results**. Read it from the top down.
 The headline at the top of **Results** has this form, with your figures in
 place of the ellipses:
 
-> With these conversions the portfolio ends $… higher than without them, in
-> present value at …% a year.
+> With these conversions you end $… better off after all taxes; they pay off
+> from …, at ages … / ….
 
-For the example, the portfolio ends about **$130,000 higher** in present
-value.
+The amount is the strip's Ending portfolio less heirs' tax, in present value.
+The second part is the break-even age: "and ahead from the first year" when
+the plan never falls behind, or "they don't pay off before the plan ends".
+
+For the example, you end about **$168,000 better off**, ahead from the first
+year.
 
 **Present value** turns a future amount into today's dollars. Each year's
 amount is divided by inflation (2.5%) and by a further real discount rate
@@ -92,9 +96,12 @@ get the portfolio **net of heirs' tax**, the measure section 4 uses. See [Heirs'
 ### The charts and the year table
 
 The first chart shows the plan's portfolio against the baseline's, with
-markers for Social Security and the first RMD. The second chart shows plan
-minus baseline each year. The chart shows inflation-adjusted dollars without
-the extra discount, so its last point is larger than the headline.
+markers for Social Security and the first RMD. Its lower panel shows the
+balances, plan minus baseline, each year. It counts no tax still owed on the
+IRAs, so the example's plan looks behind for 20 years there. **Value of
+conversions**, next in the list, takes that tax off each year. Both show
+inflation-adjusted dollars without the extra discount, so their last points
+are larger than the strip's figures.
 
 Below the charts, **Year by year** has every column the engine computes.
 Download it as CSV for your own analysis.

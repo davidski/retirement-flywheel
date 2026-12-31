@@ -47,11 +47,11 @@ def test_library_first_run_seeds_the_example_and_shows_the_notice(c):
 
 def test_present_value_names_its_rate_and_the_chart_names_its_dollars(opened):
     html = opened.get(f"/s/{NAME}/results").text
-    assert "present value at 3% a year" in html and ", in present value at 3% a year." in html
-    assert "Plan minus baseline, today&#x27;s dollars" in html
+    assert "present value at 3% a year" in html
+    assert "Balances, plan minus baseline, today&#x27;s dollars" in html
     opened.post(f"/s/{NAME}/dollars", data={"mode": "nominal"})
     html = opened.get(f"/s/{NAME}/results").text
-    assert "nominal dollars" in html and "present value at" not in html and "Plan minus baseline, nominal dollars" in html
+    assert "nominal dollars" in html and "present value at" not in html and "Balances, plan minus baseline, nominal dollars" in html
 
 
 @pytest.mark.parametrize("tab", ["setup", "conversions", "detail", "results", "cashflow", "compare"])
@@ -1306,3 +1306,11 @@ def test_cash_flow_year_has_previous_and_next_like_year_detail(opened):
     assert f'href="?year={y + 1}" aria-label="Next year, {y + 1}"' in one
     mid = opened.get(f"/s/{NAME}/cashflow?year={y + 1}").text
     assert f'href="?year={y}" aria-label="Previous year, {y}"' in mid and f'href="?year={y + 2}"' in mid
+
+
+def test_results_headline_gives_the_net_and_when_the_conversions_pay_off(opened):
+    html = opened.get(f"/s/{NAME}/results").text
+    lede = re.search(r'<h2 class="lede">([^<]*)</h2>', html).group(1)
+    assert re.fullmatch(r"With these conversions you end \$[\d,]+ better off after all taxes, and ahead from the first year\.", lede)
+    net = re.search(r"Ending portfolio less heirs&#39; tax</dt><dd>\+([\d,]+)<", html).group(1)
+    assert f"${net} better off" in lede  # the same figure as the strip's headline
