@@ -245,6 +245,7 @@
   .setup:not(:has(#f-m_state_method option[value=flat]:checked)) td.c-flat2 { visibility: hidden; }
   .setup:has(#f-state_move_year:placeholder-shown) .c-move { display: none; }
   table.stx th.sub { padding-top: 14px; font-weight: 700; text-align: left; }
+  table.stx select { min-width: 7.5rem; }  /* as wide as the amount inputs (td input.amt), so short dropdowns line up; long ones stay wider */
   .scroll.when-glide { margin-top: 22px; }
   /* Cash events sit in the narrow Spending column: each event is an Include row, then two rows of three fields, labels above the inputs */
   .evs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding-bottom: 6px; }
