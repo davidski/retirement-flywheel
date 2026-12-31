@@ -74,7 +74,7 @@ def test_every_other_chart_can_show_the_baseline(opened, chart):
     plan = opened.get(f"/s/{NAME}/results?chart={chart}").text
     r = opened.get(f"/s/{NAME}/results?chart={chart}&show=baseline")
     assert r.status_code == 200 and 'aria-label="Baseline: ' in r.text
-    assert 'href="?chart=rmds&amp;cols=overview&amp;show=baseline"' in r.text or chart == "rmds"  # the picker keeps the view
+    assert 'href="?chart=rmds&amp;cols=overview&amp;show=baseline#charts"' in r.text or chart == "rmds"  # the picker keeps the view
     assert r.text.split("<svg", 1)[1] != plan.split("<svg", 1)[1] or chart in ("taxable_ss", "expense_share")  # baseline's own figures
 
 
@@ -110,7 +110,7 @@ def test_picker_is_a_nav_of_labelled_rows_of_links(opened):
         assert f">{group}</span>" in nav
         for k, label in items.items():
             label = escape(label)
-            link = f'<a href="?chart={k}&amp;cols=taxes" data-label="{label}">{label}</a>'
+            link = f'<a href="?chart={k}&amp;cols=taxes#charts" data-label="{label}">{label}</a>'
             assert (link in nav) == (k != "rmds")  # every chart but the current one is a link
     assert (
         nav.count("aria-current") == 1
