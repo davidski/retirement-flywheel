@@ -219,20 +219,23 @@
     <label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="radio" name="ss_case" value="{{ val }}"{% if v.ss_case == val %} checked{% endif %}> {{ text }}</label>
     {% endfor %}
   </div>
-  <p class="note">The baseline always uses the primary benefits, so to baseline a different claiming age, enter that age as primary and the plan's as alternate. Pick Alternate to show and run the plan with the other set (for example a cut), or None to leave Social Security out.</p>
+  <p class="note">The baseline always uses the primary benefits, so to baseline a different claiming age, enter that age as primary and the plan's as alternate. Pick Alternate to run the plan with the other set (for example a cut), or None to leave Social Security out.</p>
   <p class="ss-copy"><button type="button" class="btn" data-ss-copy="p:a">Copy primary to alternate</button> <button type="button" class="btn" data-ss-copy="a:p">Copy alternate to primary</button></p>
-  <div class="scroll"><table class="ss{% if (v.ssa1_pia or "0").strip() not in ("", "0") or (v.ssa2_pia or "0").strip() not in ("", "0") %} alt-set{% endif %}">
+  <p class="note">Copying replaces the other set's values.</p>
+  <div class="scroll"><table class="ss">
     <caption class="sr-only">Primary and alternate Social Security benefits</caption>
-    <col><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
+    <colgroup><col></colgroup><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
     <thead>
-      <tr><td></td><th scope="colgroup" colspan="2" class="only-two">Primary</th><th scope="colgroup" class="only-one">Primary</th><th scope="colgroup" colspan="2" class="only-two alt">Alternate</th><th scope="colgroup" class="only-one alt">Alternate</th></tr>
-      <tr><td></td><th scope="col">Person 1</th><th scope="col" class="only-two">Person 2</th><th scope="col" class="alt">Person 1</th><th scope="col" class="only-two alt">Person 2</th></tr>
+      {# The label text is real text shown or hidden (display:none) by the checked ss_case radio, so a screen reader reads what is shown. #}
+      {% set PL = '<span class="ss-plan-p"> and plan</span>' | safe %}{% set AL = '<span class="ss-plan-a"> · plan</span>' | safe %}
+      <tr><td></td><th scope="colgroup" colspan="2" class="only-two set-p">Primary · baseline{{ PL }}</th><th scope="colgroup" class="only-one set-p">Primary · baseline{{ PL }}</th><th scope="colgroup" colspan="2" class="only-two set-a">Alternate{{ AL }}</th><th scope="colgroup" class="only-one set-a">Alternate{{ AL }}</th></tr>
+      <tr><td></td><th scope="col" class="set-p">Person 1</th><th scope="col" class="only-two set-p">Person 2</th><th scope="col" class="set-a">Person 1</th><th scope="col" class="only-two set-a">Person 2</th></tr>
     </thead>
     <tbody>
       {% set SS_NOTES = {"months": "Months paid in the first benefit year; 12 for a full year.", "fra": "Formerly full retirement age. Years and months, such as 66y 6m; blank takes it from the birth year.", "extra_to": "The extra benefit is paid outside the model's rules, in today's dollars, from the \"from\" age (blank: now) to the \"to\" age (blank: the end of the plan), and grows by the same adjustment.", "current": "A benefit already being paid: the monthly amount today, grown by the cost-of-living adjustment, paid for a full first year. It overrides the claiming age and first-year months; the PIA is then needed only for spousal top-ups. Leave blank if not yet started."} %}
       {% macro ssrow(f, label, money, mode="decimal") %}
       <tr><th scope="row">{{ label }}{% if money %} ${% endif %}{% if f in ("pia", "current") %}{% for tag in ("p", "a") %}{% for i in (1, 2) %}<input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="ss{{ tag }}{{ i }}_{{ f }}_y" value="{{ v["ss%s%d_%s_y" % (tag, i, f)] }}">{% endfor %}{% endfor %}{% endif %}</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls=("only-two " if i == 2 else "") ~ ("alt" if tag == "a" else ""), mode=mode) }}{% endfor %}{% endfor %}</tr>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls=("only-two " if i == 2 else "") ~ ("set-a" if tag == "a" else "set-p"), mode=mode) }}{% endfor %}{% endfor %}</tr>
       {% if f in SS_NOTES %}
       <tr class="rownote"><td colspan="5"><p class="note">{{ SS_NOTES[f] }}</p></td></tr>{% endif %}
       {% endmacro %}
@@ -240,14 +243,14 @@
       <tr class="rownote"><td colspan="5"><p class="note">Your monthly benefit at standard monthly benefit age (full retirement age), from your SSA statement. 0 for none. Grows by the cost-of-living adjustment until claiming. Already receiving benefits? Use Current benefit below instead.</p></td></tr>
       {{ ssrow("current", "Current benefit, per month, already started", True) }}
       <tr><th scope="row">Claiming age</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), ("only-two " if i == 2 else "") ~ ("alt" if tag == "a" else "")) }}{% endfor %}{% endfor %}</tr>
+        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), ("only-two " if i == 2 else "") ~ ("set-a" if tag == "a" else "set-p")) }}{% endfor %}{% endfor %}</tr>
       {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Standard monthly benefit age", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False)) %}
       {{ ssrow(f, label, money, "text" if f == "fra" else "decimal") }}
       {% endfor %}
       <tr><th scope="row">Across-the-board cut %</th>
-        {{ cell("ssp_cut", "Primary cut, percent") }}<td class="only-two"></td>{{ cell("ssa_cut", "Alternate cut, percent", cls="alt") }}<td class="only-two alt"></td></tr>
+        {{ cell("ssp_cut", "Primary cut, percent", cls="set-p") }}<td class="only-two set-p"></td>{{ cell("ssa_cut", "Alternate cut, percent", cls="set-a") }}<td class="only-two set-a"></td></tr>
       <tr><th scope="row">Cut starts in</th>
-        {{ cell("ssp_cut_year", "Primary cut year") }}<td class="only-two"></td>{{ cell("ssa_cut_year", "Alternate cut year", cls="alt") }}<td class="only-two alt"></td></tr>
+        {{ cell("ssp_cut_year", "Primary cut year", cls="set-p") }}<td class="only-two set-p"></td>{{ cell("ssa_cut_year", "Alternate cut year", cls="set-a") }}<td class="only-two set-a"></td></tr>
       <tr class="rownote"><td colspan="5"><p class="note">0 or blank means no cut.</p></td></tr>
     </tbody>
   </table></div>
