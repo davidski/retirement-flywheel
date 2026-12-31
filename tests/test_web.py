@@ -1247,3 +1247,9 @@ def test_unexpected_error_renders_the_error_page(opened, monkeypatch):
     monkeypatch.setattr("flywheel.app.views.figs", lambda *a: 1 / 0)
     r = TestClient(opened.app, base_url="http://127.0.0.1:8765", raise_server_exceptions=False).get(f"/s/{NAME}/compare")
     assert r.status_code == 500 and "Something went wrong" in r.text
+
+
+def test_prior_magi_boxes_name_their_years(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    start = int(opened.app.drafts[EXAMPLE].values["start_year"])
+    assert f">Medicare MAGI, {start - 2}<" in html and f">Medicare MAGI, {start - 1}<" in html  # the two years before the plan

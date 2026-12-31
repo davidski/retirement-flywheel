@@ -343,8 +343,9 @@
   {{ chk("medicare", "Model Medicare IRMAA surcharges") }}
   <div class="when-medicare">
 <div id="magi-lookback">
-  {{ fld("magi_2", "Medicare MAGI, two years before", "$") }}
-  {{ fld("magi_1", "Medicare MAGI, year before", "$") }}
+  {% set y0 = v.start_year|int(0) %}
+  {{ fld("magi_2", "Medicare MAGI, " ~ (y0 - 2 if y0 else "two years before"), "$") }}
+  {{ fld("magi_1", "Medicare MAGI, " ~ (y0 - 1 if y0 else "year before"), "$") }}
   <p class="note">IRMAA looks back two years, so these set the surcharge for the first two plan years. 0 means no surcharge.</p>
   </div>
   <div class="scroll"><table class="rows">

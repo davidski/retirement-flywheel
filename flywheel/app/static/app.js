@@ -76,6 +76,10 @@ const magiLookback = () => {
   const births = [n("f-p1_birth"), document.getElementById("f-people")?.value === "2" ? n("f-p2_birth") : NaN];
   const needed = !start || births.some((b) => b + 65 <= start + 1) || !!box.querySelector(".err:not(:empty)");
   box.hidden = !needed;
+  for (const [k, back, word] of [["magi_2", 2, "two years before"], ["magi_1", 1, "year before"]]) {  /* the years the boxes are for */
+    const l = box.querySelector(`label[for="f-${k}"]`);
+    if (l) l.firstChild.textContent = `Medicare MAGI, ${start ? start - back : word}`;
+  }
 };
 magiLookback();
 document.addEventListener("input", magiLookback);
