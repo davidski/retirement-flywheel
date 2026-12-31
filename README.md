@@ -105,6 +105,12 @@ add its hostname with `FLYWHEEL_ALLOWED_HOSTS` (comma-separated, for example
 `FLYWHEEL_ALLOWED_HOSTS=flywheel.example.com`). The app has no login, so put
 authentication in front of it.
 
+Flywheel is a single-user app. Everyone who reaches the server shares the same
+scenarios, including unsaved changes. If you edit a scenario and don't save,
+anyone else who opens it sees your edits, and their Save or Discard applies to
+your edits too. The server keeps unsaved changes in memory only, so a restart or
+redeploy loses them. Save your changes before you restart the server.
+
 ## Updating
 
 Tax figures live in data files, one per tax year: [`flywheel/data/2026.toml`](flywheel/data/2026.toml),
