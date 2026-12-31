@@ -73,7 +73,7 @@ def test_cash_flow_shows_the_whole_plan_or_one_year_and_follows_the_dollars_togg
     assert "Whole plan, 2027–2056" in whole and "today&#39;s dollars" in whole and "Inflation" in whole
     assert re.search(r'<svg[^>]*role="img"[^>]*aria-label="Cash flow', whole) and "start + in − out = end" in whole
     assert all(f'<th scope="row">{row}</th>' in whole for row in ("Taxable", "IRAs", "Roth IRAs", "Portfolio"))
-    assert f'<a href="/s/{NAME}/cashflow" aria-current="page">Cash flow</a>' in whole
+    assert f'<a href="/s/{NAME}/cashflow" data-label="Cash flow" aria-current="page">Cash flow</a>' in whole
     one = opened.get(f"/s/{NAME}/cashflow?year=2031").text
     assert '<option value="2031" selected>' in one and "Whole plan, " not in one and "Inflation" not in one
     assert "Whole plan, 2027" in opened.get(f"/s/{NAME}/cashflow?year=1999").text  # an unknown year is the whole plan
@@ -762,7 +762,7 @@ def test_brand_links_home_and_the_outside_links_are_in_the_footer(opened):
     html = opened.get(f"/s/{NAME}/results").text
     head, foot = html.split('<footer class="foot">')
     assert '<h1><a href="/">' in head and "Retirement Flywheel</a></h1>" in head and '<a href="/" class="back">All scenarios</a>' in head
-    assert not re.findall(r'<a [^>]*href="https?:', head)  # no outside link above the footer
+    assert not re.findall(r'<a [^>]*href="https?:', head.split("<main", 1)[0])  # no outside link in the header
     assert '<span class="tagline">a tribute to RPM</span>' in head
     assert 'href="https://github.com/davidski/retirement-flywheel"' in foot and "bogleheads.org" in foot
 
@@ -1103,10 +1103,11 @@ def test_the_strip_says_what_the_baseline_is(opened):
 
 def test_results_name_their_assumptions_and_sources(opened):
     html = opened.get(f"/s/{NAME}/results").text
-    assert 'href="#assumptions"' in html and 'id="assumptions"' in html
-    panel = re.search(r'id="assumptions".*?</section>', html, re.S).group(0)
+    panel = re.search(r'id="assumptions".*?</details>', html, re.S).group(0)
+    assert html.index('id="assumptions"') < html.index('class="picker"')
+    assert "setup#s-state" in panel
     assert "2026 to 2027 data files" in panel and "Years after 2027 are projected" in panel
-    assert "flat 4% of state AGI" in panel and "parity mode" not in panel.split("RPM v27 quirks:")[1][:40]
+    assert "flat 4% of state AGI" in panel and "parity mode" not in panel.split("RPM v27 quirks</a>:")[1][:40]
 
 
 def test_per_account_returns_sit_in_the_returns_group(opened):
@@ -1209,7 +1210,8 @@ def test_test_targets_tab_sits_after_roth_conversions_and_is_linked_whatever_the
 
     r = opened.get(f"/s/{NAME}/sweep")
     labels = re.findall(
-        r"<a href=\"/s/[^/]+/\w+\"(?: aria-current=\"page\")?>([^<]+)</a>", r.text.split('class="tabs"')[1].split("</nav>")[0]
+        r"<a href=\"/s/[^/]+/\w+\" data-label=\"[^\"]+\"(?: aria-current=\"page\")?>([^<]+)</a>",
+        r.text.split('class="tabs"')[1].split("</nav>")[0],
     )
     assert labels == ["Setup", "Roth conversions", "Test targets", "Year detail", "Results", "Cash flow", "Compare"]
     assert "Test targets for Roth conversions" in r.text and "Run sweep" not in r.text

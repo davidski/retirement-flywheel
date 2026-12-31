@@ -22,7 +22,7 @@
 {% block tabs %}
 <div class="tabbar">
 <nav aria-label="Sections of {{ name }}" class="tabs">
-  {% for t, label in TABS %}<a href="/s/{{ name|slug }}/{{ t }}"{% if t == tab %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  {% for t, label in TABS %}<a href="/s/{{ name|slug }}/{{ t }}" data-label="{{ label }}"{% if t == tab %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
 </div>
 {% endblock %}
