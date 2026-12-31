@@ -1251,7 +1251,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   **Results** (year table with switchable column sets; a chart picker, one row
   of plain links per labeled category with the current chart marked rather than
   linked, over one shared chart. Balances: portfolio balance with the baseline,
-  the value after heirs' tax, plan minus baseline (below), balances by account stacked, taxable account balance. Income and spending:
+  value of conversions (the break-even value of 9.2: after all taxes, plan minus baseline), balances by account stacked, taxable account balance. Income and spending:
   income and expenses, expenses as a share of investments. Taxes: federal and
   state tax with average and marginal rates, taxable Social Security.
   Withdrawals and RMDs: withdrawal rate, RMDs with the owners' IRAs and

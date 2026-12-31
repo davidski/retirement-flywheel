@@ -423,10 +423,10 @@ def test_break_even_links_from_the_strip_to_a_tagged_results_row(opened):
 
 def test_value_chart_marks_the_break_even_year_and_has_its_table(opened):
     html = opened.get(f"/s/{NAME}/results?chart=value").text
-    assert 'aria-current="page">Value after heirs&#39; tax, plan minus baseline</span>' in html
+    assert 'aria-current="page">Value of conversions</span>' in html
     svg = re.search(r'<svg[^>]*class="chart".*?</svg>', html, re.S).group(0)
     assert ">Break-even</text>" in svg and "Show the baseline" not in html  # a labelled mark; no baseline toggle
-    assert '<th scope="col">Value after heirs&#39; tax' in html  # the data table alternative
+    assert '<th scope="col">Value of conversions, after all taxes' in html  # the data table alternative
     opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "none"})
     assert ">Break-even</text>" not in opened.get(f"/s/{NAME}/results?chart=value").text  # nothing to mark
 

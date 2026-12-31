@@ -424,7 +424,7 @@ def conversion_rows(s: Scenario, rows: list[YearRow], accounts: tuple[str, str] 
 CHART_GROUPS = {
     "Balances": {
         "balance": "Portfolio balance",
-        "value": "Value after heirs' tax, plan minus baseline",
+        "value": "Value of conversions",
         "accounts": "Balance by account",
         "mix": "Account mix",
         "taxable_balance": "Taxable account balance",
@@ -485,7 +485,7 @@ def _chart(which: str, s: Scenario, rows, plan: list[dict], base: list[dict], un
     fl = lambda key, src=plan: [float(f[key]) for f in src]
     if which == "value":
         be = [(f["age"], "Break-even") for f in plan if f["year"] == value[1]]
-        what = f"Value after heirs' tax, plan minus baseline, {unit}"
+        what = f"Value of conversions, after all taxes, {unit}"
         return charts.balance_area(ages, years, [float(x) for x in value[0]], what, marks(s, rows) + be)
     if which == "accounts":
         names = ["taxable", *(a.name for a in s.live)]
