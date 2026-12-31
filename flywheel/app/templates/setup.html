@@ -78,8 +78,8 @@
   {{ fld("taxable_balance", "Taxable balance", "$") }}
   {{ fld("taxable_basis", "Taxable cost basis", "$", ph="blank: ignore basis") }}
   <p class="note">One average-cost basis for the whole account. Leave it blank to ignore basis, so sales realize no gain. With a figure, selling to cover spending realizes a long-term capital gain. The undistributed share of earnings (see Returns and allocation) is the gain already in the balance.</p>
-  {{ chk("auto", "Withdraw automatically", "Keeps the taxable account at its minimum.") }}
-<div class="when-auto">{{ fld("taxable_minimum", "Taxable minimum", "$") }}
+  {{ chk("auto", "Withdraw automatically", "Keeps the taxable account at its minimum balance.") }}
+<div class="when-auto">{{ fld("taxable_minimum", "Minimum taxable balance", "$") }}
   <p class="note">What automatic withdrawals keep in the taxable account.</p></div>
   <table class="accts">
     <caption class="sr-only">IRA and Roth accounts</caption>

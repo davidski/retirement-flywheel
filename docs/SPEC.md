@@ -1277,7 +1277,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   row), up to 40; each row has a **Remove** button (the same post to
   `/s/<name>/removerow`) that deletes it and moves the later rows up, and a
   table at its starting rows clears the last row instead. Withdraw automatically
-  sits with the taxable balance, and Taxable minimum shows only while it is on.
+  sits with the taxable balance, and Minimum taxable balance shows only while it is on.
   A scenario the editor cannot show exactly opens read-only: Results, Detail,
   and Compare work; Setup, Roth conversions, and Conversion sweep show why it
   cannot be edited, and every edit is refused. It is never half shown.
@@ -1358,7 +1358,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
     source IRA and a target, a Roth of the same owner or a separate Conversion
     Roth. Files saved with the old per-person names (`P1 IRA` and so on) are
     renamed when loaded. A blank Social Security COLA, federal indexing rate, or state escalation follows inflation. The automatic-withdrawal order (7.7) is a
-    "Choose the withdrawal order" box under Taxable minimum with one select per
+    "Choose the withdrawal order" box under Minimum taxable balance with one select per
     possible account, in drawing order; a blank select leaves the account out.
     Scheduled withdrawals have a "Baseline adjustment" column (9.1), one optional
     amount per withdrawal of IRA 1 and IRA 2. Social Security has a "Baseline
