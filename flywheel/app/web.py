@@ -540,13 +540,16 @@ def create_app(folder=None) -> App:
             plan, base = views.figs(s, cmp.plan.rows, dol), views.figs(s, cmp.baseline.rows, dol)
             which = request.query_params.get("chart", "balance")
             which = which if which in views.CHARTS else "balance"
+            baseline = request.query_params.get("show") == "baseline" and which not in views.BOTH
             sets = views.column_sets(s)
             cols = request.query_params.get("cols", "overview")
             cols = cols if cols in sets else "overview"
             d = cmp.diff
             ctx.update(
                 chart_key=which,
-                chart=views.chart(which, s, cmp.plan.rows, cmp.baseline.rows, plan, base, dol.label.lower()),
+                baseline=baseline,
+                both=views.BOTH,
+                chart=views.chart(which, s, cmp.plan.rows, cmp.baseline.rows, plan, base, dol.label.lower(), baseline),
                 chart_groups=views.CHART_GROUPS,
                 cols=cols,
                 sets=sets,

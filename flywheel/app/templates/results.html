@@ -27,10 +27,16 @@
 </details>
 <nav aria-label="Charts" class="picker">
   {% for group, items in chart_groups.items() %}<div class="prow" role="group" aria-labelledby="cg-{{ loop.index }}"><span class="plabel" id="cg-{{ loop.index }}">{{ group }}</span>
-    {% for k, label in items.items() %}{% if k == chart_key %}<span data-label="{{ label }}" aria-current="page">{{ label }}</span>{% else %}<a href="?chart={{ k }}&amp;cols={{ cols }}" data-label="{{ label }}">{{ label }}</a>{% endif %}{% endfor %}</div>
+    {% for k, label in items.items() %}{% if k == chart_key %}<span data-label="{{ label }}" aria-current="page">{{ label }}</span>{% else %}<a href="?chart={{ k }}&amp;cols={{ cols }}{% if baseline %}&amp;show=baseline{% endif %}" data-label="{{ label }}">{{ label }}</a>{% endif %}{% endfor %}</div>
   {% endfor %}
 </nav>
 <figure class="fig">
+  {% if chart_key not in both %}<div class="modes" role="group" aria-label="Run shown in the chart">
+    {% for v, text in ((False, "Plan"), (True, "Baseline")) %}<form method="get">
+      <input type="hidden" name="chart" value="{{ chart_key }}"><input type="hidden" name="cols" value="{{ cols }}">{% if v %}<input type="hidden" name="show" value="baseline">{% endif %}
+      <button aria-pressed="{{ 'true' if v == baseline else 'false' }}">{{ text }}</button>
+    </form>{% endfor %}
+  </div>{% endif %}
   {{ chart.svg|safe }}
   <ul class="key" aria-label="Key to the chart">{% for cls, text in chart.key %}<li><i class="sw {{ cls }}"></i>{{ text }}</li>{% endfor %}</ul>
   {% if chart_key == "wrate" %}<p class="note">Spending, premiums, and taxes not covered by income, as a share of the portfolio at the start of the year.</p>{% endif %}
@@ -48,7 +54,7 @@
 <section aria-labelledby="h-years">
   <h3 id="h-years">Year by year</h3>
   <div class="tabs2">
-    <nav aria-label="Columns">{% for k, (label, _) in sets.items() %}<a href="?chart={{ chart_key }}&amp;cols={{ k }}" data-label="{{ label }}"{% if k == cols %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+    <nav aria-label="Columns">{% for k, (label, _) in sets.items() %}<a href="?chart={{ chart_key }}&amp;cols={{ k }}{% if baseline %}&amp;show=baseline{% endif %}" data-label="{{ label }}"{% if k == cols %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
   </div>
   <div class="scroll"><table class="years">
     <caption class="sr-only">{{ sets[cols][0] }} by year, {{ dol.label|lower }}</caption>

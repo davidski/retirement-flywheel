@@ -6,7 +6,8 @@ Two rules (SPEC 11.1): one y-axis per panel (to compare two scales, stack aligne
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from contextvars import ContextVar
+from dataclasses import dataclass, replace
 from html import escape
 
 W, L, R, T, B, GAP = 1180, 78, 24, 26, 52, 40
@@ -152,6 +153,28 @@ class Frame:
         return "".join(out)
 
 
+# Set only inside `shared`: a list that `_svg` fills with each panel's (lo, hi), or a tuple of ranges each panel widens to.
+_spans: ContextVar[list | tuple | None] = ContextVar("spans", default=None)
+
+
+def shared(*draws: Callable[[], "Chart"]) -> list["Chart"]:
+    """Draw charts of the same kind on matching y-axes: each panel's range becomes the union of that panel's range across
+    the charts, so switching between them shows a real change of height, not a rescaled axis."""
+    found = []
+    for d in draws:
+        found.append([])
+        tok = _spans.set(found[-1])
+        d()
+        _spans.reset(tok)
+    union = tuple((min(lo for lo, _ in ps), max(hi for _, hi in ps)) for ps in zip(*found))
+    out = []
+    for d in draws:
+        tok = _spans.set(union)
+        out.append(d())
+        _spans.reset(tok)
+    return out
+
+
 def _hover(f, tips, bars):
     """Hover by year: per year, a transparent full-height cell (data-tip: the year, age and each series' value as the table
     prints it, see app.js) and a guide rule that CSS shows while the cell is hovered or focused. One cell spans every panel."""
@@ -178,6 +201,11 @@ def _svg(ages, years, panels: list[Panel], label, bars=False, rm=R, marks=(), ax
     its left; the year axis is printed once, under the last panel (`axis(frame)` replaces it for a categorical x). Age marks
     run through the first panel. `tips` = (headers, rows) as in the data table: adds hover by year."""
     top, body, f = T, [], None
+    spans = _spans.get()
+    if isinstance(spans, list):
+        spans += [(p.lo, p.hi) for p in panels]
+    elif spans:
+        panels = [replace(p, lo=min(p.lo, lo), hi=max(p.hi, hi)) for p, (lo, hi) in zip(panels, spans)]
     for k, p in enumerate(panels):
         f = Frame(ages, years, p.lo, p.hi, p.fmt, top, p.h, rm)
         body += [f.grid(), p.draw(f), f.zero(), f.marks(marks) if k == 0 else ""]
