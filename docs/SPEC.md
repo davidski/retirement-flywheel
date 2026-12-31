@@ -1045,6 +1045,13 @@ IRAs separate), the heirs' tax benefit (9.3), and the number of years the plan's
 portfolio ends above and below the baseline's. Each is shown for both cases and
 as plan minus baseline. Lifetime figures are plain sums of the yearly figures.
 
+**Unfavourable differences.** Wherever a plan-minus-baseline difference is
+shown (summary strip, Compare, Year by year, Test targets), it is coloured as
+bad when it is worse for the household: lower for the portfolio, after-tax
+income, and the ACA credit; higher for taxes, IRMAA, heirs' tax, and the ACA net
+premium. RMDs and ACA-eligible years are neutral and never coloured. The sign
+stays on the number, so colour is never the only signal.
+
 **Present value.** A year-t amount (t = 1 for the first plan year, end-of-year
 timing) is divided by ((1 + inflation) × (1 + real discount rate))^t, using the
 living-expense inflation rate. The ending portfolio uses t = N. Results are

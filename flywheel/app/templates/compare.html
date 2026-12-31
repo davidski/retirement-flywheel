@@ -22,7 +22,7 @@
     <table>
       <caption class="sr-only">Lifetime figures for {{ name }}, {{ label }} and the difference</caption>
       <thead><tr><th scope="col">Figure</th><th scope="col">{{ name }}</th><th scope="col">{{ label }}</th><th scope="col">Difference</th></tr></thead>
-      <tbody>{% for a, p, b, d in summary %}<tr><th scope="row">{{ a }}</th><td>{{ p }}</td><td>{{ b }}</td><td>{{ d }}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for a, p, b, d, bad in summary %}<tr><th scope="row">{{ a }}</th><td>{{ p }}</td><td>{{ b }}</td><td{% if bad %} class="bad"{% endif %}>{{ d }}</td></tr>{% endfor %}</tbody>
     </table>
     <p class="sub">{{ name }} ends the year with a larger portfolio than {{ label }} in {{ cmp.years_above }} years and a smaller one in {{ cmp.years_below }}.</p>
     <p class="sub">Heirs' tax avoided: {{ cmp.heirs_benefit|money }}. This is {{ label }}'s heirs' tax minus {{ name }}'s. You set the heirs' tax rate, draw-down pattern, and discount rate in Setup, under Results and comparison.</p>
@@ -33,7 +33,7 @@
     <div class="scroll"><table class="years">
       <caption class="sr-only">Portfolio at year end for {{ name }} and {{ label }}, by year</caption>
       <thead><tr><th scope="col">Year</th><th scope="col">Age</th><th scope="col" class="n">{{ name }}</th><th scope="col" class="n">{{ label }}</th><th scope="col" class="n">Difference</th><th scope="col" class="n">Tax difference</th></tr></thead>
-      <tbody>{% for y in years %}<tr><th scope="row">{{ y.year }}</th><td>{{ y.age }}</td><td class="n">{{ y.plan|money }}</td><td class="n">{{ y.base|money }}</td><td class="n{% if y.diff < 0 %} bad{% endif %}">{{ y.diff|money }}</td><td class="n">{{ y.tax|money }}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for y in years %}<tr><th scope="row">{{ y.year }}</th><td>{{ y.age }}</td><td class="n">{{ y.plan|money }}</td><td class="n">{{ y.base|money }}</td><td class="n{% if y.diff < 0 %} bad{% endif %}">{{ y.diff|money }}</td><td class="n{% if y.tax > 0 %} bad{% endif %}">{{ y.tax|money }}</td></tr>{% endfor %}</tbody>
     </table></div>
   </section>
 </div>

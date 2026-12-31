@@ -59,7 +59,7 @@
   <div class="scroll"><table class="years">
     <caption class="sr-only">{{ sets[cols][0] }} by year, {{ dol.label|lower }}</caption>
     <thead><tr>{% for h in table.headers %}<th scope="col"{% if loop.index0 in table.right %} class="n"{% endif %}>{{ h }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for row in table.rows %}{% set yr = table.years[loop.index0] %}{% set ns = notes.get(yr) %}<tr id="yr-{{ yr }}"{% if ns %} class="warned"{% endif %}>{% for c in row %}{% if loop.first %}<th scope="row">{{ c }}{% if ns %} {{ marker(yr, ns) }}{% endif %}</th>{% else %}<td{% if loop.index0 in table.right %} class="n"{% endif %}>{{ c }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+    <tbody>{% for row in table.rows %}{% set yr = table.years[loop.index0] %}{% set ns = notes.get(yr) %}{% set ri = loop.index0 %}<tr id="yr-{{ yr }}"{% if ns %} class="warned"{% endif %}>{% for c in row %}{% if loop.first %}<th scope="row">{{ c }}{% if ns %} {{ marker(yr, ns) }}{% endif %}</th>{% else %}<td{% if loop.index0 in table.right %} class="n{% if (ri, loop.index0) in table.bad %} bad{% endif %}"{% endif %}>{{ c }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>
 </section>
 <section class="downloads" aria-labelledby="h-dl"><h3 id="h-dl">Download the results</h3>
