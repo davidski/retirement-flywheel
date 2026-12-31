@@ -147,3 +147,8 @@ document.addEventListener("click", async (e) => {
   catch (err) { console.error(err); b.textContent = "Failed"; }
   setTimeout(() => (b.textContent = label), 1500);
 });
+
+// Year pickers (Cash flow, Year detail) load their year on change; the Show button is kept only for no-JS.
+document.addEventListener("change", (e) => {
+  if (e.target.matches?.("select[data-autosubmit]")) e.target.form.requestSubmit();
+});
