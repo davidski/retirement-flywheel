@@ -1276,8 +1276,9 @@ Audience: an open-source successor to RPM for Bogleheads users.
   posts the current fields to `/s/<name>/addrow` and sends the page to the new
   row), up to 40; each row has a **Remove** button (the same post to
   `/s/<name>/removerow`) that deletes it and moves the later rows up, and a
-  table at its starting rows clears the last row instead. Withdraw automatically
-  sits with the taxable balance, and Minimum taxable balance shows only while it is on.
+  table at its starting rows clears the last row instead. What you own puts the
+  taxable account, the IRAs and Roths, then Automatic withdrawals under their own
+  headings; Minimum taxable balance shows only while automatic withdrawals are on.
   A scenario the editor cannot show exactly opens read-only: Results, Detail,
   and Compare work; Setup, Roth conversions, and Conversion sweep show why it
   cannot be edited, and every edit is refused. It is never half shown.
