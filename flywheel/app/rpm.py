@@ -363,7 +363,7 @@ def _named(x):
     return x
 
 
-def read(path) -> tuple[Scenario, Settings, list[str]]:
+def read(path) -> tuple[Scenario, Settings, list[Flag]]:
     """Read an RPM v26/v27 workbook (.xlsm/.xlsx)."""
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True, keep_links=False)
     try:
