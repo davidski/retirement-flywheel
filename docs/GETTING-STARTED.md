@@ -156,6 +156,10 @@ portfolio can lose on years with a Medicare surcharge (IRMAA). Choose the
 measure that matches your goal. See
 [Test targets](SPEC.md#95-conversion-sweep).
 
+Amounts are rounded to $100 by default. If you plan just under an ACA or
+IRMAA cliff, leave a margin or pick a smaller **Round to**. See
+[rounding](SPEC.md#32-rounding).
+
 ## 6. Check one year in detail
 
 Open **Year detail** and pick a conversion year, such as 2027, from the
