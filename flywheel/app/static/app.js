@@ -167,14 +167,16 @@ const showTip = (el, x, y) => {
   tip.style.top = `${clamp(y + 14 + r.height > innerHeight ? y - r.height - 14 : y + 14, 4, innerHeight - r.height - 4)}px`; // above the pointer near the bottom
 };
 const tipAt = (e) => e.target.closest?.("[data-tip]");
-const hideTip = () => { tip.hidden = true; };
-for (const t of ["pointerover", "pointermove", "pointerdown"]) document.addEventListener(t, (e) => { const el = tipAt(e); if (el) showTip(el, e.clientX, e.clientY); else hideTip(); });
+let byFocus = false; // a keyboard-opened tip follows its cell when focus scrolls the page; a pointer one hides
+const hideTip = () => { tip.hidden = true; byFocus = false; };
+const tipAtFocus = (el) => { const r = el.getBoundingClientRect(); showTip(el, r.left + r.width / 2, r.top); byFocus = true; };
+for (const t of ["pointerover", "pointermove", "pointerdown"]) document.addEventListener(t, (e) => { byFocus = false; const el = tipAt(e); if (el) showTip(el, e.clientX, e.clientY); else hideTip(); });
 document.addEventListener("pointerout", (e) => { if (e.pointerType === "mouse" && tipAt(e)) hideTip(); }); // a touch tip stays until the next tap elsewhere
-document.addEventListener("focusin", (e) => { const el = tipAt(e); if (el) { const r = el.getBoundingClientRect(); showTip(el, r.left + r.width / 2, r.top); } });
+document.addEventListener("focusin", (e) => { const el = tipAt(e); if (el) tipAtFocus(el); });
 document.addEventListener("focusout", hideTip);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
 document.addEventListener("htmx:beforeSwap", hideTip);
-addEventListener("scroll", hideTip, { capture: true, passive: true }); // the tip is fixed, so it would drift off its cell
+addEventListener("scroll", () => { const a = document.activeElement; if (byFocus && a?.dataset?.tip) tipAtFocus(a); else hideTip(); }, { capture: true, passive: true }); // the tip is fixed, so it would drift off its cell
 // A chart's year cells (or sweep bars), marked data-rove, are one tab stop (roving tabindex): whichever is focused, by key or
 // click, becomes the stop; arrows, Home and End move focus between them.
 const roving = (e) => e.target.closest?.("[data-rove]");
