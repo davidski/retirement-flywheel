@@ -66,8 +66,12 @@ RPM's figures instead. The research behind all of them is in
 
 - One or two people (married filing jointly or single). Each has a birthdate,
   an optional death age, and the plan year in which a survivor switches to
-  single filing. Person 1 is the primary person: unless a rule names an owner,
-  ages in schedules (expenses, withdrawals, conversions, events) are person 1's.
+  single filing. Person 1 is the primary person. Ages in schedules follow
+  whose the schedule is: an account's withdrawals and contributions use its
+  owner's age; the conversion schedule and the fill use the source IRA owner's
+  age; an event uses its person's age. Expense step changes and the allocation
+  change age (4.2) use person 1's age. (RPM uses person 1's age everywhere; the
+  import flags a spouse-owned account's schedule.)
 - The plan runs from a start year for N years. Age for a year is the age reached in
   that year.
 - Amounts are annual; nothing is prorated except the first year of a Social
