@@ -142,19 +142,19 @@ What this shows:
 
 ## 5. Find the best conversion amount
 
-The example converts a fixed $100,000 a year. Open **Conversion sweep** to
-test the alternatives. The sweep reruns the plan once for each target, such
+The example converts a fixed $100,000 a year. Open **Test targets** to
+test the alternatives. The test reruns the plan once for each target, such
 as "fill the 12% bracket each year", and compares each run with the baseline.
 
 For the example, filling the **22% bracket** scores highest on **Ending
 portfolio less heirs' tax**: about $225,000 against the baseline, compared with about $170,000
-for the fixed $100,000. Click **Run sweep**, then **Use this** on a row to
-make that target the plan's conversions.
+for the fixed $100,000. Click **Test targets**, then **Use in plan** on a row to
+make that target the plan's conversions. Select **Save** to keep it.
 
-The sweep ranks one measure at a time. A target that wins on ending
+The test ranks one measure at a time. A target that wins on ending
 portfolio can lose on years with a Medicare surcharge (IRMAA). Choose the
 measure that matches your goal. See
-[Conversion sweep](SPEC.md#95-conversion-sweep).
+[Test targets](SPEC.md#95-conversion-sweep).
 
 ## 6. Check one year in detail
 
@@ -172,7 +172,7 @@ the tax it adds, and the account the tax was paid from.
 3. In **Roth conversions**, enter amounts or a fill target.
 4. Click **Save** to keep your changes. Results recalculate as you type, but
    nothing is stored until you save.
-5. Run the sweep, then check a few years in **Year detail**.
+5. Test the targets, then check a few years in **Year detail**.
 
 If you use RPM, you can import the Setup inputs of an RPM v26 or v27
 workbook from the scenario list instead. See

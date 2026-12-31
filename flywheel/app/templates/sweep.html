@@ -1,10 +1,11 @@
 {% extends "scen.html" %}
 {% block tab %}
-<h2 class="sr-only">Conversion sweep</h2>
+<h2 class="sr-only">Test targets for Roth conversions</h2>
 {% if no_results %}
-<p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to run a sweep.</p>
+<p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to test targets.</p>
 {% else %}
-<p class="sub">Runs the plan once for each way of filling the brackets: each year in the age range, convert the most that keeps ordinary taxable income at the top of that bracket{% if s.medicare %} (or MAGI in that IRMAA tier){% endif %}{% if s.aca %} (or ACA income at a share of the poverty guideline){% endif %}{% if s.conversions and s.conversions.fill and s.conversions.fill.kind == 'agi' %}; your own AGI amount is a row too{% endif %}. Your entered or calculated conversions are replaced in each run. Every figure is present value at {{ pv_rate }} a year, plan minus baseline, whatever the dollars setting. Nothing changes until you press Use this.</p>
+<p>See how each Roth conversion target compares with no conversions, for example filling the 22% tax bracket each year. Testing leaves your plan unchanged. <strong>Use in plan</strong> applies the target for the ages tested, turns off entered or scheduled amounts, and takes you back to Roth conversions. Select <strong>Save</strong> to keep the change.</p>
+<p class="sub">Each test runs the plan once for each way of filling the brackets: each year in the age range, convert the most that keeps ordinary taxable income at the top of that bracket{% if s.medicare %} (or MAGI in that IRMAA tier){% endif %}{% if s.aca %} (or ACA income at a share of the poverty guideline){% endif %}{% if s.conversions and s.conversions.fill and s.conversions.fill.kind == 'agi' %}; your own AGI amount is a row too{% endif %}. Your entered or calculated conversions are replaced in each run. Every figure is present value at {{ pv_rate }} a year, plan minus baseline, whatever the dollars setting.</p>
 <form method="post" action="/s/{{ name|slug }}/sweep" class="sweepform" hx-post="/s/{{ name|slug }}/sweep" hx-target="#sweep-result" hx-select="#sweep-result" hx-swap="outerHTML" hx-disabled-elt="find button">
   <label for="sw-from">From age</label>
   <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="sw-from" name="from" value="{{ f.get('from', '') }}" placeholder="{{ now[0] }}" inputmode="numeric" spellcheck="false" class="age2">
@@ -12,7 +13,7 @@
   <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="sw-to" name="to" value="{{ f.get('to', '') }}" placeholder="{{ now[1] if now[1] is not none else 'end' }}" inputmode="numeric" spellcheck="false" class="age2">
   {% if s.medicare %}<label class="chkl"><input type="checkbox" name="irmaa" value="1"{% if f.get('irmaa') == '1' %} checked{% endif %}> Also try the IRMAA tiers 0 to 4</label>{% endif %}
   {% if s.aca %}<label class="chkl"><input type="checkbox" name="aca" value="1"{% if f.get('aca') == '1' %} checked{% endif %}> Also try the ACA limits</label>{% endif %}
-  <button class="primary">Run sweep</button>
+  <button class="primary">Test targets</button>
 </form>
 <p class="note">Ages are the converting person's. Blank uses the ages of your current conversions{% if now %} ({{ now[0] }} to {{ now[1] if now[1] is not none else "the end of the plan" }}){% endif %}; a blank To age with a From age runs to the end of the plan.</p>
 <div id="sweep-result" aria-live="polite">
@@ -41,19 +42,19 @@
           <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="target" value="{{ r.key }}">
           <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="from" value="{{ result.start_age }}">
           <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="to" value="{{ result.end_age if result.end_age is not none else '' }}">
-          <button{% if r.current %} disabled{% endif %}><span class="sr-only">Use {{ r.long }} as the plan's conversions: </span>Use this</button>
+          <button{% if r.current %} disabled{% endif %}><span class="sr-only">Use {{ r.long }} as the plan's conversions: </span>Use in plan</button>
         </form>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table></div>
-  <p class="note"><strong>Best</strong> is chosen for each measure on its own; the sweep doesn't weigh one measure against another.</p>
+  <p class="note"><strong>Best</strong> is chosen for each measure on its own; the test doesn't weigh one measure against another.</p>
   <p class="note"><strong>Ending portfolio less heirs' tax</strong> subtracts the tax heirs would pay on the traditional IRAs under the 10-year rule, as set in Setup.</p>
   <p class="note"><strong>Fill warnings</strong> count the years when income was already above the target before any conversion, or the IRA had nothing left to convert. The Roth conversions tab lists those years.</p>
-  <p class="note"><strong>Use this</strong> makes that target the plan's conversions over the sweep's ages and turns off set conversion amounts, so none acts as a floor. Press <strong>Save</strong> to keep the change.</p>
+  <p class="note"><strong>Use in plan</strong> turns off set conversion amounts, so none acts as a floor.</p>
 </div>
 {% elif not sweep_error %}
-<p class="sub">Press Run sweep to compare the targets.</p>
+<p class="sub">Select Test targets to compare the targets.</p>
 {% endif %}
 </div>
 {% endif %}

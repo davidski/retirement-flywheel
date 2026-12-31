@@ -1109,7 +1109,7 @@ Security breakeven. Scenario save, clone and diff replace them.
 
 ### 9.5 Conversion sweep
 
-Beyond RPM. Runs the plan once per fill target (7.6.1) and sets each
+Beyond RPM. The **Test targets** tab (next to Roth conversions) runs the plan once per fill target (7.6.1) and sets each
 run against the baseline (9.1), to see which target does best on a chosen
 measure. A sweep changes nothing in the scenario.
 
@@ -1225,8 +1225,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
   state tax with average and marginal rates, taxable Social Security.
   Withdrawals and RMDs: withdrawal rate, RMDs with the owners' IRAs and
   inherited IRAs as separate series. Each chart has its data table);
-  **Conversion sweep** (9.5: one fill target per row against the baseline, a
-  chart of one measure, run by a button; "Use this" sets the plan's conversions
+  **Test targets** (the sweep, 9.5: one fill target per row against the baseline, a
+  chart of one measure, run by the Test targets button; "Use in plan" sets the plan's conversions
   to that target); **Cash flow** (RPM's portfolio cash-flow diagram for the plan,
   not the baseline, for the whole plan or one year (`?year=2031`). A server-rendered
   SVG of scaled arrows: columns for the portfolio (start and end boxes), taxable,
@@ -1280,8 +1280,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
   under in a plan year. It then adds an "ACA eligible" column per person (Yes or
   blank, from the 6.2 flags, with or without the Medicare model or an ACA estimate), and
   the Compare tab's lifetime figures add each person's ACA-eligible years for plan and
-  baseline. The Conversion sweep tab's checkboxes add the IRMAA tiers (with the
-  Medicare model) and the ACA limits (with an ACA estimate). "Use this" sets the
+  baseline. The Test targets tab's checkboxes add the IRMAA tiers (with the
+  Medicare model) and the ACA limits (with an ACA estimate). "Use in plan" sets the
   fill fields (on, kind, level, the swept ages; an AGI row keeps the plan's
   yearly change) and the amounts mode to none, so no set amounts act as a floor.
 - **Editor scope**: the demo's inputs plus income streams, inherited IRAs, both
@@ -1311,7 +1311,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   taxable account, the IRAs and Roths, then Automatic withdrawals under their own
   headings; Minimum taxable balance shows only while automatic withdrawals are on.
   A scenario the editor cannot show exactly opens read-only: Results, Detail,
-  and Compare work; Setup, Roth conversions, and Conversion sweep show why it
+  and Compare work; Setup, Roth conversions, and Test targets show why it
   cannot be edited, and every edit is refused. It is never half shown.
   - Inherited IRAs: each slot has an **Include** box, ticked by default. Cleared,
     the slot keeps every input (balance included) through edits, saving and
@@ -1340,7 +1340,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
     set); Year detail has a panel for the year shown; the Roth conversions tab
     shows its own kinds (fill target exceeded or limited, conversion capped,
     conversion-account withdrawal capped) above and in its grid. One macro
-    renders all of them. The Conversion sweep tab keeps its count of fill
+    renders all of them. The Test targets tab keeps its count of fill
     warnings.
   - QCDs: four stream rows (Include, IRA, start age, amount, years) and each
     person's offset carried in. Include is ticked by default. Cleared, the row

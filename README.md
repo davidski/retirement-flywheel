@@ -21,8 +21,8 @@ plan just under an ACA or IRMAA cliff, leave a margin or pick a smaller
 ## Features
 
 - **Roth conversion what-ifs** - Enter conversions year by year, or fill each
-  year to a federal bracket, IRMAA tier, ACA limit, or AGI. The Conversion
-  sweep tab tries every target against the baseline and applies the best one
+  year to a federal bracket, IRMAA tier, ACA limit, or AGI. The Test
+  targets tab tries every target against the baseline and applies the best one
   with a click.
 - **Tax-aware projections** - Federal and state income tax, NIIT, taxable
   Social Security, RMDs, IRMAA surcharges, and the ACA premium tax credit,
