@@ -134,6 +134,7 @@
   .note { color: var(--color-mute); font-size: .9375rem; margin: 2px 0 6px; max-width: 70ch; }
 
   /* forms */
+  .setup { max-width: 56rem; }  /* just past the Income and Social Security tables, so group rules end with the content */
   .setup .sect { margin-bottom: 22px; }
   /* Setup: six groups in order of use, one under the other; a group's own fields stay in a narrow column, its tables and collapsed sections use the width. */
   .setup .gcol, .setup .sect .sect .fld { max-width: 27rem; }
@@ -435,4 +436,11 @@
   .ch-best { stroke: var(--color-ink); stroke-width: 3; }
   .ch-bl { font-weight: 700; font-size: 15px; }
   .sw-good { background: var(--color-plan); } .sw-worse { background: var(--color-bad); }
+  /* Wide screens: content moves in, bars keep their full-width backgrounds. Nothing changes below 1800px. */
+  @media (min-width: 1800px) {
+    body { --extra: clamp(0px, 50vw - 900px, 292px); --gutter: calc(28px + var(--extra)); }
+    main, .top, .strip, .notice, .foot, .sindex { padding-inline: var(--gutter); }
+    .tabbar { padding-inline: calc(.875rem + var(--extra)); }
+    .sindex { margin-inline: calc(-1 * var(--gutter)); }
+  }
 }
