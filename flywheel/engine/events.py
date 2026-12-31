@@ -19,6 +19,7 @@ class Event:
     cash_out: Decimal = D(0)
     ltcg: Decimal = D(0)
     label: str = ""
+    include: bool = True  # False: the event keeps its inputs but does not happen (SPEC 5.4)
 
     def __post_init__(self):
         if not (self.age >= 0 and self.person >= 0 and self.cash_in >= 0 and self.cash_out >= 0 and self.ltcg >= 0):

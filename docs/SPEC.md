@@ -407,6 +407,10 @@ Per person:
   its amounts are rounded to `Round_To`.
 - Cash is nominal: no inflation, no tax, no basis. It enters the taxable
   account and earns for half a year (4.1).
+- Include switch (RPM's include y/n per event): `Event.include`, true unless
+  set. A switched-off event keeps its inputs but does not fire: no cash, no
+  gain, no events column. The result equals the scenario without the event. A
+  scenario file omits `include` when true.
 
 ## 6. Spending
 
@@ -1337,9 +1341,11 @@ Audience: an open-source successor to RPM for Bogleheads users.
     keeps its inputs through edits, saving and reopening, but the stream is off
     in the plan (7.5). The row is checked like a ticked one, except that its
     age and limit checks do not run. The section summary counts it as off.
-  - Cash events: six rows inside Money out (age, person, cash in, cash out,
-    capital gain, label of up to 120 characters); a row with an age, label or
-    amount is an event.
+  - Cash events: six rows inside Money out (Include, age, person, cash in, cash
+    out, capital gain, label of up to 120 characters); a row with an age, label
+    or amount is an event. Include is ticked by default. Cleared, the row keeps
+    its inputs through edits, saving and reopening, is checked like a ticked
+    row, and is off in the plan (5.4). The section summary counts it as off.
   - SPIA: one annuity, with its fields read only while it is on; the exclusion
     ratio only for a taxable-funded one.
   - A scenario with more QCD streams or events than the rows is refused.
@@ -1431,7 +1437,7 @@ saved before a switch existed load with the item on.
 | RPM switch                     | RPM cell            | Retirement Flywheel                                     | Status  |
 | ------------------------------ | ------------------- | ------------------------------------------------------- | ------- |
 | Include each inherited IRA     | E241 / F241         | Include box per inherited IRA slot (7.4)                | Done    |
-| Include each of the six events | row 241, per event  | Include box per cash event (5.4)                        | Planned |
+| Include each of the six events | row 241, per event  | Include box per cash event (5.4)                        | Done    |
 | QCDs on or off                 | D249                | Include box per QCD stream (7.5), not one master switch | Done    |
 | Include Roth conversions?      | E28 (Include_Roth)  | Roth conversions mode None (7.6)                        | Done    |
 | Use alternative SS benefits?   | E29 (SS_Comparison) | Social Security case selector (11.1)                    | Done    |

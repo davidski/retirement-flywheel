@@ -290,3 +290,17 @@ def test_a_spia_cannot_be_funded_from_a_switched_off_account():
     off = tuple(dataclasses.replace(a, include=a.name != "ira") for a in s.accounts)
     with pytest.raises(ValueError):
         dataclasses.replace(s, accounts=off)
+
+
+def test_a_switched_off_event_leaves_no_trace_in_the_comparison():
+    from flywheel.engine import compare
+
+    def plan(*events):
+        return dataclasses.replace(BASE, events=events)
+
+    gift = Event(74, cash_in=D(50000), ltcg=D(20000), label="Gift")
+    off = dataclasses.replace(gift, include=False)
+    assert compare(plan(off)) == compare(plan())
+    assert project(plan(off)).rows[1].events is None  # no events column either
+    assert compare(plan(gift)) != compare(plan())
+    assert compare(plan(gift, off)) == compare(plan(gift))

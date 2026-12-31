@@ -116,7 +116,7 @@ SINK = Scenario(
     medicare=MedicareConfig((D(1), D(2)), True, D(30), True, False, ((2030, D(100)),)),
     aca=AcaConfig((D(9000), D(0)), D("0.05"), ((2030, 0, D(11000)),), True),
     spia=Spia(D(20000), "ira2", 70, 71, D(1500), 90, D("0.02"), D(0), 1, D("0.5")),
-    events=(Event(70, 1, D(5000), D(1000), D(200), "gift"), Event(75)),
+    events=(Event(70, 1, D(5000), D(1000), D(200), "gift"), Event(75, include=False)),
     itemized=D(30000),
     itemized_change=D("0.01"),
     itemized_end_year=2040,
@@ -227,6 +227,14 @@ def test_a_qcd_stream_writes_include_only_when_off():
     on = dataclasses.replace(SINK, qcds=tuple(dataclasses.replace(q, include=True) for q in SINK.qcds))
     assert not any("include" in x for x in json.loads(dumps(on))["scenario"]["qcds"])  # as before the switch
     assert all(q.include for q in loads(dumps(on))[0].qcds)
+
+
+def test_an_event_writes_include_only_when_off():
+    doc = json.loads(dumps(SINK))["scenario"]["events"]
+    assert ["include" in e for e in doc] == [False, True] and doc[1]["include"] is False and loads(dumps(SINK))[0] == SINK
+    on = dataclasses.replace(SINK, events=tuple(dataclasses.replace(e, include=True) for e in SINK.events))
+    assert not any("include" in e for e in json.loads(dumps(on))["scenario"]["events"])  # as before the switch
+    assert all(e.include for e in loads(dumps(on))[0].events)
 
 
 def test_decimals_are_strings_in_the_file():

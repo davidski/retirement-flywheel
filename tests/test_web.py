@@ -1158,3 +1158,16 @@ def test_a_switched_off_qcd_stream_saves_and_reopens_editable(opened):
     assert "can't be edited here yet" not in page and 'name="qcd1_amount" value="5000"' in page
     for key, checked in (("qcd1_on", False), ("qcd2_on", True)):
         assert (" checked" in re.search(rf'<input[^>]*type="checkbox" id="f-{key}"[^>]*>', page)[0]) is checked, key
+
+
+def test_a_switched_off_event_saves_and_reopens_editable(opened):
+    r = edit(opened, **FEATURES, ev1_on="0")
+    assert 'innerHTML:#sum-events">1 event, 1 off<' in r.text
+    opened.post(f"/s/{NAME}/save")
+    saved, _ = store.load(EXAMPLE, folder=opened.app.folder)
+    assert [e.include for e in saved.events] == [False, True]
+    opened.app.drafts.clear()
+    page = opened.get(f"/s/{NAME}/setup").text
+    assert "can't be edited here yet" not in page and 'name="ev1_label" value="Gift"' in page
+    for key, checked in (("ev1_on", False), ("ev2_on", True)):
+        assert (" checked" in re.search(rf'<input[^>]*type="checkbox" id="f-{key}"[^>]*>', page)[0]) is checked, key

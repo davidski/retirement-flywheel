@@ -247,6 +247,11 @@ class Scenario:
         return tuple(q for q in self.qcds if q.include)
 
     @property
+    def live_events(self) -> tuple[Event, ...]:
+        """The cash events that happen: those switched on (SPEC 5.4)."""
+        return tuple(e for e in self.events if e.include)
+
+    @property
     def live(self) -> tuple[Account, ...]:
         """The accounts in the projection: those switched on (SPEC 7.4)."""
         return tuple(a for a in self.accounts if a.include)
@@ -385,7 +390,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         )
         if sp.warning:
             warns.append(sp.warning)
-        ev = events_for(s.events, ages, hy.alive, r)  # while the person is alive (5.4)
+        ev = events_for(s.live_events, ages, hy.alive, r)  # while the person is alive (5.4)
         buy = {s.spia.funding: sp.purchase} if spia else {}
 
         # SPEC 7.6.1: a fill-to-target year is evaluated in trials of the conversion; undo what a trial changed.
@@ -674,7 +679,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 sum(qcd.values(), D(0)),
                 sum((v for k, v in rmd.items() if accts[k].inherited), D(0)),
                 my,
-                ev if s.events else None,
+                ev if s.live_events else None,
                 sp if spia else None,
                 te,
                 undist,

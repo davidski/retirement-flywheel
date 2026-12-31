@@ -307,9 +307,10 @@
     {% endfor %}
   </fieldset></details>
   <details class="sect" id="s-events"><summary><span>Cash events</span><span class="sum" id="sum-events">{{ sums.events }}</span></summary><fieldset><legend class="sr-only">Cash events</legend>
-    <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label, or amounts is left out.</p>
+    <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label, or amounts is left out; clearing Include keeps an event's inputs but leaves it out of the plan.</p>
     {% for i in range(1, EVENT_SLOTS + 1) %}
     <div class="grp evs" role="group" aria-labelledby="ev{{ i }}-h"><h4 id="ev{{ i }}-h">Event {{ i }}</h4>
+    {{ chk("ev%d_on" % i, "Include") }}
     {{ fld("ev%d_age" % i, "Age") }}{{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_label" % i, "Label", cls="txtf", ph="none", mode="text") }}
     {{ fld("ev%d_in" % i, "Cash in", "$") }}{{ fld("ev%d_out" % i, "Cash out", "$") }}{{ fld("ev%d_ltcg" % i, "Capital gain", "$") }}</div>
     {% endfor %}

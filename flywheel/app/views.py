@@ -179,7 +179,7 @@ def column_sets(s: Scenario) -> dict[str, tuple[str, list[tuple[str, str, str]]]
                 ("scheduled", "Withdrawals", "money"),
                 ("automatic", "Automatic withdrawals", "money"),
                 *([("spia", "Annuity payments", "money")] if s.spia else []),
-                *([("event_net", "Cash events, net", "money")] if s.events else []),
+                *([("event_net", "Cash events, net", "money")] if s.live_events else []),
                 ("spending", "Expenses", "money"),
                 ("net_taxable", "Net to taxable", "money"),
             ],
@@ -769,10 +769,12 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
     )
     qcd_rows = [i for i in range(1, form.QCD_SLOTS + 1) if used(*(f"qcd{i}_{f}" for f in ("amount", "start", "years")))]
     qcds = sum(v[f"qcd{i}_on"] == "1" for i in qcd_rows)
-    events = sum(
-        used(f"ev{i}_age", f"ev{i}_label") or any(nonzero(f"ev{i}_{f}") for f in ("in", "out", "ltcg"))
+    event_rows = [
+        i
         for i in range(1, form.EVENT_SLOTS + 1)
-    )
+        if used(f"ev{i}_age", f"ev{i}_label") or any(nonzero(f"ev{i}_{f}") for f in ("in", "out", "ltcg"))
+    ]
+    events = sum(v[f"ev{i}_on"] == "1" for i in event_rows)
     ctb = sum(used(*(f"ctb_{slug}_{f}" for f in ("amount", "start", "end"))) for slug, _, _ in form.ACCOUNT_SLOTS)
     steps = sum(used(f"step{i}_age", f"step{i}_pct") for i in range(1, form.rows(v, "step") + 1))
     temps = sum(used(*(f"temp{i}_{f}" for f in ("amount", "start", "end"))) for i in range(1, form.rows(v, "temp") + 1))
@@ -797,7 +799,7 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
         "state": state,
         "law": ", ".join(law) or "no change",
         "qcds": plural(qcds, "stream", len(qcd_rows) - qcds),
-        "events": plural(events, "event"),
+        "events": plural(events, "event", len(event_rows) - events),
         "spia": f"${amount('spia_price')} buys ${amount('spia_income')} a year from age {v['spia_start_age']}"
         if v["spia"] == "1"
         else "none",

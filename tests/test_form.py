@@ -1176,3 +1176,34 @@ def test_setup_summary_counts_qcd_streams_that_are_off():
     assert views.setup_sums(values(**QCD))["qcds"] == "2 streams"
     assert views.setup_sums(values(**QCD, qcd2_on="0"))["qcds"] == "1 stream, 1 off"
     assert views.setup_sums(values(**QCD, qcd1_on="0", qcd2_on="0"))["qcds"] == "none, 2 off"
+
+
+def test_a_switched_off_event_keeps_its_inputs_through_a_round_trip():
+    off = dict(ev1_on="0", ev2_on="0")
+    b = form.build(values(**EVENTS, **off))
+    assert not b.errors and not b.problem, (b.errors, b.problem)
+    s = b.scenario
+    assert [e.include for e in s.events] == [False, False] and s.events[0] == Event(70, 0, D(50000), D(0), D(0), "Gift", False)
+    v = form.values_of(s, b.settings)  # opens in the editor, not read-only
+    want = values(**EVENTS, **off)
+    assert {k: v[k] for k in (*EVENTS, *off)} == {k: want[k] for k in (*EVENTS, *off)}
+    assert form.build(v).scenario == s
+    assert all(e.include for e in form.build(values(**EVENTS)).scenario.events)
+
+
+def test_a_switched_off_event_gives_the_comparison_without_it():
+    assert form.build(values(**EVENTS, ev1_on="0", ev2_on="0")).cmp == form.build(values()).cmp
+    assert form.build(values(**EVENTS)).cmp != form.build(values()).cmp
+
+
+def test_a_switched_off_event_is_checked_like_an_on_one():
+    bad = dict(ev1_age="x", ev1_in="5", ev2_age="80", ev2_in="1", ev2_label="y" * 500, ev2_person="2", p2_birth="")
+    on = form.build(values(**bad)).errors
+    assert on and on == form.build(values(**bad, ev1_on="0", ev2_on="0")).errors and {"ev1_age", "ev2_label"} <= on.keys()
+
+
+def test_setup_summary_counts_events_that_are_off():
+    assert views.setup_sums(values(**EVENTS))["events"] == "2 events"
+    assert views.setup_sums(values(**EVENTS, ev2_on="0"))["events"] == "1 event, 1 off"
+    assert views.setup_sums(values(**EVENTS, ev1_on="0", ev2_on="0"))["events"] == "none, 2 off"
+    assert views.setup_sums(values(ev1_on="0"))["events"] == "none"  # an empty row is not an event
