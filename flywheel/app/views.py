@@ -766,7 +766,7 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
         "health": f"ACA {on('aca')}, Medicare {on('medicare')}",
         "inherited": f"{n} inherited IRA{'s' * (n != 1)}" if n else "none",
         "returns": "one return per account" if v["ret_method"] == "a" else "by asset class",
-        "comparison": f"discount {v['discount_rate']}%, heirs' tax {v['heirs_rate']}%",
+        "comparison": f"{v['heirs_rate']}%, drawn {'by RMD' if v['heirs_pattern'] == 'rmd' else 'evenly'}",
         "rpm": f"parity mode {on('parity')}",
     }
 

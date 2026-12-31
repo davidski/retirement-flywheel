@@ -1174,17 +1174,17 @@ Audience: an open-source successor to RPM for Bogleheads users.
   starts blank unless the example is chosen), and per scenario a tab bar:
   **Setup** (the whole page given to inputs, grouped by spec section,
   field-level validation messages; six groups in order of use: Who and when, What you own, Money in,
-  Money out, Taxes, and Judging results. Who and when holds the plan years, the
+  Money out, Taxes, and How results are valued. Who and when holds the plan years, the
   people, and their birth years, death ages, and RMD start ages. What you own
-  holds the taxable account, the IRA and Roth table, Inherited IRAs,
-  Contributions, and Returns and allocation. Money in holds the income streams,
-  Social Security, and Annuity (SPIA). Money out holds living expenses, inflation,
-  expense steps, temporary expenses, one-off adjustments, cash events, Health
-  insurance, QCDs, Scheduled withdrawals, and the withdrawal order. Judging
-  results holds Results and comparison and RPM compatibility, which holds every
-  parity option. The sections that hold rarely changed settings are collapsed
-  inside their group with a one-line summary of their values. A sticky one-line
-  index links to the six groups; a collapsed section with a message
+  holds the taxable account, automatic withdrawals and the withdrawal order,
+  the IRA and Roth table, Inherited IRAs, Contributions, Scheduled withdrawals,
+  and Returns and allocation. Money in holds the income streams and Social
+  Security, always shown under plain subheadings, and Annuity (SPIA). Money out
+  holds living expenses, inflation, expense steps, temporary expenses, one-off
+  adjustments, cash events, Health insurance, and QCDs. How results are valued
+  shows the real discount rate, then Heirs' tax and RPM compatibility, which
+  holds every parity option. The sections that hold rarely changed settings are collapsed
+  inside their group with a one-line summary of their values. A sticky index links to the six groups (one line, wrapping on a phone); a collapsed section with a message
   opens itself. From 900px wide, Taxes puts its basic
   settings on the left and Change in tax law, a collapsible section that opens
   itself when it holds values or a message, on the right. With one person, owner

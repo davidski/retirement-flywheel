@@ -775,18 +775,18 @@ GROUPS = (
     ("in", "Money in"),
     ("out", "Money out"),
     ("tax", "Taxes"),
-    ("judge", "Judging results"),
+    ("judge", "How results are valued"),
 )
 # the sections inside each group, in order; those not listed under "open" start collapsed
 SECTIONS = {
     "who": [],
-    "own": ["inherited", "contributions", "returns"],
-    "in": ["income", "ss", "spia"],
-    "out": ["steps", "temps", "adjs", "events", "health", "qcds", "withdrawals"],
+    "own": ["inherited", "contributions", "withdrawals", "returns"],
+    "in": ["spia"],  # Income and Social Security are plain subheadings, always shown
+    "out": ["steps", "temps", "adjs", "events", "health", "qcds"],
     "tax": ["law", "state", "shares", "m_shares"],
     "judge": ["comparison", "rpm"],
 }
-OPEN = {"income", "ss"}
+OPEN: set[str] = set()
 
 
 def test_setup_has_six_groups_in_order_and_the_index_matches_them(opened):

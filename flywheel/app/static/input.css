@@ -157,7 +157,7 @@
   .theme button[aria-pressed=true] { background: var(--color-ink); color: var(--color-paper); }
   .notice button { white-space: nowrap; }
   @media (max-width: 720px) { .top { gap: 10px; padding: 8px 14px; } main, .strip, .foot, .notice { padding-left: 14px; padding-right: 14px; } .ctl { margin-left: 0; }
-    .sindex { margin-left: -14px; margin-right: -14px; padding: 0 14px; }
+    .sindex { margin-left: -14px; margin-right: -14px; padding: 6px 14px; height: auto; flex-wrap: wrap; white-space: normal; }  /* all six links visible on a phone */
     #s-income td input.amt:not([data-money]) { width: 4.5rem; } }
   fieldset { border: 0; border-top: 2px solid var(--color-ink); padding: 8px 0 0; margin: 0; min-width: 0; }
   legend { font-weight: 700; padding: 0 10px 0 0; }
@@ -172,6 +172,8 @@
   .sect[open] > summary > .sum { display: none; }
   .sect > fieldset { border-top: 0; padding-top: 0; }
   /* A section inside a section reads as part of it: indented, smaller, no rule. */
+  .setup .part { margin: 4px 0 18px; }
+  .setup .part > h3 { margin: 0 0 6px; font-size: 1rem; }
   .sect .sect { margin: 0 0 10px; padding-left: 14px; border-left: 2px solid var(--color-rule); }
   .sect .sect > summary { background: none; font-size: .9375rem; }
   .fld { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; column-gap: 12px; align-items: center; padding: 3px 0 0; }
