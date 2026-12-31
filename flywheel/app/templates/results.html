@@ -3,7 +3,7 @@
 {% macro state_rules(r) %}{% if r.flat_rate is not none %}a flat {{ "%g"|format(r.flat_rate * 100) }}% of {{ "state AGI" if r.flat_base == "agi" else "state taxable income" }}{% else %}brackets, with a top rate of {{ "%g"|format(r.brackets[-1][1] * 100) }}% from ${{ "{:,.0f}".format(r.brackets[-1][0]) }} of taxable income in the first year{% if r.brackets_mfj %} ({{ "%g"|format(r.brackets_mfj[-1][1] * 100) }}% from ${{ "{:,.0f}".format(r.brackets_mfj[-1][0]) }} for joint filers){% endif %}{% endif %}{% endmacro %}
 {% block tab %}
 {% if no_results %}
-<h2>Results</h2>
+<h2 class="sr-only">Results</h2>
 <p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to see results.</p>
 {% else %}
 <h2 class="lede">{{ lede }}</h2>
