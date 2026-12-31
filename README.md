@@ -4,15 +4,11 @@
 > pre-retirees, with a web interface that runs on your own machine.
 > A tribute to [RPM](https://www.bogleheads.org/wiki/Retiree_Portfolio_Model).
 
-Retirement Flywheel projects a household's finances year by year: balances,
-income, federal and state taxes, required minimum distributions (RMDs), Social
-Security timing, and Roth conversion what-ifs. Each plan is compared with a
-baseline: the same plan with no Roth conversions. The baseline uses the
-plan's Social Security unless you give it its own settings. You see what a
+Retirement Flywheel projects a household's finances year by year to show
+whether Roth conversions pay off. Each plan is compared with a
+baseline: the same plan with no Roth conversions. You see what a
 conversion schedule gains or costs in present value. It is a projection, not
-financial or tax advice. Amounts are rounded to $100 by default; when you
-plan just under an ACA or IRMAA cliff, leave a margin or pick a smaller
-**Round to** (see [rounding](docs/SPEC.md#32-rounding)).
+financial or tax advice.
 
 ![Results tab for a sample couple: portfolio balance of the plan against the no-conversion baseline, with Social Security and first-RMD markers, above the plan-minus-baseline chart](docs/images/results.png)
 
@@ -25,8 +21,9 @@ plan just under an ACA or IRMAA cliff, leave a margin or pick a smaller
   targets tab tries every target against the baseline and applies the best one
   with a click.
 - **Tax-aware projections** - Federal and state income tax, NIIT, taxable
-  Social Security, RMDs, IRMAA surcharges, and the ACA premium tax credit,
-  year by year, including a scheduled change in tax law such as a sunset.
+  Social Security, required minimum distributions (RMDs), IRMAA surcharges,
+  and the ACA premium tax credit, year by year, including a scheduled
+  change in tax law such as a sunset.
 - **Taxable-account cost basis** - Enter an opening basis and sales to cover
   spending realize long-term capital gains, which RPM does not model. See
   [cost basis](docs/SPEC.md#45-taxable-account-cost-basis).
@@ -79,10 +76,9 @@ and open the browser yourself, run `flywheel --port 9000 --no-browser`. Press
 Ctrl+C in the terminal to stop the server.
 
 On first run the app creates an example couple to explore. Edit it, or create
-your own scenario from the scenario list (**All scenarios** in the header, or
-the **Retirement Flywheel** title), where you can also rename, duplicate,
-delete, or import an RPM workbook. Results recalculate as you type; click
-**Save** to keep your changes.
+your own scenario from the scenario list (click **All scenarios** in
+the header), where you can also rename, duplicate, delete, or import an RPM
+workbook. Results recalculate as you type; click **Save** to keep your changes.
 
 ![Setup tab for the example couple: the section index and the Who and when inputs, with the What you own section below](docs/images/setup.png)
 
