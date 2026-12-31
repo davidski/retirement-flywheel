@@ -50,6 +50,11 @@ def marginal(s: Scenario, row: YearRow) -> Decimal:
     return max((r for lo, r in brackets(s, row.year, row.household.mfj) if lo <= ot), default=ZERO) if ot > 0 else ZERO
 
 
+def ages_text(s: Scenario, r: YearRow, sep: str = " and ") -> str:
+    """Each person's age in the row's year, "deceased" for one who has died."""
+    return sep.join(str(r.year - p.birth_year) if a else "deceased" for p, a in zip(s.people, r.household.alive))
+
+
 def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
     """One dict per year with every figure a table, chart or the CSV uses, in the view's dollars."""
     out = []
@@ -67,7 +72,7 @@ def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
             {
                 "year": r.year,
                 "age": r.age,
-                "ages": " and ".join(str(r.year - p.birth_year) if a else "deceased" for p, a in zip(s.people, h.alive)),
+                "ages": ages_text(s, r),
                 "start": d(start),
                 "end": d(end),
                 "taxable_end": d(r.end["taxable"]),
@@ -786,7 +791,7 @@ def break_even(cmp, s: Scenario) -> dict:
         if not any(cmp.value_diff)
         else "never"
         if y is None
-        else f"{' / '.join(str(y - p.birth_year) for p in s.people)} ({y})"
+        else f"{ages_text(s, next(r for r in cmp.plan.rows if r.year == y), ' / ')} ({y})"
     )
     return {"label": "Break-even age", "value": text, "bad": False, "year": y}
 

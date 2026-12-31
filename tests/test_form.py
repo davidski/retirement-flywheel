@@ -6,7 +6,7 @@ from decimal import Decimal as D
 import pytest
 
 from flywheel.app import form, views
-from flywheel.engine import Event, Expense, IncomeStream, Spia, StateRules
+from flywheel.engine import Event, Expense, IncomeStream, Person, Spia, StateRules
 from flywheel.engine.compare import Settings, compare
 from flywheel.engine.conversions import Conversions, Qcd
 
@@ -1256,3 +1256,16 @@ def test_strip_net_is_one_present_value_in_either_mode():
         num = lambda v: D(v.replace("+", "").replace(",", "").replace("−", "-"))
         assert abs(num(net) - (cmp.diff.ending_pv + num(heirs))) <= s.round_to  # the figures shown add up
         assert abs(num(net) - cmp.value_diff[-1] / factor ** len(cmp.years)) <= s.round_to
+
+
+def test_break_even_age_names_a_person_who_has_died_by_then():
+    from test_golden_m4 import S as GOLDEN
+
+    # GOLDEN over 12 years with a 200k conversion in 2026 breaks even in 2030; person 2 (born 1955) dies at 73, in 2028.
+    s = dataclasses.replace(
+        GOLDEN,
+        years=12,
+        people=(GOLDEN.people[0], Person(1955, death_age=73)),
+        conversions=Conversions("ira", "conv", entered=((2026, D(200000)),)),
+    )
+    assert views.break_even(compare(s), s)["value"] == "77 / deceased (2030)"

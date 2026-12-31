@@ -437,6 +437,13 @@ def test_break_even_row_on_compare_links_to_the_chart_and_is_never_coloured(open
     assert row and row.group(1) == f"/s/{NAME}/results?chart=value" and re.fullmatch(r"[\d /]+ \(\d{4}\)", row.group(2))
 
 
+def test_strip_lead_under_parity_says_which_figures_are_in_todays_dollars(opened):
+    lead = lambda: re.search(r'<p class="lead">.*?</p>', opened.get(f"/s/{NAME}/setup").text, re.S).group(0)
+    assert "except the net" not in lead()
+    edit(opened, parity="1")
+    assert "present value at 3% a year, except the net and heirs&#39; tax avoided, in today&#39;s dollars" in lead()
+
+
 def test_exclude_taxes_zeroes_every_income_tax_and_shows_in_the_strip(opened):
     from flywheel.engine.core import project
 

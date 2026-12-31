@@ -1068,8 +1068,8 @@ plan; at t the heirs are younger by that gap, never below 0). The break-even yea
 plan's value is strictly above the baseline's in every year through the end. If
 the plan is ahead from its first year, that year. Never ahead for good: "never";
 plan and baseline equal in every year (no conversions): "not applicable". The
-break-even age is each person's age in that year ("84 / 82" for two people), with
-the year.
+break-even age is each person's age in that year ("84 / 82" for two people; "deceased"
+for one who has died by then), with the year.
 
 ### 9.3 Heirs' tax benefit
 
@@ -1415,7 +1415,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
   Results headline, and the sweep. The strip's heirs' tax avoided stands at the
   plan's end (9.3); in present value it is divided by the 9.2 factor for N years,
   as the sweep's measure 4 is (under parity, as the ending portfolio is, by inflation
-  alone, so the strip's net is the ending portfolio plus it), and in nominal dollars it is labelled "at plan
+  alone, so the strip's net is the ending portfolio plus it, and the strip's lead says
+  "except the net and heirs' tax avoided, in today's dollars"), and in nominal dollars it is labelled "at plan
   end". The plan-minus-baseline panel under the balance
   chart is plain dollars in the chosen setting, not discounted, says which in its
   title, and labels its final value. Dollar inputs show thousands separators (added
