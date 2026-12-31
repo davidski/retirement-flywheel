@@ -642,13 +642,16 @@ def cashflow_svg(arrows: list[dict], table: list[dict], span: str, dollars: str)
     the account columns; a move between the taxable account and the Roths spans the IRA column, under the other lanes."""
     k = 60 / max((a["amount"] for a in arrows), default=1)  # the largest arrow is 60 px thick
     thousands = lambda v: "0" if v == 0 else "<1" if abs(v) < 500 else f"{round(v / 1000):,}".replace("-", "−")
-    tipattr = lambda *lines: f' data-tip="{escape(chr(10).join(lines))}"'
+    tipattr = lambda *lines, focus=False: (
+        f' data-tip="{escape(chr(10).join(lines))}"' + (f' aria-label="{escape(", ".join(lines))}"' if focus else "")
+    )  # a focusable element inside the role=img svg needs its own name
     parts, bottoms = [], {}
     for lane, (xa, xb) in CF_LANES.items():
         y = max(bottoms.get("B", CF_TOP + 30), bottoms.get("C", CF_TOP + 30)) if lane == "S" else CF_TOP + 30
         for a in (a for a in arrows if a["lane"] == lane):
             t, right = max(CF_MIN, a["amount"] * k), a["right"]
-            hint = tipattr(f"{a['label']}, {a['frm']} to {a['to']}", f"{thousands(a['amount'])}k, {dollars.lower()}", span)
+            lines = (f"{a['label']}, {a['frm']} to {a['to']}", f"{thousands(a['amount'])}k, {dollars.lower()}", span)
+            hint = tipattr(*lines)
             y += 20
             anchor, tx = ("start", xa + 4) if right else ("end", xb - 4)
             parts.append(
@@ -669,7 +672,7 @@ def cashflow_svg(arrows: list[dict], table: list[dict], span: str, dollars: str)
                 (x0, yc + t / 2),
             ]
             parts.append(
-                f'<polygon class="{CF_CLASS[a["kind"]]}"{hint} tabindex="0" points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}"></polygon>'
+                f'<polygon class="{CF_CLASS[a["kind"]]}"{tipattr(*lines, focus=True)} tabindex="0" points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}"></polygon>'
             )
             y = yc + t / 2 + 18
         bottoms[lane] = y
@@ -680,9 +683,10 @@ def cashflow_svg(arrows: list[dict], table: list[dict], span: str, dollars: str)
     )
 
     def box(cx, y, name, v, when):
-        tip = tipattr(f"{name}, {when}", f"{thousands(v)}k, {dollars.lower()}")
+        lines = (f"{name}, {when}", f"{thousands(v)}k, {dollars.lower()}")
+        tip = tipattr(*lines)
         return (
-            f'<rect class="cf-box" x="{cx - 75}" y="{y:.1f}" width="150" height="56" rx="8"{tip} tabindex="0"></rect>'
+            f'<rect class="cf-box" x="{cx - 75}" y="{y:.1f}" width="150" height="56" rx="8"{tipattr(*lines, focus=True)} tabindex="0"></rect>'
             f'<text class="cf-m" x="{cx}" y="{y + 23:.1f}" font-size="14" text-anchor="middle"{tip}>{name}</text>'
             f'<text class="cf-t" x="{cx}" y="{y + 44:.1f}" font-size="18" font-weight="700" text-anchor="middle"{tip}>{thousands(v)}</text>'
         )

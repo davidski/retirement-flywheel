@@ -159,6 +159,7 @@ const tip = Object.assign(document.createElement("div"), { className: "tip", rol
 document.body.append(tip);
 const showTip = (el, x, y) => {
   tip.textContent = el.dataset.tip; tip.hidden = false;
+  tip.style.left = tip.style.top = "0px"; // measure at the origin, not squeezed against the right edge
   const r = tip.getBoundingClientRect(), vw = document.documentElement.clientWidth;
   tip.style.left = `${Math.max(4, Math.min(x + 14, vw - r.width - 4))}px`;
   tip.style.top = `${y + 14 + r.height > innerHeight ? Math.max(4, y - r.height - 14) : y + 14}px`; // above the pointer near the bottom
@@ -171,3 +172,14 @@ document.addEventListener("focusin", (e) => { const el = tipAt(e); if (el) { con
 document.addEventListener("focusout", hideTip);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
 document.addEventListener("htmx:beforeSwap", hideTip);
+addEventListener("scroll", hideTip, { capture: true, passive: true }); // the tip is fixed, so it would drift off its cell
+// A chart's year cells are one tab stop (roving tabindex): arrows, Home and End move between them.
+document.addEventListener("keydown", (e) => {
+  const cur = e.target.closest?.(".ch-hit"), step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!cur || (!step && e.key !== "Home" && e.key !== "End")) return;
+  const cells = [...cur.ownerSVGElement.querySelectorAll(".ch-hit")], i = cells.indexOf(cur);
+  const next = cells[e.key === "Home" ? 0 : e.key === "End" ? cells.length - 1 : i + step];
+  if (!next) return;
+  e.preventDefault();
+  cur.tabIndex = -1; next.tabIndex = 0; next.focus();
+});

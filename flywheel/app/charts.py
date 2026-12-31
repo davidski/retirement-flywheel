@@ -114,7 +114,7 @@ class Frame:
                     f'<text x="{xx:.1f}" y="{self.bot + 19}" text-anchor="middle" class="ch-ax">{self.ages[i]}</text>'
                     f'<text x="{xx:.1f}" y="{self.bot + 33}" text-anchor="middle" class="ch-ax2">{self.years[i]}</text>'
                 )
-        out.append(f'<text x="{W - self.rm}" y="{self.bot + B - 2}" text-anchor="end" class="ch-ax">Age of person 1, and year</text>')
+        out.append(f'<text x="{W - self.rm}" y="{self.bot + B - 2}" text-anchor="end" class="ch-ax">Person 1\'s age and year</text>')
         return "".join(out)
 
     def layout(self, marks):
@@ -161,14 +161,13 @@ def _hover(f, tips, bars):
     out = []
     for i, (x, row) in enumerate(zip(xs, rows)):
         who = str(getattr(f.ages[i], "text", row[0]))
-        tip = "&#10;".join(
-            [
-                f"{row[1]}, age{'s' if ' ' in who else ''} {escape(who)}",
-                *[f"{escape(h)}: {escape(v)}" for h, v in zip(headers[2:], row[2:])],
-            ]
-        )
+        lines = [
+            f"{row[1]}, age{'s' if ' ' in who else ''} {escape(who)}",
+            *[f"{escape(h)}: {escape(v)}" for h, v in zip(headers[2:], row[2:])],
+        ]
         out.append(
-            f'<rect x="{edges[i]:.1f}" y="{T}" width="{edges[i + 1] - edges[i]:.1f}" height="{f.bot - T}" class="ch-hit" data-tip="{tip}"/>'
+            f'<rect x="{edges[i]:.1f}" y="{T}" width="{edges[i + 1] - edges[i]:.1f}" height="{f.bot - T}" class="ch-hit"'
+            f' data-tip="{"&#10;".join(lines)}" aria-label="{", ".join(lines)}" tabindex="{0 if i == 0 else -1}"/>'  # roving: one tab stop, arrows move (app.js)
             f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{T}" y2="{f.bot}" class="ch-guide"/>'
         )
     return "".join(out)
@@ -515,7 +514,7 @@ def sweep(names: list[str], vals: list[float], fmt, best: int | None, higher: bo
                 cls = ("ch-good" if (v > 0) == higher else "ch-worse") + (" ch-best" if i == best else "")
                 tip = escape(f"{names[i]}\n{what}: {fmt(v)}" + ("\nBest target" if i == best else ""))
                 out.append(
-                    f'<rect x="{f.xb(i) - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{bottom - top:.1f}" class="{cls}" data-tip="{tip}" tabindex="0"/>'
+                    f'<rect x="{f.xb(i) - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{bottom - top:.1f}" class="{cls}" data-tip="{tip}" aria-label="{tip.replace(chr(10), ", ")}" tabindex="0"/>'
                 )
         if best is not None:
             v = vals[best]

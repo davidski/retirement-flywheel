@@ -154,6 +154,8 @@ def test_every_year_has_a_hover_cell_with_the_tables_values():
     tips = re.findall(r'class="ch-hit" data-tip="([^"]*)"', ch.svg)
     assert len(tips) == len(AGES) and ch.svg.count('class="ch-guide"') == len(AGES)
     assert tips[0] == "2027, age 65&#10;Plan: $1.6M&#10;Baseline: $1.61M&#10;Plan minus baseline: −$10k"
+    assert ch.svg.count('tabindex="0"') == 1 and ch.svg.count('tabindex="-1"') == len(AGES) - 1  # one tab stop
+    assert 'aria-label="2027, age 65, Plan: $1.6M,' in ch.svg
 
 
 def test_hover_names_both_ages_for_a_household():
