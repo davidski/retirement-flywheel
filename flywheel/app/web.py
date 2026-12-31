@@ -280,12 +280,12 @@ def create_app(folder=None) -> App:
         return flash(RedirectResponse("/", 303), message)
 
     async def raw_body(request, limit=MAX_BODY) -> bytes:
-        raw = b""
+        raw = bytearray()
         async for chunk in request.stream():
             raw += chunk
             if len(raw) > limit:
                 raise HTTPException(413)
-        return raw
+        return bytes(raw)
 
     async def body(request) -> dict[str, str]:
         raw = await raw_body(request)
