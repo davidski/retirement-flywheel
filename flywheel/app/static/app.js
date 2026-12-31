@@ -81,3 +81,19 @@ magiLookback();
 document.addEventListener("input", magiLookback);
 document.addEventListener("change", magiLookback);
 document.addEventListener("htmx:afterSettle", magiLookback);
+
+// Setup: the Social Security copy buttons copy every per-set input (ssp* to ssa* or back) and fire input and change, so the
+// range readouts, the form's debounced htmx post and the other listeners run. Nothing is saved until the user saves.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-ss-copy]");
+  if (!b) return;
+  const [from, to] = b.dataset.ssCopy.split(":");
+  if (to === "a") document.querySelector("table.ss")?.classList.add("alt-set"); // the alternate columns show once they hold something
+  document.querySelectorAll(`table.ss [name^="ss${from}"]`).forEach((src) => {
+    const dst = document.querySelector(`table.ss [name="${src.name.replace(/^ss[pa]/, "ss" + to)}"]`);
+    if (!dst || dst.value === src.value) return;
+    dst.value = src.value;
+    dst.dispatchEvent(new Event("input", { bubbles: true }));
+    dst.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+});

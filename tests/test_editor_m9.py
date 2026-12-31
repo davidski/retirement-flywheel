@@ -492,13 +492,13 @@ def test_add_row_buttons_name_their_table_and_go_at_the_limit(tmp_path):
 
 
 def test_a_social_security_benefit_already_started_round_trips_per_person_and_set():
-    over = dict(ssp1_current="30000", ssp2_pia="0", ssp2_current="0", ssa1_current="18000.5", ssa1_months="6")
+    over = dict(ssp1_current="2500", ssp2_pia="0", ssp2_current="0", ssa1_current="1500.5", ssa1_months="6")
     b = form.build(form.DEFAULTS | over)
     assert not b.errors and not b.problem, (b.errors, b.problem)
     p1, p2 = b.scenario.ss
-    assert (p1.current, p2.current, p2.pia, b.scenario.ss_alt[0].current, b.scenario.ss_alt[1].current) == (30000, 0, 0, D("18000.5"), None)
+    assert (p1.current, p2.current, p2.pia, b.scenario.ss_alt[0].current, b.scenario.ss_alt[1].current) == (30000, 0, 0, D("18006"), None)
     v = form.values_of(b.scenario, b.settings)
-    assert (v["ssp1_current"], v["ssp2_current"], v["ssa1_current"], v["ssa2_current"]) == ("30000", "0", "18000.5", "")
+    assert (v["ssp1_current"], v["ssp2_current"], v["ssa1_current"], v["ssa2_current"]) == ("2500", "0", "1500.5", "")
     again = form.build(v)
     assert (again.scenario, again.settings) == (b.scenario, b.settings) and form.values_of(again.scenario, again.settings) == v
     assert loads(dumps(b.scenario, b.settings)) == (b.scenario, b.settings)
@@ -578,7 +578,7 @@ def test_an_import_with_the_tax_end_year_round_trips_and_the_editor_shows_the_ne
     for key in ("xadj1_year", "xadj2_amount", "aadj1_year", "ssp1_current", "ssa2_current"):
         assert f'name="{key}"' in page, key
     assert 'hx-post="/s/imported/addrow?add=xadj"' in page and 'hx-post="/s/imported/addrow?add=aadj"' in page
-    c.post("/s/imported/edit", data={"_tab": "setup", "xadj1_year": "2031", "xadj1_amount": "-500", "ssp1_current": "21000"})
+    c.post("/s/imported/edit", data={"_tab": "setup", "xadj1_year": "2031", "xadj1_amount": "-500", "ssp1_current": "1750"})
     assert c.post("/s/imported/save").status_code in (200, 303)
     saved = store.load("Imported", folder=c.app.folder)[0]
     assert saved.expense_adjustments == ((2031, D(-500)),) and saved.ss[0].current == 21000 and saved.ss_tax_ends == 2040
@@ -736,3 +736,55 @@ def test_every_field_that_changes_the_scenario_reopens_with_that_change(monkeypa
                 break
     assert lost == []
     assert len(checked) >= 200  # most fields act on their own from some start; numbered rows are covered by the cases above
+
+
+# ---- Social Security PIA and current benefit are typed per month and kept per year --------------------------------------
+
+
+def test_pia_and_current_are_typed_per_month_and_kept_per_year():
+    b = form.build(form.DEFAULTS | dict(ssp1_pia="3000", ssp1_current="1234.56", ssp1_extra="500"))
+    assert not b.errors, b.errors
+    p1 = b.scenario.ss[0]
+    assert (p1.pia, p1.current, p1.extra) == (36000, D("14814.72"), 500)  # the extra stays yearly
+    v = form.values_of(b.scenario, b.settings)
+    assert (v["ssp1_pia"], v["ssp1_current"], v["ssp1_extra"]) == ("3000", "1234.56", "500")
+    assert form.build(v).scenario == b.scenario
+    assert (form.DEFAULTS["ssp1_pia"], form.DEFAULTS["ssp2_pia"]) == ("3000", "2000")
+    assert [x.pia for x in form.build(form.DEFAULTS).scenario.ss] == [36000, 24000]  # the example's yearly amounts are unchanged
+
+
+def test_a_yearly_amount_that_is_not_whole_cents_a_month_opens_rounded_to_the_cent():
+    b = form.build(form.DEFAULTS)
+    odd = replace(b.scenario, ss=(replace(b.scenario.ss[0], pia=D("36000.50"), current=D("100")),))
+    v = form.values_of(odd, b.settings)  # 36000.50 / 12 = 3000.041666...
+    assert (v["ssp1_pia"], v["ssp1_current"]) == ("3000.04", "8.33")
+    assert form.build(v).scenario.ss[0].pia == D("36000.48")  # off by at most 6 cents a year, and only once the form builds it
+
+
+def test_a_bad_monthly_amount_names_its_own_input():
+    errs = form.build(form.DEFAULTS | dict(ssp1_pia="x", ssa2_current="-1")).errors
+    assert "ssp1_pia" in errs and "ssa2_current" in errs
+
+
+def test_the_social_security_table_has_the_monthly_labels_the_order_and_the_copy_buttons(tmp_path):
+    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
+    b = form.build(form.DEFAULTS)
+    store.save("Demo", b.scenario, b.settings, folder=c.app.folder)
+    page = c.get("/s/demo/setup").text
+    assert (
+        page.index("PIA, per month $")
+        < page.index("Current benefit, per month, already started $")
+        < page.index(">Claiming age<")
+        < page.index("First-year months")
+    )
+    assert "Your monthly benefit at standard monthly benefit age (full retirement age), from your SSA statement." in page
+    assert "Already receiving benefits? Use Current benefit below instead." in page
+    assert 'data-ss-copy="p:a"' in page and "Copy primary to alternate" in page
+    assert 'data-ss-copy="a:p"' in page and "Copy alternate to primary" in page
+    assert 'name="ssp1_pia" value="3000"' in page
+    c.post("/s/demo/edit", data={"_tab": "setup", "ssp1_pia": "3100", "ssa1_current": "1234.56"})
+    assert c.post("/s/demo/save").status_code in (200, 303)
+    saved = store.load("Demo", folder=c.app.folder)[0]
+    assert (saved.ss[0].pia, saved.ss_alt[0].current) == (37200, D("14814.72"))
+    page = c.get("/s/demo/setup").text
+    assert 'name="ssp1_pia" value="3100"' in page and 'name="ssa1_current" value="1234.56"' in page
