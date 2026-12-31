@@ -606,9 +606,7 @@ def create_app(folder=None) -> App:
                 a, b = views.figs(s, cmp.plan.rows, dol), views.figs(s, cmp.baseline.rows, dol)
                 ctx.update(
                     cmp=cmp,
-                    summary=views.summary_rows(
-                        cmp, s, "" if other else f"/s/{store.slug(name)}/results?chart=value", o_s if other else None
-                    ),
+                    summary=views.summary_rows(cmp, s, o_s if other else None),
                     label=label,
                     years=[
                         dict(

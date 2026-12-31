@@ -14,8 +14,6 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from html import escape
 
-from markupsafe import Markup
-
 from flywheel.app import charts, form, notes
 from flywheel.app.form import _year_data
 from flywheel.engine import Scenario, YearRow, rnd, sweep
@@ -898,8 +896,8 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
     }
 
 
-def summary_rows(cmp, s: Scenario, link: str = "", ref: Scenario | None = None) -> list[tuple[str, str, str, str, bool]]:
-    """`link`: where the break-even row points (the Results chart, for the plan's own baseline). `ref`: the other scenario of a
+def summary_rows(cmp, s: Scenario, ref: Scenario | None = None) -> list[tuple[str, str, str, str, bool]]:
+    """`ref`: the other scenario of a
     two-scenario comparison; the break-even ages are the plan's people's, and the label says so when the other's differ."""
     p, b, d = cmp.plan_summary, cmp.baseline_summary, cmp.diff
     f = lambda x: "not available" if x is None else f"{round(x):,}".replace("-", "−")
@@ -934,9 +932,7 @@ def summary_rows(cmp, s: Scenario, link: str = "", ref: Scenario | None = None) 
         for a, k, g in rows
     ]
     label = "Break-even age" + (", plan's ages" if ref and [x.birth_year for x in ref.people] != [x.birth_year for x in s.people] else "")
-    out.append(
-        (Markup(f'<a href="{escape(link)}">{label}</a>') if link else label, "—", "—", break_even(cmp, s)["value"], False)
-    )  # neutral, as on the strip
+    out.append((label, "—", "—", break_even(cmp, s)["value"], False))  # neutral, as on the strip
     pe, be = aca_eligible_years(cmp.plan.rows), aca_eligible_years(cmp.baseline.rows)
     for i, (x, y) in enumerate(zip(pe, be) if aca_possible(s) else ()):
         out.append(

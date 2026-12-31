@@ -1279,8 +1279,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   from year to year at that year's prices, and an "Inflation" arrow is what that
   takes off; one year has none. Works for read-only scenarios); **Compare** (plan vs its
   baseline, or any two scenarios; its lifetime figures end with a neutral Break-even
-  age row (9.2), which links to the Results value chart for the plan's own baseline.
-  Compare draws no per-year charts, so the link stands in for one. For two scenarios the row
+  age row (9.2), plain text like the other rows. For two scenarios the row
   reads "A minus B", the first year from which A's value stays above B's; its ages are
   A's people's (the plan shown), and when B's birth years differ the label says "plan's ages"). Only the tab row is pinned. A summary strip
   of plan-minus-baseline figures sits above each tab's content and scrolls with

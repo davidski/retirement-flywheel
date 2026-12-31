@@ -431,10 +431,10 @@ def test_value_chart_marks_the_break_even_year_and_has_its_table(opened):
     assert ">Break-even</text>" not in opened.get(f"/s/{NAME}/results?chart=value").text  # nothing to mark
 
 
-def test_break_even_row_on_compare_links_to_the_chart_and_is_never_coloured(opened):
+def test_break_even_row_on_compare_is_plain_and_never_coloured(opened):
     html = opened.get(f"/s/{NAME}/compare").text
-    row = re.search(r"<tr><th scope=\"row\"><a href=\"([^\"]*)\">Break-even age</a></th><td>—</td><td>—</td><td>([^<]*)</td>", html)
-    assert row and row.group(1) == f"/s/{NAME}/results?chart=value" and re.fullmatch(r"[\d /]+ \(\d{4}\)", row.group(2))
+    row = re.search(r"<tr><th scope=\"row\">Break-even age</th><td>—</td><td>—</td><td>([^<]*)</td>", html)
+    assert row and re.fullmatch(r"[\d /]+ \(\d{4}\)", row.group(1))  # plain text, like the other rows
 
 
 def test_strip_lead_under_parity_says_which_figures_are_in_todays_dollars(opened):
