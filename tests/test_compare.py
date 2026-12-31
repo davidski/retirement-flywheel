@@ -476,3 +476,22 @@ def test_break_even_year_of_a_conversion_plan():
     assert c.value_diff[-1] == c.diff.ending + c.heirs_benefit  # the last year is the summary's net
     assert compare(dataclasses.replace(s, years=3)).break_even is None  # the plan ends before it pays back: never
     assert compare(dataclasses.replace(s, conversions=None)).value_diff == [0] * 12  # nothing to compare
+
+
+def test_break_even_value_uses_younger_heirs_for_an_earlier_year():
+    # "rmd" pattern, heirs' age 50 in the year after the plan: in 2026, two years before the last (2028), they are 48.
+    from flywheel.engine.compare import _heirs
+
+    st = Settings(heirs_pattern="rmd", heirs_age=50)
+    s = dataclasses.replace(GOLDEN, conversions=Conversions("ira", "conv", entered=((2026, D(200000)),)))
+    c = compare(s, settings=st)
+
+    def gap(age):  # plan minus baseline value in the first year, the heirs' age as given
+        at = dataclasses.replace(st, heirs_age=age)
+        p, b = c.plan.rows[0], c.baseline.rows[0]
+        return (sum(p.end.values(), D(0)) - _heirs(s, p, at, False).total) - (
+            sum(b.end.values(), D(0)) - _heirs(derive_baseline(s), b, at, False).total
+        )
+
+    assert c.value_diff[0] == gap(48) != gap(50)
+    assert c.value_diff[-1] == c.diff.ending + c.heirs_benefit  # the last year uses the setting as is

@@ -339,7 +339,10 @@ def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings
     ps, ph = summarize(plan, pp, settings, plan.parity, data_for)
     bs, bh = summarize(base, bp, settings, plan.parity, data_for)
 
-    value = lambda s, rows: [sum(r.end.values(), D(0)) - _heirs(s, r, settings, plan.parity, data_for).total for r in rows]
+    def value(s, rows):  # 9.2: the heirs are younger by the years the plan would still have to run (the "rmd" pattern's age)
+        at = lambda r: replace(settings, heirs_age=max(0, settings.heirs_age - (last - r.year)))
+        return [sum(r.end.values(), D(0)) - _heirs(s, r, at(r), plan.parity, data_for).total for r in rows]
+
     names = ["taxable", *dict.fromkeys(a.name for sc in (plan, base) for a in sc.live)]
     years = [
         YearDiff(p.year, _sub(figures(p), figures(b)), {n: p.end.get(n, D(0)) - b.end.get(n, D(0)) for n in names})

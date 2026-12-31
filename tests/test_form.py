@@ -1242,4 +1242,17 @@ def test_compare_break_even_row_for_two_scenarios_needs_the_same_people():
     row = lambda ref: [r for r in views.summary_rows(compare(s, ref), s, ref=ref) if "Break-even" in r[0]]
     assert len(row(other)) == 1 and row(other)[0][4] is False  # neutral
     older = dataclasses.replace(other, people=(dataclasses.replace(s.people[0], birth_year=s.people[0].birth_year - 1), *s.people[1:]))
-    assert row(older) == []  # the ages would not name the same people
+    shown = row(older)  # still shown, with the plan's people's ages, and labelled so
+    assert [r[0] for r in shown] == ["Break-even age, plan's ages"] and shown[0][3] == row(other)[0][3]
+
+
+def test_strip_net_is_one_present_value_in_either_mode():
+    for parity in (False, True):
+        s = dataclasses.replace(form.build(form.EXAMPLE).scenario, parity=parity)
+        st = Settings()
+        cmp = compare(s, settings=st)
+        factor = (1 + s.inflation) * (1 if parity else 1 + st.discount_rate)  # the ending portfolio's own factor
+        net, heirs = (next(x for x in views.strip(cmp, s, False, st) if x["label"].startswith(k))["value"] for k in ("Ending", "Heirs"))
+        num = lambda v: D(v.replace("+", "").replace(",", "").replace("−", "-"))
+        assert abs(num(net) - (cmp.diff.ending_pv + num(heirs))) <= s.round_to  # the figures shown add up
+        assert abs(num(net) - cmp.value_diff[-1] / factor ** len(cmp.years)) <= s.round_to

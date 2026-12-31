@@ -1062,7 +1062,9 @@ output setting (default 3%), shared by both cases, and saved with the scenario.
 **Break-even.** Value in year t is the end-of-year portfolio, every account,
 less the heirs' tax of 9.3 as if the plan ended that year (that year's end
 balances; the heirs' returns default to that year's account rates), nominal;
-the same for the baseline. The break-even year is the first year from which the
+the same for the baseline. Under the "rmd" pattern the heirs' age is the setting less
+the years from t to the plan's last year (the setting is the age in the year after the
+plan; at t the heirs are younger by that gap, never below 0). The break-even year is the first year from which the
 plan's value is strictly above the baseline's in every year through the end. If
 the plan is ahead from its first year, that year. Never ahead for good: "never";
 plan and baseline equal in every year (no conversions): "not applicable". The
@@ -1279,8 +1281,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
   baseline, or any two scenarios; its lifetime figures end with a neutral Break-even
   age row (9.2), which links to the Results value chart for the plan's own baseline.
   Compare draws no per-year charts, so the link stands in for one. For two scenarios the row
-  reads "A minus B", the first year from which A's value stays above B's, and
-  is left out when their people's birth years differ, since the ages would not name the same people). Only the tab row is pinned. A summary strip
+  reads "A minus B", the first year from which A's value stays above B's; its ages are
+  A's people's (the plan shown), and when B's birth years differ the label says "plan's ages"). Only the tab row is pinned. A summary strip
   of plan-minus-baseline figures sits above each tab's content and scrolls with
   it: the ending portfolio less heirs' tax (the ending portfolio plus the heirs' tax
   avoided, so a traditional IRA dollar is not counted as a Roth dollar), the
@@ -1412,7 +1414,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
   are present value (9.2) say so with the discount rate: the summary strip, the
   Results headline, and the sweep. The strip's heirs' tax avoided stands at the
   plan's end (9.3); in present value it is divided by the 9.2 factor for N years,
-  as the sweep's measure 4 is, and in nominal dollars it is labelled "at plan
+  as the sweep's measure 4 is (under parity, as the ending portfolio is, by inflation
+  alone, so the strip's net is the ending portfolio plus it), and in nominal dollars it is labelled "at plan
   end". The plan-minus-baseline panel under the balance
   chart is plain dollars in the chosen setting, not discounted, says which in its
   title, and labels its final value. Dollar inputs show thousands separators (added

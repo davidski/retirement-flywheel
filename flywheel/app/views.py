@@ -760,10 +760,14 @@ def strip(cmp, s: Scenario, nominal: bool, settings) -> list[dict]:
     """Plan minus baseline, the figures that stay above every tab. `good` = +1 when more is better, -1 when less is.
     The heirs' tax stands at the plan's end; in present value it is discounted N more years, as the sweep does (SPEC 9.5)."""
     d = cmp.diff
-    flow = (1 + s.inflation) * (1 + settings.discount_rate)
-    heirs = cmp.heirs_benefit if nominal else rnd(cmp.heirs_benefit / flow ** len(cmp.years), s.round_to)
-    ending = d.ending if nominal else d.ending_pv
-    net = None if ending is None else ending + heirs  # ending portfolio less heirs' tax: a traditional IRA dollar is not a Roth dollar
+    n = len(cmp.years)
+    # One factor for the ending portfolio and the heirs' tax, so the net adds up: the one `Summary.ending_pv` uses (inflation alone under parity)
+    factor = (1 + s.inflation) * (1 if s.parity else 1 + settings.discount_rate)
+    pv = lambda x: x if nominal else rnd(x / factor**n, s.round_to)
+    heirs, net = (
+        pv(cmp.heirs_benefit),
+        pv(cmp.value_diff[-1]),
+    )  # the net: ending portfolio less heirs' tax, a traditional IRA dollar is not a Roth dollar
     items = [
         ("Ending portfolio less heirs' tax", net, 1),
         ("Lifetime income tax", d.taxes if nominal else d.taxes_pv, -1),
@@ -891,7 +895,7 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
 
 def summary_rows(cmp, s: Scenario, link: str = "", ref: Scenario | None = None) -> list[tuple[str, str, str, str, bool]]:
     """`link`: where the break-even row points (the Results chart, for the plan's own baseline). `ref`: the other scenario of a
-    two-scenario comparison; the break-even row needs both to share their people's birth years, else its ages mean nothing."""
+    two-scenario comparison; the break-even ages are the plan's people's, and the label says so when the other's differ."""
     p, b, d = cmp.plan_summary, cmp.baseline_summary, cmp.diff
     f = lambda x: "not available" if x is None else f"{round(x):,}".replace("-", "−")
     rows = [
@@ -924,9 +928,10 @@ def summary_rows(cmp, s: Scenario, link: str = "", ref: Scenario | None = None) 
         )
         for a, k, g in rows
     ]
-    if ref is None or [x.birth_year for x in ref.people] == [x.birth_year for x in s.people]:  # neutral, as on the strip
-        text = break_even(cmp, s)["value"]
-        out.append((Markup(f'<a href="{escape(link)}">Break-even age</a>') if link else "Break-even age", "—", "—", text, False))
+    label = "Break-even age" + (", plan's ages" if ref and [x.birth_year for x in ref.people] != [x.birth_year for x in s.people] else "")
+    out.append(
+        (Markup(f'<a href="{escape(link)}">{label}</a>') if link else label, "—", "—", break_even(cmp, s)["value"], False)
+    )  # neutral, as on the strip
     pe, be = aca_eligible_years(cmp.plan.rows), aca_eligible_years(cmp.baseline.rows)
     for i, (x, y) in enumerate(zip(pe, be) if aca_possible(s) else ()):
         out.append(
