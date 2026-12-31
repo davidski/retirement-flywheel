@@ -88,6 +88,7 @@ class Qcd:
     start_age: int
     amount: Decimal
     years: int
+    include: bool = True  # False: the stream keeps its inputs but is not paid (SPEC 7.5)
 
     def __post_init__(self):
         if not (self.amount >= 0 and self.years >= 1 and self.start_age >= 0):

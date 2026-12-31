@@ -262,7 +262,7 @@ def _defaults() -> dict[str, str]:
             if slug in BASE_ADJ_SLUGS:
                 v[f"wd_{slug}_{i}_badj"] = ""
     for i in range(1, QCD_SLOTS + 1):
-        v.update({f"qcd{i}_source": "p1_ira", f"qcd{i}_start": "", f"qcd{i}_amount": "", f"qcd{i}_years": ""})
+        v.update({f"qcd{i}_on": "1", f"qcd{i}_source": "p1_ira", f"qcd{i}_start": "", f"qcd{i}_amount": "", f"qcd{i}_years": ""})
     v.update(p1_qcd_offset="0", p2_qcd_offset="0", p1_rmd_age="", p2_rmd_age="", p1_ira_spouse="0", p2_ira_spouse="0")
     for i in range(1, EVENT_SLOTS + 1):
         v.update({f"ev{i}_age": "", f"ev{i}_person": "1", f"ev{i}_in": "0", f"ev{i}_out": "0", f"ev{i}_ltcg": "0", f"ev{i}_label": ""})
@@ -319,6 +319,7 @@ CHECKBOXES = (
     "m_state_same",
     "inh1_on",
     "inh2_on",
+    *(f"qcd{i}_on" for i in range(1, QCD_SLOTS + 1)),
 )
 FILL_KINDS = ("bracket", "irmaa", "aca", "agi")
 FILL_RATES = ("10", "12", "22", "24", "32", "35")  # an ordinary rate with a top (SPEC 7.6.1: the top rate is refused)
@@ -666,7 +667,7 @@ def _base_adjust(p: _Parse, v: dict[str, str], names: set[str]) -> tuple[tuple[s
 
 
 def _qcds(p: _Parse, v: dict[str, str], names: set[str]) -> tuple[Qcd, ...]:
-    """SPEC 7.5 streams. A slot with no amount, age or years is left out."""
+    """SPEC 7.5 streams. A slot with no amount, age or years is left out. A switched-off stream is checked like an on one."""
     out = []
     by_slug = {slug: (name, label) for slug, name, label in QCD_SOURCES}
     for i in range(1, QCD_SLOTS + 1):
@@ -680,7 +681,7 @@ def _qcds(p: _Parse, v: dict[str, str], names: set[str]) -> tuple[Qcd, ...]:
         elif name not in names:
             p._fail(k + "source", f"{name} is not in the plan" if name in SLOT_NAME.values() else "This inherited IRA has no balance")
         elif None not in (amount, start, years):
-            out.append(Qcd(name, start, amount, years))
+            out.append(Qcd(name, start, amount, years, v[k + "on"] == "1"))
     return tuple(out)
 
 
@@ -1339,6 +1340,7 @@ def _feature_values(s: Scenario) -> dict[str, str]:
     for i, q in enumerate(s.qcds, 1):
         v.update(
             {
+                f"qcd{i}_on": "1" if q.include else "0",
                 f"qcd{i}_source": slug_of[q.source],
                 f"qcd{i}_start": str(q.start_age),
                 f"qcd{i}_amount": txt(q.amount),

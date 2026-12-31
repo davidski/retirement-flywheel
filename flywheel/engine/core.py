@@ -242,6 +242,11 @@ class Scenario:
             raise ValueError(f"invalid scenario: {broken}")
 
     @property
+    def live_qcds(self) -> tuple[Qcd, ...]:
+        """The QCD streams that are paid: those switched on (SPEC 7.5)."""
+        return tuple(q for q in self.qcds if q.include)
+
+    @property
     def live(self) -> tuple[Account, ...]:
         """The accounts in the projection: those switched on (SPEC 7.4)."""
         return tuple(a for a in self.accounts if a.include)
@@ -398,7 +403,7 @@ def project(s: Scenario, data_for=None) -> Projection:
             rmd, sched, avail, contrib, taxed_rmd, conv_in = {}, {}, {}, {}, {}, {}
             # an IRA taken over at a death is the survivor's for QCDs; an inherited IRA stays its beneficiary's (7.5)
             qown = {n: a.owner if a.inherited else h.rmd_person(a.owner, year) for n, a in accts.items()}
-            qcd = qcd_amounts(s.qcds, qown, ages, d, year, s.federal_index, bal, r, tw)
+            qcd = qcd_amounts(s.live_qcds, qown, ages, d, year, s.federal_index, bal, r, tw)
             conv_total = D(0)
             # Inherited IRAs arriving this year join at year end: no RMD or earnings (rate 0), but withdrawable (7.4).
             arrive = {n: r(a.balance) if inh.arrives(a, s.start_year) and a.inherited.year == year else D(0) for n, a in accts.items()}

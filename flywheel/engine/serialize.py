@@ -11,6 +11,7 @@ from dataclasses import fields, is_dataclass
 from decimal import Decimal, InvalidOperation
 
 from .compare import Settings
+from .conversions import Qcd
 from .core import Account, Scenario
 
 FORMAT, VERSION = "flywheel-scenario", 1
@@ -25,9 +26,11 @@ def to_data(v):
             raise ValueError(f"not a finite number: {v}")
         return str(v)
     if is_dataclass(v):
-        # An included account omits `include`, so files from before the switch stay byte-identical.
+        # An included account or QCD stream omits `include`, so files from before the switch stay byte-identical.
         return {
-            f.name: to_data(getattr(v, f.name)) for f in fields(v) if not (f.name == "include" and isinstance(v, Account) and v.include)
+            f.name: to_data(getattr(v, f.name))
+            for f in fields(v)
+            if not (f.name == "include" and isinstance(v, (Account, Qcd)) and v.include)
         }
     if isinstance(v, (tuple, list)):
         return [to_data(x) for x in v]

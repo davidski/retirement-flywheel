@@ -628,6 +628,11 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
   made in earlier years. The reduced part is taxable like an IRA distribution
   (federal and state) and still goes to charity. Input: each person's offset
   carried in from before the plan (default 0).
+- Include switch (RPM's QCDs on or off, per stream here): `Qcd.include`, true
+  unless set. A switched-off stream keeps its inputs but pays nothing: no QCD,
+  no cap or age warning, no use of the owner's limit. The result equals the
+  scenario without the stream. It still names a traditional or inherited IRA that
+  is switched on. A scenario file omits `include` when true.
 - Same in both scenarios.
 
 ### 7.6 Roth conversions
@@ -1327,8 +1332,11 @@ Audience: an open-source successor to RPM for Bogleheads users.
     conversion-account withdrawal capped) above and in its grid. One macro
     renders all of them. The Conversion sweep tab keeps its count of fill
     warnings.
-  - QCDs: four stream rows (IRA, start age, amount, years) and each person's
-    offset carried in.
+  - QCDs: four stream rows (Include, IRA, start age, amount, years) and each
+    person's offset carried in. Include is ticked by default. Cleared, the row
+    keeps its inputs through edits, saving and reopening, but the stream is off
+    in the plan (7.5). The row is checked like a ticked one, except that its
+    age and limit checks do not run. The section summary counts it as off.
   - Cash events: six rows inside Money out (age, person, cash in, cash out,
     capital gain, label of up to 120 characters); a row with an age, label or
     amount is an event.
@@ -1424,7 +1432,7 @@ saved before a switch existed load with the item on.
 | ------------------------------ | ------------------- | ------------------------------------------------------- | ------- |
 | Include each inherited IRA     | E241 / F241         | Include box per inherited IRA slot (7.4)                | Done    |
 | Include each of the six events | row 241, per event  | Include box per cash event (5.4)                        | Planned |
-| QCDs on or off                 | D249                | Include box per QCD stream (7.5), not one master switch | Planned |
+| QCDs on or off                 | D249                | Include box per QCD stream (7.5), not one master switch | Done    |
 | Include Roth conversions?      | E28 (Include_Roth)  | Roth conversions mode None (7.6)                        | Done    |
 | Use alternative SS benefits?   | E29 (SS_Comparison) | Social Security case selector (11.1)                    | Done    |
 | Use auto withdrawals?          | I30 (Automate)      | Automatic withdrawals box (7.7)                         | Done    |

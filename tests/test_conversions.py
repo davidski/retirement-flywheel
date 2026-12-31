@@ -221,3 +221,24 @@ def test_a_switched_off_account_cannot_take_a_conversion():
     for accts in ((off(ira(100000)), CONV), (ira(100000), off(CONV))):  # a switched-off source or target
         with pytest.raises(ValueError):
             scen(accts, conversions=c)
+
+
+def test_a_switched_off_qcd_stream_leaves_no_trace_in_the_comparison():
+    from flywheel.engine import compare
+
+    def plan(*qcds):
+        return scen((ira(),), years=4, qcds=qcds)
+
+    # an on stream is capped by the owner's limit (a warning) and paid; the off stream is neither
+    big = Qcd("ira", 73, D(500000), 2)
+    assert compare(plan(dataclasses.replace(big, include=False))) == compare(plan())
+    assert compare(plan(dataclasses.replace(big, include=False))).plan.warnings == compare(plan()).plan.warnings
+    assert compare(plan(big)) != compare(plan()) and compare(plan(big)).plan.warnings
+    assert compare(plan(Qcd("ira", 73, D(4000), 2), dataclasses.replace(big, include=False))) == compare(plan(Qcd("ira", 73, D(4000), 2)))
+
+
+def test_a_switched_off_qcd_stream_still_needs_a_traditional_ira_source():
+    with pytest.raises(ValueError):
+        scen((ira(), CONV), qcds=(Qcd("conv", 73, D(1), 1, include=False),))
+    with pytest.raises(ValueError):
+        scen((ira(),), qcds=(Qcd("nope", 73, D(1), 1, include=False),))
