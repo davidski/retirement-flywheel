@@ -22,7 +22,6 @@ DEFAULT_TARGETS: tuple[Target, ...] = (NO_FILL, *BRACKET_TARGETS)
 HIGHER_IS_BETTER = {  # Outcome field -> whether more is better (SPEC 9.5)
     "ending": True,
     "taxes": False,
-    "after_tax": True,
     "heirs_tax": False,
     "net": True,
     "irmaa_years": False,
@@ -36,7 +35,6 @@ class Outcome:
 
     ending: Decimal
     taxes: Decimal  # federal + state + IRMAA
-    after_tax: Decimal
     heirs_tax: Decimal
     net: Decimal  # ending - heirs_tax
     irmaa_years: int
@@ -73,7 +71,6 @@ def outcome(s: Scenario, proj: Projection, settings: Settings, data_for=None) ->
     return Outcome(
         sm.ending_pv,
         present_value([f.taxes + f.irmaa for f in figs], flow, s.round_to),
-        sm.after_tax_income_pv,
         heirs,
         sm.ending_pv - heirs,
         sum(f.irmaa > 0 for f in figs),

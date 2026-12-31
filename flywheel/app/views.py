@@ -904,7 +904,6 @@ def summary_rows(cmp, s: Scenario) -> list[tuple[str, str, str, str, bool]]:
 SWEEP_MEASURES = {  # Outcome field -> (name, unit); years are counts, the rest present value (SPEC 9.5)
     "ending": ("Ending portfolio", "$"),
     "taxes": ("Lifetime tax with Medicare surcharges", "$"),
-    "after_tax": ("Investment growth and income, after tax", "$"),
     "heirs_tax": ("Heirs' tax", "$"),
     "net": ("Ending portfolio less heirs' tax", "$"),
     "irmaa_years": ("Years with a Medicare surcharge", "years"),
@@ -997,7 +996,5 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int])
         i = next((i for i, r in enumerate(sw.rows) if best.get(m) == r.target), None)
         out[m] = charts.sweep(names, vals, money_fmt if unit == "$" else years_fmt, i, sweep.HIGHER_IS_BETTER[m], what)
     b = sw.baseline
-    line = (
-        f"Baseline: ending portfolio {b.ending:,}, lifetime tax {b.taxes:,}, after-tax income {b.after_tax:,}, heirs' tax {b.heirs_tax:,}."
-    )
+    line = f"Baseline: ending portfolio {b.ending:,}, lifetime tax {b.taxes:,}, heirs' tax {b.heirs_tax:,}."
     return dict(measures=measures, rows=rows, charts=out, baseline=line, start_age=sw.start_age, end_age=sw.end_age)

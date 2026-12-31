@@ -1146,20 +1146,21 @@ measure. A sweep changes nothing in the scenario.
   1. Ending portfolio, present value.
   2. Lifetime tax including the Medicare surcharge: federal, state, and IRMAA
      (6.1), present value of the sum.
-  3. After-tax income, present value.
-  4. Heirs' tax: 9.3's discounted sum, which stands at the plan's end,
+  3. Heirs' tax: 9.3's discounted sum, which stands at the plan's end,
      divided by the 9.2 factor for N years (rounded once).
-  5. Net of heirs' tax: 1 minus 4.
-  6. Years with a Medicare surcharge (IRMAA above 0).
-  7. Years without the ACA credit: years with a benchmark premium (6.2) and a
+  4. Net of heirs' tax: 1 minus 3.
+  5. Years with a Medicare surcharge (IRMAA above 0).
+  6. Years without the ACA credit: years with a benchmark premium (6.2) and a
      credit of 0 (0 without the ACA inputs). A difference from the baseline is
      the years the conversions cost.
 - **Fill warnings** (9.4) per run: the count of years with a fill warning, shown
   beside the measures.
-- **Best**: for a chosen measure, the run with the highest 1, 3, or 5, or the
-  lowest 2, 4, 6, or 7 (the first in the list on a tie). It is a ranking of
+- **Best**: for a chosen measure, the run with the highest 1 or 4, or the
+  lowest 2, 3, 5, or 6 (the first in the list on a tie). It is a ranking of
   the measure alone: it does not weigh one measure against another, and the
-  sweep says nothing about the plan's other years.
+  sweep says nothing about the plan's other years. After-tax income (9.2) is
+  not a measure: it counts IRA and Roth growth as if it were spendable and
+  ignores the tax still owed on the IRA, so it would favour converting less.
 - A target the plan cannot use (an IRMAA tier without the Medicare inputs, a
   rate with no top) is refused, not skipped. Runs are independent: the cost is
   one projection with fill trials (7.6.1) per target.

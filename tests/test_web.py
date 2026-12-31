@@ -688,8 +688,8 @@ def test_sweep_tab_waits_for_the_button(opened):
 def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened):
     r = sweep(opened)
     body = r.text.split('id="sweep-result"')[1]
-    # the example has Medicare inputs but no ACA block: six measures (no "years without the ACA credit")
-    assert r.status_code == 200 and body.count('<div class="mchart') == 6 and "Years without the ACA credit" not in body
+    # the example has Medicare inputs but no ACA block: five measures (no "years without the ACA credit")
+    assert r.status_code == 200 and body.count('<div class="mchart') == 5 and "Years without the ACA credit" not in body
     assert body.count(">Use in plan</button>") == 7 and "current plan" in body and ">best<" in body
     assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
     assert body.count("<tr") == 1 + 1 + 7  # header, the plan as it stands (entered amounts), 7 targets
