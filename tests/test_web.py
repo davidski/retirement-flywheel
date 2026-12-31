@@ -404,7 +404,7 @@ def test_setup_has_the_returns_and_allocation_group(opened):
     ):
         assert f'name="{key}"' in html
     assert 'name="mx_tx_te"' in html and 'name="m2_tx_te"' in html and 'name="mx_p1_roth_te"' not in html  # tax-exempt: taxable row only
-    assert 'id="rest-mx_tx"' in html and 'placeholder="none"' in html  # money market remainder; a blank change age shows "none"
+    assert 'id="rest-mx_tx"' in html and 'placeholder="never"' in html  # money market remainder; a blank change age shows "never"
     assert 'id="f-ret_method"' in html and 'option value="c"' in html
 
 

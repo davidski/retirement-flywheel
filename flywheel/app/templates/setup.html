@@ -68,8 +68,8 @@
 <div class="gcol">
   {{ fld("start_year", "Start year") }}{{ fld("years", "Plan length (years)", ph="1 to 40") }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
-  {{ fld("p1_birth", "Person 1 birth year") }}{{ fld("p1_death", "Person 1 death age", ph="none") }}
-  {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ fld("p2_death", "Person 2 death age", cls="only-two", ph="none") }}
+  {{ fld("p1_birth", "Person 1 birth year") }}{{ fld("p1_death", "Person 1 death age", ph="through the plan") }}
+  {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ fld("p2_death", "Person 2 death age", cls="only-two", ph="through the plan") }}
   {{ fld("single_year", "Survivor files single from", cls="only-two", ph="after first death") }}
   {{ fld("p1_rmd_age", "Person 1 RMD start age", ph="SECURE 2.0") }}{{ fld("p2_rmd_age", "Person 2 RMD start age", cls="only-two", ph="SECURE 2.0") }}
   <p class="note">Blank uses the SECURE 2.0 age for the birth year (72 to 75). A later age, such as 75 for someone born in 1955, delays RMDs.</p>
@@ -103,7 +103,7 @@
   {{ fld("inh%d_balance" % k, "Balance", "$") }}{{ sel("inh%d_owner" % k, "Owner", PEOPLE) }}
   {{ fld("inh%d_year" % k, "Year inherited") }}
   {{ sel("inh%d_rule" % k, "Rule", (("ten_year", "Ten-year"), ("stretch", "Stretch"))) }}
-  {{ fld("inh%d_first" % k, "First RMD age", ph="default") }}</div>
+  {{ fld("inh%d_first" % k, "First RMD age", ph="year after inheriting") }}</div>
   {% endfor %}
   <p class="note">The first RMD age is the owner's age in the first year an RMD is due (the stretch rule); blank is the year after the inheritance.</p>
   <div class="scroll"><table>
@@ -137,7 +137,7 @@
       {{ fld("stock_target", "Portfolio stock target", "%") }}
       <p class="note">The stock target is needed to rebalance.</p>
       <h4>Glide path</h4>
-      {{ fld("change_age", "Change at person 1's age", "", "", "none") }}
+      {{ fld("change_age", "Change at person 1's age", "", "", "never") }}
       {{ fld("stock_target_after", "Stock target after change", "%", "when-glide") }}
       <p class="note when-glide">From that year each account uses the second mix. Class returns do not change.</p>
     </div>
@@ -260,7 +260,7 @@
   {{ sel("spia_funding", "Paid from", (("taxable", "Taxable account"), ("ira", "Annuitant's IRA"), ("roth", "Annuitant's Roth"))) }}
   {{ fld("spia_price", "Price", "$") }}
   {{ fld("spia_purchase_age", "Purchase age") }}{{ fld("spia_start_age", "First payment age") }}
-  {{ fld("spia_income", "Income per year", "$") }}{{ fld("spia_end_age", "Last payment age", ph="none") }}
+  {{ fld("spia_income", "Income per year", "$") }}{{ fld("spia_end_age", "Last payment age", ph="for life") }}
   {{ fld("spia_cola", "Yearly increase (COLA)", "%") }}
   {{ fld("spia_exclusion", "Exclusion ratio", "%", "when-taxed") }}
   <p class="note when-taxed">The exclusion ratio is the share of the first payment left out of tax until the price is recovered. It applies to a taxable-funded annuity only.</p>
@@ -312,7 +312,7 @@
     {% for i in range(1, EVENT_SLOTS + 1) %}
     <div class="grp evs" role="group" aria-labelledby="ev{{ i }}-h"><h4 id="ev{{ i }}-h">Event {{ i }}</h4>
     {{ chk("ev%d_on" % i, "Include") }}
-    {{ fld("ev%d_age" % i, "Age") }}{{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_label" % i, "Label", cls="txtf", ph="none", mode="text") }}
+    {{ fld("ev%d_age" % i, "Age") }}{{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_label" % i, "Label", cls="txtf", ph="no label", mode="text") }}
     {{ fld("ev%d_in" % i, "Cash in", "$") }}{{ fld("ev%d_out" % i, "Cash out", "$") }}{{ fld("ev%d_ltcg" % i, "Capital gain", "$") }}</div>
     {% endfor %}
   </fieldset></details>
@@ -384,7 +384,7 @@
   <h4>Federal</h4>
   {{ fld("fed_index", "Bracket growth", "%", ph="inflation") }}
   <p class="note">Bracket growth is the yearly growth of the federal brackets and deductions after the last year of tax data; blank follows inflation, 0 freezes them.</p>
-  {{ fld("itemized", "Itemized deduction", "$") }}{{ fld("itemized_change", "Yearly change", "%") }}{{ fld("itemized_end", "Last year", ph="none") }}
+  {{ fld("itemized", "Itemized deduction", "$") }}{{ fld("itemized_change", "Yearly change", "%") }}{{ fld("itemized_end", "Last year", ph="end of plan") }}
   <p class="note">The itemized deduction is a first-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
   </div>
 </div>
