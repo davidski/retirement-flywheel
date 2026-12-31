@@ -71,7 +71,8 @@ def test_every_chart_has_a_table_alternative(opened, chart):
 def test_cash_flow_shows_the_whole_plan_or_one_year_and_follows_the_dollars_toggle(opened):
     whole = opened.get(f"/s/{NAME}/cashflow").text
     assert "Whole plan, 2027–2056" in whole and "today&#39;s dollars" in whole and "Inflation" in whole
-    assert re.search(r'<svg[^>]*role="img"[^>]*aria-label="Cash flow', whole) and "start + in − out = end" in whole
+    assert re.search(r'<svg[^>]*role="group"[^>]*aria-label="Cash flow', whole) and "start + in − out = end" in whole
+    assert re.search(r'<polygon[^>]*data-tip="[^"]*Taxable to [^"]*\n[^"]*Whole plan, 2027–2056"', whole)  # an arrow's hover tip
     assert all(f'<th scope="row">{row}</th>' in whole for row in ("Taxable", "IRAs", "Roth IRAs", "Portfolio"))
     assert f'<a href="/s/{NAME}/cashflow" data-label="Cash flow" aria-current="page">Cash flow</a>' in whole
     one = opened.get(f"/s/{NAME}/cashflow?year=2031").text

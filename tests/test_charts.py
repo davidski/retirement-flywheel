@@ -29,7 +29,7 @@ def test_taxes_is_two_aligned_panels_with_the_year_axis_once():
 def test_balance_starts_at_zero_fills_to_zero_and_adds_a_difference_panel():
     plan, base = [1.60e6, 1.62e6, 1.65e6, 1.70e6, 1.72e6, 1.75e6], [1.61e6, 1.63e6, 1.64e6, 1.66e6, 1.70e6, 1.71e6]
     ch = charts.balance(AGES, YEARS, plan, base, [])
-    assert "$0" in ytick_labels(ch.svg) and ch.svg.count("Plan minus baseline") == 1
+    assert "$0" in ytick_labels(ch.svg) and ch.svg.count(">Plan minus baseline</text>") == 1
     f = charts.Frame(AGES, YEARS, 0, max(plan + base) * 1.04, h=230)  # the main panel's frame
     area = re.search(r'<polygon points="([^"]*)" class="ch-area"', ch.svg).group(1).split()
     assert area[0].endswith(f",{f.y(0):.1f}") and area[-1].endswith(f",{f.y(0):.1f}")  # the area is filled to $0
@@ -128,7 +128,7 @@ def test_expense_share_is_none_without_a_start_balance():
 
     from flywheel.app import views
 
-    plan = [{"age": 65 + i, "year": 2027 + i, "expense_share": D("0.04") if i != 1 else None} for i in range(3)]
+    plan = [{"age": 65 + i, "ages": str(65 + i), "year": 2027 + i, "expense_share": D("0.04") if i != 1 else None} for i in range(3)]
     ch = views.chart("expense_share", None, None, None, plan, plan)
     assert [r[-1] for r in ch.rows] == ["4.0%", "—", "4.0%"]
 
@@ -147,3 +147,26 @@ def test_bars_leave_out_a_series_that_is_zero_every_year():
 def test_mix_shares_sum_to_one_and_skip_empty_years():
     ch = charts.stacked([65, 66], [2027, 2028], {"Pre-tax": [300.0, 0.0], "Roth": [100.0, 0.0]}, share=True)
     assert ch.rows == [["65", "2027", "75%", "25%"], ["66", "2028", "0%", "0%"]]
+
+
+def test_every_year_has_a_hover_cell_with_the_tables_values():
+    ch = charts.balance(AGES, YEARS, [1.6e6] * 6, [1.61e6] * 6, [])
+    tips = re.findall(r'class="ch-hit" role="img" data-rove data-tip="([^"]*)"', ch.svg)
+    assert len(tips) == len(AGES) and ch.svg.count('class="ch-guide"') == len(AGES)
+    assert tips[0] == "2027, age 65&#10;Plan: $1.6M&#10;Baseline: $1.61M&#10;Plan minus baseline: −$10k"
+    assert ch.svg.count('tabindex="0"') == 1 and ch.svg.count('tabindex="-1"') == len(AGES) - 1  # one tab stop
+    assert 'aria-label="2027, age 65, Plan: $1.6M,' in ch.svg
+    assert ch.svg.count("data-rove") == len(AGES) and ch.svg.startswith(
+        '<svg viewBox="0 0 1180 458" role="group"'
+    )  # not an img: the cells are named
+
+
+def test_hover_names_both_ages_for_a_household():
+    ages = [charts.Age(a, f"{a} and {a - 2}") for a in AGES]
+    ch = charts.rate(ages, YEARS, [0.04] * 6)
+    assert 'data-tip="2027, ages 65 and 63&#10;Plan: 4.0%"' in ch.svg
+
+
+def test_sweep_bars_carry_hover_tips():
+    ch = charts.sweep(["No fill", "12%"], [0.0, 46e3], charts.money, 1, True, "Ending portfolio")
+    assert 'data-tip="12%\nEnding portfolio: ' in ch.svg and "\nBest target" in ch.svg

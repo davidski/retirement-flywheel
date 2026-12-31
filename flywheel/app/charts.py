@@ -13,6 +13,15 @@ W, L, R, T, B, GAP = 1180, 78, 24, 26, 52, 40
 PANEL = 252  # a single panel's height
 
 
+class Age(int):
+    """Person 1's age that also carries the year's text for a household ("67 and 65"), shown in the hover tip."""
+
+    def __new__(cls, n, text):
+        self = super().__new__(cls, n)
+        self.text = text
+        return self
+
+
 @dataclass
 class Chart:
     svg: str
@@ -105,7 +114,7 @@ class Frame:
                     f'<text x="{xx:.1f}" y="{self.bot + 19}" text-anchor="middle" class="ch-ax">{self.ages[i]}</text>'
                     f'<text x="{xx:.1f}" y="{self.bot + 33}" text-anchor="middle" class="ch-ax2">{self.years[i]}</text>'
                 )
-        out.append(f'<text x="{W - self.rm}" y="{self.bot + B - 2}" text-anchor="end" class="ch-ax">Age of person 1, and year</text>')
+        out.append(f'<text x="{W - self.rm}" y="{self.bot + B - 2}" text-anchor="end" class="ch-ax">Person 1\'s age and year</text>')
         return "".join(out)
 
     def layout(self, marks):
@@ -143,10 +152,31 @@ class Frame:
         return "".join(out)
 
 
-def _svg(ages, years, panels: list[Panel], label, bars=False, rm=R, marks=(), axis=None):
+def _hover(f, tips, bars):
+    """Hover by year: per year, a transparent full-height cell (data-tip: the year, age and each series' value as the table
+    prints it, see app.js) and a guide rule that CSS shows while the cell is hovered or focused. One cell spans every panel."""
+    headers, rows = tips
+    xs = [f.xb(i) if bars else f.x(i) for i in range(f.n)]
+    edges = [L, *[(a + b) / 2 for a, b in zip(xs, xs[1:])], W - f.rm]
+    out = []
+    for i, (x, row) in enumerate(zip(xs, rows)):
+        who = str(getattr(f.ages[i], "text", row[0]))
+        lines = [
+            f"{row[1]}, age{'s' if ' ' in who else ''} {escape(who)}",
+            *[f"{escape(h)}: {escape(v)}" for h, v in zip(headers[2:], row[2:])],
+        ]
+        out.append(
+            f'<rect x="{edges[i]:.1f}" y="{T}" width="{edges[i + 1] - edges[i]:.1f}" height="{f.bot - T}" class="ch-hit"'
+            f' role="img" data-rove data-tip="{"&#10;".join(lines)}" aria-label="{", ".join(lines)}" tabindex="{0 if i == 0 else -1}"/>'  # roving: one tab stop, arrows move (app.js)
+            f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{T}" y2="{f.bot}" class="ch-guide"/>'
+        )
+    return "".join(out)
+
+
+def _svg(ages, years, panels: list[Panel], label, bars=False, rm=R, marks=(), axis=None, tips=None):
     """The shared panel helper: panels stacked top to bottom on one x scale, each with its own single y-axis, titled on
     its left; the year axis is printed once, under the last panel (`axis(frame)` replaces it for a categorical x). Age marks
-    run through the first panel."""
+    run through the first panel. `tips` = (headers, rows) as in the data table: adds hover by year."""
     top, body, f = T, [], None
     for k, p in enumerate(panels):
         f = Frame(ages, years, p.lo, p.hi, p.fmt, top, p.h, rm)
@@ -155,7 +185,9 @@ def _svg(ages, years, panels: list[Panel], label, bars=False, rm=R, marks=(), ax
             body.append(f'<text x="{L}" y="{top - 10}" class="ch-pt">{escape(p.title)}</text>')
         top += p.h + GAP
     height = f.bot + B
-    return f'<svg viewBox="0 0 {W} {height}" role="img" aria-label="{escape(label)}" class="chart" data-rm="{rm}">{"".join(body)}{axis(f) if axis else f.xaxis(bars)}</svg>'
+    inner = f"{''.join(body)}{axis(f) if axis else f.xaxis(bars)}{_hover(f, tips, bars) if tips else ''}"
+    role = "group" if "data-tip" in inner else "img"  # an img hides its focusable children; each of those is an img itself
+    return f'<svg viewBox="0 0 {W} {height}" role="{role}" aria-label="{escape(label)}" class="chart" data-rm="{rm}">{inner}</svg>'
 
 
 def _line(f, vals, cls):
@@ -305,7 +337,13 @@ def balance(ages, years, plan, base, marks, base_label="Baseline: the same plan 
     ]
     label = f"Portfolio balance, plan against baseline, ages {ages[0]} to {ages[-1]}, and the difference beneath. Data table below."
     h, r = _cols(ages, years, **{"Plan": (money, plan), "Baseline": (money, base), "Plan minus baseline": (money, diff)})
-    return Chart(_svg(ages, years, panels, label, marks=marks, rm=_rm([last])), label, [("k-plan", "Plan"), ("k-base", base_label)], h, r)
+    return Chart(
+        _svg(ages, years, panels, label, marks=marks, rm=_rm([last]), tips=(h, r)),
+        label,
+        [("k-plan", "Plan"), ("k-base", base_label)],
+        h,
+        r,
+    )
 
 
 def stacked(ages, years, series: dict[str, list[float]], share=False) -> Chart:
@@ -336,7 +374,7 @@ def stacked(ages, years, series: dict[str, list[float]], share=False) -> Chart:
         label = f"Balance of each account, stacked, ages {ages[0]} to {ages[-1]}. Data table below."
         tot = [sum(series[k][i] for k in names) for i in range(len(ages))]
         h, r = _cols(ages, years, **{k: (money, v) for k, v in series.items()}, Total=(money, tot))
-    return Chart(_svg(ages, years, [panel], label, rm=rm), label, [(f"f{j % 6}", k) for j, k in enumerate(names)], h, r)
+    return Chart(_svg(ages, years, [panel], label, rm=rm, tips=(h, r)), label, [(f"f{j % 6}", k) for j, k in enumerate(names)], h, r)
 
 
 def cashflow(ages, years, parts: dict[str, list[float]], out: dict[str, list[float]]) -> Chart:
@@ -364,7 +402,7 @@ def cashflow(ages, years, parts: dict[str, list[float]], out: dict[str, list[flo
         **{"Expenses and taxes": (money, spend)},
     )
     return Chart(
-        _svg(ages, years, [panel], label, bars=True, rm=rm),
+        _svg(ages, years, [panel], label, bars=True, rm=rm, tips=(h, r)),
         label,
         [(f"f{j % 6}", k) for j, k in enumerate(parts)] + [("k-spend", "Expenses and taxes")],
         h,
@@ -404,7 +442,7 @@ def taxes(ages, years, federal: list[float], state: list[float], avg: list[float
         },
     )
     return Chart(
-        _svg(ages, years, panels, label, bars=True, rm=rm),
+        _svg(ages, years, panels, label, bars=True, rm=rm, tips=(h, r)),
         label,
         [("f0", "Federal tax"), ("f1", "State tax"), ("k-marg", "Marginal federal rate"), ("k-avg", "Average federal rate")],
         h,
@@ -427,7 +465,9 @@ def rate(ages, years, plan: list[float], base: list[float] | None = None, name="
     label = f"{name}{', plan against baseline' if base else ''}, ages {ages[0]} to {ages[-1]}. Data table below."
     cols = {"Plan": (pc1, plan), **({"Baseline": (pc1, base)} if base else {})}
     h, r = _cols(ages, years, **cols)
-    return Chart(_svg(ages, years, [panel], label), label, [("k-plan", "Plan")] + ([("k-base", "Baseline")] if base else []), h, r)
+    return Chart(
+        _svg(ages, years, [panel], label, tips=(h, r)), label, [("k-plan", "Plan")] + ([("k-base", "Baseline")] if base else []), h, r
+    )
 
 
 def bars(ages, years, series: dict[str, list[float]], what: str) -> Chart:
@@ -448,7 +488,7 @@ def bars(ages, years, series: dict[str, list[float]], what: str) -> Chart:
     if n and len(names) > 1:
         cols["Total"] = (money, [sum(v[i] for v in series.values()) for i in range(n)])
     h, r = _cols(ages, years, **cols)
-    return Chart(_svg(ages, years, [panel], label, bars=True, rm=rm), label, [(f"f{j}", k) for j, k in enumerate(names)], h, r)
+    return Chart(_svg(ages, years, [panel], label, bars=True, rm=rm, tips=(h, r)), label, [(f"f{j}", k) for j, k in enumerate(names)], h, r)
 
 
 def balance_area(ages, years, vals: list[float], what: str) -> Chart:
@@ -458,7 +498,7 @@ def balance_area(ages, years, vals: list[float], what: str) -> Chart:
     panel = Panel(lo * 1.04, hi * 1.04 or 1000, lambda f: _signed(f, vals) + _last(f, vals[-1], last))
     label = f"{what}, ages {ages[0]} to {ages[-1]}. Data table below."
     h, r = _cols(ages, years, **{what: (money, vals)})
-    return Chart(_svg(ages, years, [panel], label, rm=_rm([last])), label, [("k-plan", what)], h, r)
+    return Chart(_svg(ages, years, [panel], label, rm=_rm([last]), tips=(h, r)), label, [("k-plan", what)], h, r)
 
 
 def sweep(names: list[str], vals: list[float], fmt, best: int | None, higher: bool, what: str) -> Chart:
@@ -472,9 +512,13 @@ def sweep(names: list[str], vals: list[float], fmt, best: int | None, higher: bo
         out = []
         for i, v in enumerate(vals):
             if v:
+                first = not out  # roving tabindex: the first bar is the chart's one tab stop
                 top, bottom = sorted((f.y(v), f.y(0)))
                 cls = ("ch-good" if (v > 0) == higher else "ch-worse") + (" ch-best" if i == best else "")
-                out.append(f'<rect x="{f.xb(i) - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{bottom - top:.1f}" class="{cls}"/>')
+                tip = escape(f"{names[i]}\n{what}: {fmt(v)}" + ("\nBest target" if i == best else ""))
+                out.append(
+                    f'<rect x="{f.xb(i) - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{bottom - top:.1f}" class="{cls}" role="img" data-rove data-tip="{tip}" aria-label="{tip.replace(chr(10), ", ")}" tabindex="{0 if first else -1}"/>'
+                )
         if best is not None:
             v = vals[best]
             edge = "start" if best == 0 else "end" if best == n - 1 else "middle"
