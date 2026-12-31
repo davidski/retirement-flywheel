@@ -1253,3 +1253,13 @@ def test_prior_magi_boxes_name_their_years(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     start = int(opened.app.drafts[EXAMPLE].values["start_year"])
     assert f">Medicare MAGI, {start - 2}<" in html and f">Medicare MAGI, {start - 1}<" in html  # the two years before the plan
+
+
+def test_cash_flow_year_has_previous_and_next_like_year_detail(opened):
+    first = opened.get(f"/s/{NAME}/cashflow").text
+    assert "Previous year" not in first and "Next year" not in first  # the whole plan: no neighbours
+    y = opened.app.drafts[EXAMPLE].built.cmp.plan.rows[0].year
+    one = opened.get(f"/s/{NAME}/cashflow?year={y}").text
+    assert "Previous year" not in one and f'href="?year={y + 1}" aria-label="Next year, {y + 1}"' in one  # the first year
+    mid = opened.get(f"/s/{NAME}/cashflow?year={y + 1}").text
+    assert f'href="?year={y}" aria-label="Previous year, {y}"' in mid and f'href="?year={y + 2}"' in mid
