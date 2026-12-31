@@ -255,7 +255,7 @@ RICH2 = {
 
 def imported2():
     s, settings, flags = rpm.scenario(RICH2.get, federal_index=0.032, schedule=SCHEDULE)
-    assert not any("H283" in f for f in flags)  # the move is imported now
+    assert not any("H283" in str(f) for f in flags)  # the move is imported now
     return s, settings
 
 

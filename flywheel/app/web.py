@@ -162,9 +162,13 @@ def create_app(folder=None) -> App:
         ctx.setdefault("theme", theme_of(request))
         flash = unquote(request.cookies.get("flywheel_error", ""))
         ctx.setdefault("error", flash or None)
+        note = unquote(request.cookies.get("flywheel_note", ""))
+        ctx.setdefault("note", note or None)
         r = templates.TemplateResponse(request, template, ctx, status_code=status)
         if flash:
             r.delete_cookie("flywheel_error")  # shown once
+        if note:
+            r.delete_cookie("flywheel_note")
         return r
 
     def get_draft(request, name: str) -> Draft:
@@ -287,9 +291,11 @@ def create_app(folder=None) -> App:
         raw = await raw_body(request)
         return {k: v[-1] for k, v in parse_qs(raw.decode("utf-8", "replace"), keep_blank_values=True).items()}
 
-    def back(name, tab="setup", error=None, **q):
+    def back(name, tab="setup", error=None, note=None, **q):
         qs = "&".join(f"{k}={quote(str(v))}" for k, v in q.items())
         r = RedirectResponse(f"/s/{store.slug(name)}/{tab}" + (f"?{qs}" if qs else ""), 303)
+        if note:  # a success message, shown once like an error
+            r.set_cookie("flywheel_note", quote(note), max_age=60, samesite="strict")
         return flash(r, error) if error else r
 
     # ---- library ------------------------------------------------------------------------------------------
@@ -349,7 +355,8 @@ def create_app(folder=None) -> App:
             store.save(name, s, st, folder=pick(request))
         except (ValueError, RuntimeError, OSError, zipfile.BadZipFile, KeyError) as e:
             return oops(f"Import failed: {e}")
-        return back(name, error="Imported. Check these notes against the workbook:\n" + "\n".join(flags) if flags else None)
+        lines = [f"{c} ({len(g)}):\n" + "\n".join(f"  {f}" for f in g) for c, g in rpm.grouped(flags)]
+        return back(name, note="\n".join(["Imported."] + lines))
 
     async def duplicate(request):
         name = name_of(request)
