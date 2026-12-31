@@ -160,3 +160,8 @@ def test_hover_names_both_ages_for_a_household():
     ages = [charts.Age(a, f"{a} and {a - 2}") for a in AGES]
     ch = charts.rate(ages, YEARS, [0.04] * 6)
     assert 'data-tip="2027, ages 65 and 63&#10;Plan: 4.0%"' in ch.svg
+
+
+def test_sweep_bars_carry_hover_tips():
+    ch = charts.sweep(["No fill", "12%"], [0.0, 46e3], charts.money, 1, True, "Ending portfolio")
+    assert 'data-tip="12%\nEnding portfolio: ' in ch.svg and "\nBest target" in ch.svg

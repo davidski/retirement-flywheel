@@ -11,6 +11,7 @@ import io
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
+from html import escape
 
 from flywheel.app import charts, form, notes
 from flywheel.app.form import _year_data
@@ -641,15 +642,17 @@ def cashflow_svg(arrows: list[dict], table: list[dict], span: str, dollars: str)
     the account columns; a move between the taxable account and the Roths spans the IRA column, under the other lanes."""
     k = 60 / max((a["amount"] for a in arrows), default=1)  # the largest arrow is 60 px thick
     thousands = lambda v: "0" if v == 0 else "<1" if abs(v) < 500 else f"{round(v / 1000):,}".replace("-", "−")
+    tipattr = lambda *lines: f' data-tip="{escape(chr(10).join(lines))}"'
     parts, bottoms = [], {}
     for lane, (xa, xb) in CF_LANES.items():
         y = max(bottoms.get("B", CF_TOP + 30), bottoms.get("C", CF_TOP + 30)) if lane == "S" else CF_TOP + 30
         for a in (a for a in arrows if a["lane"] == lane):
             t, right = max(CF_MIN, a["amount"] * k), a["right"]
+            hint = tipattr(f"{a['label']}, {a['frm']} to {a['to']}", f"{thousands(a['amount'])}k, {dollars.lower()}", span)
             y += 20
             anchor, tx = ("start", xa + 4) if right else ("end", xb - 4)
             parts.append(
-                f'<text class="cf-t" x="{tx}" y="{y:.0f}" font-size="14" text-anchor="{anchor}">{a["label"]} '
+                f'<text class="cf-t" x="{tx}" y="{y:.0f}" font-size="14" text-anchor="{anchor}"{hint}>{a["label"]} '
                 f'<tspan font-weight="700">{thousands(a["amount"])}</tspan></text>'
             )
             yc = y + 10 + t / 2
@@ -665,7 +668,9 @@ def cashflow_svg(arrows: list[dict], table: list[dict], span: str, dollars: str)
                 (x1, yc + t / 2),
                 (x0, yc + t / 2),
             ]
-            parts.append(f'<polygon class="{CF_CLASS[a["kind"]]}" points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}"></polygon>')
+            parts.append(
+                f'<polygon class="{CF_CLASS[a["kind"]]}"{hint} tabindex="0" points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}"></polygon>'
+            )
             y = yc + t / 2 + 18
         bottoms[lane] = y
     bottom = max(bottoms.values()) + 10
@@ -674,15 +679,19 @@ def cashflow_svg(arrows: list[dict], table: list[dict], span: str, dollars: str)
         for x in CF_X.values()
     )
 
-    def box(cx, y, name, v):
+    def box(cx, y, name, v, when):
+        tip = tipattr(f"{name}, {when}", f"{thousands(v)}k, {dollars.lower()}")
         return (
-            f'<rect class="cf-box" x="{cx - 75}" y="{y:.1f}" width="150" height="56" rx="8"></rect>'
-            f'<text class="cf-m" x="{cx}" y="{y + 23:.1f}" font-size="14" text-anchor="middle">{name}</text>'
-            f'<text class="cf-t" x="{cx}" y="{y + 44:.1f}" font-size="18" font-weight="700" text-anchor="middle">{thousands(v)}</text>'
+            f'<rect class="cf-box" x="{cx - 75}" y="{y:.1f}" width="150" height="56" rx="8"{tip} tabindex="0"></rect>'
+            f'<text class="cf-m" x="{cx}" y="{y + 23:.1f}" font-size="14" text-anchor="middle"{tip}>{name}</text>'
+            f'<text class="cf-t" x="{cx}" y="{y + 44:.1f}" font-size="18" font-weight="700" text-anchor="middle"{tip}>{thousands(v)}</text>'
         )
 
     xs = {"Portfolio": 75, **{GROUPS[c]: x for c, x in CF_X.items()}}
-    boxes = "".join(box(xs[r["name"]], CF_TOP - 40, r["name"], r["start"]) + box(xs[r["name"]], bottom, r["name"], r["end"]) for r in table)
+    boxes = "".join(
+        box(xs[r["name"]], CF_TOP - 40, r["name"], r["start"], "start") + box(xs[r["name"]], bottom, r["name"], r["end"], "end")
+        for r in table
+    )
     labels = f'<text class="cf-m" x="0" y="{CF_TOP - 52}" font-size="13">Start</text><text class="cf-m" x="0" y="{bottom + 72:.1f}" font-size="13">End</text>'
     label = (
         f"Cash flow between the taxable account, IRAs and Roth IRAs, {span.lower() if span.startswith('Whole') else span}, {dollars.lower()}; "

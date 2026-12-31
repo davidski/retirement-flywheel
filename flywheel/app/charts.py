@@ -513,7 +513,10 @@ def sweep(names: list[str], vals: list[float], fmt, best: int | None, higher: bo
             if v:
                 top, bottom = sorted((f.y(v), f.y(0)))
                 cls = ("ch-good" if (v > 0) == higher else "ch-worse") + (" ch-best" if i == best else "")
-                out.append(f'<rect x="{f.xb(i) - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{bottom - top:.1f}" class="{cls}"/>')
+                tip = escape(f"{names[i]}\n{what}: {fmt(v)}" + ("\nBest target" if i == best else ""))
+                out.append(
+                    f'<rect x="{f.xb(i) - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{bottom - top:.1f}" class="{cls}" data-tip="{tip}" tabindex="0"/>'
+                )
         if best is not None:
             v = vals[best]
             edge = "start" if best == 0 else "end" if best == n - 1 else "middle"
