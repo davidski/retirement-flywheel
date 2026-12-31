@@ -16,7 +16,7 @@
 <div class="copts">
   <div>
   {{ sel("conv_source", "Convert from", (("p1_ira", "IRA 1"), ("p2_ira", "IRA 2"))) }}
-  {{ sel("conv_target", "Into", (("p1_roth", "Roth 1"), ("p2_roth", "Roth 2"), ("conv", "A separate conversion Roth"))) }}
+  {{ sel("conv_target", "Into", (("p1_roth", "Roth 1"), ("p2_roth", "Roth 2"), ("conv", "Conversion Roth"))) }}
   {% if v.conv_target == "conv" %}{{ fld("conv_balance", "Conversion Roth balance", "$") }}{{ fld("conv_return", "Conversion Roth return", "%") }}{% endif %}
   {% if mode == "schedule" %}
   {{ fld("conv_amount", "First amount", "$") }}{{ fld("conv_change", "Yearly change", "%") }}
@@ -27,7 +27,7 @@
   {{ chk("fill", "Fill to a target: each year, convert the most that keeps one measure at or under it") }}
   <p class="note">Unsure which target to use? <a href="/s/{{ name|slug }}/sweep">Test targets</a> without changing your plan.</p>
   <div class="when-fill">
-  {{ sel("fill_kind", "Target", (("bracket", "Federal bracket top"), ("irmaa", "IRMAA tier"), ("aca", "ACA limit"), ("agi", "AGI amount"))) }}
+  {{ sel("fill_kind", "Target", (("bracket", "Bracket top"), ("irmaa", "IRMAA tier"), ("aca", "ACA limit"), ("agi", "AGI amount"))) }}
   <div class="k-bracket">{{ sel("fill_bracket", "Fill to the top of the bracket taxed at", (("10", "10%"), ("12", "12%"), ("22", "22%"), ("24", "24%"), ("32", "32%"), ("35", "35%"))) }}</div>
   <div class="k-irmaa">{{ sel("fill_irmaa", "Stay in IRMAA tier", (("0", "0: no surcharge"), ("1", "1: first surcharge tier"), ("2", "2"), ("3", "3"), ("4", "4: the highest surcharge tier"))) }}</div>
   <div class="k-aca">{{ fld("fill_aca", "Keep ACA income at or under, % of the poverty guideline", "%") }}<p class="note">The age is not tested: set the ages above to the years before 65.</p></div>
