@@ -434,6 +434,7 @@
   .tag, .btag { font-size: .875rem; font-weight: 400; color: var(--color-mute); border: 1px solid var(--color-rule); border-radius: 2px; padding: 0 5px; white-space: nowrap; }
   .btag { color: var(--color-ink); border-color: var(--color-ink); font-weight: 700; }
   table.sweeptab th, table.sweeptab td { white-space: nowrap; }
+  th.nw { white-space: nowrap; }  /* "Amount per year $" stays on one line */
   table.sweeptab thead th { white-space: normal; max-width: 11rem; }
   table.sweeptab td form { margin: 0; }
   table.sweeptab td button { padding: 2px 10px; }
