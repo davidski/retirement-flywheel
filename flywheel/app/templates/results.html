@@ -7,7 +7,24 @@
 <p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to see results.</p>
 {% else %}
 <h2 class="lede">{{ lede }}</h2>
-<p class="sub">{{ s.start_year }} to {{ s.start_year + cmp.plan.rows|length - 1 }}, {{ dol.label|lower }}. {% if nominal %}Amounts are what the engine computes, with no adjustment for inflation.{% else %}Each year's amount is divided by inflation since the first plan year ({{ "%g"|format(s.inflation * 100) }}% a year). The headline and the strip above are present value, discounted a further {{ pv_rate }} a year, so they differ from the chart's final difference.{% endif %} <a href="#assumptions">Assumptions and sources</a></p>
+<p class="sub">{{ s.start_year }} to {{ s.start_year + cmp.plan.rows|length - 1 }}, {{ dol.label|lower }}. {% if nominal %}Amounts are what the engine computes, with no adjustment for inflation.{% else %}Each year's amount is divided by inflation since the first plan year ({{ "%g"|format(s.inflation * 100) }}% a year). The headline and the strip above are present value, discounted a further {{ pv_rate }} a year, so they differ from the chart's final difference.{% endif %}</p>
+{% set setup = "/s/" ~ (name|slug) ~ "/setup" %}
+<details class="alt assume" id="assumptions"><summary>Assumptions and sources <span class="sum">Fixed returns · {{ "%g"|format(s.inflation * 100) }}% inflation</span></summary>
+  <h3 class="sr-only">Assumptions and sources</h3>
+  <dl>
+    <dt>Your inputs <span class="sum">(each links to its Setup section)</span></dt>
+    <dd><a href="{{ setup }}#s-out">Inflation</a> is {{ "%g"|format(s.inflation * 100) }}% a year.</dd>
+    <dd><a href="{{ setup }}#s-state">State tax</a>: {% if not s.states %}none.{% else %}{{ state_rules(s.states[0]) }}{% if s.state_move_year %}; from {{ s.state_move_year }}, {{ state_rules(s.states[1]) }}{% endif %}. Every figure is your own input; Retirement Flywheel bundles no state rules.{% endif %}</dd>
+    <dd><a href="{{ setup }}#s-judge">Present value</a> uses a {{ pv_rate }} real discount rate.</dd>
+    <dd><a href="{{ setup }}#s-comparison">Heirs' tax</a> assumes a {{ "%g"|format(sh.settings.heirs_rate * 100) }}% rate on the traditional IRAs they inherit{% if not s.parity %}, drawn down over 10 years{% endif %}.</dd>
+    <dt>How the projection works</dt>
+    <dd>Returns and inflation are fixed: the plan is deterministic, with no market variability.</dd>
+    <dd>Federal tax figures come from the {{ DATA_YEARS|first }}{% if DATA_YEARS|length > 1 %} to {{ DATA_YEARS|last }}{% endif %} data files, where each value cites its IRS, SSA, or CMS source. {% if s.start_year + cmp.plan.rows|length - 1 > DATA_YEARS|last %}Years after {{ DATA_YEARS|last }} are projected: brackets and deductions grow {{ "%g"|format(s.federal_index * 100) }}% a year; some thresholds, such as those for Social Security and NIIT, are not indexed.{% endif %}</dd>
+    <dt>Sources and compatibility</dt>
+    <dd><a href="{{ setup }}#s-rpm">RPM v27 quirks</a>: {{ "reproduced (parity mode is on)" if s.parity else "not reproduced; results follow tax law" }}.</dd>
+    <dd>The full rules are in <code>docs/SPEC.md</code>, including how this app differs from RPM (section 13). The tax figures and their sources are in the <code>flywheel/data/</code> folder. Both are on <a href="https://github.com/davidski/retirement-flywheel" target="_blank" rel="noopener noreferrer">GitHub</a>.</dd>
+  </dl>
+</details>
 <nav aria-label="Charts" class="picker">
   {% for group, items in chart_groups.items() %}<div class="prow" role="group" aria-labelledby="cg-{{ loop.index }}"><span class="plabel" id="cg-{{ loop.index }}">{{ group }}</span>
     {% for k, label in items.items() %}{% if k == chart_key %}<span aria-current="page">{{ label }}</span>{% else %}<a href="?chart={{ k }}&amp;cols={{ cols }}">{{ label }}</a>{% endif %}{% endfor %}</div>
@@ -38,16 +55,6 @@
     <thead><tr>{% for h in table.headers %}<th scope="col"{% if loop.index0 in table.right %} class="n"{% endif %}>{{ h }}</th>{% endfor %}</tr></thead>
     <tbody>{% for row in table.rows %}{% set yr = table.years[loop.index0] %}{% set ns = notes.get(yr) %}<tr id="yr-{{ yr }}"{% if ns %} class="warned"{% endif %}>{% for c in row %}{% if loop.first %}<th scope="row">{{ c }}{% if ns %} {{ marker(yr, ns) }}{% endif %}</th>{% else %}<td{% if loop.index0 in table.right %} class="n"{% endif %}>{{ c }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>
-</section>
-<section id="assumptions" aria-labelledby="h-assume"><h3 id="h-assume">Assumptions and sources</h3>
-  <ul class="note">
-    <li>Federal tax figures come from the {{ DATA_YEARS|first }}{% if DATA_YEARS|length > 1 %} to {{ DATA_YEARS|last }}{% endif %} data files, where each value cites its IRS, SSA, or CMS source. {% if s.start_year + cmp.plan.rows|length - 1 > DATA_YEARS|last %}Years after {{ DATA_YEARS|last }} are projected: brackets and deductions grow {{ "%g"|format(s.federal_index * 100) }}% a year; some thresholds, such as those for Social Security and NIIT, are not indexed.{% endif %}</li>
-    <li>State tax: {% if not s.states %}none.{% else %}{{ state_rules(s.states[0]) }}{% if s.state_move_year %}; from {{ s.state_move_year }}, {{ state_rules(s.states[1]) }}{% endif %}. Every figure is your own input; Retirement Flywheel bundles no state rules.{% endif %}</li>
-    <li>Returns and inflation are fixed: the plan is deterministic, with no market variability. Inflation is {{ "%g"|format(s.inflation * 100) }}% a year.</li>
-    <li>Present value uses a {{ pv_rate }} real discount rate. Heirs' tax assumes a {{ "%g"|format(sh.settings.heirs_rate * 100) }}% rate on the traditional IRAs they inherit{% if not s.parity %}, drawn down over 10 years{% endif %}.</li>
-    <li>RPM v27 quirks: {{ "reproduced (parity mode is on)" if s.parity else "not reproduced; results follow tax law" }}.</li>
-  </ul>
-  <p class="note">The full rules are in <code>docs/SPEC.md</code>, including how this app differs from RPM (section 13). The tax figures and their sources are in the <code>flywheel/data/</code> folder. Both are on GitHub, linked at the bottom of the page.</p>
 </section>
 <section class="downloads" aria-labelledby="h-dl"><h3 id="h-dl">Download the results</h3>
   <div>
