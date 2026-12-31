@@ -10,6 +10,7 @@ from flywheel.app import form, rpm, store
 from flywheel.app.cli import main
 from flywheel.app.store import load
 from flywheel.engine import Event, project
+from flywheel.engine.conversions import Qcd
 
 # a synthetic couple on the v27 Setup map: method a, calculated conversions, one IRA 1 withdrawal
 CELLS = {
@@ -102,8 +103,9 @@ def test_unmapped_inputs_are_flagged():
     cells = {**CELLS, "E150": 50000, "D249": "y", "E29": "y"}
     _, _, flags = rpm.scenario(cells.get, version="26")
     cited = " ".join(map(str, flags))
-    for ref in ("v26", "E150", "D249", "E29"):
+    for ref in ("v26", "E150"):
         assert ref in cited
+    assert not any(f.category == "not imported" and f.ref in ("Setup!D249", "Setup!E29") for f in flags)
 
 
 def test_flags_get_one_category_each():
@@ -291,3 +293,87 @@ def test_a_spouse_inherited_ira_is_the_spouses_with_the_spouses_first_rmd_age():
 def test_automatic_spousal_benefits_import_for_a_couple():
     assert rpm.scenario((CELLS | {"E131": "y"}).get)[0].ss_spousal
     assert not rpm.scenario(CELLS.get)[0].ss_spousal
+
+
+# alternative Social Security (Setup E29, rows 138-145: the primary block's layout 11 rows down)
+ALT = {
+    "E138": 18000,
+    "F138": 67,
+    "G138": 66,
+    "J138": 12,
+    "E139": 9000,
+    "F139": 67,
+    "G139": 65,
+    "J139": 12,
+    "E140": 0.02,
+    "E141": "n",
+    "E142": "n",
+    "E143": 3000,
+    "G143": 66,
+    "H143": 69,
+    "E145": 0.2,
+    "F145": 2036,
+}
+
+
+def test_the_alternative_benefits_import_and_the_switch_picks_the_case():
+    s, _, flags = rpm.scenario((CELLS | ALT | {"E29": "y"}).get)
+    assert flags == []
+    assert s.ss_case == "alternate"
+    assert [(b.owner, b.pia, b.claim_age, b.cola) for b in s.ss_alt] == [(0, 18000, 66, D("0.02")), (1, 9000, 65, D("0.02"))]
+    assert (s.ss_alt[0].extra, s.ss_alt[0].extra_start, s.ss_alt[0].extra_end) == (3000, 66, 69)
+    assert s.ss_alt_cut == (D("0.2"), 2036) and s.ss_cut is None
+    assert [b.pia for b in s.ss] == [24000, 15000]  # the primary set is untouched
+
+
+def test_the_alternative_benefits_are_kept_when_the_switch_is_off():
+    s, _, flags = rpm.scenario((CELLS | ALT | {"E29": "n"}).get)
+    assert flags == [] and s.ss_case == "primary" and [b.pia for b in s.ss_alt] == [18000, 9000]
+    s, _, _ = rpm.scenario(CELLS.get)  # no alternative block: nothing imported
+    assert s.ss_alt == () and s.ss_alt_cut is None and s.ss_case == "primary"
+
+
+def test_a_started_alternative_benefit_and_its_differences_are_flagged():
+    cells = CELLS | ALT | {"E141": "y", "G138": 65, "E142": "y", "E140": 0.03}  # person 1 is 65 in 2030
+    s, _, flags = rpm.scenario(cells.get)
+    assert [b.current for b in s.ss_alt] == [D(18000), None]
+    assert {(f.ref, f.category) for f in flags} == {("Setup!E142", "changed"), ("Setup!E143:E144", "changed")}
+
+
+@pytest.mark.parametrize("on", ["y", "n"])
+def test_imported_alternative_benefits_open_in_the_editor(on):
+    s, settings, _ = rpm.scenario((CELLS | ALT | {"E29": on}).get, federal_index=0.03)
+    assert form.build(form.values_of(s, settings)).scenario == s
+    assert len(project(s).rows) == 20
+
+
+# QCDs (Setup D249 switch; streams in columns E and F, rows 250-254)
+QCD = {"D249": "y", "E250": "i1", "E251": 75, "E253": 6000, "E254": 4, "F250": "i2", "F251": 76, "F253": 2500, "F254": 3}
+
+
+def test_qcd_streams_import_on():
+    s, _, flags = rpm.scenario((CELLS | QCD).get)
+    # IRA 2 belongs to the spouse (F47 `s`, two years younger): age 76 of yours is 74 of theirs
+    assert s.qcds == (Qcd("IRA 1", 75, D(6000), 4, True), Qcd("IRA 2", 74, D(2500), 3, True))
+    assert {(f.ref, f.category) for f in flags} == {("Setup!F251", "changed"), ("Setup!D249", "check")}
+    assert len(project(s).rows) == 20
+
+
+def test_qcd_streams_import_off_with_their_inputs():
+    s, _, flags = rpm.scenario((CELLS | QCD | {"D249": "n"}).get)
+    assert [(q.source, q.amount, q.include) for q in s.qcds] == [("IRA 1", 6000, False), ("IRA 2", 2500, False)]
+    assert flags == []
+    assert rpm.scenario(CELLS.get)[0].qcds == ()  # no stream entered
+
+
+def test_a_qcd_from_an_inherited_ira_follows_its_heir_and_a_missing_source_is_flagged():
+    cells = CELLS | QCD | {"E241": "y", "E243": 90000, "E244": 70, "E245": "t", "F48": "s", "F250": "h1", "E250": "h2"}
+    s, _, flags = rpm.scenario(cells.get)
+    assert [q.source for q in s.qcds] == ["Inherited 1"]  # h2 has no balance
+    assert [f.category for f in flags if f.ref == "Setup!E250:E254"] == ["not imported"]
+
+
+@pytest.mark.parametrize("on", ["y", "n"])
+def test_imported_qcds_open_in_the_editor(on):
+    s, settings, _ = rpm.scenario((CELLS | QCD | {"D249": on}).get, federal_index=0.03)
+    assert form.build(form.values_of(s, settings)).scenario == s
