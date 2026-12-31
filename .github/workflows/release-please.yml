@@ -28,6 +28,38 @@ jobs:
         id: release
         with:
           token: ${{ steps.app-token.outputs.token }}
+      - name: Check out history
+        if: steps.release.outputs.pr
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # release-please also reads the PR title in each merge commit's body, which
+      # duplicates the branch commits. Drop entries that link to a merge commit.
+      - name: Drop merge-commit duplicates from the release PR
+        if: steps.release.outputs.pr
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR: ${{ fromJSON(steps.release.outputs.pr || '{}').number }}
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
+        run: |
+          git log --merges --format='/\/commit\/%H)/d' > "$RUNNER_TEMP/merges.sed"
+
+          gh pr view "$PR" --json body --jq .body |
+            sed -f "$RUNNER_TEMP/merges.sed" > "$RUNNER_TEMP/body.md"
+          gh pr edit "$PR" --body-file "$RUNNER_TEMP/body.md"
+
+          file="repos/$GITHUB_REPOSITORY/contents/CHANGELOG.md"
+          gh api "$file?ref=$BRANCH" -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/old.md"
+          sed -f "$RUNNER_TEMP/merges.sed" "$RUNNER_TEMP/old.md" > "$RUNNER_TEMP/new.md"
+          if ! cmp -s "$RUNNER_TEMP/old.md" "$RUNNER_TEMP/new.md"; then
+            base64 -w0 "$RUNNER_TEMP/new.md" > "$RUNNER_TEMP/new.b64"
+            gh api -X PUT "$file" \
+              -f message='chore: drop merge-commit changelog duplicates' \
+              -f branch="$BRANCH" \
+              -f sha="$(gh api "$file?ref=$BRANCH" --jq .sha)" \
+              -F content=@"$RUNNER_TEMP/new.b64" --silent
+          fi
   docker:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
