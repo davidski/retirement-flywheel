@@ -149,6 +149,8 @@
   }
   .acct2 { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 20px 44px; align-items: start; }
   @media (max-width: 1099px) { .acct2 { grid-template-columns: minmax(0, 1fr); } }
+  #s-returns .acct2 { grid-template-columns: minmax(0, 1fr); }  /* under the 56rem .setup cap the mix tables never fit beside the fields */
+  #s-withdrawals td input.amt:not([data-money]) { width: 4.5rem; }  /* percents and ages are short; the room goes to the account names */
   #s-qcds .fld { max-width: 24rem; }  /* the offsets sit under the table, not across the full-width section */
   .foot { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px 24px; align-items: center; }  /* equal outer columns keep the links centred */
   .foot > :last-child { justify-self: end; }
@@ -245,12 +247,16 @@
   .setup:not(:has(#f-m_state_method option[value=flat]:checked)) td.c-flat2 { visibility: hidden; }
   .setup:has(#f-state_move_year:placeholder-shown) .c-move { display: none; }
   table.stx th.sub { padding-top: 14px; font-weight: 700; text-align: left; }
+  table.stx select { min-width: 7.5rem; }  /* as wide as the amount inputs (td input.amt), so short dropdowns line up; long ones stay wider */
   .scroll.when-glide { margin-top: 22px; }
   /* Cash events sit in the narrow Spending column: each event is an Include row, then two rows of three fields, labels above the inputs */
   .evs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding-bottom: 6px; }
   .evs > h4 { grid-column: 1 / -1; }
   .evs .fld { grid-template-columns: minmax(0, 1fr); }
-  .evs > .fld.chk { grid-column: 1 / -1; grid-template-columns: auto 1fr; }  /* its own row, the box beside its label */
+  .evs > .evhead { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0 20px; margin-top: 14px; }  /* heading, Include and Remove on one line, on the heading's baseline */
+  .evhead h4 { margin: 0; }
+  .evhead .fld.chk { grid-template-columns: auto 1fr; align-items: baseline; padding: 0; } .evhead .fld.chk input[type=checkbox] { margin: 0; }
+  .evhead .rm { margin-left: auto; }
   .evs .fld > label { color: var(--color-mute); font-size: .9375rem; }
   .evs .fld .err { text-align: left; }
   .txtf input { text-align: left; }  /* free text is not an amount */
@@ -434,6 +440,7 @@
   .tag, .btag { font-size: .875rem; font-weight: 400; color: var(--color-mute); border: 1px solid var(--color-rule); border-radius: 2px; padding: 0 5px; white-space: nowrap; }
   .btag { color: var(--color-ink); border-color: var(--color-ink); font-weight: 700; }
   table.sweeptab th, table.sweeptab td { white-space: nowrap; }
+  th.nw { white-space: nowrap; }  /* "Amount per year $" stays on one line */
   table.sweeptab thead th { white-space: normal; max-width: 11rem; }
   table.sweeptab td form { margin: 0; }
   table.sweeptab td button { padding: 2px 10px; }

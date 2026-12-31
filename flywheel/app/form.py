@@ -59,7 +59,7 @@ SLOT_NAME = {slug: name for slug, name, _ in ACCOUNT_SLOTS} | {"conv": "Conversi
 WO_NAMES = (*SLOT_NAME.values(), "Inherited 1", "Inherited 2")  # every account the plan can have: one withdrawal-order slot each (SPEC 7.7)
 WO_KEYS = tuple(f"wo{i}" for i in range(1, len(WO_NAMES) + 1))
 QCD_SOURCES = tuple(row for row in MIX_ROWS if row[0] in ("p1_ira", "p2_ira", "inh1", "inh2"))  # traditional and inherited IRAs (SPEC 7.5)
-QCD_SLOTS, EVENT_SLOTS, LABEL_MAX = 4, 6, 120
+QCD_SLOTS, EVENT_SLOTS, LABEL_MAX = 4, 1, 120  # EVENT_SLOTS: cash events shown to start with; Add event adds more
 STEP_SLOTS, TEMP_SLOTS, BRACKET_ROWS, ADJ_SLOTS = (
     4,
     4,
@@ -77,6 +77,7 @@ ROWS = {
     "aadj": (("year", "amount"), ADJ_SLOTS),  # one-off AGI adjustments
     "fx": (("year", "amount"), FX_SLOTS),  # excluded foreign income, added to Medicare MAGI
     "acae": (("year", "person", "amount"), ACAE_SLOTS),  # entered ACA benchmark premiums
+    "ev": (("on", "person", "age", "label", "in", "out", "ltcg"), EVENT_SLOTS),  # cash events (SPEC 5.4)
     **{f"{m}{t}": (("lo", "rate"), BRACKET_ROWS) for m in ("", "m_") for t in ("sb", "sm")},
 }
 # A scheduled federal law change (SPEC 8 step 6): seven ordinary rates, six bracket tops per filing status, two standard deductions.
@@ -85,7 +86,13 @@ LAW_RATES, LAW_TOPS = (
     {"s": tuple(f"law_ts{i}" for i in range(1, 7)), "m": tuple(f"law_tm{i}" for i in range(1, 7))},
 )
 LAW_FIGURES = (*LAW_RATES, *LAW_TOPS["s"], *LAW_TOPS["m"], "law_std_s", "law_std_m")
-ROW_BLANK = {"person": "1"}  # what a blank row holds where its field is a select with no empty option (the browser posts the first)
+ROW_BLANK = {
+    "person": "1",
+    "on": "1",
+    "in": "0",
+    "out": "0",
+    "ltcg": "0",
+}  # what a blank row holds where it is not "": a select with no empty option (the browser posts the first), a checkbox, or an amount that defaults to 0
 ROW_KEY = re.compile(r"(\w+?)(\d+)_(\w+)")
 STREAM_LABELS = {  # the state's income shares (SPEC 8.2): label of each stream in engine.state.STREAMS
     "ss": "Social Security",
@@ -425,7 +432,7 @@ def removable(v: dict[str, str], pre: str, i: int) -> bool:
     """Whether Remove would change row `i`: a row past the starting rows goes; otherwise only when it or a later row has a value."""
     n = rows(v, pre)
     return n > ROWS[pre][1] or any(
-        v.get(f"{pre}{j}_{f}") for j in range(i, n + 1) for f in ROWS[pre][0] if (j, f) != (1, "lo") and f != "person"
+        v.get(f"{pre}{j}_{f}", "") not in ("", ROW_BLANK.get(f, "")) for j in range(i, n + 1) for f in ROWS[pre][0] if (j, f) != (1, "lo")
     )
 
 
@@ -451,6 +458,8 @@ def is_conv_key(key: str) -> bool:
 def clean(key: str, text: str) -> str:
     """A submitted value, kept only if it could be one: checkboxes and choices are snapped to their options."""
     text = text.strip()[: LABEL_MAX if key.endswith("_label") else 40]
+    if (m := ROW_KEY.fullmatch(key)) and m[1] in ROWS:
+        key = f"{m[1]}1_{m[3]}"  # a row past the first is checked as the first is
     if key in CHECKBOXES:
         return "1" if text == "1" else "0"
     if key in CHOICES and text not in CHOICES[key]:
@@ -697,18 +706,19 @@ def _qcds(p: _Parse, v: dict[str, str], names: set[str]) -> tuple[Qcd, ...]:
 def _events(p: _Parse, v: dict[str, str], n: int) -> tuple[Event, ...]:
     """SPEC 5.4 events. A row with no age, label or amounts is left out; once it has any, the age is needed."""
     out = []
-    for i in range(1, EVENT_SLOTS + 1):
+    for i in range(1, rows(v, "ev") + 1):
         k = f"ev{i}_"
-        if v[k + "age"].strip() == "" and v[k + "label"].strip() == "" and all(_zero(v[k + f]) for f in ("in", "out", "ltcg")):
+        get = lambda f: clean(k + f, v.get(k + f, ROW_BLANK.get(f, "")))  # an added row may arrive with only some fields
+        if get("age") == "" and get("label") == "" and all(_zero(get(f)) for f in ("in", "out", "ltcg")):
             continue
         age = p.whole(k + "age", 0, MAX_AGE)
         amounts = [p.opt(k + f) or D(0) for f in ("in", "out", "ltcg")]
-        if int(v[k + "person"]) > n:
+        if int(get("person")) > n:
             p._fail(k + "person", "Person 2 is not in the plan")
-        if len(v[k + "label"]) > LABEL_MAX:
+        if len(v.get(k + "label", "")) > LABEL_MAX:
             p._fail(k + "label", f"Use {LABEL_MAX} characters or fewer")
         if age is not None:
-            out.append(Event(age, int(v[k + "person"]) - 1, *amounts, v[k + "label"], v[k + "on"] == "1"))
+            out.append(Event(age, int(get("person")) - 1, *amounts, v.get(k + "label", ""), get("on") == "1"))
     return tuple(out)
 
 
@@ -1360,7 +1370,7 @@ def _feature_values(s: Scenario) -> dict[str, str]:
         if (k := f"wd_{slug_of[name]}_{i + 1}_badj") not in DEFAULTS:
             raise ValueError("no slot for a base withdrawal adjustment")
         v[k] = txt(x)
-    if len(s.qcds) > QCD_SLOTS or len(s.events) > EVENT_SLOTS:
+    if len(s.qcds) > QCD_SLOTS or len(s.events) > MAX_ROWS:
         raise ValueError("more streams or events than rows")
     for i, q in enumerate(s.qcds, 1):
         v.update(
