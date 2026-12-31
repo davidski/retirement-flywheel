@@ -168,13 +168,15 @@ def test_views_summary_and_charts_cover_every_year():
         dol = views.Dollars(nominal, s.inflation)
         plan, base = views.figs(s, cmp.plan.rows, dol), views.figs(s, cmp.baseline.rows, dol)
         for which in views.CHARTS:
-            ch = views.chart(which, s, cmp.plan.rows, cmp.baseline.rows, plan, base)
+            ch = views.chart(
+                which, s, cmp.plan.rows, cmp.baseline.rows, plan, base, value=(views.value_series(cmp, s, dol), cmp.break_even)
+            )
             assert ch.svg.startswith("<svg") and len(ch.rows) == len(plan) and ch.key
         for cols in views.column_sets(s):
             t = views.year_table(s, plan, base, cols)
             assert len(t.rows) == len(plan) and all(len(r) == len(t.headers) for r in t.rows)
     assert dol(D(1000), 0) == 1000 and views.Dollars(False, D("0.1"))(D(110), 1) == 100
-    assert [x["label"] for x in views.strip(cmp, s, False, Settings())][0] == "Ending portfolio"
+    assert [x["label"] for x in views.strip(cmp, s, False, Settings())][:2] == ["Ending portfolio less heirs' tax", "Break-even age"]
 
 
 def test_year_detail_columns_add_up_and_net_is_the_taxable_change():
@@ -1232,3 +1234,12 @@ def test_unfavourable_differences_are_flagged_by_direction():
     which, cols = next((k, [c[0] for c in cs]) for k, (_, cs) in views.column_sets(s).items() if any(c[0] == "vs" for c in cs))
     t, j = views.year_table(s, plan, base, which), cols.index("vs")
     assert {(i, j) for i, r in enumerate(t.rows) if r[j].startswith("−")} == t.bad
+
+
+def test_compare_break_even_row_for_two_scenarios_needs_the_same_people():
+    s = form.build(form.EXAMPLE).scenario
+    other = dataclasses.replace(s, living_expenses=s.living_expenses + 10000)
+    row = lambda ref: [r for r in views.summary_rows(compare(s, ref), s, ref=ref) if "Break-even" in r[0]]
+    assert len(row(other)) == 1 and row(other)[0][4] is False  # neutral
+    older = dataclasses.replace(other, people=(dataclasses.replace(s.people[0], birth_year=s.people[0].birth_year - 1), *s.people[1:]))
+    assert row(older) == []  # the ages would not name the same people

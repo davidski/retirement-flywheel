@@ -67,13 +67,12 @@ See [Present value](SPEC.md#92-per-year-and-summary-outputs).
 
 The strip stays at the top of every tab. Each figure is plan minus baseline:
 
-| Figure                                  | Meaning                                                                                                      | Example         |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------- |
-| Ending portfolio                        | Portfolio at the end of the plan, in present value.                                                          | About +$130,000 |
-| Lifetime income tax                     | Federal and state tax over all years, in present value. Negative means the plan pays less.                   | About −$50,000  |
-| Investment growth and income, after tax | Earnings, Social Security, and other income, minus tax. Not spendable income: it counts IRA and Roth growth. | About +$75,000  |
-| Heirs' tax avoided                      | Tax your heirs would not pay on the IRAs they inherit, in present value.                                     | About +$40,000  |
-| Years ahead of baseline                 | Years the plan's portfolio ends above the baseline's.                                                        | 10 of 30        |
+| Figure                            | Meaning                                                                                                                                              | Example         |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Ending portfolio less heirs' tax  | Portfolio at the end of the plan, minus the tax your heirs would pay on it, in present value.                                                        | About +$170,000 |
+| Break-even age                    | Your age (and your partner's) in the year the plan pulls ahead of the baseline and stays ahead, as if the plan ended each year. Links to that year.  | 65 / 63 (2027)  |
+| Lifetime income tax               | Federal and state tax over all years, in present value. Negative means the plan pays less.                                                           | About −$50,000  |
+| Heirs' tax avoided                | Tax your heirs would not pay on the IRAs they inherit, in present value.                                                                             | About +$40,000  |
 
 A figure shown in red works against the plan.
 
@@ -81,7 +80,8 @@ The conversions pay tax early, in years when the household's tax rate is
 low. In return, they leave
 smaller IRAs, so later RMDs and the heirs' tax are smaller. In the example,
 the plan's portfolio is behind the baseline for 20 years and ahead only in
-the last 10, but it ends ahead. A plan that wins late is worth less if you
+the last 10, but it ends ahead. Take off the heirs' tax each year and it is
+ahead from the first year, which the break-even age shows. A plan that wins late is worth less if you
 die early (see section 4).
 
 **Heirs' tax** assumes your heirs withdraw the remaining traditional IRAs

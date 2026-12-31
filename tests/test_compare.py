@@ -9,7 +9,17 @@ import pytest
 from test_golden_m4 import S as GOLDEN
 
 from flywheel.engine import Account, Allocation, ClassReturns, Inherited, Mix, Person, Scenario, SSBenefit, Withdrawal, project
-from flywheel.engine.compare import Settings, compare, derive_baseline, figures, heirs_projection, heirs_tax, present_value, summarize
+from flywheel.engine.compare import (
+    Comparison,
+    Settings,
+    compare,
+    derive_baseline,
+    figures,
+    heirs_projection,
+    heirs_tax,
+    present_value,
+    summarize,
+)
 from flywheel.engine.conversions import Conversions, Schedule
 from flywheel.engine.tax import year_data
 
@@ -439,3 +449,30 @@ def test_baseline_keeps_both_adjustments():
         rows[1].temporary_expenses == 5000
         and rows[2].tax.agi - project(derive_baseline(dataclasses.replace(s, agi_adjustments=()))).rows[2].tax.agi == 900
     )
+
+
+# --- break-even (SPEC 9.2) ----------------------------------------------------------------------------------
+
+
+def _steps(*diffs, first=2030):
+    years = [SimpleNamespace(year=first + i) for i in range(len(diffs))]
+    return SimpleNamespace(years=years, value_diff=[D(x) for x in diffs])
+
+
+def test_break_even_is_the_first_year_of_the_final_run_ahead():
+    be = lambda *d: Comparison.break_even.fget(_steps(*d))
+    assert be(-5, -1, 3, 8) == 2032  # ahead from the third year on
+    assert be(2, -1, 3, 8) == 2032  # ahead early, behind in 2031: the break-even is where it stays ahead
+    assert be(1, 2, 3) == 2030  # ahead from the first year
+    assert be(-5, 4, 0) is None  # level in the last year is not ahead
+    assert be(-5, -4, -3) is None and be(0, 0, 0) is None
+
+
+def test_break_even_year_of_a_conversion_plan():
+    # GOLDEN's 900k IRA (5%), 200k converted in 2026, 12 years: behind on value (portfolio less heirs' tax) through 2035, ahead from 2036.
+    s = dataclasses.replace(GOLDEN, years=12, conversions=Conversions("ira", "conv", entered=((2026, D(200000)),)))
+    c = compare(s)
+    assert [d > 0 for d in c.value_diff] == [False] * 10 + [True] * 2 and c.break_even == 2036
+    assert c.value_diff[-1] == c.diff.ending + c.heirs_benefit  # the last year is the summary's net
+    assert compare(dataclasses.replace(s, years=3)).break_even is None  # the plan ends before it pays back: never
+    assert compare(dataclasses.replace(s, conversions=None)).value_diff == [0] * 12  # nothing to compare

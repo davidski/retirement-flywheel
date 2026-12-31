@@ -519,14 +519,14 @@ def bars(ages, years, series: dict[str, list[float]], what: str) -> Chart:
     return Chart(_svg(ages, years, [panel], label, bars=True, rm=rm, tips=(h, r)), label, [(f"f{j}", k) for j, k in enumerate(names)], h, r)
 
 
-def balance_area(ages, years, vals: list[float], what: str) -> Chart:
-    """One account's balance as an area from the zero rule: above in the plan colour, below (overdrawn) in the unfavourable one."""
+def balance_area(ages, years, vals: list[float], what: str, marks=()) -> Chart:
+    """One series as an area from the zero rule: above in the plan colour, below (overdrawn, behind) in the unfavourable one."""
     last = money(vals[-1])
     lo, hi = min(0, *vals), max(0, *vals)
     panel = Panel(lo * 1.04, hi * 1.04 or 1000, lambda f: _signed(f, vals) + _last(f, vals[-1], last))
     label = f"{what}, ages {ages[0]} to {ages[-1]}. Data table below."
     h, r = _cols(ages, years, **{what: (money, vals)})
-    return Chart(_svg(ages, years, [panel], label, rm=_rm([last]), tips=(h, r)), label, [("k-plan", what)], h, r)
+    return Chart(_svg(ages, years, [panel], label, marks=marks, rm=_rm([last]), tips=(h, r)), label, [("k-plan", what)], h, r)
 
 
 def sweep(names: list[str], vals: list[float], fmt, best: int | None, higher: bool, what: str) -> Chart:
