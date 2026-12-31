@@ -142,3 +142,8 @@ def test_a_one_year_run_between_gaps_is_a_dot_in_the_series_colour():
 def test_bars_leave_out_a_series_that_is_zero_every_year():
     ch = charts.bars(AGES, YEARS, {"Owners' IRAs": [4e4] * 6, "Inherited IRAs": [0] * 6}, "RMDs")
     assert [k for _, k in ch.key] == ["Owners' IRAs"] and "Inherited IRAs" not in ch.headers
+
+
+def test_mix_shares_sum_to_one_and_skip_empty_years():
+    ch = charts.stacked([65, 66], [2027, 2028], {"Pre-tax": [300.0, 0.0], "Roth": [100.0, 0.0]}, share=True)
+    assert ch.rows == [["65", "2027", "75%", "25%"], ["66", "2028", "0%", "0%"]]

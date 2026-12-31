@@ -328,7 +328,8 @@
   .bar-bg { fill: var(--color-surface); stroke: var(--color-field-line); }  /* the track end is the next bracket: 3:1 */
   .bar-other { fill: var(--color-other); stroke: color-mix(in srgb, var(--color-ink) 30%, transparent); }
   .bar-conv { fill: var(--color-plan); }
-  .bar-tick { stroke: var(--color-ink); stroke-width: 1; }
+  .bar-tick { stroke: var(--color-ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .bar-halo { stroke: var(--color-paper); stroke-width: 4; vector-effect: non-scaling-stroke; }  /* keeps a mark visible over either fill */
   .over { margin-left: 6px; color: var(--color-bad); font-size: .9375rem; }
   .modes { display: flex; margin-bottom: 12px; }  /* a segmented control: the pressed segment is the mode in use */
   .modes button { border-radius: 0; margin-left: -1px; }

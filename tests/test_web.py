@@ -113,9 +113,11 @@ def test_new_charts_say_what_they_show(opened):
     assert "Expenses as a share of investments, ages" in get("expense_share")
     assert "Taxable account balance, ages" in get("taxable_balance")
     svg = lambda c: re.search(r"<svg [^>]*class=\"chart\".*?</svg>", get(c), re.S).group(0)
-    today = {c: svg(c) for c in ("expense_share", "taxable_balance")}
+    assert "Share of the portfolio by tax treatment, ages" in get("mix")
+    today = {c: svg(c) for c in ("expense_share", "taxable_balance", "mix")}
     opened.post(f"/s/{NAME}/dollars", data={"mode": "nominal"})
     assert svg("expense_share") == today["expense_share"]  # a share is the same in either dollars
+    assert svg("mix") == today["mix"]
     assert svg("taxable_balance") != today["taxable_balance"]
 
 

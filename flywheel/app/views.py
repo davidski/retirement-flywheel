@@ -409,7 +409,12 @@ def conversion_rows(s: Scenario, rows: list[YearRow], accounts: tuple[str, str] 
 
 # The picker's labelled categories, in order: group -> {chart key: label}.
 CHART_GROUPS = {
-    "Balances": {"balance": "Portfolio balance", "accounts": "Balance by account", "taxable_balance": "Taxable account balance"},
+    "Balances": {
+        "balance": "Portfolio balance",
+        "accounts": "Balance by account",
+        "mix": "Account mix",
+        "taxable_balance": "Taxable account balance",
+    },
     "Income and spending": {"cashflow": "Income and expenses", "expense_share": "Expenses as a share of investments"},
     "Taxes": {"taxes": "Taxes and rates", "taxable_ss": "Taxable Social Security"},
     "Withdrawals": {"wrate": "Portfolio withdrawal rate", "rmds": "Required minimum distributions"},
@@ -443,6 +448,11 @@ def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list
     if which == "accounts":
         names = ["taxable", *(a.name for a in s.live)]
         return charts.stacked(ages, years, {("Taxable" if k == "taxable" else k): [float(f["acct_end"][k]) for f in plan] for k in names})
+    if which == "mix":  # tax treatment: inherited IRAs are pre-tax; conversion accounts are Roth
+        kinds = {a.name: "Pre-tax" if a.kind == "ira" else "Roth" for a in s.live}
+        groups = {"Taxable": ["taxable"], **{g: [n for n, k in kinds.items() if k == g] for g in ("Pre-tax", "Roth")}}
+        vals = {g: [float(sum(max(0, f["acct_end"][n]) for n in ns)) for f in plan] for g, ns in groups.items()}
+        return charts.stacked(ages, years, {g: v for g, v in vals.items() if any(v)}, share=True)
     if which == "cashflow":
         return charts.cashflow(
             ages,
