@@ -27,7 +27,7 @@
 </details>
 <nav aria-label="Charts" class="picker">
   {% for group, items in chart_groups.items() %}<div class="prow" role="group" aria-labelledby="cg-{{ loop.index }}"><span class="plabel" id="cg-{{ loop.index }}">{{ group }}</span>
-    {% for k, label in items.items() %}{% if k == chart_key %}<span aria-current="page">{{ label }}</span>{% else %}<a href="?chart={{ k }}&amp;cols={{ cols }}">{{ label }}</a>{% endif %}{% endfor %}</div>
+    {% for k, label in items.items() %}{% if k == chart_key %}<span data-label="{{ label }}" aria-current="page">{{ label }}</span>{% else %}<a href="?chart={{ k }}&amp;cols={{ cols }}" data-label="{{ label }}">{{ label }}</a>{% endif %}{% endfor %}</div>
   {% endfor %}
 </nav>
 <figure class="fig">
@@ -48,7 +48,7 @@
 <section aria-labelledby="h-years">
   <h3 id="h-years">Year by year</h3>
   <div class="tabs2">
-    <nav aria-label="Columns">{% for k, (label, _) in sets.items() %}<a href="?chart={{ chart_key }}&amp;cols={{ k }}"{% if k == cols %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+    <nav aria-label="Columns">{% for k, (label, _) in sets.items() %}<a href="?chart={{ chart_key }}&amp;cols={{ k }}" data-label="{{ label }}"{% if k == cols %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
   </div>
   <div class="scroll"><table class="years">
     <caption class="sr-only">{{ sets[cols][0] }} by year, {{ dol.label|lower }}</caption>

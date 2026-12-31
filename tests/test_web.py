@@ -98,9 +98,12 @@ def test_picker_is_a_nav_of_labelled_rows_of_links(opened):
     for group, items in views.CHART_GROUPS.items():
         assert f">{group}</span>" in nav
         for k, label in items.items():
-            link = f'<a href="?chart={k}&amp;cols=taxes">{label}</a>'
+            link = f'<a href="?chart={k}&amp;cols=taxes" data-label="{label}">{label}</a>'
             assert (link in nav) == (k != "rmds")  # every chart but the current one is a link
-    assert nav.count("aria-current") == 1 and '<span aria-current="page">Required minimum distributions</span>' in nav
+    assert (
+        nav.count("aria-current") == 1
+        and '<span data-label="Required minimum distributions" aria-current="page">Required minimum distributions</span>' in nav
+    )
     assert "<svg" in opened.get(f"/s/{NAME}/results?chart=bogus").text  # unknown chart falls back to the balance chart
 
 
