@@ -175,11 +175,11 @@ def column_sets(s: Scenario) -> dict[str, tuple[str, list[tuple[str, str, str]]]
                 ("other_income", "Pensions, other, earned", "money"),
                 ("interest", "Interest and dividends", "money"),
                 ("rmd", "RMDs", "money"),
-                *([("qcd", "QCDs to charity", "money")] if s.qcds else []),
+                *([("qcd", "QCDs to charity", "money")] if s.live_qcds else []),
                 ("scheduled", "Withdrawals", "money"),
                 ("automatic", "Automatic withdrawals", "money"),
                 *([("spia", "Annuity payments", "money")] if s.spia else []),
-                *([("event_net", "Cash events, net", "money")] if s.events else []),
+                *([("event_net", "Cash events, net", "money")] if s.live_events else []),
                 ("spending", "Expenses", "money"),
                 ("net_taxable", "Net to taxable", "money"),
             ],
@@ -767,11 +767,14 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
     wd = sum(
         used(*(f"wd_{slug}_{i}_{f}" for f in ("amount", "start", "end"))) for slug, _, _, count in form.WD_ROWS for i in range(1, count + 1)
     )
-    qcds = sum(used(*(f"qcd{i}_{f}" for f in ("amount", "start", "years"))) for i in range(1, form.QCD_SLOTS + 1))
-    events = sum(
-        used(f"ev{i}_age", f"ev{i}_label") or any(nonzero(f"ev{i}_{f}") for f in ("in", "out", "ltcg"))
+    qcd_rows = [i for i in range(1, form.QCD_SLOTS + 1) if used(*(f"qcd{i}_{f}" for f in ("amount", "start", "years")))]
+    qcds = sum(v[f"qcd{i}_on"] == "1" for i in qcd_rows)
+    event_rows = [
+        i
         for i in range(1, form.EVENT_SLOTS + 1)
-    )
+        if used(f"ev{i}_age", f"ev{i}_label") or any(nonzero(f"ev{i}_{f}") for f in ("in", "out", "ltcg"))
+    ]
+    events = sum(v[f"ev{i}_on"] == "1" for i in event_rows)
     ctb = sum(used(*(f"ctb_{slug}_{f}" for f in ("amount", "start", "end"))) for slug, _, _ in form.ACCOUNT_SLOTS)
     steps = sum(used(f"step{i}_age", f"step{i}_pct") for i in range(1, form.rows(v, "step") + 1))
     temps = sum(used(*(f"temp{i}_{f}" for f in ("amount", "start", "end"))) for i in range(1, form.rows(v, "temp") + 1))
@@ -786,7 +789,7 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
         state += ", income shares differ from federal"
     law = [f"brackets from {v['law_year'].strip()}"] if v["law_year"].strip() else []
     law += [f"Social Security tax-free from {v['ss_tax_ends'].strip()}"] if v["ss_tax_ends"].strip() else []
-    plural = lambda n, word: f"{n} {word}{'s' * (n != 1)}" if n else "none"
+    plural = lambda n, word, off=0: (f"{n} {word}{'s' * (n != 1)}" if n else "none") + (f", {off} off" if off else "")
     return {
         "withdrawals": plural(wd, "schedule"),
         "contributions": plural(ctb, "account"),
@@ -795,8 +798,8 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
         "adjs": plural(adjs, "adjustment"),
         "state": state,
         "law": ", ".join(law) or "no change",
-        "qcds": plural(qcds, "stream"),
-        "events": plural(events, "event"),
+        "qcds": plural(qcds, "stream", len(qcd_rows) - qcds),
+        "events": plural(events, "event", len(event_rows) - events),
         "spia": f"${amount('spia_price')} buys ${amount('spia_income')} a year from age {v['spia_start_age']}"
         if v["spia"] == "1"
         else "none",

@@ -242,6 +242,16 @@ class Scenario:
             raise ValueError(f"invalid scenario: {broken}")
 
     @property
+    def live_qcds(self) -> tuple[Qcd, ...]:
+        """The QCD streams that are paid: those switched on (SPEC 7.5)."""
+        return tuple(q for q in self.qcds if q.include)
+
+    @property
+    def live_events(self) -> tuple[Event, ...]:
+        """The cash events that happen: those switched on (SPEC 5.4)."""
+        return tuple(e for e in self.events if e.include)
+
+    @property
     def live(self) -> tuple[Account, ...]:
         """The accounts in the projection: those switched on (SPEC 7.4)."""
         return tuple(a for a in self.accounts if a.include)
@@ -380,7 +390,7 @@ def project(s: Scenario, data_for=None) -> Projection:
         )
         if sp.warning:
             warns.append(sp.warning)
-        ev = events_for(s.events, ages, hy.alive, r)  # while the person is alive (5.4)
+        ev = events_for(s.live_events, ages, hy.alive, r)  # while the person is alive (5.4)
         buy = {s.spia.funding: sp.purchase} if spia else {}
 
         # SPEC 7.6.1: a fill-to-target year is evaluated in trials of the conversion; undo what a trial changed.
@@ -398,7 +408,7 @@ def project(s: Scenario, data_for=None) -> Projection:
             rmd, sched, avail, contrib, taxed_rmd, conv_in = {}, {}, {}, {}, {}, {}
             # an IRA taken over at a death is the survivor's for QCDs; an inherited IRA stays its beneficiary's (7.5)
             qown = {n: a.owner if a.inherited else h.rmd_person(a.owner, year) for n, a in accts.items()}
-            qcd = qcd_amounts(s.qcds, qown, ages, d, year, s.federal_index, bal, r, tw)
+            qcd = qcd_amounts(s.live_qcds, qown, ages, d, year, s.federal_index, bal, r, tw)
             conv_total = D(0)
             # Inherited IRAs arriving this year join at year end: no RMD or earnings (rate 0), but withdrawable (7.4).
             arrive = {n: r(a.balance) if inh.arrives(a, s.start_year) and a.inherited.year == year else D(0) for n, a in accts.items()}
@@ -669,7 +679,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 sum(qcd.values(), D(0)),
                 sum((v for k, v in rmd.items() if accts[k].inherited), D(0)),
                 my,
-                ev if s.events else None,
+                ev if s.live_events else None,
                 sp if spia else None,
                 te,
                 undist,

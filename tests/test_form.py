@@ -1141,3 +1141,69 @@ def test_an_empty_slot_gives_the_same_qcd_message_whether_or_not_it_is_ticked():
     q = dict(qcd1_source="inh1", qcd1_amount="1", qcd1_start="72", qcd1_years="3")
     errs = [form.build(values(inh1_on=on, inh1_balance="0", **q)).errors for on in ("1", "0")]
     assert errs[0] == errs[1] == {"qcd1_source": "This inherited IRA has no balance"}
+
+
+def test_a_switched_off_qcd_stream_keeps_its_inputs_through_a_round_trip():
+    off = dict(qcd1_on="0")
+    b = form.build(values(**QCD, **off))
+    assert not b.errors and not b.problem, (b.errors, b.problem)
+    s = b.scenario
+    assert [q.include for q in s.qcds] == [False, True] and s.qcds[0] == Qcd("IRA 1", 71, D(5000), 3, False)
+    v = form.values_of(s, b.settings)  # opens in the editor, not read-only
+    want = values(**QCD, **off)
+    assert {k: v[k] for k in (*QCD, *off)} == {k: want[k] for k in (*QCD, *off)}
+    assert form.build(v).scenario == s
+    assert all(q.include for q in form.build(values(**QCD)).scenario.qcds)
+
+
+def test_a_switched_off_qcd_stream_gives_the_comparison_without_it():
+    assert form.build(values(**QCD, qcd1_on="0", qcd2_on="0")).cmp == form.build(values()).cmp
+    assert form.build(values(**QCD)).cmp != form.build(values()).cmp
+
+
+def test_a_switched_off_qcd_stream_is_checked_like_an_on_one():
+    bad = dict(qcd1_amount="x", qcd1_start="72", qcd1_years="3", qcd2_source="inh2", qcd2_amount="1", qcd2_start="72", qcd2_years="1")
+    on = form.build(values(**bad)).errors
+    assert on and on == form.build(values(**bad, qcd1_on="0", qcd2_on="0")).errors and {"qcd1_amount", "qcd2_source"} <= on.keys()
+
+
+def test_a_switched_off_qcd_stream_skips_the_qcd_checks():
+    q = dict(qcd1_source="p1_ira", qcd1_amount="900000", qcd1_start="60", qcd1_years="10")
+    assert form.build(values(**q)).cmp.plan.warnings != form.build(values(**q, qcd1_on="0")).cmp.plan.warnings == []
+
+
+def test_setup_summary_counts_qcd_streams_that_are_off():
+    assert views.setup_sums(values(**QCD))["qcds"] == "2 streams"
+    assert views.setup_sums(values(**QCD, qcd2_on="0"))["qcds"] == "1 stream, 1 off"
+    assert views.setup_sums(values(**QCD, qcd1_on="0", qcd2_on="0"))["qcds"] == "none, 2 off"
+
+
+def test_a_switched_off_event_keeps_its_inputs_through_a_round_trip():
+    off = dict(ev1_on="0", ev2_on="0")
+    b = form.build(values(**EVENTS, **off))
+    assert not b.errors and not b.problem, (b.errors, b.problem)
+    s = b.scenario
+    assert [e.include for e in s.events] == [False, False] and s.events[0] == Event(70, 0, D(50000), D(0), D(0), "Gift", False)
+    v = form.values_of(s, b.settings)  # opens in the editor, not read-only
+    want = values(**EVENTS, **off)
+    assert {k: v[k] for k in (*EVENTS, *off)} == {k: want[k] for k in (*EVENTS, *off)}
+    assert form.build(v).scenario == s
+    assert all(e.include for e in form.build(values(**EVENTS)).scenario.events)
+
+
+def test_a_switched_off_event_gives_the_comparison_without_it():
+    assert form.build(values(**EVENTS, ev1_on="0", ev2_on="0")).cmp == form.build(values()).cmp
+    assert form.build(values(**EVENTS)).cmp != form.build(values()).cmp
+
+
+def test_a_switched_off_event_is_checked_like_an_on_one():
+    bad = dict(ev1_age="x", ev1_in="5", ev2_age="80", ev2_in="1", ev2_label="y" * 500, ev2_person="2", p2_birth="")
+    on = form.build(values(**bad)).errors
+    assert on and on == form.build(values(**bad, ev1_on="0", ev2_on="0")).errors and {"ev1_age", "ev2_label"} <= on.keys()
+
+
+def test_setup_summary_counts_events_that_are_off():
+    assert views.setup_sums(values(**EVENTS))["events"] == "2 events"
+    assert views.setup_sums(values(**EVENTS, ev2_on="0"))["events"] == "1 event, 1 off"
+    assert views.setup_sums(values(**EVENTS, ev1_on="0", ev2_on="0"))["events"] == "none, 2 off"
+    assert views.setup_sums(values(ev1_on="0"))["events"] == "none"  # an empty row is not an event

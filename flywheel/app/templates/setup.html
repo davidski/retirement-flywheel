@@ -9,6 +9,9 @@
 {% macro selcell(key, label, options, cls="") %}
 <td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><select id="f-{{ key }}" name="{{ key }}" aria-describedby="err-{{ key }}">{% for val, text in options %}<option value="{{ val }}"{% if v[key] == val %} selected{% endif %}>{{ text }}</option>{% endfor %}</select><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
+{% macro chkcell(key, label) %}
+<td><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="{{ key }}" value="0"><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="f-{{ key }}" name="{{ key }}" value="1"{% if v[key] == "1" %} checked{% endif %} aria-describedby="err-{{ key }}"><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
+{% endmacro %}
 {% macro mixtable(pre, caption, cls="") %}
 <div class="scroll {{ cls }}"><table>
   <caption>{{ caption }}</caption>
@@ -304,9 +307,10 @@
     {% endfor %}
   </fieldset></details>
   <details class="sect" id="s-events"><summary><span>Cash events</span><span class="sum" id="sum-events">{{ sums.events }}</span></summary><fieldset><legend class="sr-only">Cash events</legend>
-    <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label, or amounts is left out.</p>
+    <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label, or amounts is left out; clearing Include keeps an event's inputs but leaves it out of the plan.</p>
     {% for i in range(1, EVENT_SLOTS + 1) %}
     <div class="grp evs" role="group" aria-labelledby="ev{{ i }}-h"><h4 id="ev{{ i }}-h">Event {{ i }}</h4>
+    {{ chk("ev%d_on" % i, "Include") }}
     {{ fld("ev%d_age" % i, "Age") }}{{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_label" % i, "Label", cls="txtf", ph="none", mode="text") }}
     {{ fld("ev%d_in" % i, "Cash in", "$") }}{{ fld("ev%d_out" % i, "Cash out", "$") }}{{ fld("ev%d_ltcg" % i, "Capital gain", "$") }}</div>
     {% endfor %}
@@ -353,13 +357,14 @@
   </div>
 </fieldset></details>
 <details class="sect" id="s-qcds"><summary><span>Qualified charitable distributions (QCDs)</span><span class="sum" id="sum-qcds">{{ sums.qcds }}</span></summary><fieldset><legend class="sr-only">Qualified charitable distributions</legend>
-  <p class="note">A QCD goes from an IRA to charity, counts toward that IRA's RMD, and is left out of AGI. Each stream pays a flat amount a year for a number of years from the IRA owner's start age. A QCD before age 70½ (the age reached in the year, so 71), over the yearly limit, or over the IRA's balance is cut, with a warning. Leave a row blank to leave it out.</p>
+  <p class="note">A QCD goes from an IRA to charity, counts toward that IRA's RMD, and is left out of AGI. Each stream pays a flat amount a year for a number of years from the IRA owner's start age. A QCD before age 70½ (the age reached in the year, so 71), over the yearly limit, or over the IRA's balance is cut, with a warning. Leave a row blank to leave it out. Clearing Include keeps a stream's inputs but leaves it out of the plan.</p>
   <div class="scroll"><table>
     <caption class="sr-only">QCD streams</caption>
-    <thead><tr><th scope="col">Stream</th><th scope="col">From IRA</th><th scope="col">Start age</th><th scope="col">Amount per year $</th><th scope="col">Years</th></tr></thead>
+    <thead><tr><th scope="col">Stream</th><th scope="col">Include</th><th scope="col">From IRA</th><th scope="col">Start age</th><th scope="col">Amount per year $</th><th scope="col">Years</th></tr></thead>
     <tbody>
     {% for i in range(1, QCD_SLOTS + 1) %}
     <tr><th scope="row">Stream {{ i }}</th>
+      {{ chkcell("qcd%d_on" % i, "Include stream %d" % i) }}
       {{ selcell("qcd%d_source" % i, "IRA of stream %d" % i, QCD_OPTIONS) }}
       {{ cell("qcd%d_start" % i, "Start age of stream %d" % i) }}{{ cell("qcd%d_amount" % i, "Amount of stream %d" % i, money=True) }}{{ cell("qcd%d_years" % i, "Years of stream %d" % i) }}
     </tr>

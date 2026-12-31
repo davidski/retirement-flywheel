@@ -847,7 +847,18 @@ FEATURES = dict(
 
 def test_setup_has_inputs_and_one_line_summaries_for_the_four_features(opened):
     html = opened.get(f"/s/{NAME}/setup").text
-    for key in ("wd_p1_ira_1_amount", "wd_inh2_1_end", "qcd4_years", "p2_qcd_offset", "ev6_label", "ev1_person", "spia", "spia_exclusion"):
+    for key in (
+        "wd_p1_ira_1_amount",
+        "wd_inh2_1_end",
+        "qcd1_on",
+        "qcd4_years",
+        "p2_qcd_offset",
+        "ev1_on",
+        "ev6_label",
+        "ev1_person",
+        "spia",
+        "spia_exclusion",
+    ):
         assert f'name="{key}"' in html and f'id="err-{key}"' in html, key
     assert 'name="wd_inh1_2_amount"' not in html  # one schedule per inherited IRA
     for sec in ("withdrawals", "qcds", "events", "spia"):
@@ -1145,3 +1156,29 @@ def test_unit_words_are_in_the_label_and_inherited_groups_are_named(opened):
     assert re.search(r'<label for="f-inflation">Inflation<span class="sr-only"> \(percent\)</span></label>', html)
     assert re.search(r'<label for="f-taxable_balance">Taxable balance<span class="sr-only"> \(dollars\)</span></label>', html)
     assert 'role="group" aria-labelledby="inh1-h"><h4 id="inh1-h">Inherited IRA 1' in html and 'aria-labelledby="inh2-h"' in html
+
+
+def test_a_switched_off_qcd_stream_saves_and_reopens_editable(opened):
+    r = edit(opened, **FEATURES, qcd1_on="0")
+    assert 'innerHTML:#sum-qcds">none, 1 off<' in r.text
+    opened.post(f"/s/{NAME}/save")
+    saved, _ = store.load(EXAMPLE, folder=opened.app.folder)
+    assert [q.include for q in saved.qcds] == [False]
+    opened.app.drafts.clear()
+    page = opened.get(f"/s/{NAME}/setup").text
+    assert "can't be edited here yet" not in page and 'name="qcd1_amount" value="5000"' in page
+    for key, checked in (("qcd1_on", False), ("qcd2_on", True)):
+        assert (" checked" in re.search(rf'<input[^>]*type="checkbox" id="f-{key}"[^>]*>', page)[0]) is checked, key
+
+
+def test_a_switched_off_event_saves_and_reopens_editable(opened):
+    r = edit(opened, **FEATURES, ev1_on="0")
+    assert 'innerHTML:#sum-events">1 event, 1 off<' in r.text
+    opened.post(f"/s/{NAME}/save")
+    saved, _ = store.load(EXAMPLE, folder=opened.app.folder)
+    assert [e.include for e in saved.events] == [False, True]
+    opened.app.drafts.clear()
+    page = opened.get(f"/s/{NAME}/setup").text
+    assert "can't be edited here yet" not in page and 'name="ev1_label" value="Gift"' in page
+    for key, checked in (("ev1_on", False), ("ev2_on", True)):
+        assert (" checked" in re.search(rf'<input[^>]*type="checkbox" id="f-{key}"[^>]*>', page)[0]) is checked, key
