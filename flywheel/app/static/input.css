@@ -134,6 +134,7 @@
   .note { color: var(--color-mute); font-size: .9375rem; margin: 2px 0 6px; max-width: 70ch; }
 
   /* forms */
+  .setup { max-width: 56rem; }  /* just past the Income and Social Security tables, so group rules end with the content */
   .setup .sect { margin-bottom: 22px; }
   /* Setup: six groups in order of use, one under the other; a group's own fields stay in a narrow column, its tables and collapsed sections use the width. */
   .setup .gcol, .setup .sect .sect .fld { max-width: 27rem; }
