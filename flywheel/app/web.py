@@ -781,6 +781,9 @@ def create_app(folder=None) -> App:
         msg = exc.detail if exc.status_code in (409, 413, 422) else "Not found" if exc.status_code == 404 else "Request refused"
         return page(request, "error.html", status=exc.status_code, message=msg, code=exc.status_code)
 
+    async def server_error(request, exc):  # Starlette still logs the traceback; the user gets the app's page, not bare text
+        return page(request, "error.html", status=500, message="Something went wrong. The details are in the server log.", code=500)
+
     routes = [
         Route("/", library),
         Route("/new", new, methods=["POST"]),
@@ -813,7 +816,7 @@ def create_app(folder=None) -> App:
     ]
     app = App(
         routes=routes,
-        exception_handlers={HTTPException: http_error},
+        exception_handlers={HTTPException: http_error, Exception: server_error},
         middleware=[
             Middleware(
                 TrustedHostMiddleware,

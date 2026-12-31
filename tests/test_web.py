@@ -291,6 +291,13 @@ def test_compare_with_another_scenario(opened):
     assert f'<th scope="row">{s.start_year + 19}</th>' in short.text and f'<th scope="row">{s.start_year + 20}</th>' not in short.text
 
 
+def test_compare_couple_with_one_person_scenario(opened):
+    opened.post("/new", data={"name": "Single", "from": EXAMPLE})
+    opened.post("/s/single/edit", data={"_tab": "setup", "people": "1"})
+    opened.post("/s/single/save")
+    assert opened.get(f"/s/{NAME}/compare?other=single").status_code == 200
+
+
 def test_compare_year_table_deflates_from_the_plans_start_year(opened):
     opened.post("/new", data={"name": "Later", "from": EXAMPLE})
     s, st = store.load(EXAMPLE, opened.app.folder)
@@ -1210,3 +1217,9 @@ def test_test_targets_tab_sits_after_roth_conversions_and_is_linked_whatever_the
         opened.post(f"/s/{NAME}/edit", data={"fill": fill, "_tab": "conversions"})
         page = opened.get(f"/s/{NAME}/conversions").text
         assert f'<a href="/s/{NAME}/sweep">Test targets</a> without changing your plan' in page
+
+
+def test_unexpected_error_renders_the_error_page(opened, monkeypatch):
+    monkeypatch.setattr("flywheel.app.views.figs", lambda *a: 1 / 0)
+    r = TestClient(opened.app, base_url="http://127.0.0.1:8765", raise_server_exceptions=False).get(f"/s/{NAME}/compare")
+    assert r.status_code == 500 and "Something went wrong" in r.text

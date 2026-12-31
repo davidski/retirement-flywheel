@@ -92,7 +92,7 @@ def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
                 "irmaa_paid": d(irmaa_in),
                 "premiums": d(r.medicare.premiums if r.medicare else ZERO),
                 "aca_benchmark": d(aca.benchmark if aca else ZERO),
-                **{f"aca_eligible_{i}": "Yes" if r.aca_eligible[i] else "" for i in range(len(s.people))},
+                **{f"aca_eligible_{i}": "Yes" if r.aca_eligible[i] else "" for i in range(len(r.aca_eligible))},
                 "aca_credit": d(aca.credit if aca else ZERO),
                 "aca_premium": d(aca.premium if aca else ZERO),
                 "aca_paid": d(aca_paid),
