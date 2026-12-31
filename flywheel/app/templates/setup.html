@@ -27,7 +27,7 @@
   </tbody>
 </table></div>
 {% endmacro %}
-{% macro addrow(pre, what) %}{% if ROWS(v, pre) < MAX_ROWS %}<p><button type="button" hx-post="/s/{{ name|slug }}/addrow?add={{ pre }}" class="btn" aria-label="Add row: {{ what }}">Add row</button></p>{% endif %}{% endmacro %}
+{% macro addrow(pre, what, text="Add row") %}{% if ROWS(v, pre) < MAX_ROWS %}<p><button type="button" hx-post="/s/{{ name|slug }}/addrow?add={{ pre }}" class="btn"{% if text == "Add row" %} aria-label="Add row: {{ what }}"{% endif %}>{{ text }}</button></p>{% endif %}{% endmacro %}
 {% macro rm(pre, i, what) %}<td>{% if REMOVABLE(v, pre, i) %}<button type="button" hx-post="/s/{{ name|slug }}/removerow?remove={{ pre }}&amp;row={{ i }}" class="btn rm" aria-label="Remove {{ what }} {{ i }}" title="Remove">×</button>{% endif %}</td>{% endmacro %}
 {% macro brtable(pre, caption, where="") %}
 <div class="scroll"><table class="rows">
@@ -157,7 +157,7 @@
   <p class="note">Paid from the taxable account into an IRA or Roth, in first-year dollars, growing by the yearly change. Ages are the account owner's; a blank start age means from the first year and a blank end age means to the end of the plan. Leave a row blank to leave it out. A conversion's target Roth takes none.</p>
   <div class="scroll"><table>
     <caption class="sr-only">Contributions by account</caption>
-    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
+    <thead><tr><th scope="col">Account</th><th scope="col" class="nw">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
     <tbody>
     {% for slug, label, _ in ACCOUNT_SLOTS %}{% set k = "ctb_%s_" % slug %}
     <tr><th scope="row">{{ label }}</th>
@@ -182,7 +182,7 @@
   <p class="note">The baseline adjustment, for your own IRAs only, is added to a filled-in withdrawal in the baseline but not in the plan. Enter a negative amount to cut it (never below 0), or leave it blank for none.</p>
   <div class="scroll"><table>
     <caption class="sr-only">Scheduled withdrawals by account</caption>
-    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th><th scope="col">Baseline adjustment $</th></tr></thead>
+    <thead><tr><th scope="col">Account</th><th scope="col" class="nw">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th><th scope="col">Baseline adjustment $</th></tr></thead>
     <tbody>
     {% for slug, name, label, count in WD_ROWS %}{% for i in range(1, count + 1) %}
     {% set k = "wd_%s_%d_" % (slug, i) %}{% set what = label ~ (", withdrawal %d" % i if count > 1 else "") %}
@@ -202,7 +202,7 @@
   <p class="note">Ages are the owner's. The stream is paid from the start age through the end age. A blank start age means from the plan's first year; a blank end age means to the end of the plan.</p>
   <div class="scroll"><table>
     <caption class="sr-only">Pensions, other income and earned income</caption>
-    <thead><tr><th scope="col">Stream</th><th scope="col">Owner</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
+    <thead><tr><th scope="col">Stream</th><th scope="col">Owner</th><th scope="col" class="nw">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
     <tbody>
     {% for slot, label in (("pension1", "Pension 1"), ("pension2", "Pension 2"), ("other1", "Other income 1"), ("other2", "Other income 2"), ("earned1", "Earned income, person 1"), ("earned2", "Earned income, person 2")) %}
     <tr{% if slot == "earned2" %} class="earned2"{% endif %}><th scope="row">{{ label }}</th>
@@ -294,7 +294,7 @@
     <p class="note">A flat amount a year, not inflated, added to living expenses from the first year through the last year. A row with nothing in it is left out.</p>
     <div class="scroll"><table class="rows">
       <caption class="sr-only">Temporary expenses</caption>
-      <thead><tr><th scope="col">Expense</th><th scope="col">Amount per year $</th><th scope="col">First year</th><th scope="col">Last year</th><td></td></tr></thead>
+      <thead><tr><th scope="col">Expense</th><th scope="col" class="nw">Amount per year $</th><th scope="col">First year</th><th scope="col">Last year</th><td></td></tr></thead>
       <tbody>{% for i in range(1, ROWS(v, "temp") + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("temp%d_amount" % i, "Amount of temporary expense %d" % i, money=True) }}{{ cell("temp%d_start" % i, "First year of temporary expense %d" % i) }}{{ cell("temp%d_end" % i, "Last year of temporary expense %d" % i) }}{{ rm("temp", i, "temporary expense") }}</tr>{% endfor %}</tbody>
     </table></div>
     {{ addrow("temp", "Temporary expenses") }}
@@ -312,12 +312,14 @@
   </fieldset></details>
   <details class="sect" id="s-events"><summary><span>Cash events</span><span class="sum" id="sum-events">{{ sums.events }}</span></summary><fieldset><legend class="sr-only">Cash events</legend>
     <p class="note">One-time cash in (an inheritance, sale proceeds) or out (a large purchase), and a long-term capital gain, in the year a person reaches the age. Cash is in nominal dollars, untaxed, and goes to or from the taxable account; the gain is taxed but is not cash. A row with no age, label, or amounts is left out; clearing Include keeps an event's inputs but leaves it out of the plan.</p>
-    {% for i in range(1, EVENT_SLOTS + 1) %}
-    <div class="grp evs" role="group" aria-labelledby="ev{{ i }}-h"><h4 id="ev{{ i }}-h">Event {{ i }}</h4>
+    {% for i in range(1, ROWS(v, "ev") + 1) %}
+    <div class="grp evs" role="group" aria-labelledby="ev{{ i }}-h"><div class="evhead"><h4 id="ev{{ i }}-h">Event {{ i }}</h4>
     {{ chk("ev%d_on" % i, "Include") }}
-    {{ fld("ev%d_age" % i, "Age") }}{{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_label" % i, "Label", cls="txtf", ph="no label", mode="text") }}
+    {% if REMOVABLE(v, "ev", i) %}<button type="button" hx-post="/s/{{ name|slug }}/removerow?remove=ev&amp;row={{ i }}" class="btn rm" aria-label="Remove event {{ i }}" title="Remove">×</button>{% endif %}</div>
+    {{ sel("ev%d_person" % i, "Person", PEOPLE) }}{{ fld("ev%d_age" % i, "Age") }}{{ fld("ev%d_label" % i, "Label", cls="txtf", ph="no label", mode="text") }}
     {{ fld("ev%d_in" % i, "Cash in", "$") }}{{ fld("ev%d_out" % i, "Cash out", "$") }}{{ fld("ev%d_ltcg" % i, "Capital gain", "$") }}</div>
     {% endfor %}
+    {{ addrow("ev", "Cash events", "Add event") }}
   </fieldset></details>
 <details class="sect" id="s-health"><summary><span>Health insurance</span><span class="sum" id="sum-health">{{ sums.health }}</span></summary><fieldset><legend class="sr-only">Health insurance</legend>
   <div class="grp"><h4>Before 65: ACA</h4>
@@ -364,7 +366,7 @@
   <p class="note">A QCD goes from an IRA to charity, counts toward that IRA's RMD, and is left out of AGI. Each stream pays a flat amount a year for a number of years from the IRA owner's start age. A QCD before age 70½ (the age reached in the year, so 71), over the yearly limit, or over the IRA's balance is cut, with a warning. Leave a row blank to leave it out. Clearing Include keeps a stream's inputs but leaves it out of the plan.</p>
   <div class="scroll"><table>
     <caption class="sr-only">QCD streams</caption>
-    <thead><tr><th scope="col">Stream</th><th scope="col">Include</th><th scope="col">From IRA</th><th scope="col">Start age</th><th scope="col">Amount per year $</th><th scope="col">Years</th></tr></thead>
+    <thead><tr><th scope="col">Stream</th><th scope="col">Include</th><th scope="col">From IRA</th><th scope="col">Start age</th><th scope="col" class="nw">Amount per year $</th><th scope="col">Years</th></tr></thead>
     <tbody>
     {% for i in range(1, QCD_SLOTS + 1) %}
     <tr><th scope="row">Stream {{ i }}</th>

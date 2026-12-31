@@ -868,7 +868,6 @@ def test_setup_has_inputs_and_one_line_summaries_for_the_four_features(opened):
         "qcd4_years",
         "p2_qcd_offset",
         "ev1_on",
-        "ev6_label",
         "ev1_person",
         "spia",
         "spia_exclusion",

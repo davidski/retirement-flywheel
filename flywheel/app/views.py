@@ -781,10 +781,10 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
     qcds = sum(v[f"qcd{i}_on"] == "1" for i in qcd_rows)
     event_rows = [
         i
-        for i in range(1, form.EVENT_SLOTS + 1)
+        for i in range(1, form.rows(v, "ev") + 1)
         if used(f"ev{i}_age", f"ev{i}_label") or any(nonzero(f"ev{i}_{f}") for f in ("in", "out", "ltcg"))
     ]
-    events = sum(v[f"ev{i}_on"] == "1" for i in event_rows)
+    events = sum(v.get(f"ev{i}_on", "1") == "1" for i in event_rows)
     ctb = sum(used(*(f"ctb_{slug}_{f}" for f in ("amount", "start", "end"))) for slug, _, _ in form.ACCOUNT_SLOTS)
     steps = sum(used(f"step{i}_age", f"step{i}_pct") for i in range(1, form.rows(v, "step") + 1))
     temps = sum(used(*(f"temp{i}_{f}" for f in ("amount", "start", "end"))) for i in range(1, form.rows(v, "temp") + 1))

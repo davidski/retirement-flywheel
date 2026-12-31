@@ -133,7 +133,7 @@ def test_values_of_refuses_what_the_form_cannot_show(tmp_path):
         dataclasses.replace(s, states=(StateRules("State", brackets=tuple((D(i), D("0.01")) for i in range(form.MAX_ROWS + 1))),)),
         dataclasses.replace(s, expense_adjustments=tuple((2000 + i, D(1)) for i in range(form.MAX_ROWS + 1))),  # more than the rows
         dataclasses.replace(s, states=(StateRules("State", flat_rate=D("0.04"), agi_adjustments=((2027, D(5)),)),)),  # no input for these
-        dataclasses.replace(s, events=tuple(Event(60 + i) for i in range(form.EVENT_SLOTS + 1))),  # more than the rows
+        dataclasses.replace(s, events=tuple(Event(60 + i) for i in range(form.MAX_ROWS + 1))),  # more than the rows
         dataclasses.replace(s, qcds=tuple(Qcd("IRA 1", 71, D(1), 1) for _ in range(form.QCD_SLOTS + 1))),
         dataclasses.replace(s, events=(Event(70, 0, label="x" * (form.LABEL_MAX + 1)),)),
         dataclasses.replace(s, spia=Spia(D(1000), "taxable", 70, 70, D(1), cola=D(2))),  # a 200% COLA is past the input's range
@@ -662,7 +662,7 @@ def full_rows():
                 f"qcd{i}_years": "2",
             }
         )
-    for i in range(1, form.EVENT_SLOTS + 1):
+    for i in range(1, 7):  # past the one event shown to start with
         v.update(
             {
                 f"ev{i}_age": str(60 + i),
@@ -809,8 +809,11 @@ def test_clean_keeps_labels_longer_than_other_values_and_snaps_the_new_choices()
         form.clean("spia_funding", "gold") == "taxable"
         and form.clean("qcd1_source", "x") == "p1_ira"
         and form.clean("ev1_person", "3") == "1"
+        and form.clean("ev9_person", "3") == "1"  # an added row snaps as the first does
+        and form.clean("ev9_on", "yes") == "0"
     )
-    assert form.clean("spia", "yes") == "0" and form.accepts("ev6_label") and form.accepts("wd_inh2_1_end") and not form.accepts("ev7_age")
+    assert form.clean("spia", "yes") == "0" and form.accepts("ev6_label") and form.accepts("wd_inh2_1_end")
+    assert form.accepts(f"ev{form.MAX_ROWS}_age") and not form.accepts(f"ev{form.MAX_ROWS + 1}_age")
 
 
 CWD = {"cwd_2028": "1000", "cwd_2030": "2500.50", "cwd_2031": "0", "cwd_2029": "  "}  # several years, a zero and a blank
