@@ -39,7 +39,7 @@
   </div>{% endif %}
   {{ chart.svg|safe }}
   <ul class="key" aria-label="Key to the chart">{% for cls, text in chart.key %}<li><i class="sw {{ cls }}"></i>{{ text }}</li>{% endfor %}</ul>
-  {% if chart_key == "value" %}<p class="note">What the conversions are worth after all taxes, if the plan ended that year: the portfolio less the heirs' tax, minus the same for the plan without conversions. Below zero, the conversions have cost you so far; the break-even year is the first from which they stay above zero.</p>{% endif %}
+  {% if chart_key == "value" %}<p class="note">What the conversions are worth if the plan ended that year: your portfolio less the tax your heirs would owe on it, minus the same figure for the plan without conversions. Taxes you've already paid, including the tax on the conversions, are already out of the portfolio. Below zero, the conversions would have cost you; the break-even year is the first year the value stays above zero for the rest of the plan.</p>{% endif %}
   {% if chart_key == "wrate" %}<p class="note">Spending, premiums, and taxes not covered by income, as a share of the portfolio at the start of the year.</p>{% endif %}
   <details class="alt"><summary>Chart data as a table</summary>
     <div class="scroll"><table>
