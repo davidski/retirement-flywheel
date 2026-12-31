@@ -1173,15 +1173,23 @@ Audience: an open-source successor to RPM for Bogleheads users.
   delete, import an RPM workbook (11.2), data folder shown; a new scenario
   starts blank unless the example is chosen), and per scenario a tab bar:
   **Setup** (the whole page given to inputs, grouped by spec section,
-  field-level validation messages; sections in order of use: Plan, Household,
-  Accounts and balances, Spending, Taxes, Income, Social Security, then Health
-  insurance, Inherited IRAs, Scheduled withdrawals, QCDs, Annuity (SPIA), Comparison, and Returns and allocation, collapsed with a one-line
-  summary of their values, and RPM compatibility last, holding every parity
-  option; a sticky one-line index links to the six everyday sections and, as
-  "More settings", to the collapsed block; a collapsed section with a message
-  opens itself. Taxes spans two grid columns from 900px wide, with its basic
-  settings on the left and Change in tax law, a collapsible section that opens
-  itself when it holds values or a message, on the right. With one person, owner
+  field-level validation messages; six groups in order of use: Who and when, What you own, Money in,
+  Money out, Taxes, and How results are valued. Who and when holds the plan years, the
+  people, and their birth years, death ages, and RMD start ages. What you own
+  holds the taxable account, automatic withdrawals and the withdrawal order,
+  the IRA and Roth table, Inherited IRAs, Contributions, Scheduled withdrawals,
+  and Returns and allocation. Money in holds the income streams and Social
+  Security, always shown under plain subheadings, and Annuity (SPIA). Money out
+  holds living expenses, inflation, expense steps, temporary expenses, one-off
+  adjustments, cash events, Health insurance, and QCDs. How results are valued
+  shows the real discount rate and calculation rounding, then Heirs' tax and RPM compatibility, which
+  holds every parity option. The sections that hold rarely changed settings are collapsed
+  inside their group with a one-line summary of their values. A sticky index links to the six groups (one line, wrapping on a phone); a collapsed section with a message
+  opens itself. Taxes holds its federal settings,
+  then State income tax as one table with a column per state (the second
+  column appears once a move year is entered) and the bracket tables below it,
+  then Change in tax law, which holds the Social Security tax-free year and
+  opens itself when it holds values or a message. With one person, owner
   choices for person 2 read "Person 2 (out)", the spousal top-ups box is hidden
   unless checked, and an Earned income, person 2 row with a message stays
   visible. Wide tables scroll inside their section, so the page itself never
@@ -1225,7 +1233,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
 - **Social Security cases**: primary and alternate benefit sets (benefit,
   claiming age, cut and cut year per person), and a case selector: Primary,
   Alternate, or None (no Social Security at all). As in RPM, the baseline always
-  uses the primary set. The year-by-year conversion amounts are entered
+  uses the primary set. Setup shows the alternate columns only when Alternate
+  is picked or an alternate benefit is entered. The year-by-year conversion amounts are entered
   conversions (7.6). The Roth conversions tab owns all conversion inputs: the
   mode (entered, calculated schedule, none), the converting person, the
   calculated schedule's fields, and the fill-to-target settings (7.6.1: kind, a
@@ -1267,8 +1276,9 @@ Audience: an open-source successor to RPM for Bogleheads users.
   posts the current fields to `/s/<name>/addrow` and sends the page to the new
   row), up to 40; each row has a **Remove** button (the same post to
   `/s/<name>/removerow`) that deletes it and moves the later rows up, and a
-  table at its starting rows clears the last row instead. Withdraw automatically
-  sits with the taxable balance, and Taxable minimum shows only while it is on.
+  table at its starting rows clears the last row instead. What you own puts the
+  taxable account, the IRAs and Roths, then Automatic withdrawals under their own
+  headings; Minimum taxable balance shows only while automatic withdrawals are on.
   A scenario the editor cannot show exactly opens read-only: Results, Detail,
   and Compare work; Setup, Roth conversions, and Conversion sweep show why it
   cannot be edited, and every edit is refused. It is never half shown.
@@ -1298,7 +1308,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
     warnings.
   - QCDs: four stream rows (IRA, start age, amount, years) and each person's
     offset carried in.
-  - Cash events: six rows inside Spending (age, person, cash in, cash out,
+  - Cash events: six rows inside Money out (age, person, cash in, cash out,
     capital gain, label of up to 120 characters); a row with an age, label or
     amount is an event.
   - SPIA: one annuity, with its fields read only while it is on; the exclusion
@@ -1349,7 +1359,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
     source IRA and a target, a Roth of the same owner or a separate Conversion
     Roth. Files saved with the old per-person names (`P1 IRA` and so on) are
     renamed when loaded. A blank Social Security COLA, federal indexing rate, or state escalation follows inflation. The automatic-withdrawal order (7.7) is a
-    "Choose the withdrawal order" box under Taxable minimum with one select per
+    "Choose the withdrawal order" box under Minimum taxable balance with one select per
     possible account, in drawing order; a blank select leaves the account out.
     Scheduled withdrawals have a "Baseline adjustment" column (9.1), one optional
     amount per withdrawal of IRA 1 and IRA 2. Social Security has a "Baseline

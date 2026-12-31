@@ -124,22 +124,14 @@
   .notice p { margin: 0; max-width: 100ch; }
   main { flex: 1; padding: 22px 28px 12px; }
   .foot { padding: 14px 28px 28px; color: var(--color-mute); font-size: .9375rem; }
-  ::placeholder { color: var(--color-mute); opacity: 1; }
+  ::placeholder { color: var(--color-mute); opacity: .8; font-family: var(--font-sans); font-style: italic; }  /* a blank field reads as blank, not as a typed value */
   .sub { color: var(--color-mute); max-width: 78ch; margin: 0 0 14px; }
   .note { color: var(--color-mute); font-size: .9375rem; margin: 2px 0 6px; max-width: 70ch; }
 
   /* forms */
   .setup .sect { margin-bottom: 22px; }
-  .setup .wide { margin: 14px 0 22px; }
-  /* Setup: in order of use, left to right; the tall Accounts section takes two rows. Technical sections follow, collapsed. */
-  .sgrid, .tech { display: grid; grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); gap: 0 44px; align-items: start; }
-  .sgrid .tall { grid-row: span 2; }
-  @media (min-width: 900px) {  /* two grid columns at least */
-    .sgrid .span2 { grid-column: span 2; }
-    .tax2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 44px; align-items: start; }
-  }
-  .tech { grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr)); margin-top: 22px; }
-  .tech .wide { grid-column: 1 / -1; margin: 0 0 22px; }
+  /* Setup: six groups in order of use, one under the other; a group's own fields stay in a narrow column, its tables and collapsed sections use the width. */
+  .setup .gcol, .setup .sect .sect .fld { max-width: 27rem; }
   .sindex { position: sticky; top: var(--tabs-h); z-index: 9; display: flex; align-items: center; gap: 4px 18px; height: var(--index-h); margin: 0 -28px 14px; padding: 0 28px; overflow-x: auto; white-space: nowrap; background: var(--color-paper); border-bottom: 1px solid var(--color-rule); scrollbar-width: none; }
   .sindex a { color: var(--color-mute); text-decoration: none; padding: 2px 0; border-bottom: 2px solid transparent; }
   .sindex a:hover { color: var(--color-ink); border-color: var(--color-plan); }
@@ -162,7 +154,7 @@
   .theme button[aria-pressed=true] { background: var(--color-ink); color: var(--color-paper); }
   .notice button { white-space: nowrap; }
   @media (max-width: 720px) { .top { gap: 10px; padding: 8px 14px; } main, .strip, .foot, .notice { padding-left: 14px; padding-right: 14px; } .ctl { margin-left: 0; }
-    .sindex { margin-left: -14px; margin-right: -14px; padding: 0 14px; }
+    .sindex { margin-left: -14px; margin-right: -14px; padding: 6px 14px; height: auto; flex-wrap: wrap; white-space: normal; }  /* all six links visible on a phone */
     #s-income td input.amt:not([data-money]) { width: 4.5rem; } }
   fieldset { border: 0; border-top: 2px solid var(--color-ink); padding: 8px 0 0; margin: 0; min-width: 0; }
   legend { font-weight: 700; padding: 0 10px 0 0; }
@@ -177,9 +169,17 @@
   .sect[open] > summary > .sum { display: none; }
   .sect > fieldset { border-top: 0; padding-top: 0; }
   /* A section inside a section reads as part of it: indented, smaller, no rule. */
+  .setup .part { margin: 4px 0 18px; }
+  .setup .part > h3 { margin: 0 0 6px; font-size: 1rem; }
+  /* three heading levels: group titles largest, section names bold, subheadings plain and muted */
+  #setup > .sect > summary { font-size: 1.15rem; }
+  .setup h4, .setup .part > h3 { font-weight: 700; color: var(--color-ink); font-size: 1.05rem; margin: 18px 0 4px; }  /* above the field labels (400, 1rem), below the group title (1.15rem) */
+  tr.rownote td { padding: 0 8px 8px; border-top: 0; text-align: left; }
+  tr.rownote .note { margin: 0; }
   .sect .sect { margin: 0 0 10px; padding-left: 14px; border-left: 2px solid var(--color-rule); }
   .sect .sect > summary { background: none; font-size: .9375rem; }
   .fld { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; column-gap: 12px; align-items: center; padding: 3px 0 0; }
+  .fld:not(.bare) { padding: 6px 0 2px; }  /* room between stacked field rows; table cells keep their own padding */
   .fld.bare { grid-template-columns: 10.5rem; }  /* label kept for screen readers; the column headers say it */
   .fld.bare > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .fld .inp { display: grid; grid-template-columns: minmax(0, 1fr) 1ch; align-items: center; column-gap: 4px; }  /* every row keeps the unit column, so right edges line up */
@@ -187,9 +187,7 @@
   th[scope=colgroup] { text-align: center; }
   .fld .unit { color: var(--color-mute); width: 1ch; }
   .fld .err, td .err { grid-column: 1 / -1; color: var(--color-bad); font-size: .9375rem; min-height: 0; text-align: right; }
-  #s-state .fld:not(.chk) { grid-template-columns: minmax(0, 1fr) minmax(10.5rem, 16rem); max-width: 30rem; }  /* the state selects name long choices; the unit slot stays inside the column */
   #s-law .fld { max-width: 24.8rem; }  /* as wide as its bracket table, so labels, inputs and the table line up */
-  .tax2 > :first-child .fld { max-width: 27rem; }  /* the width a field row has in the one-column sections */
   .fld.chk { grid-template-columns: auto 1fr; gap: 0 10px; padding: 6px 0; align-items: start; }
   .fld.chk input[type=checkbox] { margin-top: 5px; width: 16px; height: 16px; }
   .fld.chk .note { grid-column: 2; margin: 0; }
@@ -216,6 +214,7 @@
   .setup:has(#f-auto:not(:checked)) .when-auto,.setup:has(#f-wo_custom:not(:checked)) .when-custom,
   .setup:has(#f-base_premiums:not(:checked)) .when-base,
   .setup:has(#f-heirs_pattern option[value=even]:checked) .when-rmd,
+  .setup:not(:has(input[name=ss_case][value=alternate]:checked)) table.ss:not(.alt-set) .alt:not(:has(.err:not(:empty))),  /* Alternate shows when picked or filled in */
   .setup:has(#f-state_method option[value=none]:checked) .when-state,
   .setup:not(:has(#f-state_method option[value=flat]:checked)) .when-flat,
   .setup:not(:has(#f-state_method option[value=brackets]:checked)) .when-brackets,
@@ -227,6 +226,12 @@
   .setup:has(#f-state_move_year:placeholder-shown) .when-move,
   .setup:has(#f-spia:not(:checked)) .when-spia,
   .setup:not(:has(#f-spia_funding option[value=taxable]:checked)) .when-taxed { display: none; }
+  /* State income tax: one column per state; a cell that does not apply is blanked, not removed, so the columns stay aligned */
+  .setup:has(#f-state_method option[value=none]:checked) td.c-state,
+  .setup:not(:has(#f-state_method option[value=flat]:checked)) td.c-flat,
+  .setup:not(:has(#f-m_state_method option[value=flat]:checked)) td.c-flat2 { visibility: hidden; }
+  .setup:has(#f-state_move_year:placeholder-shown) .c-move { display: none; }
+  table.stx th.sub { padding-top: 14px; font-weight: 700; text-align: left; }
   .scroll.when-glide { margin-top: 22px; }
   /* Cash events sit in the narrow Spending column: each event is two rows of three fields, labels above the inputs */
   .evs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding-bottom: 6px; }

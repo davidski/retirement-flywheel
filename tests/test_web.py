@@ -769,54 +769,33 @@ def test_save_state_is_a_clear_indicator(opened):
     assert state(edit(opened, living_expenses="abc").text) == "bad"
 
 
-SECTIONS = (
-    "plan",
-    "household",
-    "accounts",
-    "spending",
-    "steps",  # these four sit inside Spending, collapsed, and not in the index
-    "temps",
-    "adjs",
-    "events",
-    "taxes",
-    "law",
-    "state",  # these four sit inside Taxes, likewise
-    "shares",
-    "m_shares",
-    "income",
-    "ss",
-    "health",
-    "inherited",
-    "contributions",
-    "withdrawals",
-    "qcds",
-    "spia",
-    "comparison",
-    "returns",
-    "rpm",
+GROUPS = (
+    ("who", "Who and when"),
+    ("own", "What you own"),
+    ("in", "Money in"),
+    ("out", "Money out"),
+    ("tax", "Taxes"),
+    ("judge", "How results are valued"),
 )
+# the sections inside each group, in order; those not listed under "open" start collapsed
+SECTIONS = {
+    "who": [],
+    "own": ["inherited", "returns", "contributions", "withdrawals"],
+    "in": ["spia"],  # Income and Social Security are plain subheadings, always shown
+    "out": ["steps", "temps", "adjs", "events", "health", "qcds"],
+    "tax": ["state", "law"],
+    "judge": ["comparison", "rpm"],
+}
+OPEN: set[str] = set()
 
 
-def test_setup_sections_follow_use_and_the_index_matches_them(opened):
+def test_setup_has_six_groups_in_order_and_the_index_matches_them(opened):
     html = opened.get(f"/s/{NAME}/setup").text
-    assert re.findall(r'<details[^>]* id="s-(\w+)"', html) == list(SECTIONS)
-    main = [
-        s
-        for s in SECTIONS[: SECTIONS.index("ss") + 1]
-        if s not in ("law", "state", "shares", "m_shares", "steps", "temps", "adjs", "events")
-    ]  # the everyday sections (the rest sit inside Taxes or Spending), then one link to the rest
-    assert re.findall(r'<a href="#s-(\w+)"', html) == [*main, "more"]
-    assert 'id="s-more"' in html and html.index('id="s-more"') < html.index('id="s-health"')
-    opens = dict(re.findall(r'<details([^>]*) id="s-(\w+)"', html)[i][::-1] for i in range(len(SECTIONS)))
-    assert [k for k, a in opens.items() if "open" in a] == [
-        "plan",
-        "household",
-        "accounts",
-        "spending",
-        "taxes",
-        "income",
-        "ss",
-    ]  # the rest start collapsed
+    expected = [x for key, _ in GROUPS for x in (key, *SECTIONS[key])]
+    assert re.findall(r'<details[^>]* id="s-(\w+)"', html) == expected
+    assert re.findall(r'<a href="#s-(\w+)">([^<]+)</a>', html.split('class="sindex"', 1)[1].split("</nav>", 1)[0]) == list(GROUPS)
+    opens = {sid: "open" in attrs for attrs, sid in re.findall(r'<details([^>]*) id="s-(\w+)"', html)}
+    assert {k for k, o in opens.items() if o} == {k for k, _ in GROUPS} | OPEN  # the rest start collapsed
     assert '<span class="sum" id="sum-health">ACA off, Medicare on</span>' in html and "none</span>" in html
 
 
@@ -1112,7 +1091,7 @@ def test_setup_groups_shares_and_inflation(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     section = lambda sid: html.split(f'id="{sid}"', 1)[1].split("</details>", 1)[0]  # noqa: E731
     assert 'name="qualified_share"' in section("s-returns") and 'name="undist_share"' in section("s-returns")
-    assert 'name="inflation"' in section("s-plan")
+    assert 'name="inflation"' in section("s-out")
     assert 'class="only-two"' not in section("s-returns").split("Mix of each account", 1)[1]
 
 
@@ -1137,7 +1116,7 @@ def test_withdrawal_rate_chart_says_what_it_measures(opened):
 
 def test_social_security_tax_free_year_sits_with_taxes(opened):
     html = opened.get(f"/s/{NAME}/setup").text
-    taxes = html.split('id="s-taxes"', 1)[1].split("</details>", 1)[0]
+    taxes = html.split('id="s-tax"', 1)[1].split('id="s-judge"', 1)[0]
     assert 'name="ss_tax_ends"' in taxes and "Social Security tax-free from" in taxes
     assert 'name="ss_tax_ends"' not in html.split('id="s-ss"', 1)[1].split("</details>", 1)[0]
 

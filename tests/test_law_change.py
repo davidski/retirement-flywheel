@@ -277,4 +277,4 @@ def test_the_law_change_section_is_collapsed_until_it_has_values_or_a_message(tm
     b = form.build(values(**FIELDS))
     store.save("Mine", b.scenario, b.settings, folder=c.app.folder)
     page = c.get("/s/mine/setup").text
-    assert '<details class="sect" id="s-law" open>' in page and 'id="sum-law">from 2029<' in page
+    assert '<details class="sect" id="s-law" open>' in page and 'id="sum-law">brackets from 2029<' in page

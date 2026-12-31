@@ -58,7 +58,8 @@ document.addEventListener("click", (e) => {
 
 // Add row sends the page to the new row's field (#f-...): reload when the field is not there yet, then open the sections around it.
 addEventListener("hashchange", () => { if (location.hash.startsWith("#f-") && !document.getElementById(location.hash.slice(1))) location.reload(); });
-for (let d = document.getElementById(location.hash.slice(1))?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+const openHash = () => { for (let d = document.getElementById(location.hash.slice(1))?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true; };
+openHash(); addEventListener("hashchange", openHash);  /* a link to a collapsed section opens it */
 
 // Setup: owner choices say "Person 2 (out)" with one person; the label follows the People choice without a reload.
 document.addEventListener("change", (e) => {
