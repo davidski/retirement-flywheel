@@ -1059,6 +1059,18 @@ rounded to `Round_To` (parity: P3). A present value of a series is the sum of
 the unrounded discounted years, rounded once. The real discount rate is an
 output setting (default 3%), shared by both cases, and saved with the scenario.
 
+**Break-even.** Value in year t is the end-of-year portfolio, every account,
+less the heirs' tax of 9.3 as if the plan ended that year (that year's end
+balances; the heirs' returns default to that year's account rates), nominal;
+the same for the baseline. Under the "rmd" pattern the heirs' age is the setting less
+the years from t to the plan's last year (the setting is the age in the year after the
+plan; at t the heirs are younger by that gap, never below 0). The break-even year is the first year from which the
+plan's value is strictly above the baseline's in every year through the end. If
+the plan is ahead from its first year, that year. Never ahead for good: "never";
+plan and baseline equal in every year (no conversions): "not applicable". The
+break-even age is each person's age in that year ("84 / 82" for two people; "deceased"
+for one who has died by then), with the year.
+
 ### 9.3 Heirs' tax benefit
 
 The heirs' tax is projected under the 10-year rule for baseline and plan; the
@@ -1239,11 +1251,15 @@ Audience: an open-source successor to RPM for Bogleheads users.
   **Results** (year table with switchable column sets; a chart picker, one row
   of plain links per labeled category with the current chart marked rather than
   linked, over one shared chart. Balances: portfolio balance with the baseline,
-  balances by account stacked, taxable account balance. Income and spending:
+  value of conversions (the break-even value of 9.2: after all taxes, plan minus baseline), balances by account stacked, taxable account balance. Income and spending:
   income and expenses, expenses as a share of investments. Taxes: federal and
   state tax with average and marginal rates, taxable Social Security.
   Withdrawals and RMDs: withdrawal rate, RMDs with the owners' IRAs and
-  inherited IRAs as separate series. Each chart has its data table);
+  inherited IRAs as separate series. Each chart has its data table. The value chart is
+  one single-axis area from a zero rule, the 9.2 break-even working per year in the
+  chosen dollars (negatives drawn below the rule, never clamped), with the age ruler's
+  marks and a labelled "Break-even" mark at the break-even year, none for "never" or
+  "not applicable");
   **Test targets** (the sweep, 9.5: one fill target per row against the baseline, a
   chart of one measure, run by the Test targets button; "Use in plan" sets the plan's conversions
   to that target); **Cash flow** (RPM's portfolio cash-flow diagram for the plan,
@@ -1262,9 +1278,16 @@ Audience: an open-source successor to RPM for Bogleheads users.
   arrow, so nothing is dropped. In today's dollars a whole plan carries each balance
   from year to year at that year's prices, and an "Inflation" arrow is what that
   takes off; one year has none. Works for read-only scenarios); **Compare** (plan vs its
-  baseline, or any two scenarios). Only the tab row is pinned. A summary strip
+  baseline, or any two scenarios; its lifetime figures end with a neutral Break-even
+  age row (9.2), plain text like the other rows. For two scenarios the row
+  reads "A minus B", the first year from which A's value stays above B's; its ages are
+  A's people's (the plan shown), and when B's birth years differ the label says "plan's ages"). Only the tab row is pinned. A summary strip
   of plan-minus-baseline figures sits above each tab's content and scrolls with
-  it; the Roth conversions mode and the Social Security case, which are inputs,
+  it: the ending portfolio less heirs' tax (the ending portfolio plus the heirs' tax
+  avoided, so a traditional IRA dollar is not counted as a Roth dollar), the
+  break-even age (9.2; a link to its year on Results, whose year-by-year table
+  tags that row "Break-even"; no link or tag for "never" or "not applicable"; never
+  coloured), lifetime income tax, and heirs' tax avoided. The Roth conversions mode and the Social Security case, which are inputs,
   show in the header beside the scenario name. Under the figures the strip names
   each case's cash problems with their years, written as runs ("2031-2040,
   2045"): the taxable account negative (9.4), and out of money, a year whose
@@ -1390,7 +1413,9 @@ Audience: an open-source successor to RPM for Bogleheads users.
   are present value (9.2) say so with the discount rate: the summary strip, the
   Results headline, and the sweep. The strip's heirs' tax avoided stands at the
   plan's end (9.3); in present value it is divided by the 9.2 factor for N years,
-  as the sweep's measure 4 is, and in nominal dollars it is labelled "at plan
+  as the sweep's measure 4 is (under parity, as the ending portfolio is, by inflation
+  alone, so the strip's net is the ending portfolio plus it, and the strip's lead says
+  "except the net and heirs' tax avoided, in today's dollars"), and in nominal dollars it is labelled "at plan
   end". The plan-minus-baseline panel under the balance
   chart is plain dollars in the chosen setting, not discounted, says which in its
   title, and labels its final value. Dollar inputs show thousands separators (added

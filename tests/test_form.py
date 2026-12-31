@@ -6,7 +6,7 @@ from decimal import Decimal as D
 import pytest
 
 from flywheel.app import form, views
-from flywheel.engine import Event, Expense, IncomeStream, Spia, StateRules
+from flywheel.engine import Event, Expense, IncomeStream, Person, Spia, StateRules
 from flywheel.engine.compare import Settings, compare
 from flywheel.engine.conversions import Conversions, Qcd
 
@@ -168,13 +168,15 @@ def test_views_summary_and_charts_cover_every_year():
         dol = views.Dollars(nominal, s.inflation)
         plan, base = views.figs(s, cmp.plan.rows, dol), views.figs(s, cmp.baseline.rows, dol)
         for which in views.CHARTS:
-            ch = views.chart(which, s, cmp.plan.rows, cmp.baseline.rows, plan, base)
+            ch = views.chart(
+                which, s, cmp.plan.rows, cmp.baseline.rows, plan, base, value=(views.value_series(cmp, s, dol), cmp.break_even)
+            )
             assert ch.svg.startswith("<svg") and len(ch.rows) == len(plan) and ch.key
         for cols in views.column_sets(s):
             t = views.year_table(s, plan, base, cols)
             assert len(t.rows) == len(plan) and all(len(r) == len(t.headers) for r in t.rows)
     assert dol(D(1000), 0) == 1000 and views.Dollars(False, D("0.1"))(D(110), 1) == 100
-    assert [x["label"] for x in views.strip(cmp, s, False, Settings())][0] == "Ending portfolio"
+    assert [x["label"] for x in views.strip(cmp, s, False, Settings())][:2] == ["Ending portfolio less heirs' tax", "Break-even age"]
 
 
 def test_year_detail_columns_add_up_and_net_is_the_taxable_change():
@@ -1232,3 +1234,38 @@ def test_unfavourable_differences_are_flagged_by_direction():
     which, cols = next((k, [c[0] for c in cs]) for k, (_, cs) in views.column_sets(s).items() if any(c[0] == "vs" for c in cs))
     t, j = views.year_table(s, plan, base, which), cols.index("vs")
     assert {(i, j) for i, r in enumerate(t.rows) if r[j].startswith("−")} == t.bad
+
+
+def test_compare_break_even_row_for_two_scenarios_needs_the_same_people():
+    s = form.build(form.EXAMPLE).scenario
+    other = dataclasses.replace(s, living_expenses=s.living_expenses + 10000)
+    row = lambda ref: [r for r in views.summary_rows(compare(s, ref), s, ref=ref) if "Break-even" in r[0]]
+    assert len(row(other)) == 1 and row(other)[0][4] is False  # neutral
+    older = dataclasses.replace(other, people=(dataclasses.replace(s.people[0], birth_year=s.people[0].birth_year - 1), *s.people[1:]))
+    shown = row(older)  # still shown, with the plan's people's ages, and labelled so
+    assert [r[0] for r in shown] == ["Break-even age, plan's ages"] and shown[0][3] == row(other)[0][3]
+
+
+def test_strip_net_is_one_present_value_in_either_mode():
+    for parity in (False, True):
+        s = dataclasses.replace(form.build(form.EXAMPLE).scenario, parity=parity)
+        st = Settings()
+        cmp = compare(s, settings=st)
+        factor = (1 + s.inflation) * (1 if parity else 1 + st.discount_rate)  # the ending portfolio's own factor
+        net, heirs = (next(x for x in views.strip(cmp, s, False, st) if x["label"].startswith(k))["value"] for k in ("Ending", "Heirs"))
+        num = lambda v: D(v.replace("+", "").replace(",", "").replace("−", "-"))
+        assert abs(num(net) - (cmp.diff.ending_pv + num(heirs))) <= s.round_to  # the figures shown add up
+        assert abs(num(net) - cmp.value_diff[-1] / factor ** len(cmp.years)) <= s.round_to
+
+
+def test_break_even_age_names_a_person_who_has_died_by_then():
+    from test_golden_m4 import S as GOLDEN
+
+    # GOLDEN over 12 years with a 200k conversion in 2026 breaks even in 2030; person 2 (born 1955) dies at 73, in 2028.
+    s = dataclasses.replace(
+        GOLDEN,
+        years=12,
+        people=(GOLDEN.people[0], Person(1955, death_age=73)),
+        conversions=Conversions("ira", "conv", entered=((2026, D(200000)),)),
+    )
+    assert views.break_even(compare(s), s)["value"] == "77 / deceased (2030)"

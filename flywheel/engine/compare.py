@@ -142,9 +142,20 @@ class Comparison:
     years: list[YearDiff]
     years_above: int  # years the plan's end-of-year portfolio is strictly above the baseline's (SPEC 9.2)
     years_below: int
+    value_diff: list[Decimal]  # per year, plan minus baseline: end-of-year portfolio less the heirs' tax as if the plan ended then (9.2)
     first_year: int  # the shared window, inclusive (SPEC 9)
     last_year: int
     narrowed: bool  # the window is narrower than either scenario's own projection
+
+    @property
+    def break_even(self) -> int | None:
+        """SPEC 9.2: the first year from which the plan's value is strictly above the baseline's in every year to the end."""
+        year = None
+        for y, d in zip((d.year for d in reversed(self.years)), reversed(self.value_diff)):
+            if d <= 0:
+                break
+            year = y
+        return year
 
 
 def derive_baseline(plan: Scenario) -> Scenario:
@@ -260,6 +271,16 @@ def heirs_projection(s: Scenario, last: YearRow, settings: Settings, single_life
     return Heirs(max(D(0), last.end["taxable"]), rates["taxable"], D(0), D(0), start, years[0].draw, tax, tuple(years))
 
 
+def _heirs(s: Scenario, last: YearRow, settings: Settings, parity: bool, data_for=None) -> Heirs:
+    """The heirs' tax of 9.3 as if the plan ended with `last`: the one-year estimate under parity, else the 10-year projection."""
+    if parity:
+        return heirs_tax(s, last, settings)
+    table = None
+    if settings.heirs_pattern == "rmd":  # reference data is needed only for the Single Life factors
+        table = (data_for or s.data)(last.year)["inherited"]["single_life"]
+    return heirs_projection(s, last, settings, table)
+
+
 def summarize(
     s: Scenario, proj: Projection, settings: Settings | None = None, parity: bool | None = None, data_for=None
 ) -> tuple[Summary, Heirs]:
@@ -274,14 +295,7 @@ def summarize(
     flow = disc if parity else up * disc
     pv = lambda xs: present_value(xs, flow, s.round_to)
     total = lambda name: sum((getattr(f, name) for f in figs), D(0))
-    last = proj.rows[-1]
-    if parity:
-        heirs = heirs_tax(s, last, settings)
-    else:
-        table = None
-        if settings.heirs_pattern == "rmd":  # reference data is needed only for the Single Life factors
-            table = (data_for or s.data)(last.year)["inherited"]["single_life"]
-        heirs = heirs_projection(s, last, settings, table)
+    heirs = _heirs(s, proj.rows[-1], settings, parity, data_for)
     ending = figs[-1].end
     return Summary(
         ending=ending,
@@ -325,6 +339,10 @@ def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings
     ps, ph = summarize(plan, pp, settings, plan.parity, data_for)
     bs, bh = summarize(base, bp, settings, plan.parity, data_for)
 
+    def value(s, rows):  # 9.2: the heirs are younger by the years the plan would still have to run (the "rmd" pattern's age)
+        at = lambda r: replace(settings, heirs_age=max(0, settings.heirs_age - (last - r.year)))
+        return [sum(r.end.values(), D(0)) - _heirs(s, r, at(r), plan.parity, data_for).total for r in rows]
+
     names = ["taxable", *dict.fromkeys(a.name for sc in (plan, base) for a in sc.live)]
     years = [
         YearDiff(p.year, _sub(figures(p), figures(b)), {n: p.end.get(n, D(0)) - b.end.get(n, D(0)) for n in names})
@@ -342,6 +360,7 @@ def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings
         years,
         sum(d.figures.end > 0 for d in years),
         sum(d.figures.end < 0 for d in years),
+        [p - b for p, b in zip(value(plan, pp.rows), value(base, bp.rows))],
         first,
         last,
         narrowed,

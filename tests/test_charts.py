@@ -178,3 +178,10 @@ def test_shared_draws_both_charts_on_the_wider_axis():
     a, b = charts.shared(small, big)
     assert ytick_labels(a.svg) == ytick_labels(b.svg) == ytick_labels(big().svg)
     assert ytick_labels(small().svg) != ytick_labels(a.svg)  # alone, the small chart has its own, narrower axis
+
+
+def test_value_area_draws_negatives_below_the_zero_rule_with_a_labelled_mark():
+    vals = [-30e3, -10e3, 5e3, 20e3, 40e3, 60e3]  # behind through the second year, ahead from the third
+    ch = charts.balance_area(AGES, YEARS, vals, "Value", [(AGES[2], "Break-even")])
+    assert 'class="ch-zero"' in ch.svg and ">Break-even</text>" in ch.svg
+    assert ytick_labels(ch.svg)[0].startswith("−") and [r[2] for r in ch.rows][:2] == ["−$30k", "−$10k"]  # nothing clamped

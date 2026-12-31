@@ -48,6 +48,11 @@ def marginal(s: Scenario, row: YearRow) -> Decimal:
     return max((r for lo, r in brackets(s, row.year, row.household.mfj) if lo <= ot), default=ZERO) if ot > 0 else ZERO
 
 
+def ages_text(s: Scenario, r: YearRow, sep: str = " and ") -> str:
+    """Each person's age in the row's year, "deceased" for one who has died."""
+    return sep.join(str(r.year - p.birth_year) if a else "deceased" for p, a in zip(s.people, r.household.alive))
+
+
 def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
     """One dict per year with every figure a table, chart or the CSV uses, in the view's dollars."""
     out = []
@@ -65,7 +70,7 @@ def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
             {
                 "year": r.year,
                 "age": r.age,
-                "ages": " and ".join(str(r.year - p.birth_year) if a else "deceased" for p, a in zip(s.people, h.alive)),
+                "ages": ages_text(s, r),
                 "start": d(start),
                 "end": d(end),
                 "taxable_end": d(r.end["taxable"]),
@@ -417,6 +422,7 @@ def conversion_rows(s: Scenario, rows: list[YearRow], accounts: tuple[str, str] 
 CHART_GROUPS = {
     "Balances": {
         "balance": "Portfolio balance",
+        "value": "Value of conversions",
         "accounts": "Balance by account",
         "mix": "Account mix",
         "taxable_balance": "Taxable account balance",
@@ -448,23 +454,37 @@ def marks(s: Scenario, rows: list[YearRow]) -> list[tuple[int, str]]:
     return [m for m in out if rows[0].age <= m[0] <= rows[-1].age]
 
 
-BOTH = {"balance", "wrate"}  # these already draw the baseline beside the plan
+BOTH = {"balance", "value", "wrate"}  # these already show both cases at once (the difference chart's value is the gap between them)
 
 
-def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list[dict], unit: str = "", baseline: bool = False):
-    """The chart `which`; outside BOTH, plan and baseline are drawn on shared axes and `baseline` picks which one shows."""
+def value_series(cmp, s: Scenario, dol: Dollars) -> list[Decimal]:
+    """The per-year value difference (SPEC 9.2's break-even working) in the view's dollars."""
+    return [dol(x, d.year - s.start_year) for x, d in zip(cmp.value_diff, cmp.years)]
+
+
+def chart(
+    which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list[dict], unit: str = "", baseline: bool = False, value=((), None)
+):
+    """The chart `which`; outside BOTH, plan and baseline are drawn on shared axes and `baseline` picks which one shows.
+    `value` = (`value_series`, the break-even year) for the "value" chart."""
     if which in BOTH:
-        return _chart(which, s, rows, plan, base, unit)
-    p, c = charts.shared(lambda: _chart(which, s, rows, plan, base, unit), lambda: _chart(which, s, base_rows, base, plan, unit))
+        return _chart(which, s, rows, plan, base, unit, value)
+    p, c = charts.shared(
+        lambda: _chart(which, s, rows, plan, base, unit, value), lambda: _chart(which, s, base_rows, base, plan, unit, value)
+    )
     if baseline:
         label = f"Baseline: {c.label[0].lower()}{c.label[1:]}"
         return dataclasses.replace(c, label=label, svg=c.svg.replace(f'aria-label="{escape(c.label)}"', f'aria-label="{escape(label)}"', 1))
     return p
 
 
-def _chart(which: str, s: Scenario, rows, plan: list[dict], base: list[dict], unit: str):
+def _chart(which: str, s: Scenario, rows, plan: list[dict], base: list[dict], unit: str, value=((), None)):
     ages, years = [charts.Age(f["age"], f["ages"]) for f in plan], [f["year"] for f in plan]
     fl = lambda key, src=plan: [float(f[key]) for f in src]
+    if which == "value":
+        be = [(f["age"], "Break-even") for f in plan if f["year"] == value[1]]
+        what = f"Value of conversions, after all taxes, {unit}"
+        return charts.balance_area(ages, years, [float(x) for x in value[0]], what, marks(s, rows) + be)
     if which == "accounts":
         names = ["taxable", *(a.name for a in s.live)]
         return charts.stacked(ages, years, {("Taxable" if k == "taxable" else k): [float(f["acct_end"][k]) for f in plan] for k in names})
@@ -743,17 +763,35 @@ def strip(cmp, s: Scenario, nominal: bool, settings) -> list[dict]:
     """Plan minus baseline, the figures that stay above every tab. `good` = +1 when more is better, -1 when less is.
     The heirs' tax stands at the plan's end; in present value it is discounted N more years, as the sweep does (SPEC 9.5)."""
     d = cmp.diff
-    flow = (1 + s.inflation) * (1 + settings.discount_rate)
-    heirs = cmp.heirs_benefit if nominal else rnd(cmp.heirs_benefit / flow ** len(cmp.years), s.round_to)
+    n = len(cmp.years)
+    # One factor for the ending portfolio and the heirs' tax, so the net adds up: the one `Summary.ending_pv` uses (inflation alone under parity)
+    factor = (1 + s.inflation) * (1 if s.parity else 1 + settings.discount_rate)
+    pv = lambda x: x if nominal else rnd(x / factor**n, s.round_to)
+    heirs, net = (
+        pv(cmp.heirs_benefit),
+        pv(cmp.value_diff[-1]),
+    )  # the net: ending portfolio less heirs' tax, a traditional IRA dollar is not a Roth dollar
     items = [
-        ("Ending portfolio", d.ending if nominal else d.ending_pv, 1),
+        ("Ending portfolio less heirs' tax", net, 1),
         ("Lifetime income tax", d.taxes if nominal else d.taxes_pv, -1),
-        ("Investment growth and income, after tax", d.after_tax_income if nominal else d.after_tax_income_pv, 1),
         ("Heirs' tax avoided" + (", at plan end" if nominal else ""), heirs, 1),
     ]
-    return [{"label": a, "value": "not available" if x is None else signed(x), "bad": worse(x, g > 0)} for a, x, g in items] + [
-        {"label": "Years ahead of baseline", "value": f"{cmp.years_above} of {len(cmp.years)}", "bad": False}
-    ]
+    out = [{"label": a, "value": "not available" if x is None else signed(x), "bad": worse(x, g > 0)} for a, x, g in items]
+    out.insert(1, break_even(cmp, s))
+    return out
+
+
+def break_even(cmp, s: Scenario) -> dict:
+    """SPEC 9.2: each person's age ("84 / 82") in the year the plan pulls ahead for good, with the year; `year` links to its Results row."""
+    y = cmp.break_even
+    text = (
+        "not applicable"
+        if not any(cmp.value_diff)
+        else "never"
+        if y is None
+        else f"{ages_text(s, next(r for r in cmp.plan.rows if r.year == y), ' / ')} ({y})"
+    )
+    return {"label": "Break-even age", "value": text, "bad": False, "year": y}
 
 
 def _spans(years: list[int]) -> str:
@@ -858,7 +896,9 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
     }
 
 
-def summary_rows(cmp, s: Scenario) -> list[tuple[str, str, str, str, bool]]:
+def summary_rows(cmp, s: Scenario, ref: Scenario | None = None) -> list[tuple[str, str, str, str, bool]]:
+    """`ref`: the other scenario of a
+    two-scenario comparison; the break-even ages are the plan's people's, and the label says so when the other's differ."""
     p, b, d = cmp.plan_summary, cmp.baseline_summary, cmp.diff
     f = lambda x: "not available" if x is None else f"{round(x):,}".replace("-", "−")
     rows = [
@@ -891,6 +931,8 @@ def summary_rows(cmp, s: Scenario) -> list[tuple[str, str, str, str, bool]]:
         )
         for a, k, g in rows
     ]
+    label = "Break-even age" + (", plan's ages" if ref and [x.birth_year for x in ref.people] != [x.birth_year for x in s.people] else "")
+    out.append((label, "—", "—", break_even(cmp, s)["value"], False))  # neutral, as on the strip
     pe, be = aca_eligible_years(cmp.plan.rows), aca_eligible_years(cmp.baseline.rows)
     for i, (x, y) in enumerate(zip(pe, be) if aca_possible(s) else ()):
         out.append(

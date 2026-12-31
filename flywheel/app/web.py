@@ -551,7 +551,17 @@ def create_app(folder=None) -> App:
                 chart_key=which,
                 baseline=baseline,
                 both=views.BOTH,
-                chart=views.chart(which, s, cmp.plan.rows, cmp.baseline.rows, plan, base, dol.label.lower(), baseline),
+                chart=views.chart(
+                    which,
+                    s,
+                    cmp.plan.rows,
+                    cmp.baseline.rows,
+                    plan,
+                    base,
+                    dol.label.lower(),
+                    baseline,
+                    (views.value_series(cmp, s, dol), cmp.break_even),
+                ),
                 chart_groups=views.CHART_GROUPS,
                 cols=cols,
                 sets=sets,
@@ -596,7 +606,7 @@ def create_app(folder=None) -> App:
                 a, b = views.figs(s, cmp.plan.rows, dol), views.figs(s, cmp.baseline.rows, dol)
                 ctx.update(
                     cmp=cmp,
-                    summary=views.summary_rows(cmp, s),
+                    summary=views.summary_rows(cmp, s, o_s if other else None),
                     label=label,
                     years=[
                         dict(

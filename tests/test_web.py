@@ -10,6 +10,7 @@ from html import unescape
 from pathlib import Path
 
 import pytest
+from markupsafe import escape
 from starlette.testclient import TestClient
 
 from flywheel.app import form, store, views
@@ -108,6 +109,7 @@ def test_picker_is_a_nav_of_labelled_rows_of_links(opened):
     for group, items in views.CHART_GROUPS.items():
         assert f">{group}</span>" in nav
         for k, label in items.items():
+            label = escape(label)
             link = f'<a href="?chart={k}&amp;cols=taxes" data-label="{label}">{label}</a>'
             assert (link in nav) == (k != "rmds")  # every chart but the current one is a link
     assert (
@@ -406,6 +408,40 @@ def test_strip_shows_whether_roth_conversions_are_on(opened):
     for mode, label in (("none", "Off"), ("schedule", "Calculated")):
         opened.post(f"/s/{NAME}/conversions/mode", data={"mode": mode})
         assert shown() == label
+
+
+def test_break_even_links_from_the_strip_to_a_tagged_results_row(opened):
+    html = opened.get(f"/s/{NAME}/results").text
+    strip = re.search(r'<div id="strip".*?</dl>', html, re.S).group(0)
+    year = re.search(rf'Break-even age</dt><dd><a href="/s/{NAME}/results#yr-(\d+)">[\d /]+ \(\1\)</a>', strip).group(1)
+    tagged = re.findall(r'<tr id="yr-(\d+)"[^>]*><th scope="row">[^<]*<span class="tag">Break-even</span>', html)
+    assert tagged == [year]  # one row, the one the strip links to; the tag is text
+    opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "none"})  # no conversions: plan equals baseline
+    html = opened.get(f"/s/{NAME}/results").text
+    assert "Break-even age</dt><dd>not applicable</dd>" in html and ">Break-even</span>" not in html
+
+
+def test_value_chart_marks_the_break_even_year_and_has_its_table(opened):
+    html = opened.get(f"/s/{NAME}/results?chart=value").text
+    assert 'aria-current="page">Value of conversions</span>' in html
+    svg = re.search(r'<svg[^>]*class="chart".*?</svg>', html, re.S).group(0)
+    assert ">Break-even</text>" in svg and "Show the baseline" not in html  # a labelled mark; no baseline toggle
+    assert '<th scope="col">Value of conversions, after all taxes' in html  # the data table alternative
+    opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "none"})
+    assert ">Break-even</text>" not in opened.get(f"/s/{NAME}/results?chart=value").text  # nothing to mark
+
+
+def test_break_even_row_on_compare_is_plain_and_never_coloured(opened):
+    html = opened.get(f"/s/{NAME}/compare").text
+    row = re.search(r"<tr><th scope=\"row\">Break-even age</th><td>—</td><td>—</td><td>([^<]*)</td>", html)
+    assert row and re.fullmatch(r"[\d /]+ \(\d{4}\)", row.group(1))  # plain text, like the other rows
+
+
+def test_strip_lead_under_parity_says_which_figures_are_in_todays_dollars(opened):
+    lead = lambda: re.search(r'<p class="lead">.*?</p>', opened.get(f"/s/{NAME}/setup").text, re.S).group(0)
+    assert "except the net" not in lead()
+    edit(opened, parity="1")
+    assert "present value at 3% a year, except the net and heirs&#39; tax avoided, in today&#39;s dollars" in lead()
 
 
 def test_exclude_taxes_zeroes_every_income_tax_and_shows_in_the_strip(opened):
@@ -793,7 +829,13 @@ def test_only_the_tab_row_is_pinned_and_the_strip_holds_deltas_only(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     assert 'class="pinned"' not in html and 'class="tabbar"' in html
     strip = re.search(r'<div id="strip".*?</dl>', html, re.S).group(0)
-    assert "Ending portfolio" in strip and "Roth conversions" not in strip and "Social Security" not in strip
+    assert re.findall(r"<dt>(.*?)</dt>", strip) == [
+        "Ending portfolio less heirs&#39; tax",
+        "Break-even age",
+        "Lifetime income tax",
+        "Heirs&#39; tax avoided",
+    ]
+    assert "Roth conversions" not in strip and "Social Security" not in strip
     assert 'id="cases"' in html and "Roth conversions: By year · Social Security: Primary" in html
     css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text()
     assert "scroll-padding-top: calc(var(--tabs-h)" in css and "height: var(--tabs-h)" in css  # one height drives both
