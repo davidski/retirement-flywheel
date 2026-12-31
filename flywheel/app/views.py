@@ -797,12 +797,12 @@ def lede(cmp, s: Scenario, nominal: bool, settings) -> str:
     )
     y = cmp.break_even
     if y is None:
-        return head + "; they don't pay off before the plan ends."
+        return head + ". Conversions don't pay off before the plan ends."
     if y == cmp.years[0].year:
         return head + ", and ahead from the first year."
     return (
         head
-        + f"; they pay off from {y}, at age{'s' if len(s.people) > 1 else ''} {ages_text(s, next(r for r in cmp.plan.rows if r.year == y), ' / ')}."
+        + f". Conversions pay off from {y}, at age{'s' if len(s.people) > 1 else ''} {ages_text(s, next(r for r in cmp.plan.rows if r.year == y), ' / ')}."
     )
 
 

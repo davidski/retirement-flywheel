@@ -1275,8 +1275,8 @@ def test_results_headline_names_a_later_break_even_or_never():
     plan = lambda **kw: form.build({**form.EXAMPLE, **{f"conv_{y}": "0" for y in range(2027, 2037)}, **kw}).scenario
     later = plan(conv_2027="300000", conv_2028="300000", conv_2029="300000")  # IRMAA billed two years late: behind, then ahead from 2034
     c = compare(later)
-    assert views.lede(c, later, False, Settings()).endswith(f"; they pay off from {c.break_even}, at ages 72 / 70.")
+    assert views.lede(c, later, False, Settings()).endswith(f". Conversions pay off from {c.break_even}, at ages 72 / 70.")
     short = plan(conv_2027="500000", p1_death="74", p2_death="72")  # the plan ends before the payback
-    assert views.lede(compare(short), short, False, Settings()).endswith("; they don't pay off before the plan ends.")
+    assert views.lede(compare(short), short, False, Settings()).endswith(". Conversions don't pay off before the plan ends.")
     flat = plan()
     assert views.lede(compare(flat), flat, False, Settings()) == "This plan has no conversions, so it matches the baseline."
