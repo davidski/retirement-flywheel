@@ -435,4 +435,11 @@
   .ch-best { stroke: var(--color-ink); stroke-width: 3; }
   .ch-bl { font-weight: 700; font-size: 15px; }
   .sw-good { background: var(--color-plan); } .sw-worse { background: var(--color-bad); }
+  /* Wide screens: content moves in, bars keep their full-width backgrounds. Nothing changes below 1800px. */
+  @media (min-width: 1800px) {
+    body { --extra: clamp(0px, 50vw - 900px, 292px); --gutter: calc(28px + var(--extra)); }
+    main, .top, .strip, .notice, .foot, .sindex { padding-inline: var(--gutter); }
+    .tabbar { padding-inline: calc(.875rem + var(--extra)); }
+    .sindex { margin-inline: calc(-1 * var(--gutter)); }
+  }
 }
