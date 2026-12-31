@@ -366,7 +366,12 @@
   .picker [aria-current], .tabs2 nav a[aria-current] { color: var(--color-ink); font-weight: 700; border-color: var(--color-plan); }
   .tabs2 { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
   .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 16px 32px; } .downloads h3 { grid-column: 1 / -1; margin-bottom: 0; } .downloads .btn { margin-bottom: 6px; }
-  .fig { margin: 0 0 18px; }
+  .fig { margin: 0 0 18px; position: relative; max-width: 1180px; }  /* as wide as .chart, so .xport sits on the chart */
+  .xport { position: absolute; top: 0; right: 0; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; z-index: 1; }
+  .fig:hover .xport, .xport:focus-within { opacity: 1; }
+  @media (hover: none) { .xport { opacity: .6; } }
+  .xport button { font-size: 12px; padding: 1px 7px; border: 1px solid var(--color-rule); border-radius: 4px; background: var(--color-paper); color: var(--color-mute); cursor: pointer; }
+  .xport button:hover { color: var(--color-ink); border-color: var(--color-mute); }
   .chart { font-family: var(--font-sans); width: 100%; max-width: 1180px; height: auto; display: block; }  /* drawn about 1180 units wide: shrinks with the page, never grows past it */
   .alt summary { cursor: pointer; color: var(--color-plan); margin: 4px 0; }
   .alt .scroll { max-height: 22rem; overflow: auto; }

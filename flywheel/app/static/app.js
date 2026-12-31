@@ -96,3 +96,54 @@ document.addEventListener("click", (e) => {
     dst.dispatchEvent(new Event("change", { bubbles: true }));
   });
 });
+
+// Charts: a corner Copy / Save (PNG) pair on each figure, shown on hover or focus. The chart's CSS is inlined into a
+// clone first, so the export looks like the page. ponytail: the web font isn't embedded; exports fall back to a system sans.
+const STYLE_PROPS = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-dasharray", "stroke-opacity", "opacity",
+  "font-family", "font-size", "font-weight", "text-anchor", "dominant-baseline", "visibility", "display"];
+const exportable = (svg) => {
+  const out = svg.cloneNode(true), src = [svg, ...svg.querySelectorAll("*")], dst = [out, ...out.querySelectorAll("*")];
+  // presentation attributes, not style="": the page CSP (style-src 'self') blocks inline styles in the image in some browsers
+  src.forEach((el, i) => { const cs = getComputedStyle(el); STYLE_PROPS.forEach((p) => dst[i].setAttribute(p, cs.getPropertyValue(p))); });
+  const vb = svg.viewBox.baseVal;
+  out.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  out.setAttribute("width", vb.width); out.setAttribute("height", vb.height);
+  out.insertAdjacentHTML("afterbegin", `<rect x="${vb.x}" y="${vb.y}" width="100%" height="100%" fill="${getComputedStyle(document.body).backgroundColor}"/>`);
+  return [new XMLSerializer().serializeToString(out), vb];
+};
+const slug = () => (document.title || "chart").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const png = async (svg) => {
+  const [text, vb] = exportable(svg), img = new Image(), c = document.createElement("canvas");
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text);
+  await img.decode();
+  c.width = vb.width * 2; c.height = vb.height * 2; // 2x for crisp pastes and prints
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((r) => c.toBlob(r, "image/png"));
+};
+const download = (blob, ext) => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${slug()}.${ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+const savers = {
+  save: async (svg) => download(await png(svg), "png"),
+  svg: async (svg) => download(new Blob([exportable(svg)[0]], { type: "image/svg+xml" }), "svg"),
+  copy: (svg) => navigator.clipboard.write([new ClipboardItem({ "image/png": png(svg) })]),
+};
+const addExport = () => document.querySelectorAll(".fig:not(:has(> .xport))").forEach((fig) => {
+  const svg = fig.querySelector("svg.chart");
+  if (!svg) return;
+  fig.insertAdjacentHTML("afterbegin", `<div class="xport">${window.isSecureContext ? '<button type="button" data-x="copy" title="Copy chart as image">Copy</button>' : ""}<button type="button" data-x="save" title="Download chart as PNG">PNG</button><button type="button" data-x="svg" title="Download chart as SVG">SVG</button></div>`);
+  fig.firstElementChild.style.right = `${(100 * (svg.dataset.rm || 0)) / svg.viewBox.baseVal.width}%`; // flush with the plot's right edge
+});
+addExport();
+document.addEventListener("htmx:afterSettle", addExport);
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.(".xport button");
+  if (!b) return;
+  const svg = [...b.closest(".fig").querySelectorAll("svg.chart")].find((s) => s.getClientRects().length); // the visible one (sweep)
+  const label = b.textContent;
+  try { await savers[b.dataset.x](svg); b.textContent = b.dataset.x === "copy" ? "Copied" : "Saved"; }
+  catch (err) { console.error(err); b.textContent = "Failed"; }
+  setTimeout(() => (b.textContent = label), 1500);
+});
