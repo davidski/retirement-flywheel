@@ -780,7 +780,7 @@ GROUPS = (
 # the sections inside each group, in order; those not listed under "open" start collapsed
 SECTIONS = {
     "who": [],
-    "own": ["inherited", "contributions", "withdrawals", "returns"],
+    "own": ["inherited", "returns", "contributions", "withdrawals"],
     "in": ["spia"],  # Income and Social Security are plain subheadings, always shown
     "out": ["steps", "temps", "adjs", "events", "health", "qcds"],
     "tax": ["state", "law"],

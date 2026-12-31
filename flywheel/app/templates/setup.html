@@ -91,14 +91,6 @@
     </tbody>
   </table>
   <p class="note">Any account can belong to either person. An account whose owner is not in the plan is left out. Tick "Joint Life" (spouse sole beneficiary) on an IRA to take its RMDs from the Joint Life table when the spouse is more than ten years younger and alive.</p>
-  <h4>Automatic withdrawals</h4>
-  {{ chk("auto", "Withdraw automatically", "Keeps the taxable account at its minimum balance.") }}
-<div class="when-auto">{{ fld("taxable_minimum", "Minimum taxable balance", "$") }}
-  <p class="note">What automatic withdrawals keep in the taxable account.</p></div>
-<div class="when-auto">
-  {{ chk("wo_custom", "Choose the withdrawal order", "Off: IRAs first, then Roths. Each account is drawn to zero before the next.") }}
-  <div class="when-custom">{% for k in WO_KEYS %}{{ sel(k, "Draw " ~ loop.index, WO_OPTIONS) }}{% endfor %}
-  <p class="note">Accounts left out are never drawn automatically. An account can be listed only once.</p></div></div>
 </div>
 <details class="sect" id="s-inherited"><summary><span>Inherited IRAs</span><span class="sum" id="sum-inherited">{{ sums.inherited }}</span></summary><fieldset><legend class="sr-only">Inherited IRAs</legend>
   <p class="note">A balance of 0 leaves the slot empty. Up to two. RMDs follow the ten-year rule or the stretch table (life expectancy).</p>
@@ -116,37 +108,6 @@
     <tbody>{% for j in range(1, 11) %}<tr><th scope="row">{{ j }}</th>{% for k in (1, 2) %}{{ cell("inh%d_s%d" % (k, j), "Share in year %d, inherited IRA %d" % (j, k)) }}{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>
   <p class="note">The share of the year's starting balance the ten-year rule takes out. Leave all blank for 1/10, 1/9, and so on to the whole balance in year 10.</p>
-</fieldset></details>
-<details class="sect" id="s-contributions"><summary><span>Contributions</span><span class="sum" id="sum-contributions">{{ sums.contributions }}</span></summary><fieldset><legend class="sr-only">Contributions</legend>
-  <p class="note">Paid from the taxable account into an IRA or Roth, in first-year dollars, growing by the yearly change. Ages are the account owner's; a blank start age means from the first year and a blank end age means to the end of the plan. Leave a row blank to leave it out. A conversion's target Roth takes none.</p>
-  <div class="scroll"><table>
-    <caption class="sr-only">Contributions by account</caption>
-    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
-    <tbody>
-    {% for slug, label, _ in ACCOUNT_SLOTS %}{% set k = "ctb_%s_" % slug %}
-    <tr><th scope="row">{{ label }}</th>
-      {{ cell(k ~ "amount", "Contribution to " ~ label, money=True) }}{{ cell(k ~ "change", "Yearly change of contribution to " ~ label) }}{{ cell(k ~ "start", "Start age of contribution to " ~ label) }}{{ cell(k ~ "end", "End age of contribution to " ~ label) }}
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-</fieldset></details>
-<details class="sect" id="s-withdrawals"><summary><span>Scheduled withdrawals</span><span class="sum" id="sum-withdrawals">{{ sums.withdrawals }}</span></summary><fieldset><legend class="sr-only">Scheduled withdrawals</legend>
-  <p class="note">Each IRA and Roth can have up to two withdrawal schedules, and each inherited IRA one. Amounts are per year in first-year dollars and grow by the yearly change. Ages are the owner's. A blank start age means the first year, and a blank end age means the end of the plan. Withdrawals are paid on top of RMDs and go to the taxable account. Leave a row blank to skip it. Fill in an account's first withdrawal before its second, because a Roth conversion falls between them.</p>
-  <p class="note">The baseline adjustment, for your own IRAs only, is added to a filled-in withdrawal in the baseline but not in the plan. Enter a negative amount to cut it (never below 0), or leave it blank for none.</p>
-  <div class="scroll"><table>
-    <caption class="sr-only">Scheduled withdrawals by account</caption>
-    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th><th scope="col">Baseline adjustment $</th></tr></thead>
-    <tbody>
-    {% for slug, name, label, count in WD_ROWS %}{% for i in range(1, count + 1) %}
-    {% set k = "wd_%s_%d_" % (slug, i) %}{% set what = label ~ (", withdrawal %d" % i if count > 1 else "") %}
-    <tr><th scope="row">{{ what }}</th>
-      {{ cell(k ~ "amount", "Amount of " ~ what, money=True) }}{{ cell(k ~ "change", "Yearly change of " ~ what) }}{{ cell(k ~ "start", "Start age of " ~ what) }}{{ cell(k ~ "end", "End age of " ~ what) }}
-      {% if slug in BASE_ADJ_SLUGS %}{{ cell(k ~ "badj", "Baseline adjustment of " ~ what, money=True) }}{% else %}<td><span aria-hidden="true">–</span><span class="sr-only">No baseline adjustment for this account</span></td>{% endif %}
-    </tr>
-    {% endfor %}{% endfor %}
-    </tbody>
-  </table></div>
 </fieldset></details>
 <details class="sect" id="s-returns"><summary><span>Returns and allocation</span><span class="sum" id="sum-returns">{{ sums.returns }}</span></summary><fieldset><legend class="sr-only">Returns and allocation</legend>
   <div class="acct2">
@@ -187,6 +148,47 @@
     <p class="note">Money market is what is left of each mix. Tax-exempt bonds are allowed only in the taxable account.</p>
   </div>
   </div>
+</fieldset></details>
+<details class="sect" id="s-contributions"><summary><span>Contributions</span><span class="sum" id="sum-contributions">{{ sums.contributions }}</span></summary><fieldset><legend class="sr-only">Contributions</legend>
+  <p class="note">Paid from the taxable account into an IRA or Roth, in first-year dollars, growing by the yearly change. Ages are the account owner's; a blank start age means from the first year and a blank end age means to the end of the plan. Leave a row blank to leave it out. A conversion's target Roth takes none.</p>
+  <div class="scroll"><table>
+    <caption class="sr-only">Contributions by account</caption>
+    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th></tr></thead>
+    <tbody>
+    {% for slug, label, _ in ACCOUNT_SLOTS %}{% set k = "ctb_%s_" % slug %}
+    <tr><th scope="row">{{ label }}</th>
+      {{ cell(k ~ "amount", "Contribution to " ~ label, money=True) }}{{ cell(k ~ "change", "Yearly change of contribution to " ~ label) }}{{ cell(k ~ "start", "Start age of contribution to " ~ label) }}{{ cell(k ~ "end", "End age of contribution to " ~ label) }}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</fieldset></details>
+<div class="gcol">
+  <h4>Automatic withdrawals</h4>
+  {{ chk("auto", "Withdraw automatically", "Keeps the taxable account at its minimum balance.") }}
+<div class="when-auto">{{ fld("taxable_minimum", "Minimum taxable balance", "$") }}
+  <p class="note">What automatic withdrawals keep in the taxable account.</p></div>
+<div class="when-auto">
+  {{ chk("wo_custom", "Choose the withdrawal order", "Off: IRAs first, then Roths. Each account is drawn to zero before the next.") }}
+  <div class="when-custom">{% for k in WO_KEYS %}{{ sel(k, "Draw " ~ loop.index, WO_OPTIONS) }}{% endfor %}
+  <p class="note">Accounts left out are never drawn automatically. An account can be listed only once.</p></div></div>
+</div>
+<details class="sect" id="s-withdrawals"><summary><span>Scheduled withdrawals</span><span class="sum" id="sum-withdrawals">{{ sums.withdrawals }}</span></summary><fieldset><legend class="sr-only">Scheduled withdrawals</legend>
+  <p class="note">Each IRA and Roth can have up to two withdrawal schedules, and each inherited IRA one. Amounts are per year in first-year dollars and grow by the yearly change. Ages are the owner's. A blank start age means the first year, and a blank end age means the end of the plan. Withdrawals are paid on top of RMDs and go to the taxable account. Leave a row blank to skip it. Fill in an account's first withdrawal before its second, because a Roth conversion falls between them.</p>
+  <p class="note">The baseline adjustment, for your own IRAs only, is added to a filled-in withdrawal in the baseline but not in the plan. Enter a negative amount to cut it (never below 0), or leave it blank for none.</p>
+  <div class="scroll"><table>
+    <caption class="sr-only">Scheduled withdrawals by account</caption>
+    <thead><tr><th scope="col">Account</th><th scope="col">Amount per year $</th><th scope="col">Yearly change %</th><th scope="col">Start age</th><th scope="col">End age</th><th scope="col">Baseline adjustment $</th></tr></thead>
+    <tbody>
+    {% for slug, name, label, count in WD_ROWS %}{% for i in range(1, count + 1) %}
+    {% set k = "wd_%s_%d_" % (slug, i) %}{% set what = label ~ (", withdrawal %d" % i if count > 1 else "") %}
+    <tr><th scope="row">{{ what }}</th>
+      {{ cell(k ~ "amount", "Amount of " ~ what, money=True) }}{{ cell(k ~ "change", "Yearly change of " ~ what) }}{{ cell(k ~ "start", "Start age of " ~ what) }}{{ cell(k ~ "end", "End age of " ~ what) }}
+      {% if slug in BASE_ADJ_SLUGS %}{{ cell(k ~ "badj", "Baseline adjustment of " ~ what, money=True) }}{% else %}<td><span aria-hidden="true">–</span><span class="sr-only">No baseline adjustment for this account</span></td>{% endif %}
+    </tr>
+    {% endfor %}{% endfor %}
+    </tbody>
+  </table></div>
 </fieldset></details>
 </fieldset></details>
 
