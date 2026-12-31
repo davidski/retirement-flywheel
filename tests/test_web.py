@@ -68,6 +68,15 @@ def test_every_chart_has_a_table_alternative(opened, chart):
     assert r.text.count('<th scope="row">') >= 30  # a row per year in the data table
 
 
+@pytest.mark.parametrize("chart", [c for c in views.CHARTS if c not in views.BOTH])
+def test_every_other_chart_can_show_the_baseline(opened, chart):
+    plan = opened.get(f"/s/{NAME}/results?chart={chart}").text
+    r = opened.get(f"/s/{NAME}/results?chart={chart}&show=baseline")
+    assert r.status_code == 200 and 'aria-label="Baseline: ' in r.text
+    assert 'href="?chart=rmds&amp;cols=overview&amp;show=baseline"' in r.text or chart == "rmds"  # the picker keeps the view
+    assert r.text.split("<svg", 1)[1] != plan.split("<svg", 1)[1] or chart in ("taxable_ss", "expense_share")  # baseline's own figures
+
+
 def test_cash_flow_shows_the_whole_plan_or_one_year_and_follows_the_dollars_toggle(opened):
     whole = opened.get(f"/s/{NAME}/cashflow").text
     assert "Whole plan, 2027–2056" in whole and "today&#39;s dollars" in whole and "Inflation" in whole

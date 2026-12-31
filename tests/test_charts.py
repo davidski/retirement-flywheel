@@ -170,3 +170,11 @@ def test_hover_names_both_ages_for_a_household():
 def test_sweep_bars_carry_hover_tips():
     ch = charts.sweep(["No fill", "12%"], [0.0, 46e3], charts.money, 1, True, "Ending portfolio")
     assert 'data-tip="12%\nEnding portfolio: ' in ch.svg and "\nBest target" in ch.svg
+
+
+def test_shared_draws_both_charts_on_the_wider_axis():
+    small = lambda: charts.bars(AGES, YEARS, {"A": [1000.0] * 6}, "Small")
+    big = lambda: charts.bars(AGES, YEARS, {"A": [90000.0] * 6}, "Big")
+    a, b = charts.shared(small, big)
+    assert ytick_labels(a.svg) == ytick_labels(b.svg) == ytick_labels(big().svg)
+    assert ytick_labels(small().svg) != ytick_labels(a.svg)  # alone, the small chart has its own, narrower axis

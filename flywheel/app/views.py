@@ -7,6 +7,7 @@ law's dollars of that year.
 """
 
 import csv
+import dataclasses
 import io
 import re
 from dataclasses import dataclass, field
@@ -443,7 +444,21 @@ def marks(s: Scenario, rows: list[YearRow]) -> list[tuple[int, str]]:
     return [m for m in out if rows[0].age <= m[0] <= rows[-1].age]
 
 
-def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list[dict], unit: str = ""):
+BOTH = {"balance", "wrate"}  # these already draw the baseline beside the plan
+
+
+def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list[dict], unit: str = "", baseline: bool = False):
+    """The chart `which`; outside BOTH, plan and baseline are drawn on shared axes and `baseline` picks which one shows."""
+    if which in BOTH:
+        return _chart(which, s, rows, plan, base, unit)
+    p, c = charts.shared(lambda: _chart(which, s, rows, plan, base, unit), lambda: _chart(which, s, base_rows, base, plan, unit))
+    if baseline:
+        label = f"Baseline: {c.label[0].lower()}{c.label[1:]}"
+        return dataclasses.replace(c, label=label, svg=c.svg.replace(f'aria-label="{escape(c.label)}"', f'aria-label="{escape(label)}"', 1))
+    return p
+
+
+def _chart(which: str, s: Scenario, rows, plan: list[dict], base: list[dict], unit: str):
     ages, years = [charts.Age(f["age"], f["ages"]) for f in plan], [f["year"] for f in plan]
     fl = lambda key, src=plan: [float(f[key]) for f in src]
     if which == "accounts":
