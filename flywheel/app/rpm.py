@@ -242,7 +242,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         )
     alt_cut = (num("E145"), age("F145")) if num("E145") and age("F145") else None
     use_alt = yes("E29")
-    spousal = "E142" if use_alt else "E131"  # the plan's set; the baseline shares the setting
+    spousal = "E142" if use_alt and ss_alt else "E131"  # the plan's set; the baseline shares the setting
     flag(
         two and ss_alt and yes("E142") != yes("E131"),
         "changed",

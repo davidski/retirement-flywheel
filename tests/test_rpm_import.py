@@ -398,3 +398,9 @@ def test_a_qcd_with_a_missing_source_is_flagged_even_when_switched_off():
 def test_imported_qcds_open_in_the_editor(on):
     s, settings, _ = rpm.scenario((CELLS | QCD | {"D249": on}).get, federal_index=0.03)
     assert form.build(form.values_of(s, settings)).scenario == s
+
+
+def test_an_empty_alternative_set_keeps_the_primary_spousal_setting():
+    s, _, flags = rpm.scenario((CELLS | {"E29": "y", "E131": "n", "E142": "y"}).get)
+    assert (s.ss_case, s.ss_alt, s.ss_spousal) == ("alternate", (), False)
+    assert not [f for f in flags if f.ref == "Setup!E142"]
