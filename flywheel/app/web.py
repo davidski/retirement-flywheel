@@ -561,7 +561,9 @@ def create_app(folder=None) -> App:
 
     def lede(d, nominal, rate):
         x = d.ending if nominal else d.ending_pv
-        if not x or round(x) == 0:
+        if x is None:
+            return ""
+        if round(x) == 0:
             return "The plan ends level with the baseline."
         return (
             f"With these conversions the portfolio ends ${money(abs(x))} {'higher' if x > 0 else 'lower'} than without them"

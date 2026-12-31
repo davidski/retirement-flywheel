@@ -742,9 +742,9 @@ def strip(cmp, s: Scenario, nominal: bool, settings) -> list[dict]:
         ("Investment growth and income, after tax", d.after_tax_income if nominal else d.after_tax_income_pv, 1),
         ("Heirs' tax avoided" + (", at plan end" if nominal else ""), heirs, 1),
     ]
-    return [{"label": a, "value": signed(x or ZERO), "bad": bool(x) and (x > 0) != (g > 0)} for a, x, g in items] + [
-        {"label": "Years ahead of baseline", "value": f"{cmp.years_above} of {len(cmp.years)}", "bad": False}
-    ]
+    return [
+        {"label": a, "value": "not available" if x is None else signed(x), "bad": bool(x) and (x > 0) != (g > 0)} for a, x, g in items
+    ] + [{"label": "Years ahead of baseline", "value": f"{cmp.years_above} of {len(cmp.years)}", "bad": False}]
 
 
 def _spans(years: list[int]) -> str:

@@ -1522,8 +1522,9 @@ the parity scope, and it keeps RPM's heirs' tax figure for comparison.
   calculation. [loop R5, Q1; conv Q19]
 - **P3. Present value.** Flows are discounted at the discount rate alone, as if
   it were nominal, with the first year one period away. The ending portfolio is
-  deflated by living-expense inflation over N years, and only for the plan: the
-  derived baseline has none. A second scenario on Compare is a plan too.
+  deflated by living-expense inflation over N years. RPM does this only for the
+  plan; Flywheel deflates the derived baseline the same way, so the difference
+  is always available. A second scenario on Compare is a plan too.
   [outputs R14, R15, C2; loop R36, Q12]
 - **P6. Rebalancing total counts only the taxable account's flows.** The stock
   target applies to start balances plus the taxable account's flows; the other

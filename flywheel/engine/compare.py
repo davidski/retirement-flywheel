@@ -74,7 +74,7 @@ class Summary:
     """Lifetime figures of one case; subtracted, plan minus baseline. Lifetime = plain sums of the rounded years."""
 
     ending: Decimal
-    ending_pv: Decimal | None  # None: parity P3 has no baseline PV
+    ending_pv: Decimal | None
     federal_tax: Decimal  # includes NIIT
     state_tax: Decimal
     niit: Decimal
@@ -324,8 +324,6 @@ def compare(plan: Scenario, baseline: Scenario | None = None, settings: Settings
     pp, bp = (replace(p, rows=[r for r in p.rows if first <= r.year <= last]) for p in (pp, bp))
     ps, ph = summarize(plan, pp, settings, plan.parity, data_for)
     bs, bh = summarize(base, bp, settings, plan.parity, data_for)
-    if plan.parity and baseline is None:  # P3: RPM gives its own baseline no ending PV; a second scenario is a full plan
-        bs = replace(bs, ending_pv=None)
 
     names = ["taxable", *dict.fromkeys(a.name for sc in (plan, base) for a in sc.live)]
     years = [

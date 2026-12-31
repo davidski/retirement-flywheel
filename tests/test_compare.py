@@ -141,7 +141,7 @@ def test_parity_p3_discounting():
     p = c.plan_summary
     assert p.ending_pv == r1(p.ending / D("1.02") ** 3)  # the ending portfolio: inflation alone
     assert p.taxes_pv == r1(sum(f.taxes / D("1.03") ** t for t, f in enumerate(map(figures, c.plan.rows), 1)))
-    assert c.baseline_summary.ending_pv is None and c.diff.ending_pv is None  # plan only
+    assert c.diff.ending_pv == p.ending_pv - c.baseline_summary.ending_pv  # RPM has no baseline PV; we deflate it the same way
     assert c.diff.taxes_pv == p.taxes_pv - c.baseline_summary.taxes_pv
     two = compare(s, s, Settings(discount_rate=D("0.03")))  # a second scenario is a full plan: it keeps its PV
     assert two.baseline_summary.ending_pv == p.ending_pv and two.diff.ending_pv == 0
