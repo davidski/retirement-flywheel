@@ -1265,7 +1265,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   marks and a labelled "Break-even" mark at the break-even year, none for "never" or
   "not applicable");
   **Test targets** (the sweep, 9.5: one fill target per row against the baseline, a
-  chart of one measure, run by the Test targets button; "Use in plan" sets the plan's conversions
+  chart of one measure, run with the default ages and targets when the tab opens and again by the Test targets button; "Use in plan" sets the plan's conversions
   to that target); **Cash flow** (RPM's portfolio cash-flow diagram for the plan,
   not the baseline, for the whole plan or one year (`?year=2031`). A server-rendered
   SVG of scaled arrows: columns for the portfolio (start and end boxes), taxable,

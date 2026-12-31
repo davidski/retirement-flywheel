@@ -150,12 +150,12 @@ What this shows:
 ## 5. Find the best conversion amount
 
 The example converts a fixed $100,000 a year. Open **Test targets** to
-test the alternatives. The test reruns the plan once for each target, such
+see the alternatives. The tab reruns the plan once for each target, such
 as "fill the 12% bracket each year", and compares each run with the baseline.
 
 For the example, filling the **22% bracket** scores highest on **Ending
 portfolio less heirs' tax**: about $225,000 against the baseline, compared with about $170,000
-for the fixed $100,000. Click **Test targets**, then **Use in plan** on a row to
+for the fixed $100,000. Click **Use in plan** on a row to
 make that target the plan's conversions. Select **Save** to keep it.
 
 The test ranks one measure at a time. A target that wins on ending

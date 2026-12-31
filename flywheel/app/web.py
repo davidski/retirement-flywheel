@@ -452,7 +452,7 @@ def create_app(folder=None) -> App:
 
     @editor("sweep")
     async def sweep_tab(request):
-        """GET: the form. POST: run the sweep (SPEC 9.5) and show it; nothing is kept, so each run is a fresh projection."""
+        """Run the sweep (SPEC 9.5) and show it: GET with the default ages and targets, POST with the form's; nothing is kept, so each run is a fresh projection."""
         ctx = scenario_ctx(request, name_of(request), "sweep")
         ctx.update(result=None, sweep_error=None, f={}, now=None)
         if not ctx["sh"]:
@@ -467,18 +467,17 @@ def create_app(folder=None) -> App:
             c = Conversions(src, tgt)
             s = replace(s, conversions=c)
         ctx["now"] = sweep.default_ages(s)
-        if request.method == "POST":
-            f = ctx["f"] = await body(request)
-            try:
-                lo, hi = sweep_ages(f)
-                ages = (ctx["now"][0] if lo is None else lo, ctx["now"][1] if hi is None and lo is None else hi)
-                targets = sweep.targets_for(s, f.get("irmaa") == "1", f.get("aca") == "1")
-                data_for = form.data_for(s)
-                sw = sweep.sweep(s, settings, targets, ages, data_for)
-                proj = project(s, data_for)
-                ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(s, proj, settings, data_for), sweep.fill_warnings(proj)))
-            except (ValueError, ArithmeticError, KeyError, IndexError) as e:
-                ctx["sweep_error"] = str(e) or "The engine rejected this sweep."
+        f = ctx["f"] = await body(request) if request.method == "POST" else {}
+        try:
+            lo, hi = sweep_ages(f)
+            ages = (ctx["now"][0] if lo is None else lo, ctx["now"][1] if hi is None and lo is None else hi)
+            targets = sweep.targets_for(s, f.get("irmaa") == "1", f.get("aca") == "1")
+            data_for = form.data_for(s)
+            sw = sweep.sweep(s, settings, targets, ages, data_for)
+            proj = project(s, data_for)
+            ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(s, proj, settings, data_for), sweep.fill_warnings(proj)))
+        except (ValueError, ArithmeticError, KeyError, IndexError) as e:
+            ctx["sweep_error"] = str(e) or "The engine rejected this sweep."
         return page(request, "sweep.html", **ctx)
 
     async def sweep_use(request):
