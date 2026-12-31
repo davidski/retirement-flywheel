@@ -670,6 +670,8 @@ def create_app(folder=None) -> App:
     async def save(request):
         name = name_of(request)
         d = editable(request, name)
+        if not d.dirty:  # nothing to save: leave the page as it is, so results shown in place (Test targets) stay
+            return Response(status_code=204)
         if not d.built.cmp:
             return back(name, "setup", error="Fix the highlighted inputs before saving.")
         path = store._path(name, pick(request))
