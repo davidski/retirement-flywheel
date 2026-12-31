@@ -1410,6 +1410,41 @@ reads them. The second state is read from column G and the move age H283 as a
 year, at least the start year. The import does not reproduce V11 (RPM reads the
 first state's deduction choice for the second): the second state keeps its own.
 
+### 11.3 Include switches
+
+RPM lets the user turn some inputs off without clearing them. Retirement
+Flywheel keeps the same ability, so a what-if needs no retyping. An item that is
+switched off keeps every input in the saved scenario, takes no part in the plan
+or the baseline, raises no input errors from its own rows, and the Setup section
+summary says it is off. An item that refers to a switched-off item (a QCD drawn
+from a switched-off inherited IRA, say) is an input error that names it. Files
+saved before a switch existed load with the item on.
+
+| RPM switch                     | RPM cell            | Retirement Flywheel                                     | Status  |
+| ------------------------------ | ------------------- | ------------------------------------------------------- | ------- |
+| Include each inherited IRA     | E241 / F241         | Include box per inherited IRA slot (7.4)                | Planned |
+| Include each of the six events | row 241, per event  | Include box per cash event (5.4)                        | Planned |
+| QCDs on or off                 | D249                | Include box per QCD stream (7.5), not one master switch | Planned |
+| Include Roth conversions?      | E28 (Include_Roth)  | Roth conversions mode None (7.6)                        | Done    |
+| Use alternative SS benefits?   | E29 (SS_Comparison) | Social Security case selector (11.1)                    | Done    |
+| Use auto withdrawals?          | I30 (Automate)      | Automatic withdrawals box (7.7)                         | Done    |
+| Include IRMAA in expenses      | E185                | IRMAA in expenses box (6.1)                             | Done    |
+| Escalate federal deductions    | H267 (Esc_Fed_Ded)  | Federal indexing rate after the last data year (8.1)    | Differs |
+| State taxes Social Security    | E286 / G286         | Per-state Social Security share, 0 or 100% (8.2)        | Done    |
+
+- Per item, not per feature: RPM's QCD switch turns both streams off at once;
+  here each stream has its own box, which covers the same case.
+- RPM leaves a SPIA off when its price or purchase age is 0, with no switch
+  (5.3). A SPIA box is a candidate on the same terms, not part of RPM parity.
+- Not reproduced: RPM computes switched-off items anyway (conversion rows stay
+  filled, `docs/research/conv.md` quirk 21) and counts a switched-off inherited
+  IRA in the first year's balance (quirk 11). Here a switched-off item is not
+  computed.
+- Escalation differs on purpose: RPM's switch freezes only some federal figures
+  from the first year (`docs/research/tax.md` Q-T7). Here each year with a data
+  file uses its published figures, and a federal rate of 0 freezes every indexed
+  figure after the last data year (8.1).
+
 ## 12. Decisions
 
 Decided (2026-12-29):
