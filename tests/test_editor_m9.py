@@ -100,7 +100,7 @@ def test_the_editor_form_posts_an_imported_scenario_back_unchanged(tmp_path):
 
 
 def test_older_files_open_unchanged():
-    """A flat state on AGI, a COLA and indexing equal to inflation: how every file saved before milestone 9 looks."""
+    """A flat state on AGI with every indexing rate unset: each follows inflation and shows blank."""
     b = form.build(form.DEFAULTS)
     old = replace(b.scenario, states=(StateRules("State", flat_rate=D("0.04"), flat_base="agi"),))
     v = form.values_of(old, b.settings)
@@ -110,7 +110,7 @@ def test_older_files_open_unchanged():
         "agi",
         "",
         "",
-        "0",  # the old form's escalation
+        "",  # an unset escalation now follows inflation, like the COLA and indexing
     )
     assert form.build(v).scenario == old
     none = form.values_of(replace(b.scenario, states=()), b.settings)

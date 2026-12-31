@@ -1412,7 +1412,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
     Roth. Files saved with the old per-person names (`P1 IRA` and so on) are
     renamed when loaded. A file with the old `ss_baseline` (a baseline claiming
     override) that differs from `ss` loads as primary = baseline, alternate = plan,
-    case alternate; one that already uses the alternate set is refused. A blank Social Security COLA, federal indexing rate, or state escalation follows inflation. The automatic-withdrawal order (7.7) is a
+    case alternate; one that already uses the alternate set is refused. A blank Social Security COLA, federal indexing rate, or state escalation follows inflation, as does one a scenario file omits (an explicit 0 means none); an omitted flat-rate base is state AGI. The automatic-withdrawal order (7.7) is a
     "Choose the withdrawal order" box under Minimum taxable balance with one select per
     possible account, in drawing order; a blank select leaves the account out.
     Scheduled withdrawals have a "Baseline adjustment" column (9.1), one optional

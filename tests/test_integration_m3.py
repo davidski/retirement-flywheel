@@ -30,7 +30,12 @@ def test_state_taxes_couple_ss_and_pensions():
     """State x household (SPEC 8.2): taxable SS and each pension stream get their inclusion fraction;
     deduction and exemption count 2 while married, 1 after. Federal tax is the household golden's."""
     st = StateRules(
-        "Statia", flat_rate=D("0.05"), standard_deduction=D(1000), exemption=D(500), include=(("ss", D(0)), ("pension1", D("0.5")))
+        "Statia",
+        flat_rate=D("0.05"),
+        standard_deduction=D(1000),
+        exemption=D(500),
+        include=(("ss", D(0)), ("pension1", D("0.5"))),
+        flat_base="taxable",
     )
     p = project(dataclasses.replace(COUPLE, states=(st,)))
     for r in p.rows:
@@ -287,7 +292,7 @@ def test_federal_itemized_larger_of_and_state_itemized_mode():
         itemized=D(30010),
         itemized_change=D("0.10"),
         itemized_end_year=2027,
-        states=(StateRules("Statia", flat_rate=D("0.05"), deduction="itemized"),),
+        states=(StateRules("Statia", flat_rate=D("0.05"), deduction="itemized", flat_base="taxable"),),
     )
     rows = project(s).rows
     # 2028: standard 16,600 + 2,100 (2027 figures, unindexed) = 18,700, plus 4,500

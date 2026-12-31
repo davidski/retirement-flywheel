@@ -20,7 +20,7 @@ class SSBenefit:
     claim_age: int = 67  # whole years, 62-70 (ignored once started)
     fra_months: int | None = None  # None = from the birth year (data file)
     first_months: int = 12  # months paid in the first benefit year
-    cola: Decimal = D(0)
+    cola: Decimal | None = None  # None = the plan's inflation (resolved by Scenario)
     current: Decimal | None = None
     extra: Decimal = D(0)  # additional benefit outside the model, today's dollars
     extra_start: int = 0
@@ -54,7 +54,7 @@ def valid_income(s, ss=None) -> bool:
         and all(
             0 <= b.owner < n
             and b.pia >= 0
-            and b.cola > -1
+            and (b.cola is None or b.cola > -1)
             and 1 <= b.first_months <= 12
             and (b.current is None or b.current >= 0)
             and (b.current is not None or (62 <= b.claim_age <= 70 and b.claim_age >= s.start_year - s.people[b.owner].birth_year))

@@ -135,7 +135,7 @@ class Scenario:
     taxable_minimum: Decimal = D(0)
     withdrawal_order: tuple[str, ...] | None = None  # account names; None = IRAs then Roths
     round_to: Decimal = D(100)  # SPEC 3.2; 0.01 = exact cents
-    federal_index: Decimal = D(0)  # indexing rate after the last data year (SPEC 8.1)
+    federal_index: Decimal | None = None  # indexing rate after the last data year (SPEC 8.1); None = inflation
     exclude_taxes: bool = False  # SPEC 8 item 7: no income tax in any year, both scenarios
     parity: bool = False  # RPM quirks (SPEC 13a): P1, P3, P6, P8, P13, P16a, P17, P18
     single_year: int | None = None  # year a survivor files single; None = the year after the first death (SPEC 3)
@@ -164,6 +164,13 @@ class Scenario:
     law_change: LawChange | None = None  # scheduled federal tax-law change, in the plan and the baseline (SPEC 8 step 6)
 
     def __post_init__(self):
+        # Unset indexing rates follow the plan's inflation, resolved once so every reader sees a number.
+        if isinstance(self.inflation, Decimal):
+            inf = lambda x: self.inflation if x is None else x
+            object.__setattr__(self, "federal_index", inf(self.federal_index))
+            for f in ("ss", "ss_alt"):
+                object.__setattr__(self, f, tuple(replace(b, cola=inf(b.cola)) for b in getattr(self, f)))
+            object.__setattr__(self, "states", tuple(replace(t, escalation=inf(t.escalation)) for t in self.states))
         if bad := _bad_type(self, Scenario, "scenario"):  # SPEC 11: validated at the boundary
             raise ValueError(f"invalid type at {bad}: Decimal amounts and rates, int ages and years")
         names = [a.name for a in self.accounts]
