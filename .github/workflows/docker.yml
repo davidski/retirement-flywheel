@@ -15,10 +15,11 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-latest
-    # One push per tag at a time: overlapping pushes of :latest can fail with "blob unknown". A newer
-    # waiting run replaces an older one, which is fine for :latest; each release has its own group.
+    # One image push at a time, any tag: overlapping pushes of the same layers (e.g. :latest and a release
+    # tag from one merge) can fail with "blob unknown". A newer waiting run replaces an older waiting one,
+    # so a release build queued behind two other pushes is cancelled and needs a rerun.
     concurrency:
-      group: docker-${{ inputs.version || 'latest' }}
+      group: docker
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
