@@ -763,10 +763,7 @@ def strip(cmp, s: Scenario, nominal: bool, settings) -> list[dict]:
     """Plan minus baseline, the figures that stay above every tab. `good` = +1 when more is better, -1 when less is.
     The heirs' tax stands at the plan's end; in present value it is discounted N more years, as the sweep does (SPEC 9.5)."""
     d = cmp.diff
-    n = len(cmp.years)
-    # One factor for the ending portfolio and the heirs' tax, so the net adds up: the one `Summary.ending_pv` uses (inflation alone under parity)
-    factor = (1 + s.inflation) * (1 if s.parity else 1 + settings.discount_rate)
-    pv = lambda x: x if nominal else rnd(x / factor**n, s.round_to)
+    pv = end_pv(cmp, s, nominal, settings)
     heirs, net = (
         pv(cmp.heirs_benefit),
         pv(cmp.value_diff[-1]),
@@ -779,6 +776,34 @@ def strip(cmp, s: Scenario, nominal: bool, settings) -> list[dict]:
     out = [{"label": a, "value": "not available" if x is None else signed(x), "bad": worse(x, g > 0)} for a, x, g in items]
     out.insert(1, break_even(cmp, s))
     return out
+
+
+def end_pv(cmp, s: Scenario, nominal: bool, settings):
+    """A figure standing at the plan's end in the view's dollars. One factor for the ending portfolio and the heirs' tax, so the net adds up:
+    the one `Summary.ending_pv` uses (inflation alone under parity)."""
+    factor = (1 + s.inflation) * (1 if s.parity else 1 + settings.discount_rate)
+    return lambda x: x if nominal else rnd(x / factor ** len(cmp.years), s.round_to)
+
+
+def lede(cmp, s: Scenario, nominal: bool, settings) -> str:
+    """The Results headline (SPEC 11): the net of the strip, and when the conversions pay off for good (9.2)."""
+    net = end_pv(cmp, s, nominal, settings)(cmp.value_diff[-1])
+    if not any(cmp.value_diff):
+        return "This plan has no conversions, so it matches the baseline."
+    head = (
+        "With these conversions you end "
+        + ("level" if round(net) == 0 else f"${abs(net):,.0f} {'better' if net > 0 else 'worse'} off")
+        + " after all taxes"
+    )
+    y = cmp.break_even
+    if y is None:
+        return head + "; they don't pay off before the plan ends."
+    if y == cmp.years[0].year:
+        return head + ", and ahead from the first year."
+    return (
+        head
+        + f"; they pay off from {y}, at age{'s' if len(s.people) > 1 else ''} {ages_text(s, next(r for r in cmp.plan.rows if r.year == y), ' / ')}."
+    )
 
 
 def break_even(cmp, s: Scenario) -> dict:

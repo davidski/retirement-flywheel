@@ -1248,9 +1248,12 @@ Audience: an open-source successor to RPM for Bogleheads users.
   (one year at a time: money in, money out, and the net to the taxable account;
   each account's start, flows, earnings, tax, and end; the taxable account's
   basis and realized gain (4.5); the tax-return lines);
-  **Results** (year table with switchable column sets; a chart picker, one row
+  **Results** (a headline: the strip's net, in words, and when the conversions pay
+  off, from the break-even year of 9.2 ("ahead from the first year", a year and the
+  ages, or "they don't pay off before the plan ends"); year table with switchable column sets; a chart picker, one row
   of plain links per labeled category with the current chart marked rather than
-  linked, over one shared chart. Balances: portfolio balance with the baseline,
+  linked, over one shared chart. Balances: portfolio balance with the baseline
+  and, beneath, the balances plan minus baseline (no tax still owed counted),
   value of conversions (the break-even value of 9.2: after all taxes, plan minus baseline), balances by account stacked, taxable account balance. Income and spending:
   income and expenses, expenses as a share of investments. Taxes: federal and
   state tax with average and marginal rates, taxable Social Security.

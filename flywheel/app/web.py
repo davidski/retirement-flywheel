@@ -546,7 +546,6 @@ def create_app(folder=None) -> App:
             sets = views.column_sets(s)
             cols = request.query_params.get("cols", "overview")
             cols = cols if cols in sets else "overview"
-            d = cmp.diff
             ctx.update(
                 chart_key=which,
                 baseline=baseline,
@@ -567,20 +566,9 @@ def create_app(folder=None) -> App:
                 sets=sets,
                 table=views.year_table(s, plan, base, cols),
                 **dict(zip(("note_lines", "notes"), notes.notes(s, cmp.plan.warnings))),
-                lede=lede(d, nominal=ctx["nominal"], rate=ctx["pv_rate"]),
+                lede=views.lede(cmp, s, ctx["nominal"], ctx["sh"].settings),
             )
         return page(request, "results.html", **ctx)
-
-    def lede(d, nominal, rate):
-        x = d.ending if nominal else d.ending_pv
-        if x is None:
-            return ""
-        if round(x) == 0:
-            return "The plan ends level with the baseline."
-        return (
-            f"With these conversions the portfolio ends ${money(abs(x))} {'higher' if x > 0 else 'lower'} than without them"
-            f"{', in nominal dollars' if nominal else f', in present value at {rate} a year'}."
-        )
 
     async def compare_tab(request):
         name = name_of(request)
