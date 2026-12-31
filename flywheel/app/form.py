@@ -591,7 +591,7 @@ def _fill(p: _Parse, v: dict[str, str], law: LawChange | None) -> Fill | None:
     """SPEC 7.6.1 inputs. Only the chosen kind's fields are read: the others are hidden, so a bad one must not block the plan."""
     kind = v["fill_kind"]
     if kind == "irmaa" and v["medicare"] != "1":
-        return p._fail("fill_kind", "This target needs the Medicare model (Setup, Health insurance, From 65)")
+        return p._fail("fill_kind", "This target needs Model Medicare IRMAA surcharges (Setup, Health insurance, From 65)")
     value = {
         "bracket": lambda: D(v["fill_bracket"]) / 100,
         "irmaa": lambda: D(v["fill_irmaa"]),
@@ -1165,7 +1165,7 @@ def build(v: dict[str, str]) -> Built:
         taxable_minimum=p.dec("taxable_minimum"),
     )
     medicare = aca = None
-    if v["aca"] == "1":  # SPEC 6.2: stands alone, with the Medicare model on or off
+    if v["aca"] == "1":  # SPEC 6.2: stands alone, with IRMAA surcharges modelled or not
         bench = tuple(p.dec(f"aca_bench{i}") for i in (1, 2)[:n])
         growth = p.pct("aca_growth", -50, 100)
         entered = _aca_entered(p, v, n)
