@@ -709,23 +709,38 @@ def strip(cmp, s: Scenario, nominal: bool, settings) -> list[dict]:
     ]
 
 
+def _spans(years: list[int]) -> str:
+    """Consecutive years as runs, the way the Results warnings write them: "2030-2031, 2040"."""
+    runs = []
+    for y in sorted(set(years)):
+        if runs and runs[-1][1] == y - 1:
+            runs[-1][1] = y
+        else:
+            runs.append([y, y])
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in runs)
+
+
 def cash_flags(cmp) -> list[dict]:
-    """The first year each case runs short of cash (SPEC 9.4): all accounts together at or below 0 ("out of money") or taxable negative
-    ("short", bad), or taxable below its minimum ("low", caution)."""
+    """Each case's cash problems for the summary strip (SPEC 11.1), earliest first.
+    "short": the taxable account negative (9.4), or out of money (all balances together below 0);
+    the taxable line is left out when it starts in the same year as running out. "low": taxable below its
+    minimum (9.4), only when nothing is short. Lines that match in both cases merge into one."""
     out = []
     for case, proj in (("Plan", cmp.plan), ("Baseline", cmp.baseline)):
-        ws = [w for w in proj.warnings if getattr(w, "kind", None) in ("negative", "taxable_min")]
-        neg = [w.year for w in ws if w.kind == "negative" and w.data["account"] == "taxable"]
-        low = [w.year for w in ws if w.kind == "taxable_min"]
-        out_of = [r.year for r in proj.rows if sum(r.end.values()) <= 0]
-        if out_of:
-            out.append({"case": case, "level": "short", "year": out_of[0], "count": len(out_of), "text": "out of money"})
-        elif neg:
-            out.append({"case": case, "level": "short", "year": neg[0], "count": len(set(neg)), "text": "taxable account negative"})
-        elif low:
-            out.append({"case": case, "level": "low", "year": low[0], "count": len(set(low)), "text": "taxable account below its minimum"})
-    if len(out) == 2 and {k: v for k, v in out[0].items() if k != "case"} == {k: v for k, v in out[1].items() if k != "case"}:
-        out = [{**out[0], "case": "Plan and baseline"}]  # the same problem from the same year: one line
+        neg = [w.year for w in proj.warnings if getattr(w, "kind", None) == "negative" and w.data["account"] == "taxable"]
+        low = [w.year for w in proj.warnings if getattr(w, "kind", None) == "taxable_min"]
+        broke = [r.year for r in proj.rows if sum(r.end.values(), ZERO) < 0]
+        lines = []
+        if neg and not (broke and broke[0] <= min(neg)):
+            lines.append(("short", neg, "taxable account negative"))
+        if broke:
+            lines.append(("short", broke, "out of money"))
+        if not lines and low:
+            lines.append(("low", low, "taxable account below its minimum"))
+        out += [{"case": case, "level": lv, "year": min(ys), "years": _spans(ys), "text": tx} for lv, ys, tx in lines]
+    plan, base = [c for c in out if c["case"] == "Plan"], [c for c in out if c["case"] == "Baseline"]
+    if [{**c, "case": ""} for c in plan] == [{**c, "case": ""} for c in base]:
+        return [{**c, "case": "Plan and baseline"} for c in plan]
     return out
 
 
