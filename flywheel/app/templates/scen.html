@@ -29,6 +29,7 @@
 {% block strip %}{% include "_strip.html" %}{% endblock %}
 {% block main %}
 {% if error %}<p class="problem" role="alert">{{ error }}</p>{% endif %}
+{% if note %}<p class="good" role="status">{{ note }}</p>{% endif %}
 <div id="problem">{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}</div>
   {% if sh and tab in ("results", "detail", "cashflow", "compare") %}
   {% set nxt = request.url.path ~ ("?" ~ request.url.query if request.url.query else "") %}
