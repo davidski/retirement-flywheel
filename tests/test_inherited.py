@@ -3,8 +3,9 @@ from decimal import Decimal as D
 
 import pytest
 
-from flywheel.engine import Account, Inherited, Person, Scenario, Withdrawal, project, year_data
+from flywheel.engine import Account, Inherited, Person, Scenario, Withdrawal, compare, project, year_data
 from flywheel.engine import inherited as inh
+from flywheel.engine.conversions import Qcd
 
 CENTS = D("0.01")
 
@@ -126,3 +127,41 @@ def test_before_plan_counts_entry_one_in_the_year_after_inheritance_in_parity_to
 def test_validation(bad):
     with pytest.raises(ValueError):
         bad()
+
+
+def test_a_switched_off_inherited_ira_leaves_no_trace_in_the_comparison():
+    def plan(*accts, order):
+        return Scenario(
+            start_year=2026,
+            years=5,
+            people=(Person(1980),),
+            accounts=accts,
+            taxable_balance=D(50000),
+            taxable_return=D("0.03"),
+            qualified_share=D("0.5"),
+            living_expenses=D(30000),
+            auto_withdrawals=True,
+            withdrawal_order=order,
+            round_to=CENTS,
+        )
+
+    own = Account("IRA 1", "ira", D(200000), D("0.04"))
+    on = dataclasses.replace(h("Inherited 1", balance=90000, rate="0.05", year=2020), withdrawals=(Withdrawal(D(5000)),))
+    off = dataclasses.replace(on, include=False)
+    both = ("IRA 1", "Inherited 1")
+    assert compare(plan(own, off, order=both)) == compare(plan(own, order=("IRA 1",)))
+    assert compare(plan(own, off, order=both)) != compare(plan(own, on, order=both))
+    assert "Inherited 1" not in project(plan(own, off, order=both)).rows[0].end
+
+
+def test_a_switched_off_account_cannot_be_a_qcd_source():
+    with pytest.raises(ValueError):
+        scen(dataclasses.replace(h("Inherited 1"), include=False), qcds=(Qcd("Inherited 1", 70, D(1000), 1),))
+
+
+def test_a_baseline_withdrawal_adjustment_cannot_name_a_switched_off_ira():
+    ira = Account("IRA 1", "ira", D(100000), D(0), withdrawals=(Withdrawal(D(1000)),))
+    kw = dict(base_withdrawal_adjust=(("IRA 1", 0, D(500)),))
+    scen(ira, **kw)
+    with pytest.raises(ValueError):
+        scen(dataclasses.replace(ira, include=False), **kw)

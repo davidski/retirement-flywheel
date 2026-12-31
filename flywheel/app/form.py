@@ -209,7 +209,16 @@ def _defaults() -> dict[str, str]:
         ):  # per person: months in the first year, COLA (blank: inflation), FRA in months (blank: from the birth year), extra benefit
             v.update({f"ss{tag}{i}_{f}": "12" if f == "months" else "0" if f == "extra" else "" for f in SS_FIELDS})
     for k in (1, 2):
-        v.update({f"inh{k}_balance": "0", f"inh{k}_owner": "1", f"inh{k}_rate": "5", f"inh{k}_year": "2024", f"inh{k}_rule": "ten_year"})
+        v.update(
+            {
+                f"inh{k}_on": "1",
+                f"inh{k}_balance": "0",
+                f"inh{k}_owner": "1",
+                f"inh{k}_rate": "5",
+                f"inh{k}_year": "2024",
+                f"inh{k}_rule": "ten_year",
+            }
+        )
         v.update({f"inh{k}_first": ""} | {f"inh{k}_s{j}": "" for j in range(1, 11)})  # blank: the default age and schedule
     for i in range(1, STEP_SLOTS + 1):
         v.update({f"step{i}_age": "", f"step{i}_pct": ""})
@@ -308,6 +317,8 @@ CHECKBOXES = (
     "spia",
     "state_same",
     "m_state_same",
+    "inh1_on",
+    "inh2_on",
 )
 FILL_KINDS = ("bracket", "irmaa", "aca", "agi")
 FILL_RATES = ("10", "12", "22", "24", "32", "35")  # an ordinary rate with a top (SPEC 7.6.1: the top rate is refused)
@@ -592,6 +603,18 @@ def _zero(text: str) -> bool:
         return False
 
 
+def _off(v: dict[str, str]) -> set[str]:
+    """The inherited IRA slots switched off (SPEC 7.4). An empty slot (balance 0 or blank) is never off: the box does not change its messages."""
+
+    def empty(k):
+        try:
+            return not D(re.sub(r"[,$\s]", "", v[f"inh{k}_balance"]) or 0)
+        except InvalidOperation:
+            return False
+
+    return {f"Inherited {k}" for k in (1, 2) if v[f"inh{k}_on"] != "1" and not empty(k)}
+
+
 def _withdrawals(p: _Parse, v: dict[str, str], n: int, names: set[str]) -> dict[str, tuple[Withdrawal, ...]]:
     """SPEC 7.2 inputs. A slot with no amount, start or end age is left out; the first of two is filled before the second,
     because the conversion falls between them (3.1) and the engine numbers them in order. Person 2's rows are hidden in a one-person plan."""
@@ -652,7 +675,9 @@ def _qcds(p: _Parse, v: dict[str, str], names: set[str]) -> tuple[Qcd, ...]:
             continue
         name, label = by_slug[v[k + "source"]]
         amount, start, years = p.dec(k + "amount"), p.whole(k + "start", 0, MAX_AGE), p.whole(k + "years", 1, MAX_AGE)
-        if name not in names:
+        if name in _off(v):
+            p._fail(k + "source", f"{name.replace('Inherited ', 'Inherited IRA ')} is switched off")
+        elif name not in names:
             p._fail(k + "source", f"{name} is not in the plan" if name in SLOT_NAME.values() else "This inherited IRA has no balance")
         elif None not in (amount, start, years):
             out.append(Qcd(name, start, amount, years))
@@ -967,6 +992,7 @@ def build(v: dict[str, str]) -> Built:
                 p._fail(f"inh{k}_owner", "Person 2 is not in the plan")
             elif year and ppl[owner - 1][0] and year < ppl[owner - 1][0]:
                 p._fail(f"inh{k}_year", "Inherited before the owner was born")
+            on = v[f"inh{k}_on"] == "1"
             accounts.append(
                 Account(
                     f"Inherited {k}",
@@ -975,8 +1001,12 @@ def build(v: dict[str, str]) -> Built:
                     p.pct(f"inh{k}_rate") or D(0),
                     min(owner, n) - 1,
                     inherited=Inherited(
-                        year or 2024, v[f"inh{k}_rule"], p.whole(f"inh{k}_first", 0, MAX_AGE, blank_ok=True), _schedule(p, v, k)
+                        year or 2024,
+                        v[f"inh{k}_rule"],
+                        p.whole(f"inh{k}_first", 0, MAX_AGE, blank_ok=True),
+                        _schedule(p, v, k),
                     ),
+                    include=on,
                 )
             )
 
@@ -1515,6 +1545,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             k = int(a.name.removeprefix("Inherited "))  # the slot is in the name (build names slot k "Inherited k"), not the order
             v.update(
                 {
+                    f"inh{k}_on": "1" if a.include else "0",
                     f"inh{k}_balance": txt(a.balance),
                     f"inh{k}_owner": str(a.owner + 1),
                     f"inh{k}_rate": pct(a.rate),

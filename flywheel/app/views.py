@@ -137,7 +137,7 @@ def aca_possible(s: Scenario) -> bool:
 
 def column_sets(s: Scenario) -> dict[str, tuple[str, list[tuple[str, str, str]]]]:
     """name -> (label, [(figure key, header, kind)]). Account columns come from `acct_end:<name>` keys."""
-    names = [k for k in ("taxable", *(a.name for a in s.accounts))]
+    names = [k for k in ("taxable", *(a.name for a in s.live))]
     pretty = lambda k: "Taxable" if k == "taxable" else k
     first = [("year", "Year", "text"), ("ages", "Ages", "text")]
     aca = s.aca
@@ -441,7 +441,7 @@ def chart(which: str, s: Scenario, rows, base_rows, plan: list[dict], base: list
     ages, years = [f["age"] for f in plan], [f["year"] for f in plan]
     fl = lambda key, src=plan: [float(f[key]) for f in src]
     if which == "accounts":
-        names = ["taxable", *(a.name for a in s.accounts)]
+        names = ["taxable", *(a.name for a in s.live)]
         return charts.stacked(ages, years, {("Taxable" if k == "taxable" else k): [float(f["acct_end"][k]) for f in plan] for k in names})
     if which == "cashflow":
         return charts.cashflow(
@@ -520,7 +520,7 @@ def cash_year(s: Scenario, r: YearRow) -> dict[tuple[str, str, str], Decimal]:
     start, end, earn = ({c: by(d, c) for c in GROUPS} for d in (r.start, r.end, r.earnings))
     h, ev, sp, cv = r.household, r.events, r.spia, s.conversions
     arrive = sum(
-        (rnd(a.balance, s.round_to) for a in s.accounts if a.inherited and a.inherited.year == r.year and arrives(a, s.start_year)),
+        (rnd(a.balance, s.round_to) for a in s.live if a.inherited and a.inherited.year == r.year and arrives(a, s.start_year)),
         ZERO,
     )  # an inherited IRA joins at the end of its year (SPEC 7.4)
     rmd = r.rmd - r.qcd_rmd  # the RMDs that reach the taxable account; a QCD pays the rest
@@ -754,7 +754,8 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
             return False
 
     on = lambda k: "on" if v[k] == "1" else "off"
-    n = nonzero("inh1_balance") + nonzero("inh2_balance")
+    n = sum(nonzero(f"inh{k}_balance") and v[f"inh{k}_on"] == "1" for k in (1, 2))
+    off = sum(nonzero(f"inh{k}_balance") and v[f"inh{k}_on"] != "1" for k in (1, 2))
 
     def amount(k):  # as typed unless it is a plain number
         try:
@@ -800,7 +801,7 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
         if v["spia"] == "1"
         else "none",
         "health": f"ACA {on('aca')}, Medicare {on('medicare')}",
-        "inherited": f"{n} inherited IRA{'s' * (n != 1)}" if n else "none",
+        "inherited": (f"{n} inherited IRA{'s' * (n != 1)}" if n else "none") + (f", {off} off" if off else ""),
         "returns": "one return per account" if v["ret_method"] == "a" else "by asset class",
         "comparison": f"{v['heirs_rate']}%, drawn {'by RMD' if v['heirs_pattern'] == 'rmd' else 'evenly'}",
         "rpm": f"parity mode {on('parity')}",

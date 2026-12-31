@@ -1093,3 +1093,51 @@ def test_a_row_added_or_cleared_keeps_a_clean_draft_clean_when_the_rendered_defa
     assert "acae3_person" in posted and form.rows(c.app.drafts["Mine"].values, "acae") == 3
     r = c.post("/s/mine/edit", data=posted)
     assert not c.app.drafts["Mine"].dirty and "Unsaved" not in r.text
+
+
+OFF = dict(
+    inh1_on="0",
+    inh1_balance="40000",
+    inh1_year="2020",
+    inh1_s1="50",
+    inh1_s2="50",
+    **{f"inh1_s{j}": "0" for j in range(3, 11)},
+    wd_inh1_1_amount="3000",
+)
+
+
+def test_a_switched_off_inherited_ira_keeps_its_inputs_through_a_round_trip():
+    b = form.build(values(**OFF))
+    assert not b.errors and not b.problem, (b.errors, b.problem)
+    acct = {a.name: a for a in b.scenario.accounts}["Inherited 1"]
+    assert not acct.include and acct.balance == 40000 and acct.withdrawals[0].amount == 3000 and acct.inherited.schedule[0] == D("0.5")
+    v = form.values_of(b.scenario, b.settings)  # opens in the editor, not read-only
+    assert {k: v[k] for k in OFF} == OFF
+    assert form.build(v).scenario == b.scenario
+    on = form.build(values(**{**OFF, "inh1_on": "1"}))
+    assert on.scenario.accounts[-1].include and on.cmp.plan.rows[-1].end != b.cmp.plan.rows[-1].end
+    assert b.cmp == form.build(values(inh1_balance="0")).cmp  # the same comparison as with no slot
+
+
+def test_a_switched_off_slot_is_checked_like_an_on_slot():
+    for bad in (dict(inh1_s1="50"), dict(wd_inh1_1_amount="bad"), dict(wd_inh1_1_amount="1", wd_inh1_1_start="9", wd_inh1_1_end="1")):
+        off = form.build(values(inh1_on="0", inh1_balance="40000", **bad)).errors
+        assert off and off == form.build(values(inh1_on="1", inh1_balance="40000", **bad)).errors, bad
+    assert form.build(values(inh1_on="0", inh1_balance="40000", wd_inh1_1_amount="3000")).errors == {}
+
+
+def test_a_switched_off_slot_cannot_be_a_qcd_source():
+    b = form.build(values(inh1_on="0", inh1_balance="9000", qcd1_source="inh1", qcd1_amount="1", qcd1_start="72", qcd1_years="3"))
+    assert b.errors == {"qcd1_source": "Inherited IRA 1 is switched off"}
+
+
+def test_setup_summary_says_a_slot_is_off():
+    assert views.setup_sums(values(inh1_balance="5", inh2_balance="5"))["inherited"] == "2 inherited IRAs"
+    assert views.setup_sums(values(inh1_balance="5", inh2_balance="5", inh2_on="0"))["inherited"] == "1 inherited IRA, 1 off"
+    assert views.setup_sums(values(inh1_balance="5", inh1_on="0"))["inherited"] == "none, 1 off"
+
+
+def test_an_empty_slot_gives_the_same_qcd_message_whether_or_not_it_is_ticked():
+    q = dict(qcd1_source="inh1", qcd1_amount="1", qcd1_start="72", qcd1_years="3")
+    errs = [form.build(values(inh1_on=on, inh1_balance="0", **q)).errors for on in ("1", "0")]
+    assert errs[0] == errs[1] == {"qcd1_source": "This inherited IRA has no balance"}
