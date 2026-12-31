@@ -300,12 +300,8 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         out = col in "IJ"
         events.append(Event(at, int(heir), cash_in=D(0) if out else amount, cash_out=amount if out else D(0), label=label))
     flag(yes("E33"), "not imported", "Setup!E33", "future federal rate changes are not imported")
-    flag(
-        any(num(f"E{r}") for r in (216, 217, 221, 222, 224)),
-        "not imported",
-        "Setup!E216:E224",
-        "base-case withdrawal adjustments are not imported",
-    )
+    flag(any(num(f"E{r}") for r in (216, 217)), "not imported", "Setup!E216:E217", "inherited IRA scheduled withdrawals are not imported")
+    flag(any(num(f"E{r}") for r in (221, 222, 224)), "not imported", "Setup!E221:E224", "base-case withdrawal adjustments are not imported")
 
     temp = num("E177")
     s = Scenario(
