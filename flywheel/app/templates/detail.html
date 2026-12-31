@@ -6,12 +6,12 @@
 {% else %}
 {% set yr = det.year %}
 <div class="yr">
-  {% if i > 0 %}<a class="btn" href="?y={{ years[i-1][0] }}" aria-label="Previous year, {{ years[i-1][0] }}">‹ {{ years[i-1][0] }}</a>{% endif %}
   <form method="get" class="inrow">
     <label for="y">Year</label>
     <select id="y" name="y" data-autosubmit{% if request.query_params.y %} autofocus{% endif %}>{% for y, ages in years %}<option value="{{ y }}"{% if y == yr %} selected{% endif %}>{{ y }}, age{{ "s" if " and " in ages }} {{ ages }}</option>{% endfor %}</select>
     <noscript><button>Show</button></noscript>
   </form>
+  {% if i > 0 %}<a class="btn" href="?y={{ years[i-1][0] }}" aria-label="Previous year, {{ years[i-1][0] }}">‹ {{ years[i-1][0] }}</a>{% endif %}
   {% if i < years|length - 1 %}<a class="btn" href="?y={{ years[i+1][0] }}" aria-label="Next year, {{ years[i+1][0] }}">{{ years[i+1][0] }} ›</a>{% endif %}
 </div>
 <p class="sub">{{ dol.label }}, rounded to the dollar; columns can differ by a dollar from the rounding. The engine's own figures are in nominal dollars.</p>
