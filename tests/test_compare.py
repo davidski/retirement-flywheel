@@ -59,7 +59,7 @@ def test_baseline_is_the_plan_when_there_is_nothing_to_remove():
 
 
 def test_baseline_uses_the_primary_social_security_benefits():
-    baseline_ss, plan_ss = (SSBenefit(0, D(30000), 65),), (SSBenefit(0, D(30000), 70),)
+    baseline_ss, plan_ss = (SSBenefit(0, D(30000), 65, cola=D(0)),), (SSBenefit(0, D(30000), 70, cola=D(0)),)
     young = dataclasses.replace(
         PLAN, people=(Person(1962),), conversions=None, accounts=(PLAN.accounts[0],), ss=baseline_ss, ss_alt=plan_ss, ss_case="alternate"
     )

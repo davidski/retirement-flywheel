@@ -98,7 +98,7 @@ SINK = Scenario(
         StateRules(
             "Statia",
             flat_rate=D("0.05"),
-            flat_base="agi",
+            flat_base="taxable",
             deduction="itemized",
             include=(("ss", D(0)), ("pension1", D("0.5"))),
             agi_adjustments=((2027, D(1000)),),
@@ -453,7 +453,7 @@ def test_old_file_without_adjustments_loads_with_none():
 
 # --- the dropped ss_baseline field ---------------------------------------------------------------------------
 
-BASE_SS, PLAN_SS = (SSBenefit(0, D(30000), 65),), (SSBenefit(0, D(30000), 70),)
+BASE_SS, PLAN_SS = (SSBenefit(0, D(30000), 65, cola=D(0)),), (SSBenefit(0, D(30000), 70, cola=D(0)),)
 
 
 def old_file(**ss_fields):

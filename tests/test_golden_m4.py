@@ -17,6 +17,7 @@ S = Scenario(
     qualified_share=D(0),
     living_expenses=D(60000),
     inflation=D("0.02"),
+    federal_index=D(0),  # frozen with RPM brackets
     medicare=MedicareConfig(),
     conversions=Conversions("ira", "conv", entered=((2026, D(200000)), (2027, D(50000)), (2028, D(30000)))),
     states=(StateRules("Statia", flat_rate=D("0.05"), flat_base="agi"),),

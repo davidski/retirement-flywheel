@@ -28,13 +28,13 @@ class StateRules:
 
     name: str
     flat_rate: Decimal | None = None  # exactly one of flat_rate / brackets
-    flat_base: str = "taxable"  # "agi" or "taxable" (state taxable income)
+    flat_base: str = "agi"  # "agi" or "taxable" (state taxable income)
     brackets: Brackets = ()  # single filer
     brackets_mfj: Brackets | None = None  # None = same table as single (V19)
     deduction: str = "standard"  # "standard" or "itemized" (the federal itemized amount)
     standard_deduction: Decimal = D(0)  # per person
     exemption: Decimal = D(0)  # per person
-    escalation: Decimal = D(0)
+    escalation: Decimal | None = None  # None = the plan's inflation (resolved by Scenario)
     include: tuple[tuple[str, Decimal], ...] = ()  # stream -> fraction; default 1, exempt_interest 0
     agi_adjustments: tuple[tuple[int, Decimal], ...] = ()  # (year, amount) added to state AGI that year
 
@@ -50,7 +50,7 @@ class StateRules:
             and self.deduction in ("standard", "itemized")
             and self.standard_deduction >= 0
             and self.exemption >= 0
-            and self.escalation > -1
+            and (self.escalation is None or self.escalation > -1)
             and set(inc) <= set(STREAMS)
             and len(inc) == len(self.include)
             and all(0 <= f <= 1 for f in inc.values())

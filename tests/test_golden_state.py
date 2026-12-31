@@ -15,6 +15,7 @@ STATIA = StateRules(
 FLATLAND = StateRules(
     "Flatland",
     flat_rate=D("0.03"),
+    flat_base="taxable",
     standard_deduction=D(6000),
     exemption=D(2000),
     escalation=D("0.04"),
