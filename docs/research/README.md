@@ -1,13 +1,14 @@
 # RPM v27 research reports
 
 Plain-language reads of RPM v27 behavior, written 2026-12-28 from the workbook
-(read-only) as input to SPEC.md draft 0.2. Cell references are to the RPM v27
-workbook. Dollar figures are the workbook's shipped example household, not real
-data.
+(read-only) as input to SPEC.md. Cell references are to the RPM v27 workbook.
+Dollar figures are the workbook's shipped example household, not real data.
+Reverified 2026-12-31 against the refreshed reference copy.
 
 SPEC section 13 cites these as `<report> <item>`: R = rule, other IDs
-(Q, S, C, E, F, Q-T) = the report's candidate quirk. Mentions of SPEC sections
-and quirk IDs (Q1-Q5) inside the reports refer to SPEC draft 0.1.
+(Q, S, C, E, F, Q-T) = the report's candidate quirk. SPEC section numbers and
+quirk IDs (Q1-Q5) inside the reports are from an earlier SPEC; section 13 maps
+the old quirk IDs to current ones.
 
 | Report                  | Topic                                                       |
 | ----------------------- | ----------------------------------------------------------- |
