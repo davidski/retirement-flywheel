@@ -269,3 +269,18 @@ def test_a_ten_year_inheritance_at_the_current_age_arrives_at_year_end():
     assert [a.inherited.year for a in s.accounts if a.inherited] == [2030]
     r = project(s).rows[0]
     assert (r.start["Inherited 1"], r.inherited_rmd, r.end["Inherited 1"]) == (0, 0, 90000)
+
+
+def test_a_spouse_inherited_ira_is_the_spouses_with_the_spouses_first_rmd_age():
+    """F48 = s makes the spouse the heir: the account is theirs, and E48 is read against the spouse's ages."""
+    cells = CELLS | {"E241": "y", "E243": 90000, "E244": 65, "E245": "s", "E48": 70, "F48": "s"}
+    s = rpm.scenario(cells.get, federal_index=0.03)[0]
+    (inh,) = (a for a in s.accounts if a.inherited)
+    assert (inh.owner, inh.inherited.first_rmd_age) == (1, 70)
+    yours = rpm.scenario((cells | {"F48": "y"}).get, federal_index=0.03)[0]
+    assert [a.owner for a in yours.accounts if a.inherited] == [0]
+
+
+def test_automatic_spousal_benefits_import_for_a_couple():
+    assert rpm.scenario((CELLS | {"E131": "y"}).get)[0].ss_spousal
+    assert not rpm.scenario(CELLS.get)[0].ss_spousal
