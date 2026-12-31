@@ -155,7 +155,7 @@ def _svg(ages, years, panels: list[Panel], label, bars=False, rm=R, marks=(), ax
             body.append(f'<text x="{L}" y="{top - 10}" class="ch-pt">{escape(p.title)}</text>')
         top += p.h + GAP
     height = f.bot + B
-    return f'<svg viewBox="0 0 {W} {height}" role="img" aria-label="{escape(label)}" class="chart">{"".join(body)}{axis(f) if axis else f.xaxis(bars)}</svg>'
+    return f'<svg viewBox="0 0 {W} {height}" role="img" aria-label="{escape(label)}" class="chart" data-rm="{rm}">{"".join(body)}{axis(f) if axis else f.xaxis(bars)}</svg>'
 
 
 def _line(f, vals, cls):
