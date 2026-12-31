@@ -33,7 +33,7 @@
   <div class="k-aca">{{ fld("fill_aca", "Keep ACA income at or under, % of the poverty guideline", "%") }}<p class="note">The age is not tested: set the ages above to the years before 65.</p></div>
   <div class="k-agi">{{ fld("fill_agi", "Keep AGI at or under, in first-year dollars", "$") }}{{ fld("fill_change", "Yearly change of that amount (0: fixed)", "%") }}</div>
   {{ fld("fill_from", "From age (of the person converting)") }}{{ fld("fill_to", "To age (blank for the end of the plan)") }}
-  <p class="note">{% if mode == "none" %}Nothing else sets the amounts, so the fill alone does.{% else %}Amounts above are a floor: each year converts the larger of the amount and the fill.{% endif %} Fill amounts are rounded down to the Round to step in Setup (at least $1 with automatic withdrawals). The IRMAA target needs the Medicare model, in Setup under Health insurance.</p>
+  <p class="note">{% if mode == "none" %}Nothing else sets the amounts, so the fill alone does.{% else %}Amounts above are a floor: each year converts the larger of the amount and the fill.{% endif %} Fill amounts are rounded down to the Round to step in Setup (at least $1 with automatic withdrawals). The IRMAA target needs Model Medicare IRMAA surcharges, in Setup under Health insurance.</p>
   </div>
   </div>
 </div>

@@ -475,14 +475,14 @@ Per person:
   coverage (the prior year's HHS figure); indexed after the last data year by
   the federal indexing rate, to the nearest $10.
 - The flags are RPM's. They report eligible years only. They are computed every
-  year, whether or not the Medicare model is on (RPM computes them only with
+  year, whether or not the IRMAA surcharge model is on (RPM computes them only with
   its Medicare inputs): the excluded foreign income that Medicare MAGI adds is
   a Medicare input row, so it is 0 without Medicare inputs.
 
 **Premium tax credit estimate** (beyond RPM; off unless the scenario carries an
 ACA block, `Scenario.aca`, so it changes no existing result). It needs no
 Medicare inputs: ACA MAGI is Medicare MAGI (6.1) plus non-taxable Social
-Security whether or not the Medicare model is on. The excluded foreign income
+Security whether or not the IRMAA surcharge model is on. The excluded foreign income
 that Medicare MAGI adds is a Medicare input row, so it is 0 without them. The
 flags above do not depend on it, or on this block. Scenario
 files saved with the block inside the Medicare inputs (`medicare.aca`) load with
@@ -1294,14 +1294,14 @@ Audience: an open-source successor to RPM for Bogleheads users.
   read-only beside them. Setup has no conversion section; its header shows the mode. With the ACA estimate on, the bars mark where
   ACA income reaches 100% and 400% of the poverty guideline. Setup's Health
   insurance section holds the ACA estimate (6.2) under "Before 65", usable with
-  the Medicare model off, and Medicare (6.1) under "From 65"; the ACA credit and
+  the IRMAA surcharge model off, and Medicare (6.1) under "From 65"; the ACA credit and
   net premium show as their own columns in Year by year and lines in Year
-  detail. The Health insurance tab also appears with the Medicare model on or when anyone is 64 or
+  detail. The Health insurance tab also appears with the IRMAA surcharge model on or when anyone is 64 or
   under in a plan year. It then adds an "ACA eligible" column per person (Yes or
-  blank, from the 6.2 flags, with or without the Medicare model or an ACA estimate), and
+  blank, from the 6.2 flags, with or without the IRMAA surcharge model or an ACA estimate), and
   the Compare tab's lifetime figures add each person's ACA-eligible years for plan and
   baseline. The Test targets tab's checkboxes add the IRMAA tiers (with the
-  Medicare model) and the ACA limits (with an ACA estimate). "Use in plan" sets the
+  IRMAA surcharge model) and the ACA limits (with an ACA estimate). "Use in plan" sets the
   fill fields (on, kind, level, the swept ages; an AGI row keeps the plan's
   yearly change) and the amounts mode to none, so no set amounts act as a floor.
 - **Editor scope**: the demo's inputs plus income streams, inherited IRAs, both
@@ -1604,7 +1604,7 @@ Couples and deaths:
   return. [medicare C2]
 - **V8.** RPM's ACA flag counts a dead person, ignores single status after a
   death, and leaves out benefits made untaxed by the "tax ends" year. The flags
-  here are also computed without the Medicare model (6.2). [medicare C7, C8; ss
+  here are also computed without the IRMAA surcharge model (6.2). [medicare C7, C8; ss
   S15]
 
 Taxes:

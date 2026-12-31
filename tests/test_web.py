@@ -561,7 +561,7 @@ def test_fill_message_shows_on_the_conversions_tab_not_in_setup(opened):
 def test_fill_kinds_that_need_medicare_say_so(opened):
     edit(opened, medicare="0")
     r = fill_on(opened, fill_kind="irmaa")
-    assert "needs the Medicare model" in r.text
+    assert "needs Model Medicare IRMAA surcharges" in r.text
 
 
 def test_mode_switch_with_a_fill_keeps_only_the_schedule_as_the_entered_start(opened):
@@ -661,7 +661,7 @@ def test_aca_works_with_the_medicare_model_off(opened):
     assert "ACA premium tax credit" in health and "IRMAA" not in health
     assert "ACA benchmark premium" in opened.get(f"/s/{NAME}/detail?y=2027").text
     assert 'class="bar-aca"' in opened.get(f"/s/{NAME}/conversions").text
-    assert "Needs the Medicare model" not in opened.get(f"/s/{NAME}/setup").text
+    assert "needs Model Medicare IRMAA surcharges" not in opened.get(f"/s/{NAME}/setup").text
 
 
 def test_compare_labels_the_ten_year_heirs_tax(opened):
