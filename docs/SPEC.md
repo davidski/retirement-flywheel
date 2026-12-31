@@ -1229,7 +1229,15 @@ Audience: an open-source successor to RPM for Bogleheads users.
   baseline, or any two scenarios). Only the tab row is pinned. A summary strip
   of plan-minus-baseline figures sits above each tab's content and scrolls with
   it; the Roth conversions mode and the Social Security case, which are inputs,
-  show in the header beside the scenario name. CSV export of the year table.
+  show in the header beside the scenario name. Under the figures the strip names
+  each case's cash problems with their years, written as runs ("2031-2040,
+  2045"): the taxable account negative (9.4), and out of money, a year whose
+  balances together end below 0. The taxable line is left out when it starts in
+  the same year as running out. Only when neither happens, a caution names the
+  years the taxable account ends below its minimum (9.4). Other accounts' negative
+  balances stay in the Results warnings only. Lines that match in the plan and the
+  baseline merge into one; the plan's year links to its row on Results. The lines
+  are plain text, not live regions, because the strip is redrawn on every edit. CSV export of the year table.
 - **Social Security cases**: primary and alternate benefit sets (benefit,
   claiming age, cut and cut year per person), and a case selector: Primary,
   Alternate, or None (no Social Security at all). As in RPM, the baseline always

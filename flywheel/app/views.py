@@ -709,6 +709,41 @@ def strip(cmp, s: Scenario, nominal: bool, settings) -> list[dict]:
     ]
 
 
+def _spans(years: list[int]) -> str:
+    """Consecutive years as runs, the way the Results warnings write them: "2030-2031, 2040"."""
+    runs = []
+    for y in sorted(set(years)):
+        if runs and runs[-1][1] == y - 1:
+            runs[-1][1] = y
+        else:
+            runs.append([y, y])
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in runs)
+
+
+def cash_flags(cmp) -> list[dict]:
+    """Each case's cash problems for the summary strip (SPEC 11.1), earliest first.
+    "short": the taxable account negative (9.4), or out of money (all balances together below 0);
+    the taxable line is left out when it starts in the same year as running out. "low": taxable below its
+    minimum (9.4), only when nothing is short. Lines that match in both cases merge into one."""
+    out = []
+    for case, proj in (("Plan", cmp.plan), ("Baseline", cmp.baseline)):
+        neg = [w.year for w in proj.warnings if getattr(w, "kind", None) == "negative" and w.data["account"] == "taxable"]
+        low = [w.year for w in proj.warnings if getattr(w, "kind", None) == "taxable_min"]
+        broke = [r.year for r in proj.rows if sum(r.end.values(), ZERO) < 0]
+        lines = []
+        if neg and not (broke and broke[0] <= min(neg)):
+            lines.append(("short", neg, "taxable account negative"))
+        if broke:
+            lines.append(("short", broke, "out of money"))
+        if not lines and low:
+            lines.append(("low", low, "taxable account below its minimum"))
+        out += [{"case": case, "level": lv, "year": min(ys), "years": _spans(ys), "text": tx} for lv, ys, tx in lines]
+    plan, base = [c for c in out if c["case"] == "Plan"], [c for c in out if c["case"] == "Baseline"]
+    if [{**c, "case": ""} for c in plan] == [{**c, "case": ""} for c in base]:
+        return [{**c, "case": "Plan and baseline"} for c in plan]
+    return out
+
+
 def setup_sums(v: dict[str, str]) -> dict[str, str]:
     """One line per collapsed Setup section: its current values, from the form's text."""
 
