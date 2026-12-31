@@ -39,7 +39,7 @@ PLAN = Scenario(
 def test_baseline_drops_conversions_keeps_the_conversion_account():
     b = derive_baseline(PLAN)
     assert b.conversions == Conversions("ira", "conv", withdrawals=((2026, D(500)),))  # none made; draws and target stay
-    assert (b.accounts, b.ss, b.ss_baseline, b.base_withdrawal_adjust) == (PLAN.accounts, (), None, ())
+    assert (b.accounts, b.ss, b.base_withdrawal_adjust) == (PLAN.accounts, (), ())
     rows = project(b).rows
     assert [r.conversion for r in rows] == [0, 0, 0]
     # opening 10,000 at 5%: entered draw 500 in 2026, the calculated draw 1,000 from age 74 (2027)
@@ -58,15 +58,14 @@ def test_baseline_is_the_plan_when_there_is_nothing_to_remove():
     assert all(d.figures.end == 0 and set(d.end.values()) == {0} for d in c.years)
 
 
-def test_baseline_default_social_security():
-    plan_ss, default = (SSBenefit(0, D(30000), 70),), (SSBenefit(0, D(30000), 65),)
+def test_baseline_uses_the_primary_social_security_benefits():
+    baseline_ss, plan_ss = (SSBenefit(0, D(30000), 65),), (SSBenefit(0, D(30000), 70),)
     young = dataclasses.replace(
-        PLAN, people=(Person(1962),), conversions=None, accounts=(PLAN.accounts[0],), ss=plan_ss, ss_baseline=default
+        PLAN, people=(Person(1962),), conversions=None, accounts=(PLAN.accounts[0],), ss=baseline_ss, ss_alt=plan_ss, ss_case="alternate"
     )
     b = derive_baseline(young)
-    assert (b.ss, b.ss_baseline) == (default, None)
-    assert derive_baseline(dataclasses.replace(young, ss_baseline=None)).ss == plan_ss  # no override: shared
-    assert derive_baseline(dataclasses.replace(young, ss_baseline=())).ss == ()  # an explicit "none"
+    assert (b.ss, b.ss_case) == (baseline_ss, "primary")
+    assert derive_baseline(dataclasses.replace(young, ss_case="none")).ss == baseline_ss
     # born 1962 (age 64 in 2026, FRA 67): claiming at 70 pays nothing in the plan's years; claiming at 65 starts in
     # 2027 at 30,000 x (1 - 24 months x 5/9 of 1%) = 26,000
     c = compare(young)
@@ -114,12 +113,6 @@ def test_base_withdrawal_adjust_rejects_inherited_iras():
     inh = Account("inh", "ira", D(10000), D(0), inherited=Inherited(2020, "stretch"), withdrawals=(Withdrawal(D(100)),))
     with pytest.raises(ValueError):
         dataclasses.replace(PLAN, accounts=PLAN.accounts + (inh,), base_withdrawal_adjust=(("inh", 0, D(1)),))
-
-
-def test_baseline_social_security_is_validated_with_the_plan():
-    for bad in ((SSBenefit(0, D(1), 61),), (SSBenefit(0, D(1), 67), SSBenefit(0, D(1), 67)), (SSBenefit(3, D(1), 67),)):
-        with pytest.raises(ValueError):
-            dataclasses.replace(PLAN, ss_baseline=bad)
 
 
 # --- present value (SPEC 9.2, parity P3) ------------------------------------------------------------------

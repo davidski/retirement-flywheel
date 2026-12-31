@@ -136,6 +136,20 @@ def _renamed(x):
     return x
 
 
+def _migrate_ss_baseline(sc: dict) -> None:
+    """Files from before the baseline claiming override was dropped (SPEC 9.1): `ss_baseline` becomes the primary
+    set and the old plan benefits the alternate set, which the plan then uses. Refuses rather than lose data."""
+    base = sc.pop("ss_baseline")
+    if base is None or base == sc.get("ss", []):
+        return
+    if sc.get("ss_case", "primary") != "primary" or sc.get("ss_alt") or sc.get("ss_alt_cut") is not None:
+        raise ValueError(
+            "scenario.ss_baseline: no longer supported, and this file already uses the alternate Social Security set; "
+            "move the baseline claiming ages into the primary set and the plan's into the alternate set by hand"
+        )
+    sc["ss_alt"], sc["ss_alt_cut"], sc["ss"], sc["ss_case"] = sc.get("ss", []), sc.get("ss_cut"), base, "alternate"
+
+
 def loads(text: str) -> tuple[Scenario, Settings]:
     """Parse a file written by `dumps`. Every failure is a ValueError."""
     try:
@@ -154,6 +168,8 @@ def loads(text: str) -> tuple[Scenario, Settings]:
         if moved is not None and sc.get("aca") is not None:
             raise ValueError("scenario: aca is given twice (scenario.aca and scenario.medicare.aca)")
         sc["aca"] = sc.get("aca") if moved is None else moved
+    if isinstance(sc, dict) and "ss_baseline" in sc:
+        _migrate_ss_baseline(sc)
     if isinstance(sc, dict) and any(isinstance(a, dict) and a.get("name") in OLD_NAMES for a in sc.get("accounts") or ()):
         sc = _renamed(sc)  # files from before the RPM account layout: the editor's per-person names
     return from_data(Scenario, sc, "scenario"), from_data(Settings, doc.get("settings", {}), "settings")

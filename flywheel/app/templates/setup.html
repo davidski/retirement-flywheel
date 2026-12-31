@@ -219,7 +219,7 @@
     <label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="radio" name="ss_case" value="{{ val }}"{% if v.ss_case == val %} checked{% endif %}> {{ text }}</label>
     {% endfor %}
   </div>
-  <p class="note">The baseline always uses the primary benefits. Pick Alternate to show and run the plan with the other set (for example a cut), or None to leave Social Security out.</p>
+  <p class="note">The baseline always uses the primary benefits, so to baseline a different claiming age, enter that age as primary and the plan's as alternate. Pick Alternate to show and run the plan with the other set (for example a cut), or None to leave Social Security out.</p>
   <div class="scroll"><table class="ss{% if (v.ssa1_pia or "0").strip() not in ("", "0") or (v.ssa2_pia or "0").strip() not in ("", "0") %} alt-set{% endif %}">
     <caption class="sr-only">Primary and alternate Social Security benefits</caption>
     <col><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
@@ -233,9 +233,6 @@
       <tr class="rownote"><td colspan="5"><p class="note">Per year, 0 for none. Grows by the person's cost-of-living adjustment (blank: the inflation rate) until claiming.</p></td></tr>
       <tr><th scope="row">Claiming age</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), ("only-two " if i == 2 else "") ~ ("alt" if tag == "a" else "")) }}{% endfor %}{% endfor %}</tr>
-      <tr><th scope="row">Baseline claiming age</th>
-        {% for i in (1, 2) %}{{ cell("ssb%d_age" % i, "Baseline claiming age, person %d" % i, cls="only-two" if i == 2 else "") }}{% endfor %}<td class="alt"></td><td class="only-two alt"></td></tr>
-      <tr class="rownote"><td colspan="5"><p class="note">62 to 70, whole years: the age the baseline claims at. Blank means the plan's age.</p></td></tr>
       {% set SS_NOTES = {"months": "Months paid in the first benefit year; 12 for a full year.", "fra": "Formerly full retirement age. Years and months, such as 66y 6m; blank takes it from the birth year.", "extra_to": "The extra benefit is paid outside the model's rules, in today's dollars, from the \"from\" age (blank: now) to the \"to\" age (blank: the end of the plan), and grows by the same adjustment.", "current": "A benefit already being paid: the yearly amount today, grown by the cost-of-living adjustment, paid for a full first year. It overrides the claiming age and first-year months; the standard-age benefit is then needed only for spousal top-ups. Leave blank if not yet started."} %}
       {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Standard monthly benefit age", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False), ("current", "Current benefit per year, already started", True)) %}
       <tr><th scope="row">{{ label }}{% if money %} ${% endif %}</th>

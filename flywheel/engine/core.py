@@ -156,7 +156,6 @@ class Scenario:
     itemized_change: Decimal = D(0)  # yearly change; later years round to $50 (3.2)
     itemized_end_year: int | None = None  # last year it applies; None = horizon
     allocation: Allocation | None = None  # SPEC 4.2-4.4; None = account rates, no 4.4 split beyond qualified_share
-    ss_baseline: tuple[SSBenefit, ...] | None = None  # default claiming for the baseline (SPEC 9.1); None = same as `ss`
     base_withdrawal_adjust: tuple[tuple[str, int, Decimal], ...] = ()  # baseline only: (IRA, withdrawal index 0/1, amount added)
     ss_alt: tuple[SSBenefit, ...] = ()  # alternate benefit set (SPEC 11.1); `ss` and `ss_cut` are the primary set
     ss_alt_cut: tuple[Decimal, int] | None = None
@@ -224,7 +223,6 @@ class Scenario:
                 or (set(self.withdrawal_order) <= set(names) and len(set(self.withdrawal_order)) == len(self.withdrawal_order))
             ),
             "accounts: inherited IRA settings": lambda: inh.valid(self.accounts, self.people),
-            "ss_baseline: one valid benefit per listed person": lambda: self.ss_baseline is None or valid_income(self, self.ss_baseline),
             "ss_case: primary, alternate or none": lambda: self.ss_case in ("primary", "alternate", "none"),
             "ss_alt: one valid benefit per listed person": lambda: valid_income(self, self.ss_alt),
             "ss_alt_cut: 0 to 1": lambda: self.ss_alt_cut is None or 0 <= self.ss_alt_cut[0] <= 1,
