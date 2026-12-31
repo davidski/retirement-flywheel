@@ -58,9 +58,10 @@ RPM's figures instead. The research behind all of them is in
   rebalancing and an allocation change age, with a tax-exempt bond class; a
   Social Security benefit cut; one pension and one other-income stream;
   flat-percent or bracket state tax; standard deductions.
-- Does not use: QCDs, a SPIA, cash events, a conversion-account opening balance
-  or withdrawals, a scheduled tax-law change, an alternative Social Security
-  case.
+- Does not use: a SPIA, cash events, a conversion-account opening balance
+  or withdrawals, a scheduled tax-law change. The import (11.2) reads QCDs and
+  the alternative Social Security set, but the golden comparison does not
+  exercise them.
 
 ## 3. Household and timeline
 
@@ -1466,9 +1467,21 @@ Reads the Setup inputs of an RPM v26/v27 workbook into a scenario (with
 workbook but the scenario: `flywheel/app/rpm.py`, `flywheel --import WORKBOOK NAME`, or
 the library's import form. It uses the v27 cell map (v26 is read with it and
 flagged); the imported scenario has `parity` on, and it round-trips through the
-editor unchanged. Not imported, and flagged when set: SPIA, QCDs, the alternative
-SS block, future federal rate changes, inherited IRA scheduled withdrawals
-(rows 216-217), and base-case withdrawal adjustments (rows 221-224). Cash inheritances, asset sales, and
+editor unchanged. Not imported, and flagged when set: SPIA, future federal rate
+changes, inherited IRA scheduled withdrawals (rows 216-217), and base-case
+withdrawal adjustments (rows 221-224). The alternative SS block (rows 138-145, the
+primary block's layout 11 rows down: PIA, FRA, start age, and first-year months in
+rows 138-139; COLA E140; started E141; automatic spousal E142; additional benefits
+rows 143-144; cut E145:F145) imports as the alternate benefit set whenever it
+holds a benefit, and E29 `y` selects it as the case (`n` keeps Primary). The
+engine has one spousal setting and escalates additional benefits at the set's own COLA,
+so a differing E142 in a couple (E142 is followed when E29 is `y` and the set holds a benefit, E131 otherwise), or a differing E140 with an additional benefit, is flagged as
+changed. QCDs (D249; streams in columns E and F, rows 250-254: source `i1`, `i2`,
+`h1`, or `h2`, first age, amount, years) import as QCD streams, each with Include
+set from D249; a stream with a missing source IRA is flagged and left out, a stream on
+a spouse-owned IRA has its first age converted from your age to the owner's,
+and a check flag notes that RPM pays QCDs with no age test, limit, or offset
+(V24). Cash inheritances, asset sales, and
 expenditures (Setup rows 241-244) import as one-time events at the age in row
 244, sales and expenditures with their row 243 labels; a cash inheritance is the
 spouse's when F48 or F49 is `s`, and so is the inherited IRA itself, its first RMD age (E48 or E49) read

@@ -32,7 +32,7 @@ from flywheel.engine import (
     Withdrawal,
 )
 from flywheel.engine.compare import Settings
-from flywheel.engine.conversions import Contribution, Conversions, Schedule
+from flywheel.engine.conversions import Contribution, Conversions, Qcd, Schedule
 from flywheel.engine.serialize import from_data, to_data
 from flywheel.engine.tax import year_data
 
@@ -206,35 +206,55 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         pick = lambda m: {**{n: x for n, x in m.items() if n in keep}, **{f"inh{i}": m[f"ira{i}"] for i in (1, 2) if f"inh{i}" in keep}}
         allocation = replace(allocation, mixes=pick(allocation.mixes), mixes_after=allocation.mixes_after and pick(allocation.mixes_after))
 
-    # Social Security
+    # Social Security: the primary set (rows 127-135) and the alternative set (rows 138-145, the same layout 11 rows down)
     fra_table = year_data(start)["household"]["social_security"]["fra_months_by_birth_year"]
-    ss = []
-    for i, r in enumerate((127, 128)[: len(people)]):
-        if pia := num(f"E{r}"):
-            fra = age(f"F{r}")
-            default = max(m for by, m in fra_table if by <= people[i].birth_year)
-            started = yes("E130") and age(f"G{r}") == start - people[i].birth_year  # RPM: entered amount used as is (ss R4)
-            ss.append(
-                SSBenefit(
-                    i,
-                    pia=pia,
-                    claim_age=age(f"G{r}") or 67,
-                    fra_months=None if fra is None or fra * 12 == default else fra * 12,
-                    first_months=age(f"J{r}") or 12,
-                    cola=num("E129"),
-                    extra=num(f"E{r + 5}"),
-                    extra_start=age(f"G{r + 5}") or 0,
-                    extra_end=age(f"H{r + 5}"),
-                    current=pia if started else None,
+
+    def benefits(shift):
+        out = []
+        for i, r in enumerate((127 + shift, 128 + shift)[: len(people)]):
+            if pia := num(f"E{r}"):
+                fra = age(f"F{r}")
+                default = max(m for by, m in fra_table if by <= people[i].birth_year)
+                started = yes(f"E{130 + shift}") and age(f"G{r}") == start - people[i].birth_year  # RPM: entered amount used as is (ss R4)
+                out.append(
+                    SSBenefit(
+                        i,
+                        pia=pia,
+                        claim_age=age(f"G{r}") or 67,
+                        fra_months=None if fra is None or fra * 12 == default else fra * 12,
+                        first_months=age(f"J{r}") or 12,
+                        cola=num(f"E{129 + shift}"),
+                        extra=num(f"E{r + 5}"),
+                        extra_start=age(f"G{r + 5}") or 0,
+                        extra_end=age(f"H{r + 5}"),
+                        current=pia if started else None,
+                    )
                 )
-            )
+        return tuple(out)
+
+    ss, ss_alt = benefits(0), benefits(11)
+    for shift, tag, bens in ((0, "", ss), (11, "alternative ", ss_alt)):
+        flag(
+            yes(f"E{130 + shift}") and (bens or not shift) and not any(b.current is not None for b in bens),
+            "check",
+            f"Setup!E{130 + shift}",
+            f"{tag}benefits started, but no start age equals the person's age (RPM shows an error)",
+        )
+    alt_cut = (num("E145"), age("F145")) if num("E145") and age("F145") else None
+    use_alt = yes("E29")
+    spousal = "E142" if use_alt and ss_alt else "E131"  # the plan's set; the baseline shares the setting
     flag(
-        yes("E130") and not any(b.current is not None for b in ss),
-        "check",
-        "Setup!E130",
-        "benefits started, but no start age equals the person's age (RPM shows an error)",
+        two and ss_alt and yes("E142") != yes("E131"),
+        "changed",
+        "Setup!E142",
+        f"automatic spousal benefits are one setting for both sets; followed {spousal}",
     )
-    flag(yes("E29"), "not imported", "Setup!E29", "the alternative SS benefits (rows 138-144) are not imported")
+    flag(
+        any(b.extra and b.cola != num("E129") for b in ss_alt),
+        "changed",
+        "Setup!E143:E144",
+        "RPM escalates the alternative additional benefits at the SS COLA (E129), not E140; the engine uses E140",
+    )
 
     # income streams
     incomes = tuple(
@@ -290,7 +310,27 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
 
     # features with no import yet
     flag(num("E150"), "not imported", "Setup!E150", "the SPIA is not imported")
-    flag(yes("D249"), "not imported", "Setup!D249", "QCDs are not imported")
+    qcds = []  # Setup rows 249-254: two streams (E, F); D249 switches both on or off, here each stream's Include box
+    for col in "EF":
+        src, amount, first, yrs = (str(cell(f"{col}250") or "").strip().lower(), num(f"{col}253"), age(f"{col}251"), age(f"{col}254"))
+        if not (amount and first is not None and yrs):
+            continue
+        name = {"i1": "ira1", "i2": "ira2", "h1": "inh1", "h2": "inh2"}.get(src)
+        who = next((a.owner for a in accounts if a.name == name), None)
+        if who is None:
+            flags.append(
+                Flag("not imported", f"Setup!{col}250:{col}254", f"QCD source {src!r} is not an IRA in the plan; the stream is left out")
+            )
+            continue
+        if who:  # RPM's first age is your age; the engine's is the IRA owner's
+            first = max(0, b0 + first - births[who])
+        qcds.append(Qcd(name, first, amount, yrs, yes("D249")))
+    flag(
+        yes("D249") and qcds,
+        "check",
+        "Setup!D249",
+        "RPM pays QCDs with no age test, annual limit, or offset and leaves the IRA balance alone; the engine applies them (V24)",
+    )
     events = []  # Setup rows 241-244: cash inheritances (E, F), asset sales (G, H), expenditures (I, J); RPM adds them untaxed
     for col in "EFGHIJ":
         amount, at = abs(num(f"{col}242")), age(f"{col}244")
@@ -317,6 +357,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         inflation=num("F173"),
         steps=((age("G173"), num("H173")),) if age("G173") and num("H173") else (),
         events=tuple(events),
+        qcds=tuple(qcds),
         temporary_expenses=(Expense(temp, yr(age("F177")) or start, yr(age("G177")) or start + years - 1),) if temp else (),
         auto_withdrawals=yes("I30"),
         taxable_minimum=num("I29"),
@@ -325,8 +366,11 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         exclude_taxes=yes("E32"),
         parity=True,  # reproduce RPM's quirks; turn off to use the engine's own rules
         single_year=age("E264"),  # a year, despite the helper's name
-        ss=tuple(ss),
-        ss_spousal=two and yes("E131"),  # RPM replaces the own benefit; the engine adds the excess (V4)
+        ss=ss,
+        ss_alt=ss_alt,
+        ss_alt_cut=alt_cut,
+        ss_case="alternate" if use_alt else "primary",
+        ss_spousal=two and yes(spousal),  # RPM replaces the own benefit; the engine adds the excess (V4)
         ss_cut=(num("E134"), age("F134")) if num("E134") and age("F134") else None,
         ss_tax_ends=age("E135"),
         incomes=incomes,
