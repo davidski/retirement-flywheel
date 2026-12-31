@@ -167,7 +167,7 @@ def _hover(f, tips, bars):
         ]
         out.append(
             f'<rect x="{edges[i]:.1f}" y="{T}" width="{edges[i + 1] - edges[i]:.1f}" height="{f.bot - T}" class="ch-hit"'
-            f' data-tip="{"&#10;".join(lines)}" aria-label="{", ".join(lines)}" tabindex="{0 if i == 0 else -1}"/>'  # roving: one tab stop, arrows move (app.js)
+            f' role="img" data-rove data-tip="{"&#10;".join(lines)}" aria-label="{", ".join(lines)}" tabindex="{0 if i == 0 else -1}"/>'  # roving: one tab stop, arrows move (app.js)
             f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{T}" y2="{f.bot}" class="ch-guide"/>'
         )
     return "".join(out)
@@ -185,7 +185,9 @@ def _svg(ages, years, panels: list[Panel], label, bars=False, rm=R, marks=(), ax
             body.append(f'<text x="{L}" y="{top - 10}" class="ch-pt">{escape(p.title)}</text>')
         top += p.h + GAP
     height = f.bot + B
-    return f'<svg viewBox="0 0 {W} {height}" role="img" aria-label="{escape(label)}" class="chart" data-rm="{rm}">{"".join(body)}{axis(f) if axis else f.xaxis(bars)}{_hover(f, tips, bars) if tips else ""}</svg>'
+    inner = f"{''.join(body)}{axis(f) if axis else f.xaxis(bars)}{_hover(f, tips, bars) if tips else ''}"
+    role = "group" if "data-tip" in inner else "img"  # an img hides its focusable children; each of those is an img itself
+    return f'<svg viewBox="0 0 {W} {height}" role="{role}" aria-label="{escape(label)}" class="chart" data-rm="{rm}">{inner}</svg>'
 
 
 def _line(f, vals, cls):
@@ -510,11 +512,12 @@ def sweep(names: list[str], vals: list[float], fmt, best: int | None, higher: bo
         out = []
         for i, v in enumerate(vals):
             if v:
+                first = not out  # roving tabindex: the first bar is the chart's one tab stop
                 top, bottom = sorted((f.y(v), f.y(0)))
                 cls = ("ch-good" if (v > 0) == higher else "ch-worse") + (" ch-best" if i == best else "")
                 tip = escape(f"{names[i]}\n{what}: {fmt(v)}" + ("\nBest target" if i == best else ""))
                 out.append(
-                    f'<rect x="{f.xb(i) - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{bottom - top:.1f}" class="{cls}" data-tip="{tip}" aria-label="{tip.replace(chr(10), ", ")}" tabindex="0"/>'
+                    f'<rect x="{f.xb(i) - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{bottom - top:.1f}" class="{cls}" role="img" data-rove data-tip="{tip}" aria-label="{tip.replace(chr(10), ", ")}" tabindex="{0 if first else -1}"/>'
                 )
         if best is not None:
             v = vals[best]

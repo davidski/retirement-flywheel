@@ -157,12 +157,14 @@ document.addEventListener("change", (e) => {
 // box on hover, on a tap, and on keyboard focus. Delegated, so charts swapped in by htmx work with no setup.
 const tip = Object.assign(document.createElement("div"), { className: "tip", role: "tooltip", hidden: true });
 document.body.append(tip);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
 const showTip = (el, x, y) => {
   tip.textContent = el.dataset.tip; tip.hidden = false;
   tip.style.left = tip.style.top = "0px"; // measure at the origin, not squeezed against the right edge
   const r = tip.getBoundingClientRect(), vw = document.documentElement.clientWidth;
-  tip.style.left = `${Math.max(4, Math.min(x + 14, vw - r.width - 4))}px`;
-  tip.style.top = `${y + 14 + r.height > innerHeight ? Math.max(4, y - r.height - 14) : y + 14}px`; // above the pointer near the bottom
+  y = clamp(y, 0, innerHeight); // a focused cell's top can be scrolled off
+  tip.style.left = `${clamp(x + 14, 4, vw - r.width - 4)}px`;
+  tip.style.top = `${clamp(y + 14 + r.height > innerHeight ? y - r.height - 14 : y + 14, 4, innerHeight - r.height - 4)}px`; // above the pointer near the bottom
 };
 const tipAt = (e) => e.target.closest?.("[data-tip]");
 const hideTip = () => { tip.hidden = true; };
@@ -173,13 +175,19 @@ document.addEventListener("focusout", hideTip);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
 document.addEventListener("htmx:beforeSwap", hideTip);
 addEventListener("scroll", hideTip, { capture: true, passive: true }); // the tip is fixed, so it would drift off its cell
-// A chart's year cells are one tab stop (roving tabindex): arrows, Home and End move between them.
+// A chart's year cells (or sweep bars), marked data-rove, are one tab stop (roving tabindex): whichever is focused, by key or
+// click, becomes the stop; arrows, Home and End move focus between them.
+const roving = (e) => e.target.closest?.("[data-rove]");
+document.addEventListener("focusin", (e) => {
+  const cur = roving(e);
+  if (cur) cur.ownerSVGElement.querySelectorAll("[data-rove]").forEach((c) => { c.tabIndex = c === cur ? 0 : -1; });
+});
 document.addEventListener("keydown", (e) => {
-  const cur = e.target.closest?.(".ch-hit"), step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  const cur = roving(e), step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (!cur || (!step && e.key !== "Home" && e.key !== "End")) return;
-  const cells = [...cur.ownerSVGElement.querySelectorAll(".ch-hit")], i = cells.indexOf(cur);
+  const cells = [...cur.ownerSVGElement.querySelectorAll("[data-rove]")], i = cells.indexOf(cur);
   const next = cells[e.key === "Home" ? 0 : e.key === "End" ? cells.length - 1 : i + step];
   if (!next) return;
   e.preventDefault();
-  cur.tabIndex = -1; next.tabIndex = 0; next.focus();
+  next.focus();
 });

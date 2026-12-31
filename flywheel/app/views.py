@@ -672,7 +672,7 @@ def cashflow_svg(arrows: list[dict], table: list[dict], span: str, dollars: str)
                 (x0, yc + t / 2),
             ]
             parts.append(
-                f'<polygon class="{CF_CLASS[a["kind"]]}"{tipattr(*lines, focus=True)} tabindex="0" points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}"></polygon>'
+                f'<polygon class="{CF_CLASS[a["kind"]]}"{tipattr(*lines, focus=True)} role="img" tabindex="0" points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}"></polygon>'
             )
             y = yc + t / 2 + 18
         bottoms[lane] = y
@@ -686,7 +686,7 @@ def cashflow_svg(arrows: list[dict], table: list[dict], span: str, dollars: str)
         lines = (f"{name}, {when}", f"{thousands(v)}k, {dollars.lower()}")
         tip = tipattr(*lines)
         return (
-            f'<rect class="cf-box" x="{cx - 75}" y="{y:.1f}" width="150" height="56" rx="8"{tipattr(*lines, focus=True)} tabindex="0"></rect>'
+            f'<rect class="cf-box" x="{cx - 75}" y="{y:.1f}" width="150" height="56" rx="8"{tipattr(*lines, focus=True)} role="img" tabindex="0"></rect>'
             f'<text class="cf-m" x="{cx}" y="{y + 23:.1f}" font-size="14" text-anchor="middle"{tip}>{name}</text>'
             f'<text class="cf-t" x="{cx}" y="{y + 44:.1f}" font-size="18" font-weight="700" text-anchor="middle"{tip}>{thousands(v)}</text>'
         )
@@ -702,7 +702,7 @@ def cashflow_svg(arrows: list[dict], table: list[dict], span: str, dollars: str)
         "arrow thickness is proportional to the amount. The table below gives the balances."
     )
     return (
-        f'<svg class="chart" viewBox="0 {CF_TOP - 72} 1130 {bottom + 56:.0f}" role="img" aria-label="{label}">'
+        f'<svg class="chart" viewBox="0 {CF_TOP - 72} 1130 {bottom + 56:.0f}" role="group" aria-label="{label}">'
         f"{bars}{''.join(parts)}{boxes}{labels}</svg>"
     )
 

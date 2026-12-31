@@ -151,11 +151,14 @@ def test_mix_shares_sum_to_one_and_skip_empty_years():
 
 def test_every_year_has_a_hover_cell_with_the_tables_values():
     ch = charts.balance(AGES, YEARS, [1.6e6] * 6, [1.61e6] * 6, [])
-    tips = re.findall(r'class="ch-hit" data-tip="([^"]*)"', ch.svg)
+    tips = re.findall(r'class="ch-hit" role="img" data-rove data-tip="([^"]*)"', ch.svg)
     assert len(tips) == len(AGES) and ch.svg.count('class="ch-guide"') == len(AGES)
     assert tips[0] == "2027, age 65&#10;Plan: $1.6M&#10;Baseline: $1.61M&#10;Plan minus baseline: −$10k"
     assert ch.svg.count('tabindex="0"') == 1 and ch.svg.count('tabindex="-1"') == len(AGES) - 1  # one tab stop
     assert 'aria-label="2027, age 65, Plan: $1.6M,' in ch.svg
+    assert ch.svg.count("data-rove") == len(AGES) and ch.svg.startswith(
+        '<svg viewBox="0 0 1180 458" role="group"'
+    )  # not an img: the cells are named
 
 
 def test_hover_names_both_ages_for_a_household():
