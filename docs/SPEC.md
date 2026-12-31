@@ -1155,12 +1155,13 @@ measure. A sweep changes nothing in the scenario.
      the years the conversions cost.
 - **Fill warnings** (9.4) per run: the count of years with a fill warning, shown
   beside the measures.
-- **Best**: for a chosen measure, the run with the highest 1 or 4, or the
-  lowest 2, 3, 5, or 6 (the first in the list on a tie). It is a ranking of
-  the measure alone: it does not weigh one measure against another, and the
-  sweep says nothing about the plan's other years. After-tax income (9.2) is
-  not a measure: it counts IRA and Roth growth as if it were spendable and
-  ignores the tax still owed on the IRA, so it would favour converting less.
+- **Best**: for a chosen measure, the run with the highest 4, or the lowest
+  2, 3, 5, or 6 (the first in the list on a tie). 4 is the default choice. It
+  is a ranking of the measure alone: it does not weigh one measure against
+  another, and the sweep says nothing about the plan's other years. 1 is shown
+  in the baseline line but cannot be chosen, and after-tax income (9.2) is not
+  a measure: both count a traditional IRA dollar like a Roth dollar, ignoring
+  the tax still owed on it, so they would favour converting less.
 - A target the plan cannot use (an IRMAA tier without the Medicare inputs, a
   rate with no top) is refused, not skipped. Runs are independent: the cost is
   one projection with fill trials (7.6.1) per target.

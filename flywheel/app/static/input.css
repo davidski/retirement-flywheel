@@ -438,19 +438,16 @@
   .sweep .measure { flex-wrap: wrap; gap: 6px 22px; margin: 4px 0 8px; }
   .sweep .measure legend { font-weight: 700; }
   .mchart, .btag { display: none; }
-  .sweep:has(#m-ending:checked) .mchart.m-ending,
   .sweep:has(#m-taxes:checked) .mchart.m-taxes,
   .sweep:has(#m-heirs_tax:checked) .mchart.m-heirs_tax,
   .sweep:has(#m-net:checked) .mchart.m-net,
   .sweep:has(#m-irmaa_years:checked) .mchart.m-irmaa_years,
   .sweep:has(#m-aca_years:checked) .mchart.m-aca_years { display: block; }
-  .sweep:has(#m-ending:checked) .btag.m-ending,
   .sweep:has(#m-taxes:checked) .btag.m-taxes,
   .sweep:has(#m-heirs_tax:checked) .btag.m-heirs_tax,
   .sweep:has(#m-net:checked) .btag.m-net,
   .sweep:has(#m-irmaa_years:checked) .btag.m-irmaa_years,
   .sweep:has(#m-aca_years:checked) .btag.m-aca_years { display: inline; }
-  .sweep:has(#m-ending:checked) tr[data-best~=ending],
   .sweep:has(#m-taxes:checked) tr[data-best~=taxes],
   .sweep:has(#m-heirs_tax:checked) tr[data-best~=heirs_tax],
   .sweep:has(#m-net:checked) tr[data-best~=net],
