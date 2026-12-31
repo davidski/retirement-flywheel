@@ -69,6 +69,11 @@ def test_heirs_settings_defaults_and_values():
     assert form.clean("heirs_pattern", "fast") == "even"  # a choice snaps to its options
 
 
+def test_a_blank_discount_rate_is_zero():
+    b = form.build(values(discount_rate=""))
+    assert not b.errors and b.settings.discount_rate == 0
+
+
 def test_heirs_age_is_ignored_unless_the_rmd_pattern_is_chosen():
     b = form.build(values(heirs_pattern="even", heirs_age="abc"))
     assert not b.errors and b.settings.heirs_age == 50

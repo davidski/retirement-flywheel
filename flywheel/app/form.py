@@ -1148,7 +1148,7 @@ def build(v: dict[str, str]) -> Built:
     if v["heirs_pattern"] != "rmd":  # the age is hidden then, so a bad one must not block the plan
         p.err.pop("heirs_age", None)
     st = Settings(
-        discount_rate=p.pct("discount_rate") or D(0),
+        discount_rate=p.pct("discount_rate", blank_ok=True) or D(0),
         heirs_rate=p.pct("heirs_rate", 0, 100) or D(0),
         heirs_divisor=p.dec("heirs_divisor", D("0.1"), D(100)) or D("14.8"),
         heirs_pattern=v["heirs_pattern"],
