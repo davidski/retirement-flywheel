@@ -1186,6 +1186,12 @@ Audience: an open-source successor to RPM for Bogleheads users.
 - **Network**: no external requests. The typeface (Atkinson Hyperlegible
   Next, SIL OFL 1.1, license in `flywheel/app/static/fonts/OFL.txt`) is bundled, with a
   system font fallback.
+- **Blank and 0**: a money amount is required, and 0 means none; a blank
+  amount is an error. An optional setting (an age, a year, an override) treats
+  blank as its default, and its placeholder names what blank does ("end of
+  plan", "for life", "inflation"), never just "none" or "default". Where blank
+  and 0 differ (cost basis, bracket growth), the field's note says what each
+  means. Rows added to a table are left out by leaving them blank.
 - **Screens**: a scenario library (list, open, create, duplicate, rename,
   delete, import an RPM workbook (11.2), data folder shown; a new scenario
   starts blank unless the example is chosen), and per scenario a tab bar:
