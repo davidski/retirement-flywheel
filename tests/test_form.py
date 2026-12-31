@@ -176,7 +176,7 @@ def test_views_summary_and_charts_cover_every_year():
             t = views.year_table(s, plan, base, cols)
             assert len(t.rows) == len(plan) and all(len(r) == len(t.headers) for r in t.rows)
     assert dol(D(1000), 0) == 1000 and views.Dollars(False, D("0.1"))(D(110), 1) == 100
-    assert [x["label"] for x in views.strip(cmp, s, False, Settings())][:2] == ["Ending portfolio less heirs' tax", "Break-even age"]
+    assert [x["label"] for x in views.strip(cmp, s, False, Settings())][:2] == ["Value of conversions", "Break-even age"]
 
 
 def test_year_detail_columns_add_up_and_net_is_the_taxable_change():
@@ -1252,7 +1252,7 @@ def test_strip_net_is_one_present_value_in_either_mode():
         st = Settings()
         cmp = compare(s, settings=st)
         factor = (1 + s.inflation) * (1 if parity else 1 + st.discount_rate)  # the ending portfolio's own factor
-        net, heirs = (next(x for x in views.strip(cmp, s, False, st) if x["label"].startswith(k))["value"] for k in ("Ending", "Heirs"))
+        net, heirs = (next(x for x in views.strip(cmp, s, False, st) if x["label"].startswith(k))["value"] for k in ("Value", "Heirs"))
         num = lambda v: D(v.replace("+", "").replace(",", "").replace("−", "-"))
         assert abs(num(net) - (cmp.diff.ending_pv + num(heirs))) <= s.round_to  # the figures shown add up
         assert abs(num(net) - cmp.value_diff[-1] / factor ** len(cmp.years)) <= s.round_to

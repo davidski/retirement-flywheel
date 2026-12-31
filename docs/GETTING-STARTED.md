@@ -55,7 +55,7 @@ place of the ellipses:
 > With these conversions you end $… better off after all taxes; they pay off
 > from …, at ages … / ….
 
-The amount is the strip's Ending portfolio less heirs' tax, in present value.
+The amount is the strip's Value of conversions, in present value.
 The second part is the break-even age: "and ahead from the first year" when
 the plan never falls behind, or "they don't pay off before the plan ends".
 
@@ -71,12 +71,12 @@ See [Present value](SPEC.md#92-per-year-and-summary-outputs).
 
 The strip stays at the top of every tab. Each figure is plan minus baseline:
 
-| Figure                            | Meaning                                                                                                                                              | Example         |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Ending portfolio less heirs' tax  | Portfolio at the end of the plan, minus the tax your heirs would pay on it, in present value.                                                        | About +$170,000 |
-| Break-even age                    | Your age (and your partner's) in the year the plan pulls ahead of the baseline and stays ahead, as if the plan ended each year. Links to that year.  | 65 / 63 (2027)  |
-| Lifetime income tax               | Federal and state tax over all years, in present value. Negative means the plan pays less.                                                           | About −$50,000  |
-| Heirs' tax avoided                | Tax your heirs would not pay on the IRAs they inherit, in present value.                                                                             | About +$40,000  |
+| Figure               | Meaning                                                                                                                                             | Example         |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Value of conversions | Portfolio at the end of the plan, minus the tax your heirs would pay on it, in present value.                                                       | About +$170,000 |
+| Break-even age       | Your age (and your partner's) in the year the plan pulls ahead of the baseline and stays ahead, as if the plan ended each year. Links to that year. | 65 / 63 (2027)  |
+| Lifetime income tax  | Federal and state tax over all years, in present value. Negative means the plan pays less.                                                          | About −$50,000  |
+| Heirs' tax avoided   | Tax your heirs would not pay on the IRAs they inherit, in present value.                                                                            | About +$40,000  |
 
 A figure shown in red works against the plan.
 
@@ -153,8 +153,8 @@ The example converts a fixed $100,000 a year. Open **Test targets** to
 see the alternatives. The tab reruns the plan once for each target, such
 as "fill the 12% bracket each year", and compares each run with the baseline.
 
-For the example, filling the **22% bracket** scores highest on **Ending
-portfolio less heirs' tax**: about $225,000 against the baseline, compared with about $170,000
+For the example, filling the **22% bracket** scores highest on **Value of
+conversions**: about $225,000 against the baseline, compared with about $170,000
 for the fixed $100,000. Click **Use in plan** on a row to
 make that target the plan's conversions. Select **Save** to keep it.
 
