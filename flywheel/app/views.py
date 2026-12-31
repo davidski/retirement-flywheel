@@ -740,13 +740,16 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
     steps = sum(used(f"step{i}_age", f"step{i}_pct") for i in range(1, form.rows(v, "step") + 1))
     temps = sum(used(*(f"temp{i}_{f}" for f in ("amount", "start", "end"))) for i in range(1, form.rows(v, "temp") + 1))
     adjs = sum(used(f"{pre}{i}_year", f"{pre}{i}_amount") for pre in ("xadj", "aadj") for i in range(1, form.rows(v, pre) + 1))
-    share = lambda odd: f"{odd} differ{'s' * (odd == 1)} from federal" if odd else "as in federal AGI"
     odd = lambda m: sum(v[f"{m}state_inc_{s}"] != x for s, x in form.SHARE_DEFAULT.items())
     state = {
         "none": "none",
         "flat": f"flat {v['state_rate']}% of {'AGI' if v['state_base'] == 'agi' else 'taxable income'}",
         "brackets": "brackets",
     }[v["state_method"]] + (f", then {v['m_state_method']} from {v['state_move_year']}" if v["state_move_year"].strip() else "")
+    if odd("") or (v["state_move_year"].strip() and odd("m_")):
+        state += ", income shares differ from federal"
+    law = [f"brackets from {v['law_year'].strip()}"] if v["law_year"].strip() else []
+    law += [f"Social Security tax-free from {v['ss_tax_ends'].strip()}"] if v["ss_tax_ends"].strip() else []
     plural = lambda n, word: f"{n} {word}{'s' * (n != 1)}" if n else "none"
     return {
         "withdrawals": plural(wd, "schedule"),
@@ -755,9 +758,7 @@ def setup_sums(v: dict[str, str]) -> dict[str, str]:
         "temps": plural(temps, "expense"),
         "adjs": plural(adjs, "adjustment"),
         "state": state,
-        "law": f"from {v['law_year'].strip()}" if v["law_year"].strip() else "no change",
-        "shares": share(odd("")),
-        "m_shares": share(odd("m_")),
+        "law": ", ".join(law) or "no change",
         "qcds": plural(qcds, "stream"),
         "events": plural(events, "event"),
         "spia": f"${amount('spia_price')} buys ${amount('spia_income')} a year from age {v['spia_start_age']}"

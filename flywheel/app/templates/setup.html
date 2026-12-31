@@ -6,8 +6,8 @@
 {% macro cell(key, label, money=False, cls="", mode="decimal") %}
 <td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="{{ mode }}" spellcheck="false"{% if money %} data-money{% endif %} class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
-{% macro selcell(key, label, options) %}
-<td><label class="sr-only" for="f-{{ key }}">{{ label }}</label><select id="f-{{ key }}" name="{{ key }}" aria-describedby="err-{{ key }}">{% for val, text in options %}<option value="{{ val }}"{% if v[key] == val %} selected{% endif %}>{{ text }}</option>{% endfor %}</select><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
+{% macro selcell(key, label, options, cls="") %}
+<td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><select id="f-{{ key }}" name="{{ key }}" aria-describedby="err-{{ key }}">{% for val, text in options %}<option value="{{ val }}"{% if v[key] == val %} selected{% endif %}>{{ text }}</option>{% endfor %}</select><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
 {% macro mixtable(pre, caption, cls="") %}
 <div class="scroll {{ cls }}"><table>
@@ -40,25 +40,13 @@
 </table></div>
 {{ addrow(pre, caption ~ where) }}
 {% endmacro %}
-{% macro statebox(m, n) %}
-{% set methods = (("flat", "Flat rate"), ("brackets", "Brackets")) %}
-    {{ sel(m ~ "state_method", "Method", methods if m else (("none", "None"),) + methods) }}
-    <div class="when-state{{ n }}">
-    <div class="when-flat{{ n }}">{{ fld(m ~ "state_rate", "Rate", "%") }}{{ sel(m ~ "state_base", "Applied to", (("agi", "State AGI"), ("taxable", "State taxable income"))) }}</div>
-    <div class="when-brackets{{ n }}">
-      <p class="note">Enter the figures from your state's instructions for the plan's first year. The first bracket starts at 0; leave unused rows blank.</p>
+{% macro brackets(m, n, title) %}
+    <div class="when-state{{ n }} when-brackets{{ n }}{{ " when-move" if m }}">
+      <h4>Brackets, {{ title }}</h4>
+      <p class="note">From the state's instructions for the plan's first year. The first bracket starts at 0; leave unused rows blank.</p>
       {{ brtable(m ~ "sb", "Single filers", ", second state" if m else "") }}
       {{ chk(m ~ "state_same", "Joint filers use the same table") }}
       <div class="when-mfj{{ n }}">{{ brtable(m ~ "sm", "Married filing jointly", ", second state" if m else "") }}</div>
-    </div>
-    {{ sel(m ~ "state_deduction", "Deduction", (("standard", "Standard, per person"), ("itemized", "The federal itemized amount"))) }}
-    {{ fld(m ~ "state_std", "Standard deduction per person", "$") }}{{ fld(m ~ "state_exempt", "Exemption per person", "$") }}
-    {{ fld(m ~ "state_escalation", "Bracket growth", "%", ph="inflation") }}
-    <p class="note">Bracket growth is the yearly growth of the state brackets, deduction, and exemption from the second year; blank follows inflation, 0 freezes them.</p>
-    <details class="sect" id="s-{{ m }}shares"><summary><span>Income the state taxes{{ ", second state" if m }}</span><span class="sum" id="sum-{{ m }}shares">{{ sums[m ~ "shares"] }}</span></summary><fieldset><legend class="sr-only">Income the state taxes{{ ", second state" if m }}</legend>
-      <p class="note">The share of each part of federal AGI that the state includes. 100% leaves it as it is in federal AGI. Tax-exempt interest is outside federal AGI, so its share adds it back (default 0%).</p>
-      {% for s, label in STREAM_LABELS.items() %}{% if s == "ss" %}{{ sel(m ~ "state_inc_ss", label, (("100", "Taxed"), ("0", "Not taxed"))) }}{% else %}{{ fld(m ~ "state_inc_" ~ s, label, "%") }}{% endif %}{% endfor %}
-    </fieldset></details>
     </div>
 {% endmacro %}
 {% set PEOPLE = (("1", "Person 1"), ("2", "Person 2")) %}
@@ -378,20 +366,44 @@
 </fieldset></details>
 
 <details open class="sect" id="s-tax"><summary><span>Taxes</span></summary><fieldset><legend class="sr-only">Taxes</legend>
-  <div class="tax2"><div>
+<div class="gcol">
   {{ chk("exclude_taxes", "Exclude income taxes", "Federal and state income taxes are excluded.") }}
+  <div class="when-taxes">
+  <h4>Federal</h4>
   {{ fld("fed_index", "Bracket growth", "%", ph="inflation") }}
   <p class="note">Bracket growth is the yearly growth of the federal brackets and deductions after the last year of tax data; blank follows inflation, 0 freezes them.</p>
-  {{ fld("ss_tax_ends", "Social Security tax-free from", ph="never") }}
-  <p class="note">A possible change in tax law: from this year on, no Social Security counts toward AGI, so neither federal nor state tax applies to it. Blank keeps current law.</p>
-  <div class="when-taxes">
-  <h4>Itemized deduction</h4>
   {{ fld("itemized", "Itemized deduction", "$") }}{{ fld("itemized_change", "Yearly change", "%") }}{{ fld("itemized_end", "Last year", ph="none") }}
-  <p class="note">First-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
-  </div></div>
-  <div class="when-taxes">
-  {% set law = namespace(open=false) %}{% for k in LAW_KEYS %}{% if v[k].strip() or errors[k] %}{% set law.open = true %}{% endif %}{% endfor %}
+  <p class="note">The itemized deduction is a first-year amount; 0 for none. It replaces the standard deduction when larger. After the last year (blank: the end of the plan) the standard deduction applies.</p>
+  </div>
+</div>
+<div class="when-taxes">
+  <details class="sect" id="s-state"><summary><span>State income tax</span><span class="sum" id="sum-state">{{ sums.state }}</span></summary><fieldset><legend class="sr-only">State income tax</legend>
+  <div class="gcol">
+    {{ fld("state_move_year", "Move to a second state in", ph="no move") }}
+    <p class="note">The second state applies from that year on, with its own figures in the second column. Leave blank for no move.</p>
+  </div>
+  <div class="scroll"><table class="stx">
+    <caption class="sr-only">State income tax, by state</caption>
+    <thead><tr><td></td><th scope="col">Your state</th><th scope="col" class="c-move">After the move</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Method</th>{% for m, n in (("", ""), ("m_", "2")) %}{{ selcell(m ~ "state_method", "Method" ~ (", second state" if m), (("flat", "Flat rate"), ("brackets", "Brackets")) if m else (("none", "None"), ("flat", "Flat rate"), ("brackets", "Brackets")), "c-move" if m else "") }}{% endfor %}</tr>
+      <tr><th scope="row">Rate %</th>{% for m, n in (("", ""), ("m_", "2")) %}{{ cell(m ~ "state_rate", "Rate" ~ (", second state" if m), cls="c-state" ~ n ~ " c-flat" ~ n ~ (" c-move" if m else "")) }}{% endfor %}</tr>
+      <tr><th scope="row">Applied to</th>{% for m, n in (("", ""), ("m_", "2")) %}{{ selcell(m ~ "state_base", "Applied to" ~ (", second state" if m), (("agi", "State AGI"), ("taxable", "State taxable income")), "c-state" ~ n ~ " c-flat" ~ n ~ (" c-move" if m else "")) }}{% endfor %}</tr>
+      <tr><th scope="row">Deduction</th>{% for m, n in (("", ""), ("m_", "2")) %}{{ selcell(m ~ "state_deduction", "Deduction" ~ (", second state" if m), (("standard", "Standard, per person"), ("itemized", "The federal itemized amount")), "c-state" ~ n ~ (" c-move" if m else "")) }}{% endfor %}</tr>
+      <tr><th scope="row">Standard deduction per person $</th>{% for m, n in (("", ""), ("m_", "2")) %}{{ cell(m ~ "state_std", "Standard deduction per person" ~ (", second state" if m), money=True, cls="c-state" ~ n ~ (" c-move" if m else "")) }}{% endfor %}</tr>
+      <tr><th scope="row">Exemption per person $</th>{% for m, n in (("", ""), ("m_", "2")) %}{{ cell(m ~ "state_exempt", "Exemption per person" ~ (", second state" if m), money=True, cls="c-state" ~ n ~ (" c-move" if m else "")) }}{% endfor %}</tr>
+      <tr><th scope="row">Bracket growth %</th>{% for m, n in (("", ""), ("m_", "2")) %}{{ cell(m ~ "state_escalation", "State bracket growth" ~ (", second state" if m), cls="c-state" ~ n ~ (" c-move" if m else "")) }}{% endfor %}</tr>
+      <tr><th scope="colgroup" colspan="3" class="sub">Share of each part of federal AGI the state taxes</th></tr>
+      {% for s, label in STREAM_LABELS.items() %}<tr><th scope="row">{{ label }}{% if s != "ss" %} %{% endif %}</th>{% for m, n in (("", ""), ("m_", "2")) %}{% if s == "ss" %}{{ selcell(m ~ "state_inc_ss", label ~ (", second state" if m), (("100", "Taxed"), ("0", "Not taxed")), "c-state" ~ n ~ (" c-move" if m else "")) }}{% else %}{{ cell(m ~ "state_inc_" ~ s, label ~ " share" ~ (", second state" if m), cls="c-state" ~ n ~ (" c-move" if m else "")) }}{% endif %}{% endfor %}</tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <p class="note">A flat rate needs only the rate and what it applies to; brackets are entered below. Bracket growth is the yearly growth of the state brackets, deduction, and exemption from the second year; blank follows inflation, 0 freezes them. A share of 100% leaves that income as it is in federal AGI. Tax-exempt interest is outside federal AGI, so its share adds it back (default 0%).</p>
+  {{ brackets("", "", "your state") }}{{ brackets("m_", "2", "after the move") }}
+  </fieldset></details>
+  {% set law = namespace(open=v.ss_tax_ends.strip() != "") %}{% for k in LAW_KEYS %}{% if v[k].strip() or errors[k] %}{% set law.open = true %}{% endif %}{% endfor %}
   <details class="sect" id="s-law"{% if law.open %} open{% endif %}><summary><span>Change in tax law</span><span class="sum" id="sum-law">{{ sums.law }}</span></summary><fieldset><legend class="sr-only">Change in tax law</legend>
+  {{ fld("ss_tax_ends", "Social Security tax-free from", ph="never") }}
+  <p class="note">From this year on, no Social Security counts toward AGI, so neither federal nor state tax applies to it. Blank keeps current law.</p>
   <p class="note">Model a future change in federal tax law, such as a sunset. Enter the year it takes effect, which must be within the plan; with no year, nothing changes. From that year, the figures you enter replace the built-in ones in both the plan and its baseline. Enter them in that year's dollars. Later years grow from them at the bracket growth rate.</p>
   <p class="note">Leave a figure blank to keep the built-in one. Enter all seven rates or none, and for each of the Single and Joint columns, all six tops or none.</p>
   {{ fld("law_year", "Change in", ph="no change") }}
@@ -402,16 +414,7 @@
   </table></div>
   {{ fld("law_std_s", "Standard deduction, single", "$") }}{{ fld("law_std_m", "Standard deduction, joint", "$") }}
   </fieldset></details>
-  </div></div>
-  <div class="when-taxes">
-  <details class="sect" id="s-state"><summary><span>State income tax</span><span class="sum" id="sum-state">{{ sums.state }}</span></summary><fieldset><legend class="sr-only">State income tax</legend>
-    {{ statebox("", "") }}
-    <h4>Move to a second state</h4>
-    {{ fld("state_move_year", "Move in", ph="no move") }}
-    <p class="note">The year you move. The second state applies from then on, with its own method and figures below. Leave blank for no move.</p>
-    <div class="when-move" id="s-state2">{{ statebox("m_", "2") }}</div>
-  </fieldset></details>
-  </div>
+</div>
 </fieldset></details>
 
 <details open class="sect" id="s-judge"><summary><span>How results are valued</span></summary><fieldset><legend class="sr-only">How results are valued</legend>

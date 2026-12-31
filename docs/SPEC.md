@@ -1185,9 +1185,11 @@ Audience: an open-source successor to RPM for Bogleheads users.
   shows the real discount rate and calculation rounding, then Heirs' tax and RPM compatibility, which
   holds every parity option. The sections that hold rarely changed settings are collapsed
   inside their group with a one-line summary of their values. A sticky index links to the six groups (one line, wrapping on a phone); a collapsed section with a message
-  opens itself. From 900px wide, Taxes puts its basic
-  settings on the left and Change in tax law, a collapsible section that opens
-  itself when it holds values or a message, on the right. With one person, owner
+  opens itself. Taxes holds its federal settings,
+  then State income tax as one table with a column per state (the second
+  column appears once a move year is entered) and the bracket tables below it,
+  then Change in tax law, which holds the Social Security tax-free year and
+  opens itself when it holds values or a message. With one person, owner
   choices for person 2 read "Person 2 (out)", the spousal top-ups box is hidden
   unless checked, and an Earned income, person 2 row with a message stays
   visible. Wide tables scroll inside their section, so the page itself never
