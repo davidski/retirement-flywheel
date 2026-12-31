@@ -769,7 +769,7 @@ def strip(cmp, s: Scenario, nominal: bool, settings) -> list[dict]:
         pv(cmp.value_diff[-1]),
     )  # the net: ending portfolio less heirs' tax, a traditional IRA dollar is not a Roth dollar
     items = [
-        ("Ending portfolio less heirs' tax", net, 1),
+        ("Value of conversions", net, 1),
         ("Lifetime income tax", d.taxes if nominal else d.taxes_pv, -1),
         ("Heirs' tax avoided" + (", at plan end" if nominal else ""), heirs, 1),
     ]
@@ -969,7 +969,7 @@ def summary_rows(cmp, s: Scenario, ref: Scenario | None = None) -> list[tuple[st
 # --- Sweep -----------------------------------------------------------------------------------------------------
 
 SWEEP_MEASURES = {  # Outcome field -> (name, unit); years are counts, the rest present value (SPEC 9.5)
-    "net": ("Ending portfolio less heirs' tax", "$"),  # first: the default
+    "net": ("Value of conversions", "$"),  # first: the default
     "taxes": ("Lifetime tax with Medicare surcharges", "$"),
     "heirs_tax": ("Heirs' tax", "$"),
     "irmaa_years": ("Years with a Medicare surcharge", "years"),

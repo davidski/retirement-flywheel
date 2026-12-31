@@ -831,7 +831,7 @@ def test_only_the_tab_row_is_pinned_and_the_strip_holds_deltas_only(opened):
     assert 'class="pinned"' not in html and 'class="tabbar"' in html
     strip = re.search(r'<div id="strip".*?</dl>', html, re.S).group(0)
     assert re.findall(r"<dt>(.*?)</dt>", strip) == [
-        "Ending portfolio less heirs&#39; tax",
+        "Value of conversions",
         "Break-even age",
         "Lifetime income tax",
         "Heirs&#39; tax avoided",
@@ -1313,5 +1313,5 @@ def test_results_headline_gives_the_net_and_when_the_conversions_pay_off(opened)
     html = opened.get(f"/s/{NAME}/results").text
     lede = re.search(r'<h2 class="lede">([^<]*)</h2>', html).group(1)
     assert re.fullmatch(r"With these conversions you end \$[\d,]+ better off after all taxes, and ahead from the first year\.", lede)
-    net = re.search(r"Ending portfolio less heirs&#39; tax</dt><dd>\+([\d,]+)<", html).group(1)
+    net = re.search(r"Value of conversions</dt><dd>\+([\d,]+)<", html).group(1)
     assert f"${net} better off" in lede  # the same figure as the strip's headline
