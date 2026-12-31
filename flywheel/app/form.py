@@ -160,15 +160,15 @@ def _defaults() -> dict[str, str]:
         "single_year": "",
         "ss_case": "primary",
         "ss_spousal": "0",
-        "ssp1_pia": "36000",
+        "ssp1_pia": "3000",
         "ssp1_age": "67",
-        "ssp2_pia": "24000",
+        "ssp2_pia": "2000",
         "ssp2_age": "67",
         "ssp_cut": "",
         "ssp_cut_year": "",
-        "ssa1_pia": "36000",
+        "ssa1_pia": "3000",
         "ssa1_age": "67",
-        "ssa2_pia": "24000",
+        "ssa2_pia": "2000",
         "ssa2_age": "67",
         "ssa_cut": "21",
         "ssa_cut_year": "2033",
@@ -206,6 +206,7 @@ def _defaults() -> dict[str, str]:
             2,
         ):  # per person: months in the first year, COLA (blank: inflation), FRA in months (blank: from the birth year), extra benefit
             v.update({f"ss{tag}{i}_{f}": "12" if f == "months" else "0" if f == "extra" else "" for f in SS_FIELDS})
+            v.update({f"ss{tag}{i}_pia_y": "", f"ss{tag}{i}_current_y": ""})  # the exact yearly amount behind the monthly one, if any
     for k in (1, 2):
         v.update(
             {
@@ -1030,13 +1031,13 @@ def build(v: dict[str, str]) -> Built:
         out = []
         for i in (1, 2)[:n]:
             k = f"ss{tag}{i}_"
-            pia = p.dec(k + "pia")
+            pia = _annual(p.dec(k + "pia"), v, k + "pia")
             age = p.whole(k + "age", 62, 70)
             months = p.whole(k + "months", 1, 12)
             cola = p.pct(k + "cola", -10, 50, blank_ok=True)  # blank: the plan's inflation
             fra = p.fra(k + "fra")  # months; blank: from the birth year
             extra = p.dec(k + "extra")
-            current = p.opt(k + "current")  # blank: not started; set: the benefit already paid, a year, in today's dollars
+            current = _annual(p.opt(k + "current"), v, k + "current")  # blank: not started; set: the benefit already paid
             first, last = p.whole(k + "extra_from", 0, MAX_AGE, blank_ok=True), p.whole(k + "extra_to", 0, MAX_AGE, blank_ok=True)
             if None not in (first, last) and last < first:
                 p._fail(k + "extra_to", "Ends before it starts")
@@ -1239,6 +1240,33 @@ def build(v: dict[str, str]) -> Built:
 
 def txt(d: Decimal) -> str:
     return format(d.normalize(), "f")
+
+
+def _annual(monthly: Decimal | None, v: dict[str, str], k: str) -> Decimal | None:
+    """The form takes the Social Security PIA and current benefit per month; the scenario keeps them per year. `v[k + "_y"]`
+    holds the exact yearly amount a monthly figure was shown from (values_of), so opening a stored amount that is not whole
+    cents a month never changes it. It counts only while the monthly input still shows that amount to the cent and is a valid
+    yearly amount; once the monthly input is edited, the yearly amount is monthly x 12."""
+    if monthly is None:
+        return None
+    try:
+        y = D(re.sub(r"[,$\s]", "", v.get(k + "_y", "")))
+    except InvalidOperation:
+        return monthly * 12
+    if y.is_finite() and D(0) <= y <= BIG and _monthly(y) == monthly:
+        return y
+    return monthly * 12
+
+
+def _exact(yearly: Decimal) -> str:
+    """The yearly amount to carry beside its monthly input, or blank when the monthly figure already says it."""
+    return "" if _monthly(yearly) * 12 == yearly else txt(yearly)
+
+
+def _monthly(yearly: Decimal) -> Decimal:
+    """The yearly amount as the form shows it: per month, to the cent. A yearly amount that is not a whole number of cents
+    a month (one entered before the form took months) rounds half up, up to 6 cents a year."""
+    return (yearly / 12).quantize(Decimal("0.01"), ROUND_HALF_UP)
 
 
 def remainders(v: dict[str, str]) -> dict[str, str]:
@@ -1453,7 +1481,8 @@ def _plan_values(s: Scenario) -> dict[str, str]:
                     k + "extra": txt(b.extra),
                     k + "extra_from": str(b.extra_start) if b.extra_start else "",
                     k + "extra_to": "" if b.extra_end is None else str(b.extra_end),
-                    k + "current": "" if b.current is None else txt(b.current),
+                    k + "current": "" if b.current is None else txt(_monthly(b.current)),
+                    k + "current_y": "" if b.current is None else _exact(b.current),
                 }
             )
     return v
@@ -1560,7 +1589,8 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             for i in (1, 2):
                 v[f"ss{tag}{i}_pia"] = "0"
             for b in bens:
-                v[f"ss{tag}{b.owner + 1}_pia"], v[f"ss{tag}{b.owner + 1}_age"] = txt(b.pia), str(b.claim_age)
+                v[f"ss{tag}{b.owner + 1}_pia"], v[f"ss{tag}{b.owner + 1}_age"] = txt(_monthly(b.pia)), str(b.claim_age)
+                v[f"ss{tag}{b.owner + 1}_pia_y"] = _exact(b.pia)
             v[f"ss{tag}_cut"], v[f"ss{tag}_cut_year"] = (pct(ct[0]), str(ct[1])) if ct else ("", "")
         for slot in SLOTS:
             v[f"{slot}_amount"] = "0"

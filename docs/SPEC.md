@@ -1259,7 +1259,13 @@ Audience: an open-source successor to RPM for Bogleheads users.
   claiming age, cut and cut year per person), and a case selector: Primary,
   Alternate, or None (no Social Security at all). As in RPM, the baseline always
   uses the primary set. Setup shows the alternate columns only when Alternate
-  is picked or an alternate benefit is entered. The year-by-year conversion amounts are entered
+  is picked or an alternate benefit is entered; two buttons copy every
+  per-set input from one set to the other (nothing is saved until Save). The PIA
+  and the current benefit are typed per month and kept per year (monthly × 12; the
+  monthly figure is shown to the cent, and a yearly amount that is not whole cents
+  a month is carried exactly beside it and used while the monthly input still
+  shows that amount to the cent).
+  The year-by-year conversion amounts are entered
   conversions (7.6). The Roth conversions tab owns all conversion inputs: the
   mode (entered, calculated schedule, none), the converting person, the
   calculated schedule's fields, and the fill-to-target settings (7.6.1: kind, a
