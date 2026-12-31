@@ -88,7 +88,6 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-ss-copy]");
   if (!b) return;
   const [from, to] = b.dataset.ssCopy.split(":");
-  if (to === "a") document.querySelector("table.ss")?.classList.add("alt-set"); // the alternate columns show once they hold something
   document.querySelectorAll(`table.ss [name^="ss${from}"]`).forEach((src) => {
     const dst = document.querySelector(`table.ss [name="${src.name.replace(/^ss[pa]/, "ss" + to)}"]`);
     if (!dst || dst.value === src.value) return;

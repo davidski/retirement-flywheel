@@ -220,7 +220,6 @@
   .setup:has(#f-auto:not(:checked)) .when-auto,.setup:has(#f-wo_custom:not(:checked)) .when-custom,
   .setup:has(#f-base_premiums:not(:checked)) .when-base,
   .setup:has(#f-heirs_pattern option[value=even]:checked) .when-rmd,
-  .setup:not(:has(input[name=ss_case][value=alternate]:checked)) table.ss:not(.alt-set) .alt:not(:has(.err:not(:empty))),  /* Alternate shows when picked or filled in */
   .setup:has(#f-state_method option[value=none]:checked) .when-state,
   .setup:not(:has(#f-state_method option[value=flat]:checked)) .when-flat,
   .setup:not(:has(#f-state_method option[value=brackets]:checked)) .when-brackets,
@@ -232,6 +231,14 @@
   .setup:has(#f-state_move_year:placeholder-shown) .when-move,
   .setup:has(#f-spia:not(:checked)) .when-spia,
   .setup:not(:has(#f-spia_funding option[value=taxable]:checked)) .when-taxed { display: none; }
+  /* Social Security: both sets always show; the checked case's labels and columns say which set the plan uses (Primary always feeds the baseline) */
+  table.ss .ss-plan-p, table.ss .ss-plan-a { display: none; }
+  .setup:has(input[name=ss_case][value=primary]:checked) table.ss .ss-plan-p,
+  .setup:has(input[name=ss_case][value=alternate]:checked) table.ss .ss-plan-a { display: inline; }
+  .setup:has(input[name=ss_case][value=primary]:checked) table.ss .set-p,
+  .setup:has(input[name=ss_case][value=alternate]:checked) table.ss .set-a { background: color-mix(in srgb, var(--color-plan) 9%, transparent); }
+  .setup:has(input[name=ss_case][value=primary]:checked) table.ss thead .set-p,
+  .setup:has(input[name=ss_case][value=alternate]:checked) table.ss thead .set-a { border-bottom: 3px solid var(--color-plan); }  /* a rule as well as the words, so colour is not the only cue */
   /* State income tax: one column per state; a cell that does not apply is blanked, not removed, so the columns stay aligned */
   .setup:has(#f-state_method option[value=none]:checked) td.c-state,
   .setup:not(:has(#f-state_method option[value=flat]:checked)) td.c-flat,

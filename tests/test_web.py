@@ -226,6 +226,18 @@ def test_social_security_case_selector(opened):
     assert base != opened.get(f"/s/{NAME}/results").text
 
 
+def test_setup_always_renders_both_social_security_sets_with_the_plan_labels(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    table = re.search(r'<table class="ss">.*?</table>', html, re.S).group(0)
+    assert "alt-set" not in html
+    for pia in ("ssp1_pia", "ssa1_pia", "ssp2_pia", "ssa2_pia"):  # both sets, even with the alternate empty
+        assert f'id="f-{pia}"' in table
+    assert table.count("Primary · baseline<span") == 2  # the two-person and the one-person header
+    assert table.count('Alternate<span class="ss-plan-a"> · plan</span>') == 2
+    assert table.count('<span class="ss-plan-p"> and plan</span>') == 2
+    assert "Copying replaces the other set's values." in html
+
+
 def test_dollars_toggle_is_remembered_per_scenario(opened):
     page = lambda n: unescape(opened.get(f"/s/{store.slug(n)}/results").text)
     real = '<button aria-pressed="{}">Today\'s $</button>'
