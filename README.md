@@ -86,6 +86,7 @@ workbook. Results recalculate as you type; click **Save** to keep your changes.
 
 New to the app? [Getting started](docs/GETTING-STARTED.md) walks through the
 example couple: which inputs matter most and what each result means.
+The [parameter reference](docs/PARAMETERS.md) lists every scenario input the engine takes.
 
 You can also [run the engine from the command line](#programmatic-use) or
 [connect an AI agent](#use-with-an-ai-agent).
