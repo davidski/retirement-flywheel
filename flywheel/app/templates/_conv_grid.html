@@ -45,7 +45,7 @@
         <rect x="0" y="0" width="300" height="16" class="bar-bg"/>
         <rect x="0" y="0" width="{{ (r.bar_other * 300)|round(1) }}" height="16" class="bar-other"/>
         <rect x="{{ (r.bar_other * 300)|round(1) }}" y="0" width="{{ (r.bar_conv * 300)|round(1) }}" height="16" class="bar-conv"/>
-        {% for x, rate in r.ticks %}<line x1="{{ (x * 300)|round(1) }}" x2="{{ (x * 300)|round(1) }}" y1="-2" y2="18" class="bar-tick"/>{% endfor %}
+        {% for x, rate in r.ticks %}{% set x = (x * 300)|round(1) %}<path d="M{{ x }} -7V-1M{{ x }} 17V23" class="bar-tick"/>{% endfor %}
         {% for x, text in r.aca_marks %}<line x1="{{ (x * 300)|round(1) }}" x2="{{ (x * 300)|round(1) }}" y1="-4" y2="20" class="bar-aca"/>{% endfor %}
       </svg>{% if r.over %}<span class="over">past 32%</span>{% endif %}
     </td>

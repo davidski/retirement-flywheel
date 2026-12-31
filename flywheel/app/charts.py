@@ -308,8 +308,12 @@ def balance(ages, years, plan, base, marks, base_label="Baseline: the same plan 
     return Chart(_svg(ages, years, panels, label, marks=marks, rm=_rm([last])), label, [("k-plan", "Plan"), ("k-base", base_label)], h, r)
 
 
-def stacked(ages, years, series: dict[str, list[float]]) -> Chart:
+def stacked(ages, years, series: dict[str, list[float]], share=False) -> Chart:
+    """Stacked areas of each named series. `share`: each year's values as a share of that year's total, on a 0 to 100% axis."""
     names = list(series)
+    if share:
+        tots = [sum(series[k][i] for k in names) for i in range(len(ages))]
+        series = {k: [v / t if t > 0 else 0.0 for v, t in zip(vs, tots)] for k, vs in series.items()}
     bands, top, bottom = _bands(list(series.values()))
     rm = R
 
@@ -322,10 +326,16 @@ def stacked(ages, years, series: dict[str, list[float]]) -> Chart:
                 out.append(_poly(f, nhi, nlo, f"f{j % 6}"))
         return "".join(out)
 
-    panel = Panel(min(bottom) * 1.04, max(top) * 1.04 or 1, draw)
-    label = f"Balance of each account, stacked, ages {ages[0]} to {ages[-1]}. Data table below."
-    tot = [sum(series[k][i] for k in names) for i in range(len(ages))]
-    h, r = _cols(ages, years, **{k: (money, v) for k, v in series.items()}, Total=(money, tot))
+    if share:
+        pc = lambda x: f"{x * 100:.0f}%"
+        panel = Panel(0, 1, draw, fmt=pc)
+        label = f"Share of the portfolio by tax treatment, ages {ages[0]} to {ages[-1]}. Data table below."
+        h, r = _cols(ages, years, **{k: (pc, v) for k, v in series.items()})
+    else:
+        panel = Panel(min(bottom) * 1.04, max(top) * 1.04 or 1, draw)
+        label = f"Balance of each account, stacked, ages {ages[0]} to {ages[-1]}. Data table below."
+        tot = [sum(series[k][i] for k in names) for i in range(len(ages))]
+        h, r = _cols(ages, years, **{k: (money, v) for k, v in series.items()}, Total=(money, tot))
     return Chart(_svg(ages, years, [panel], label, rm=rm), label, [(f"f{j % 6}", k) for j, k in enumerate(names)], h, r)
 
 
