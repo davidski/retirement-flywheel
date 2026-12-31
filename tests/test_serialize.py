@@ -25,6 +25,8 @@ from flywheel.engine import (
     SSBenefit,
     StateRules,
     Withdrawal,
+    derive_baseline,
+    project,
 )
 from flywheel.engine.compare import Settings
 from flywheel.engine.conversions import Contribution, Conversions, Fill, Qcd, Schedule
@@ -132,7 +134,6 @@ SINK = Scenario(
         D("0.1"),
         D("0.2"),
     ),
-    ss_baseline=(SSBenefit(0, D(30000), 65),),
     base_withdrawal_adjust=(("ira1", 0, D(-500)),),
     ss_alt=(SSBenefit(0, D(24000), 70),),
     ss_alt_cut=(D("0.2"), 2032),
@@ -448,3 +449,56 @@ def test_old_file_without_adjustments_loads_with_none():
     del d["scenario"]["expense_adjustments"], d["scenario"]["agi_adjustments"]
     s, _ = loads(json.dumps(d))
     assert s.expense_adjustments == () and s.agi_adjustments == ()
+
+
+# --- the dropped ss_baseline field ---------------------------------------------------------------------------
+
+BASE_SS, PLAN_SS = (SSBenefit(0, D(30000), 65),), (SSBenefit(0, D(30000), 70),)
+
+
+def old_file(**ss_fields):
+    """A file as written before `ss_baseline` was dropped: the plan's benefits in `ss`, the override beside them."""
+    sc = Scenario(
+        start_year=2026,
+        years=3,
+        round_to=D(1),
+        people=(Person(1962),),
+        accounts=(Account("ira1", "ira", D(500000), D("0.04")),),
+        taxable_balance=D(100000),
+        taxable_return=D("0.02"),
+        qualified_share=D(0),
+        living_expenses=D(30000),
+        ss=PLAN_SS,
+        ss_cut=(D("0.2"), 2027),
+    )
+    doc = json.loads(dumps(sc, SETTINGS))
+    doc["scenario"].update({"ss_baseline": to_data(BASE_SS)} | ss_fields)
+    return sc, json.dumps(doc)
+
+
+def test_an_old_ss_baseline_loads_as_primary_baseline_and_alternate_plan():
+    sc, text = old_file()
+    s, st = loads(text)
+    assert (s.ss, s.ss_cut, s.ss_alt, s.ss_alt_cut, s.ss_case) == (BASE_SS, sc.ss_cut, PLAN_SS, sc.ss_cut, "alternate")
+    assert not hasattr(s, "ss_baseline") and st == SETTINGS
+    # the old figures: the plan on `ss`, the baseline on `ss_baseline`, both under the one cut
+    old_plan = project(dataclasses.replace(sc, ss_alt=(), ss_case="primary"))
+    old_base = project(derive_baseline(dataclasses.replace(sc, ss=BASE_SS)))
+    assert project(s).rows == old_plan.rows and project(derive_baseline(s)).rows == old_base.rows
+    assert project(s).rows != project(derive_baseline(s)).rows  # the two really differ
+    assert loads(dumps(s, st)) == (s, st)  # and the file is saved in the new form
+
+
+@pytest.mark.parametrize("value", [None, "same"])
+def test_an_old_ss_baseline_that_is_null_or_equal_to_ss_is_just_dropped(value):
+    sc, text = old_file(ss_baseline=to_data(PLAN_SS) if value else None)
+    assert loads(text)[0] == sc
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"ss_case": "alternate"}, {"ss_case": "none"}, {"ss_alt": to_data(PLAN_SS)}, {"ss_alt_cut": ["0.1", 2030]}],
+)
+def test_an_old_ss_baseline_that_would_lose_data_is_refused(extra):
+    with pytest.raises(ValueError, match="ss_baseline"):
+        loads(old_file(**extra)[1])

@@ -972,7 +972,7 @@ the taxable account (4.5), not per lot.
 ## 9. Scenarios and outputs
 
 A **scenario** is a complete input set. The core comparison is
-*baseline* (no conversions, default claiming ages) vs *plan*. Users can save,
+*baseline* (no conversions, primary Social Security benefits) vs *plan*. Users can save,
 name, clone, and diff scenarios.
 Saved scenarios are JSON files in `$XDG_DATA_HOME/flywheel/scenarios`
 (default `~/.local/share/flywheel/scenarios`), or in `$FLYWHEEL_SCENARIOS`; pages
@@ -984,16 +984,16 @@ The baseline is the plan with:
 
 - no Roth conversions, entered, calculated, or fill-to-target (its conversion
   account keeps its opening balance and its withdrawals);
-- any plan-only Social Security override removed (default claiming ages): the
-  plan scenario's optional default benefits replace its benefits in the
-  baseline;
+- the primary Social Security benefits, whatever the plan's Social Security case
+  (11.1). To baseline a different claiming age, enter that age in the primary set,
+  the plan's in the alternate set, and choose the alternate case;
 - optional base-only IRA withdrawal adjustments: an amount added to each
   scheduled traditional-IRA withdrawal, with the plan schedule's ages and
   growth (default 0), per withdrawal of a named IRA and never below 0. Meant to
   drop withdrawals the plan needs only to pay conversion tax. Inherited IRAs
   are not adjusted.
 
-Both inputs belong to the plan scenario. Two arbitrary scenarios can also be
+The adjustments belong to the plan scenario. Two arbitrary scenarios can also be
 compared (the first minus the second). They may start in different years or run
 different lengths (a death age also shortens a horizon). Both projections are
 trimmed to the years they share, from the later first year to the earlier last
@@ -1393,15 +1393,15 @@ Audience: an open-source successor to RPM for Bogleheads users.
     person; a slot whose owner is not in the plan is left out. Conversions pick a
     source IRA and a target, a Roth of the same owner or a separate Conversion
     Roth. Files saved with the old per-person names (`P1 IRA` and so on) are
-    renamed when loaded. A blank Social Security COLA, federal indexing rate, or state escalation follows inflation. The automatic-withdrawal order (7.7) is a
+    renamed when loaded. A file with the old `ss_baseline` (a baseline claiming
+    override) that differs from `ss` loads as primary = baseline, alternate = plan,
+    case alternate; one that already uses the alternate set is refused. A blank Social Security COLA, federal indexing rate, or state escalation follows inflation. The automatic-withdrawal order (7.7) is a
     "Choose the withdrawal order" box under Minimum taxable balance with one select per
     possible account, in drawing order; a blank select leaves the account out.
     Scheduled withdrawals have a "Baseline adjustment" column (9.1), one optional
-    amount per withdrawal of IRA 1 and IRA 2. Social Security has a "Baseline
-    claiming age" row (9.1), one optional age per person, blank for the plan's.
+    amount per withdrawal of IRA 1 and IRA 2.
   - Still opens read-only, as known limits: a state's AGI adjustments (no import
-    sets them), a Social Security baseline that differs from the plan in more than
-    claiming ages, a list past 40 rows (a plan has at most 40 years and no
+    sets them), a list past 40 rows (a plan has at most 40 years and no
     import makes a longer list), and a one-person plan whose IRA names a spouse
     beneficiary (the Joint Life box needs a partner; no import sets it).
 

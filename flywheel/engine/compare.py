@@ -149,7 +149,7 @@ class Comparison:
 
 def derive_baseline(plan: Scenario) -> Scenario:
     """SPEC 9.1: the plan with no conversions (the conversion account keeps its opening balance and its
-    withdrawals), the baseline's default Social Security if set, and the base-only IRA withdrawal adjustments
+    withdrawals), the primary Social Security benefits, and the base-only IRA withdrawal adjustments
     (added to the plan amount, same ages and growth, never below 0). Everything else is shared."""
     adj = {(n, i): x for n, i, x in plan.base_withdrawal_adjust}
     accounts = tuple(
@@ -166,8 +166,6 @@ def derive_baseline(plan: Scenario) -> Scenario:
         plan,
         accounts=accounts,
         conversions=c and replace(c, entered=(), schedule=None, fill=None),
-        ss=plan.ss if plan.ss_baseline is None else plan.ss_baseline,
-        ss_baseline=None,
         ss_case="primary",
         base_withdrawal_adjust=(),
     )
