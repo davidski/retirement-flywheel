@@ -123,6 +123,13 @@ def test_flags_get_one_category_each():
     assert [(c, len(g)) for c, g in rpm.grouped(flags)] == [("not imported", 2), ("changed", 1), ("check", 1)]
 
 
+def test_inherited_withdrawals_and_base_adjustments_are_flagged_apart():
+    _, _, flags = rpm.scenario({**CELLS, "E216": 1000}.get)
+    assert [(f.ref, f.message) for f in flags] == [("Setup!E216:E217", "inherited IRA scheduled withdrawals are not imported")]
+    _, _, flags = rpm.scenario({**CELLS, "E221": 1000}.get)
+    assert [(f.ref, f.message) for f in flags] == [("Setup!E221:E224", "base-case withdrawal adjustments are not imported")]
+
+
 def test_a_missing_first_year_is_refused():
     with pytest.raises(ValueError, match="E39"):
         rpm.scenario({**CELLS, "E39": None}.get)

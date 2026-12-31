@@ -1426,8 +1426,8 @@ workbook but the scenario: `flywheel/app/rpm.py`, `flywheel --import WORKBOOK NA
 the library's import form. It uses the v27 cell map (v26 is read with it and
 flagged); the imported scenario has `parity` on, and it round-trips through the
 editor unchanged. Not imported, and flagged when set: SPIA, QCDs, the alternative
-SS block, future federal rate changes, and
-base-case withdrawal adjustments. Cash inheritances, asset sales, and
+SS block, future federal rate changes, inherited IRA scheduled withdrawals
+(rows 216-217), and base-case withdrawal adjustments (rows 221-224). Cash inheritances, asset sales, and
 expenditures (Setup rows 241-244) import as one-time events at the age in row
 244, sales and expenditures with their row 243 labels; a cash inheritance is the
 spouse's when F48 or F49 is `s`. A stretch IRA whose age (row 244) is your current age imports as held from the
