@@ -65,8 +65,9 @@ RPM's figures instead. The research behind all of them is in
 
 ## 3. Household and timeline
 
-- One or two people (married filing jointly or single). Each has a birthdate,
-  an optional death age, and the plan year in which a survivor switches to
+- One or two people (married filing jointly or single). Each has a birth year,
+  an optional birth month (used only to place a Social Security claim, 5.1;
+  blank = January), an optional death age, and the plan year in which a survivor switches to
   single filing. Person 1 is the primary person. Ages in schedules follow
   whose the schedule is: an account's withdrawals and contributions use its
   owner's age; the conversion schedule and the fill use the source IRA owner's
@@ -333,21 +334,27 @@ Per person:
 
 - Inputs: PIA (benefit at standard monthly benefit age, formerly full retirement
   age, in first-plan-year dollars), full retirement age (FRA)
-  (default from birth year), claiming age in whole years (62-70), months of
-  benefit in the first benefit year (1-12, default 12), COLA, and whether
-  benefits have already started (then the entered amount is the current
-  benefit, unadjusted).
-- Starting benefit = PIA × (1 + COLA)^(claiming age − age in year 1) ×
-  claiming factor. Factors (early reduction, delayed credits) come from
-  reference data.
+  (default from birth year), claiming age in years and months (62y 0m to
+  70y 0m), COLA, and whether benefits have already started (then the entered
+  amount is the current benefit, unadjusted). The owner's birth month (3) places
+  the claim in the calendar.
+- First benefit month: the month the owner reaches the claiming age. With birth
+  month *b* (1-12, blank = January) and claiming age *Y* years *M* months, it is
+  month *b* + *M* of year birth year + *Y*, carried into the next year past 12.
+  Whole years and months only: SSA's rule that a person attains an age the day
+  before the birthday (so someone born on the 1st or 2nd may start a month
+  earlier) is not modeled.
+- Starting benefit = PIA × (1 + COLA)^(first benefit year − first plan year) ×
+  claiming factor, the factor at the claiming age in months. Factors (early
+  reduction, delayed credits) come from reference data.
 - Each later year: last year's rounded benefit × (1 + COLA).
-- The first benefit year pays months/12 of the annual amount. The next year
-  grows from the full amount. Claiming months are otherwise not modeled.
+- The first benefit year pays (13 − first benefit month)/12 of the annual
+  amount. The next year grows from the full amount.
 - Optional additional benefit (for benefits outside the model): amount in
   today's dollars, start and end age; grown by COLA to the start age, no
   claiming factor, no first-year proration, none after its owner's death.
 - Already-started benefits (the entered amount is the current benefit) are paid
-  in full from year 1. A claiming age before the owner's year-1 age needs the
+  in full from year 1. A first benefit year before the first plan year needs the
   started form. Birth years before 1943 are not supported.
 - Optional across-the-board cut from a given year: every benefit paid that
   year or later, the additional benefit included, is reduced by the percentage
@@ -355,8 +362,9 @@ Per person:
 - Optional year from which federal tax on benefits ends (8, step 2).
 - Spousal benefits (optional): own reduced benefit plus the excess of half the
   partner's PIA over own PIA, no delayed credits, from the later of the two
-  claims (that claimant's first-year months apply). The excess is reduced by
-  the months before the spouse's FRA at the age the spousal benefit begins
+  claims (the first benefit month of that claim sets the first-year share). The
+  excess is reduced by the months before the spouse's FRA at the age, in years and
+  months, the spousal benefit begins
   (20 CFR 404.410(b)), not the age of the spouse's own claim.
   Needs the entered PIA of both people.
 - Survivor: on a death, the survivor keeps the larger of their own benefit (0
@@ -1043,7 +1051,8 @@ A **scenario** is a complete input set. The core comparison is
 *baseline* (no conversions, primary Social Security benefits) vs *plan*. Users can save,
 name, clone, and diff scenarios.
 Saved scenarios are JSON files in `$XDG_DATA_HOME/flywheel/scenarios`
-(default `~/.local/share/flywheel/scenarios`), or in `$FLYWHEEL_SCENARIOS`; pages
+(default `~/.local/share/flywheel/scenarios`; on Windows
+`%LOCALAPPDATA%\flywheel\scenarios`), or in `$FLYWHEEL_SCENARIOS`; pages
 show the folder with `~` for the home directory.
 Each file carries `format` (`flywheel-scenario`), `version`, and the
 `app_version` that saved it. Version 1 stays open until app v1.0: a layout change
@@ -1051,6 +1060,14 @@ before then is read in place from older version-1 files. After v1.0 a change
 the previous loader cannot read bumps `version`, with an upgrade step from each
 earlier version. A file newer than the app is refused with the version that saved
 it, never partly read.
+
+Files saved before the claiming age took months store whole-year claiming ages
+and first-year months *m* per benefit set. They are read in place (version 1):
+the owner's birth month becomes 13 − *m* from the primary set, and the claiming
+age keeps its whole years. An alternate set whose *m* differs keeps its first
+benefit month by moving its claiming age: later by the difference when its *m* is
+smaller, earlier when larger. If that would fall outside 62y 0m to 70y 0m, the
+age is clamped and the load reports the change.
 
 ### 9.1 Baseline
 
@@ -1299,7 +1316,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   **Setup** (the whole page given to inputs, grouped by spec section,
   field-level validation messages; six groups in order of use: Who and when, What you own, Money in,
   Money out, Taxes, and How results are valued. Who and when holds the plan years, the
-  people, and their birth years, death ages, and RMD start ages. What you own
+  people, and their birth years, optional birth months, death ages, and RMD start ages. What you own
   holds the taxable account, automatic withdrawals and the withdrawal order,
   the IRA and Roth table, Inherited IRAs, Contributions, Scheduled withdrawals,
   and Returns and allocation. Money in holds the income streams and Social
@@ -1548,7 +1565,10 @@ withdrawal adjustments (rows 221-224). The alternative SS block (rows 138-145, t
 primary block's layout 11 rows down: PIA, FRA, start age, and first-year months in
 rows 138-139; COLA E140; started E141; automatic spousal E142; additional benefits
 rows 143-144; cut E145:F145) imports as the alternate benefit set whenever it
-holds a benefit, and E29 `y` selects it as the case (`n` keeps Primary). The
+holds a benefit, and E29 `y` selects it as the case (`n` keeps Primary). First-year months map as older
+scenario files do (9): the birth month is 13 − the primary block's months, and a
+different alternate block's months move that set's claiming age. RPM's
+claiming ages are floored to whole years, as RPM does (V20). The
 engine has one spousal setting and escalates additional benefits at the set's own COLA,
 so a differing E142 in a couple (E142 is followed when E29 is `y` and the set holds a benefit, E131 otherwise), or a differing E140 with an additional benefit, is flagged as
 changed. QCDs (D249; streams in columns E and F, rows 250-254: source `i1`, `i2`,
@@ -1755,7 +1775,8 @@ Social Security and income:
 
 - **V20.** RPM accepts claiming ages under 62 (no reduction) and floors
   fractional ages; its first-year months factor also scales the additional
-  benefit. [ss S4, S12]
+  benefit. Flywheel takes the claiming age in years and months and derives the
+  first-year share from the birth month (5.1). [ss S4, S12]
 - **V21.** RPM never deducts traditional IRA contributions: the money comes from
   the taxable account but stays in AGI, state AGI and the tax (8 item 1), and
   creates no basis, so it is taxed again when withdrawn. Law (IRC 219): the
