@@ -18,8 +18,8 @@
 {% if year_notes %}
 <section class="warnpanel" aria-labelledby="h-wn"><h3 id="h-wn">Warnings in {{ yr }}</h3><ul class="warns">{% for n in year_notes %}<li>{{ n }}</li>{% endfor %}</ul><p class="note">Figures in these warnings are in {{ yr }}'s own dollars.</p></section>
 {% endif %}
-<div class="cols">
-  <section aria-labelledby="h-cash">
+<div class="ycols">
+  <section class="ya" aria-labelledby="h-cash">
     <h3 id="h-cash">Money in and out</h3>
     <table>
       <caption class="sr-only">Money in and money out in {{ yr }}</caption>
@@ -36,8 +36,17 @@
       </tbody>
     </table>
     <p class="sub">Withdrawals and RMDs count as money in because they move into the taxable account. Roth conversions stay inside the IRA and Roth accounts and are not shown here.</p>
+    {% if det.aca %}
+    <table class="second">
+      <caption>ACA premium tax credit</caption>
+      <thead><tr><th scope="col">Line</th><th scope="col">{{ yr }}</th></tr></thead>
+      <tbody>
+        {% for a, x in det.aca %}<tr><th scope="row">{{ a }}</th><td>{{ x|money }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
   </section>
-  <section aria-labelledby="h-acc">
+  <section class="yb" aria-labelledby="h-acc">
     <h3 id="h-acc">Each account, start to end</h3>
     <table>
       <caption class="sr-only">Each account's balance walk in {{ yr }}; each column adds up</caption>
@@ -46,15 +55,6 @@
         {% for label, vals in det.walk.items() %}
         <tr{% if label in ("Start of year", "End of year") %} class="tot"{% endif %}><th scope="row">{{ label }}</th>{% for n in det.names %}<td>{{ vals[n]|money }}</td>{% endfor %}</tr>
         {% endfor %}
-      </tbody>
-    </table>
-    <table class="second">
-      <caption>Tax return</caption>
-      <thead><tr><th scope="col">Line</th><th scope="col">{{ yr }}</th></tr></thead>
-      <tbody>
-        {% for a, x in det.tax_lines %}<tr><th scope="row">{{ a }}</th><td>{% if a.startswith("Marginal") %}{{ x|pct }}{% else %}{{ x|money }}{% endif %}</td></tr>{% endfor %}
-        {% if det.state %}<tr><th scope="row">State</th><td>{{ det.state }}</td></tr>{% endif %}
-        {% if det.irmaa_tier is not none %}<tr><th scope="row">Medicare IRMAA tier</th><td>{{ det.irmaa_tier }}</td></tr>{% endif %}
       </tbody>
     </table>
     {% if det.basis %}
@@ -66,15 +66,18 @@
       </tbody>
     </table>
     {% endif %}
-    {% if det.aca %}
-    <table class="second">
-      <caption>ACA premium tax credit</caption>
+  </section>
+  <section class="yc" aria-labelledby="h-tax">
+    <h3 id="h-tax">Tax return</h3>
+    <table>
+      <caption class="sr-only">Tax return for {{ yr }}</caption>
       <thead><tr><th scope="col">Line</th><th scope="col">{{ yr }}</th></tr></thead>
       <tbody>
-        {% for a, x in det.aca %}<tr><th scope="row">{{ a }}</th><td>{{ x|money }}</td></tr>{% endfor %}
+        {% for a, x in det.tax_lines %}<tr><th scope="row">{{ a }}</th><td>{% if a.startswith("Marginal") %}{{ x|pct }}{% else %}{{ x|money }}{% endif %}</td></tr>{% endfor %}
+        {% if det.state %}<tr><th scope="row">State</th><td>{{ det.state }}</td></tr>{% endif %}
+        {% if det.irmaa_tier is not none %}<tr><th scope="row">Medicare IRMAA tier</th><td>{{ det.irmaa_tier }}</td></tr>{% endif %}
       </tbody>
     </table>
-    {% endif %}
   </section>
 </div>
 {% endif %}

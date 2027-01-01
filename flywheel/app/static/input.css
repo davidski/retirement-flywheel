@@ -284,7 +284,16 @@
   .scroll { overflow-x: auto; }
   .setup .scroll { position: relative; }  /* contains the screen-reader text positioned inside it, so it cannot widen the page */
   table.second { margin-top: 26px; }
-  .cols th[scope=row] { min-width: 11rem; }
+  .cols th[scope=row], .ycols th[scope=row] { min-width: 11rem; }
+  /* Year detail: money in and out | accounts | tax return. Three columns on wide screens; below that the
+     accounts and tax return stack beside money in and out; one column on tablets. Tables fill their column. */
+  .ycols { display: grid; gap: 32px 56px; align-items: start; justify-content: start;
+    grid-template-columns: minmax(0, 30rem) minmax(0, max-content); grid-template-areas: "a b" "a c"; }
+  .ycols > .ya { grid-area: a; } .ycols > .yb { grid-area: b; } .ycols > .yc { grid-area: c; }
+  .ycols table { width: 100%; }
+  .ycols > .yb { overflow-x: auto; }  /* many accounts scroll inside their column instead of running into the next */
+  @media (min-width: 1840px) { .ycols { grid-template-columns: minmax(0, 30rem) minmax(0, max-content) minmax(0, 29rem); grid-template-areas: "a b c"; } }
+  @media (max-width: 1100px) { .ycols { grid-template-columns: minmax(0, max-content); grid-template-areas: "a" "b" "c"; } }
   table.convs td input.amt, td input.amt { width: 7.5rem; }
   table.rows th, table.rows td { padding: 4px 4px; } table.rows input.amt { width: 4.5rem; } table.rows input.amt[data-money] { width: 7.5rem; }  /* years, ages and percents are short; the Add row tables fit the Spending column */
   table.rows .rm { padding: 0 8px; }
