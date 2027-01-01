@@ -14,8 +14,8 @@ def _run(capsys, *args):
 
 def test_run_matches_engine(tmp_path, capsys):
     path = tmp_path / "ex.json"
-    path.write_text(_run(capsys, "--example"))
-    scenario, settings = loads(path.read_text())
+    path.write_text(_run(capsys, "--example"), encoding="utf-8")
+    scenario, settings = loads(path.read_text(encoding="utf-8"))
 
     doc = json.loads(_run(capsys, str(path)))
     assert (doc["format"], doc["schema"]) == ("flywheel-results", 1) and doc["scenario"] == to_data(scenario)

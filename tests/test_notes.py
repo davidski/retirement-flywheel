@@ -77,5 +77,5 @@ def test_every_screen_uses_the_shared_macro():
 
     t = Path(__file__).parents[1] / "flywheel/app/templates"
     for f in ("results.html", "_conv_grid.html"):
-        text = (t / f).read_text()
+        text = (t / f).read_text(encoding="utf-8")
         assert '{% from "_warn.html" import lines, marker %}' in text and 'class="wmark"' not in text and "popover id" not in text

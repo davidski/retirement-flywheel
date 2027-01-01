@@ -94,7 +94,8 @@ You can also [run the engine from the command line](#programmatic-use) or
 ### Where your data lives
 
 Scenarios are JSON files in `$XDG_DATA_HOME/flywheel/scenarios`, by default
-`~/.local/share/flywheel/scenarios`. To use another folder, set
+`~/.local/share/flywheel/scenarios`. On Windows they're in
+`%LOCALAPPDATA%\flywheel\scenarios`. To use another folder, set
 `FLYWHEEL_SCENARIOS`.
 
 The server listens on 127.0.0.1 only. Your scenarios never leave your

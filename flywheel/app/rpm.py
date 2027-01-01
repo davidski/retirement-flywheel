@@ -410,10 +410,10 @@ def read(path) -> tuple[Scenario, Settings, list[Flag]]:
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True, keep_links=False)
     try:
         if "Setup" not in wb.sheetnames:
-            raise ValueError(f"{path}: no Setup sheet; not an RPM workbook")
+            raise ValueError("no Setup sheet; not an RPM workbook")
         m = re.search(r"Version\s+(\d+)", str(wb["Readme"]["E1"].value or "")) if "Readme" in wb.sheetnames else None
         if not m or m[1] not in ("26", "27"):
-            raise ValueError(f"{path}: not an RPM v26 or v27 workbook (Readme!E1)")
+            raise ValueError("not an RPM v26 or v27 workbook (Readme!E1)")
         setup = wb["Setup"]
         grid = {c.coordinate: c.value for row in setup.iter_rows(max_row=ENTERED[-1], max_col=10) for c in row if hasattr(c, "coordinate")}
         tt = wb["Tax Tables"] if "Tax Tables" in wb.sheetnames else None

@@ -357,7 +357,7 @@ def test_library_actions(opened):
 def test_unknown_and_unopenable_scenarios(opened):
     assert opened.get("/s/Nope/setup").status_code == 404
     assert opened.get("/s/..%2Fx/setup").status_code == 404
-    (opened.app.folder / "Odd.json").write_text("{}")
+    (opened.app.folder / "Odd.json").write_text("{}", encoding="utf-8")
     assert opened.get("/s/odd/setup").status_code == 422
     # a valid file the form cannot show (a state AGI adjustment) opens read-only: results yes, edits no
     from dataclasses import replace
@@ -517,11 +517,11 @@ def test_template_classes_do_not_collide_with_tailwind_utilities():
     """Tailwind generates a utility for any class name it sees (grid, sticky, inline...); utilities win over our rules."""
     from pathlib import Path
 
-    css = Path("flywheel/app/static/app.css").read_text()
+    css = Path("flywheel/app/static/app.css").read_text(encoding="utf-8")
     utilities = set(re.findall(r"\.([a-z][a-z0-9-]*)\{", css[css.index("@layer utilities") :]))
     used = set()
     for f in Path("flywheel/app/templates").glob("*.html"):
-        for cl in re.findall(r'class="([^"{]*)', f.read_text()):
+        for cl in re.findall(r'class="([^"{]*)', f.read_text(encoding="utf-8")):
             used |= set(cl.split())
     assert used & utilities <= {"sr-only"}
 
@@ -840,12 +840,12 @@ def test_only_the_tab_row_is_pinned_and_the_strip_holds_deltas_only(opened):
     ]
     assert "Roth conversions" not in strip and "Social Security" not in strip
     assert 'id="cases"' in html and "Roth conversions: By year · Social Security: Primary" in html
-    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text()
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
     assert "scroll-padding-top: calc(var(--tabs-h)" in css and "height: var(--tabs-h)" in css  # one height drives both
 
 
 def test_a_short_page_keeps_the_footer_at_the_bottom_of_the_viewport():
-    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text()
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
     body, main = re.search(r"\bbody \{([^}]*)\}", css).group(1), re.search(r"\bmain \{([^}]*)\}", css).group(1)
     assert "display: flex" in body and "flex-direction: column" in body and "min-height: 100dvh" in body and "flex: 1" in main
 
@@ -1091,7 +1091,7 @@ def test_a_clean_grid_has_no_warning_markers(opened):
 
 
 def test_warning_styles_follow_the_palette_in_both_themes():
-    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text()
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
     assert "tr.warned" in css and ".wmark" in css and ".wpop" in css and "var(--color-bad)" in css.split(".wmark")[1].split("}")[0]
 
 
@@ -1144,7 +1144,7 @@ def test_year_detail_has_a_panel_for_that_year_only(opened):
 
 
 def test_warning_popovers_wrap_inside_the_nowrap_year_table():
-    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text()
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
     assert "white-space: normal" in css.split(".wpop {")[1].split("}")[0]  # table.years th/td are nowrap, and a popover inherits it
 
 

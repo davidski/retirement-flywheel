@@ -319,11 +319,13 @@ def test_store_save_load_names(tmp_path):
     store.save("Our plan 1", SINK2, folder=tmp_path)  # replaces
     assert store.load("Our plan 1", tmp_path) == (SINK2, Settings())
     store.save("another", SINK, folder=tmp_path)
-    (tmp_path / "junk name!.json").write_text("{}")
+    (tmp_path / "junk name!.json").write_text("{}", encoding="utf-8")
     assert store.names(tmp_path) == ["another", "Our plan 1"]  # case ignored
 
 
-@pytest.mark.parametrize("name", ["", ".hidden", "../x", "a/b", "a\\b", "x" * 65, "a\nb", " lead"])
+@pytest.mark.parametrize(
+    "name", ["", ".hidden", "../x", "a/b", "a\\b", "x" * 65, "a\nb", " lead", "CON", "nul", "Com1", "lpt9.notes", "aux.x"]
+)
 def test_store_rejects_names(tmp_path, name):
     with pytest.raises(ValueError, match="invalid scenario name"):
         store.save(name, SINK, folder=tmp_path)
@@ -333,8 +335,8 @@ def test_store_rejects_names(tmp_path, name):
 
 
 def test_store_refuses_huge_or_bad_files(tmp_path):
-    (tmp_path / "big.json").write_text(" " * (store.MAX_BYTES + 1))
-    (tmp_path / "bad.json").write_text("{")
+    (tmp_path / "big.json").write_text(" " * (store.MAX_BYTES + 1), encoding="utf-8")
+    (tmp_path / "bad.json").write_text("{", encoding="utf-8")
     with pytest.raises(ValueError, match="too large"):
         store.load("big", tmp_path)
     with pytest.raises(ValueError, match="not valid JSON"):
@@ -366,10 +368,10 @@ def test_dumps_refuses_what_loads_refuses(bad):
 @pytest.mark.parametrize("bad", UNSAVABLE)
 def test_store_keeps_the_good_file_when_save_is_refused(tmp_path, bad):
     path = store.save("keep", SINK, folder=tmp_path)
-    before = path.read_text()
+    before = path.read_text(encoding="utf-8")
     with pytest.raises(ValueError, match="cannot save"):
         store.save("keep", bad, folder=tmp_path)
-    assert path.read_text() == before and store.load("keep", tmp_path)[0] == SINK
+    assert path.read_text(encoding="utf-8") == before and store.load("keep", tmp_path)[0] == SINK
     assert [p.name for p in tmp_path.iterdir()] == ["keep.json"]  # no temp file left
 
 
@@ -382,12 +384,12 @@ def test_store_refuses_symlinks(tmp_path):
     (folder / "dangling.json.tmp").symlink_to(out / "nowhere")
     with pytest.raises(ValueError, match="not a plain file"):
         store.load("link", folder)
-    before = secret.read_text()
+    before = secret.read_text(encoding="utf-8")
     with pytest.raises(ValueError, match="not a plain file"):
         store.save("link", SINK2, folder=folder)  # would otherwise be replaced or written through
     with pytest.raises(ValueError, match="not a plain file"):
         store.save("dangling", SINK, folder=folder)  # its temp file is a symlink
-    assert secret.read_text() == before and not (out / "nowhere").exists()
+    assert secret.read_text(encoding="utf-8") == before and not (out / "nowhere").exists()
     assert store.names(folder) == []  # a symlink is not a scenario
     store.save("plain", SINK, folder=folder)  # the folder still works
     assert store.names(folder) == ["plain"]
@@ -403,16 +405,17 @@ def test_store_folder_may_itself_be_a_symlink(tmp_path):
 
 def test_store_refuses_a_scenario_too_large_to_load(tmp_path):
     path = store.save("big", SINK, folder=tmp_path)
-    before = path.read_text()
+    before = path.read_text(encoding="utf-8")
     huge = dataclasses.replace(SINK, steps=((70, D("0.0123456789")),) * 30000)
     with pytest.raises(ValueError, match="cannot save"):
         store.save("big", huge, folder=tmp_path)
-    assert path.read_text() == before and [p.name for p in tmp_path.iterdir()] == ["big.json"]
+    assert path.read_text(encoding="utf-8") == before and [p.name for p in tmp_path.iterdir()] == ["big.json"]
 
 
 def test_default_dir_follows_xdg(tmp_path, monkeypatch):
     from flywheel.app.store import default_dir
 
+    monkeypatch.setattr(store.sys, "platform", "linux")
     for k in ("FLYWHEEL_SCENARIOS", "XDG_DATA_HOME"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
@@ -424,6 +427,19 @@ def test_default_dir_follows_xdg(tmp_path, monkeypatch):
     assert default_dir() == tmp_path / "data" / "flywheel" / "scenarios"
     monkeypatch.setenv("FLYWHEEL_SCENARIOS", str(tmp_path / "x"))
     assert default_dir() == tmp_path / "x"
+
+
+def test_default_dir_on_windows_is_localappdata(tmp_path, monkeypatch):
+    monkeypatch.setattr(store.sys, "platform", "win32")
+    monkeypatch.delenv("FLYWHEEL_SCENARIOS", raising=False)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "ignored"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    assert store.default_dir() == tmp_path / "Local" / "flywheel" / "scenarios"
+    monkeypatch.delenv("LOCALAPPDATA")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert store.default_dir() == tmp_path / "AppData" / "Local" / "flywheel" / "scenarios"
+    monkeypatch.setenv("FLYWHEEL_SCENARIOS", str(tmp_path / "x"))
+    assert store.default_dir() == tmp_path / "x"
 
 
 def test_pages_show_the_folder_with_a_tilde(tmp_path, monkeypatch):
@@ -525,7 +541,7 @@ def _kept(old, new, path="$"):
 def test_a_frozen_version_1_file_still_loads_with_every_value_kept():
     """tests/scenario_v1.json was saved once and is never regenerated. A failure here means a change breaks saved
     files: until app v1.0, add an in-place fix to serialize._upgrade_v1; after it, bump VERSION and add an UPGRADES step."""
-    text = (Path(__file__).parent / "scenario_v1.json").read_text()
+    text = (Path(__file__).parent / "scenario_v1.json").read_text(encoding="utf-8")
     scenario, settings = loads(text)
     old, new = json.loads(text), json.loads(dumps(scenario, settings))
     _kept(old["scenario"], new["scenario"], "scenario")
