@@ -530,7 +530,15 @@ def _chart(which: str, s: Scenario, rows, plan: list[dict], base: list[dict], un
         return charts.balance_area(ages, years, fl("taxable_end"), "Taxable account balance")
     if which == "taxable_ss":
         ss, tx = fl("ss"), fl("ss_taxable")
-        return charts.bars(ages, years, {"Taxable": tx, "Not taxable": [a - b for a, b in zip(ss, tx)]}, "Social Security, taxable and not")
+        share = [b / a if a else None for a, b in zip(ss, tx)]
+        pct = lambda x: "–" if x is None else f"{x * 100:.0f}%"
+        return charts.bars(
+            ages,
+            years,
+            {"Taxable": tx, "Not taxable": [a - b for a, b in zip(ss, tx)]},
+            "Social Security, taxable and not",
+            {"Share taxable": (pct, share)},
+        )
     if which == "rmds":
         inh = fl("inherited_rmd")
         return charts.bars(
