@@ -310,6 +310,11 @@ class Projection:
     warnings: list[str]
 
 
+def early_months(ew, age, birth_month) -> int:
+    """SPEC 8.4: whole months of the year before the owner's 59 1/2 date, on the 1st of the birth month (0 to 12)."""
+    return max(0, min(12, int(ew["age"] * 12) - 1 - 12 * age + birth_month))
+
+
 def _earnings(rate, start, end_before, r):
     """SPEC 4.1: rate x average of start and end-before-earnings; nothing if that end is <= 0;
     a loss never exceeds that end."""
@@ -466,13 +471,20 @@ def project(s: Scenario, data_for=None) -> Projection:
 
             qcd_tax = qcd_taxable(qcd, qown, qo, contrib, accts, ages, d)
 
-            # SPEC 8.4: the penalty base is scheduled and automatic draws from traditional IRAs of an owner under 59 1/2.
-            # RMDs, conversions, QCDs and inherited IRAs are never in `sched` or `take` for this purpose. Parity: RPM has none.
+            # SPEC 8.4: the penalty base is scheduled and automatic draws from traditional IRAs, pro rata to the months of
+            # the year before the owner reaches 59 1/2. RMDs, conversions, QCDs and inherited IRAs are never in `sched` or
+            # `take` for this purpose. Parity: RPM has none.
             ew = d["federal"]["early_withdrawal"]
             young = (
-                () if s.parity else tuple(n for n, a in accts.items() if a.kind == "ira" and not a.inherited and ages[qown[n]] < ew["age"])
+                {}
+                if s.parity
+                else {
+                    n: m
+                    for n, a in accts.items()
+                    if a.kind == "ira" and not a.inherited and (m := early_months(ew, ages[qown[n]], s.people[qown[n]].birth_month))
+                }
             )
-            young_sched = sum((sched[n] for n in young), D(0))
+            young_sched = sum((sched[n] * m / 12 for n, m in young.items()), D(0))
 
             # Step 5: IRMAA from two years earlier (6.1), added to living expenses unless reported only.
             iy = med.begin(year, ages, h.death, hy.mfj) if med else None
@@ -571,7 +583,9 @@ def project(s: Scenario, data_for=None) -> Projection:
                 )
                 if st:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
                     tax = replace(tax, state=st, total=tax.total + st.tax)
-                pen = r(ew["rate"] * (young_sched + sum((take.get(n, D(0)) for n in young), D(0))))  # SPEC 8.4, in the solve (8.3)
+                pen = r(
+                    ew["rate"] * (young_sched + sum((take.get(n, D(0)) * m / 12 for n, m in young.items()), D(0)))
+                )  # SPEC 8.4, in the solve (8.3)
                 tax = replace(tax, penalty=pen, total=tax.total + pen)
                 if s.exclude_taxes:  # SPEC 8 item 7: every income tax is 0; the return lines stay
                     tax = replace(
@@ -657,12 +671,12 @@ def project(s: Scenario, data_for=None) -> Projection:
             break
         last_amount, qcd_offset, living = la, qo, yl
         warns += tw
-        # SPEC 8.4: Roth and conversion-account draws by an owner under 59 1/2, the survivor after a death (qown); the
+        # SPEC 8.4: Roth and conversion-account draws by an owner with any of the year before 59 1/2, the survivor after a death (qown); the
         # 5-year and ordering rules are not modeled
         early = {
             n: sched[n] + take.get(n, D(0))
             for n, a in accts.items()
-            if a.kind == "roth" and h.alive(qown[n], year) and ages[qown[n]] < ew["age"]
+            if a.kind == "roth" and h.alive(qown[n], year) and early_months(ew, ages[qown[n]], s.people[qown[n]].birth_month)
         }
         early = {n: v for n, v in early.items() if v > 0}
         if early:

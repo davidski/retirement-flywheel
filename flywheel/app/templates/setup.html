@@ -68,7 +68,7 @@
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
   {{ fld("p1_birth", "Person 1 birth year") }}{{ sel("p1_birth_month", "Person 1 birth month", MONTHS, hint="hint-birth-month") }}
   {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ sel("p2_birth_month", "Person 2 birth month", MONTHS, cls="only-two", hint="hint-birth-month") }}
-  <p class="note" id="hint-birth-month">Birth month is used to work out when Social Security starts, and so how much of the first year it pays. Not set counts as January.</p>
+  <p class="note" id="hint-birth-month">Birth month is used to work out when Social Security starts, and so how much of the first year it pays, and when the owner reaches 59½, which ends the 10% early-withdrawal penalty. Not set counts as January.</p>
   {{ fld("p1_death", "Person 1 death age", ph="through the plan") }}{{ fld("p2_death", "Person 2 death age", cls="only-two", ph="through the plan") }}
   {{ fld("single_year", "Survivor files single from", cls="only-two", ph="after first death") }}
   {{ fld("p1_rmd_age", "Person 1 RMD start age", ph="SECURE 2.0", hint="hint-rmd-age") }}{{ fld("p2_rmd_age", "Person 2 RMD start age", cls="only-two", ph="SECURE 2.0", hint="hint-rmd-age") }}

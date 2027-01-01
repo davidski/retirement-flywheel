@@ -179,8 +179,8 @@ the tax it adds, and the account the tax was paid from.
 1. In the scenario list, click **Duplicate** next to **Example couple** and
    give the copy a name.
 2. In **Setup**, enter your birth years (and birth months, which place a Social
-   Security claim), balances, spending, Social Security
-   benefits, and state tax.
+   Security claim and date the early-withdrawal penalty's 59½), balances,
+   spending, Social Security benefits, and state tax.
 3. In **Roth conversions**, enter amounts or a fill target.
 4. Click **Save** to keep your changes. Results recalculate as you type, but
    nothing is stored until you save.
