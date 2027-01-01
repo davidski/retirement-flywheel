@@ -655,11 +655,12 @@ def project(s: Scenario, data_for=None) -> Projection:
             break
         last_amount, qcd_offset, living = la, qo, yl
         warns += tw
-        # SPEC 8.4: Roth and conversion-account draws by an owner under 59 1/2; the 5-year and ordering rules are not modeled
+        # SPEC 8.4: Roth and conversion-account draws by an owner under 59 1/2, the survivor after a death (qown); the
+        # 5-year and ordering rules are not modeled
         early = {
             n: sched[n] + take.get(n, D(0))
             for n, a in accts.items()
-            if a.kind == "roth" and h.alive(a.owner, year) and ages[a.owner] < ew["age"]
+            if a.kind == "roth" and h.alive(qown[n], year) and ages[qown[n]] < ew["age"]
         }
         early = {n: v for n, v in early.items() if v > 0}
         if early:

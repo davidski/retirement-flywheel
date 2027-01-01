@@ -185,6 +185,14 @@ def test_roth_warning_automatic_draw_and_conversion_account():
     assert w.data["accounts"] == ("roth",) and w.data["amount"] == auto.rows[0].automatic
 
 
+def test_roth_warning_survivor_under_59_draws_the_deceased_owners_roth():
+    # person 1 (born 1960) owns the Roth and dies after 2027; person 2 (born 1970, 58 in 2028) takes it over
+    r = roth(withdrawals=(Withdrawal(D(5000), start_age=50),))
+    p = project(scen((r,), people=(Person(1960, death_age=67), Person(1970)), years=2))
+    (w,) = kinds(p, "roth_early")
+    assert (w.year, w.data) == (2028, dict(accounts=("roth",), amount=D(5000)))
+
+
 def test_no_roth_warning_from_60_or_without_a_draw():
     assert not kinds(project(scen((roth(withdrawals=(Withdrawal(D(5000), start_age=50),)),), birth=1960)), "roth_early")
     assert not kinds(project(scen((roth(),))), "roth_early")  # nothing withdrawn
