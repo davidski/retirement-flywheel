@@ -1008,6 +1008,12 @@ reference data (10), not indexed.
   schedule (3): the account's owner, or the survivor after the owner's death
   (3), who is treated as the owner of the IRA. No exception in IRC 72(t)(2) is modeled (death, disability, first home,
   medical costs, education, substantially equal payments, and so on).
+- **Pending: birth month.** An optional per-person birth month is being added
+  for Social Security claiming (branch `docs/ss-claim-months`, 3 and 5.1). Once
+  it lands, the penalty should use it to find the month the owner reaches 59½
+  and penalize only that year's draws before it, which removes both errors above;
+  how to split an annual draw across months is to be decided then (for example
+  pro rata by months). With no birth month given, the year rule above stays.
 - **Amount.** 10% of the base, rounded (3.2). It is a separate line of the
   return, after NIIT, and not part of the ordinary or capital-gains tax. It is
   inside the year's total tax, the federal tax of 9.2, and the lifetime and
