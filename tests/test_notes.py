@@ -22,6 +22,8 @@ CASES = [
      "$5,000 was set as a QCD from the IRA 1, but only $1,000 can be paid: the owner's annual QCD limit is $111,000, less any QCDs already paid this year."),
     ("qcd_cap", dict(source="IRA 1", take=D(1000), want=D(5000), limit=D(111000), bound="balance"), "the QCD from the IRA 1 is cut to what is allowed",
      "$5,000 was set as a QCD from the IRA 1, but only $1,000 can be paid: the IRA 1 holds only $1,000 for it."),
+    ("roth_early", dict(accounts=("Roth 1",), amount=D(5000)), "Roth 1 is drawn before 59½; the Roth 5-year and ordering rules are not modeled",
+     "$5,000 was withdrawn from Roth 1 before its owner reached 59½. The Roth 5-year and ordering rules are not modeled, so tax and penalty on any earnings or conversions taken out are not counted."),
     ("spia_skipped", dict(price=D(200000), balance=D(150000), funding="taxable"),
      "the annuity purchase is skipped because the account that pays for it holds less than the price",
      "The annuity costs $200,000, but the taxable account holds $150,000 at the start of the year, so it is not bought and pays nothing."),

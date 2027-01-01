@@ -137,7 +137,7 @@ class Scenario:
     round_to: Decimal = D(100)  # SPEC 3.2; 0.01 = exact cents
     federal_index: Decimal | None = None  # indexing rate after the last data year (SPEC 8.1); None = inflation
     exclude_taxes: bool = False  # SPEC 8 item 7: no income tax in any year, both scenarios
-    parity: bool = False  # RPM quirks (SPEC 13a): P1, P3, P6, P8, P13, P16a, P17, P18
+    parity: bool = False  # RPM quirks (SPEC 13a): P1, P3, P6, P8, P13, P16a, P17, P18, P19
     single_year: int | None = None  # year a survivor files single; None = the year after the first death (SPEC 3)
     ss: tuple[SSBenefit, ...] = ()  # Social Security, one per person (SPEC 5.1)
     ss_spousal: bool = False
@@ -299,6 +299,7 @@ class YearRow:
     basis: Decimal = D(0)  # taxable account's cost basis at year end (SPEC 4.5); parity: its balance (P18)
     realized_gain: Decimal = D(0)  # LTCG realized by selling to cover the year's outflows (SPEC 4.5)
     aca_eligible: tuple[bool, ...] = ()  # per person: RPM's ACA flag (SPEC 6.2), whether or not the Medicare model is on
+    penalty: Decimal = D(0)  # 10% early-withdrawal penalty (SPEC 8.4); also `tax.penalty`, and inside `tax.total`
 
 
 @dataclass
@@ -463,6 +464,14 @@ def project(s: Scenario, data_for=None) -> Projection:
 
             qcd_tax = qcd_taxable(qcd, qown, qo, contrib, accts, ages, d)
 
+            # SPEC 8.4: the penalty base is scheduled and automatic draws from traditional IRAs of an owner under 59 1/2.
+            # RMDs, conversions, QCDs and inherited IRAs are never in `sched` or `take` for this purpose. Parity: RPM has none.
+            ew = d["federal"]["early_withdrawal"]
+            young = (
+                () if s.parity else tuple(n for n, a in accts.items() if a.kind == "ira" and not a.inherited and ages[qown[n]] < ew["age"])
+            )
+            young_sched = sum((sched[n] for n in young), D(0))
+
             # Step 5: IRMAA from two years earlier (6.1), added to living expenses unless reported only.
             iy = med.begin(year, ages, h.death, hy.mfj) if med else None
             irmaa = iy.irmaa if iy and s.medicare.irmaa_in_expenses else D(0)
@@ -560,8 +569,12 @@ def project(s: Scenario, data_for=None) -> Projection:
                 )
                 if st:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
                     tax = replace(tax, state=st, total=tax.total + st.tax)
+                pen = r(ew["rate"] * (young_sched + sum((take.get(n, D(0)) for n in young), D(0))))  # SPEC 8.4, in the solve (8.3)
+                tax = replace(tax, penalty=pen, total=tax.total + pen)
                 if s.exclude_taxes:  # SPEC 8 item 7: every income tax is 0; the return lines stay
-                    tax = replace(tax, ordinary_tax=D(0), qd_tax=D(0), niit=D(0), total=D(0), state=replace(tax.state, tax=D(0)))
+                    tax = replace(
+                        tax, ordinary_tax=D(0), qd_tax=D(0), niit=D(0), penalty=D(0), total=D(0), state=replace(tax.state, tax=D(0))
+                    )
                 nontaxable_ss = sum(hy.ss, D(0)) - hy.ss_taxable  # ACA MAGI adds it (6.2)
                 aca = (
                     credit.year(year, ages, hy.alive, 2 if hy.mfj else 1, aca_magi(tax.agi, te, foreign, nontaxable_ss, s.round_to))
@@ -642,6 +655,16 @@ def project(s: Scenario, data_for=None) -> Projection:
             break
         last_amount, qcd_offset, living = la, qo, yl
         warns += tw
+        # SPEC 8.4: Roth and conversion-account draws by an owner under 59 1/2; the 5-year and ordering rules are not modeled
+        early = {
+            n: sched[n] + take.get(n, D(0))
+            for n, a in accts.items()
+            if a.kind == "roth" and h.alive(a.owner, year) and ages[a.owner] < ew["age"]
+        }
+        early = {n: v for n, v in early.items() if v > 0}
+        if early:
+            text = f"{year}: Roth withdrawal from {', '.join(early)} before 59½; the Roth 5-year and ordering rules are not modeled"
+            warns.append(Warn(text, "roth_early", year, dict(accounts=tuple(early), amount=sum(early.values(), D(0)))))
 
         # Step 9: tax is paid from the taxable account; end balances.
         end = {"taxable": r(cash + paid_auto + earn_t - tax.total - paid(aca))}
@@ -695,6 +718,7 @@ def project(s: Scenario, data_for=None) -> Projection:
                 basis,
                 gain,
                 flags,
+                tax.penalty,
             )
         )
         taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
