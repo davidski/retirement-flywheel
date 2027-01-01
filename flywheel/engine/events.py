@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
+from .literals import FundingKind
 from .warn import Warn
 
 D = Decimal
@@ -72,7 +73,7 @@ class Spia:
         ):
             raise ValueError(f"invalid SPIA: {self}")
 
-    def kind(self, accounts) -> str | None:
+    def kind(self, accounts) -> FundingKind | None:
         """ "taxable", "ira" or "roth"; None if the funding account is not the annuitant's IRA or Roth."""
         if self.funding == "taxable":
             return "taxable"
@@ -89,7 +90,7 @@ class SpiaYear:
 
 
 class SpiaState:
-    def __init__(self, spia: Spia, kind: str, r, parity: bool = False):
+    def __init__(self, spia: Spia, kind: FundingKind, r, parity: bool = False):
         self.s, self.kind, self.r, self.parity = spia, kind, r, parity
         self.price = r(spia.price)
         self.first = True

@@ -8,6 +8,7 @@ from dataclasses import dataclass, fields, replace
 from decimal import Decimal
 
 from .core import Projection, Scenario, YearRow, _bad_type, project
+from .literals import HeirsPattern
 from .tax import rnd
 
 D = Decimal
@@ -23,7 +24,7 @@ class Settings:
     heirs_returns: tuple[
         tuple[str, Decimal], ...
     ] = ()  # account or "taxable" -> heirs' return; default: its final-year rate. Feeds the 10-year draw-down (9.3)
-    heirs_pattern: str = "even"  # 10-year draw-down: "even" (balance / years left) or "rmd" (Single Life, the rest in year 10)
+    heirs_pattern: HeirsPattern = "even"  # 10-year draw-down: "even" (balance / years left) or "rmd" (Single Life, the rest in year 10)
     heirs_discount: Decimal | None = None  # rate that discounts the heirs' tax to the plan's end; None = the scenario's inflation
     heirs_age: int = 50  # "rmd" pattern: the heirs' age in the first year after the plan
 

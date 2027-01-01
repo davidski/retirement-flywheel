@@ -636,3 +636,9 @@ def test_a_started_alternate_benefit_keeps_its_claiming_age():
 def test_a_bad_first_year_months_in_an_old_file_is_refused():
     with pytest.raises(ValueError, match="first_months"):
         loads(months_file([(0, 67, 13)]))
+
+
+def test_a_closed_string_field_refuses_a_value_outside_its_set():
+    sc, _ = loads((Path(__file__).parent / "scenario_v1.json").read_text())
+    with pytest.raises(ValueError, match=r"accounts\[0\]\.kind"):
+        dataclasses.replace(sc, accounts=(dataclasses.replace(sc.accounts[0], kind="bogus"), *sc.accounts[1:]))

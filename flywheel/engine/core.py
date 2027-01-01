@@ -29,6 +29,7 @@ from .conversions import (
 from .events import Event, EventYear, Spia, SpiaState, SpiaYear, events_for
 from .household import Household, HouseholdYear, valid_household
 from .income import IncomeStream, SSBenefit, valid_income
+from .literals import AccountKind, RebalKind, SSCase
 from .medicare import Aca, AcaConfig, AcaYear, IrmaaYear, Medicare, MedicareConfig, MedicareYear, aca_flags, aca_magi, medicare_magi
 from .state import StateRules, state_schedule, state_tax, valid_states
 from .tax import LawChange, Tax, federal_tax, rnd, year_data
@@ -54,6 +55,8 @@ def _bad_type(v, t, path: str) -> str | None:
         if args[-1:] != (Ellipsis,) and len(v) != len(args):
             return path
         return next((b for i, (x, a) in enumerate(items) if a is not Ellipsis and (b := _bad_type(x, a, f"{path}[{i}]"))), None)
+    if o is typing.Literal:
+        return None if v in args else path
     if o is dict:
         if not isinstance(v, dict):
             return path
@@ -98,7 +101,7 @@ class Account:
     """A tax-deferred ("ira") or tax-free ("roth") account. The taxable account is joint, on Scenario."""
 
     name: str
-    kind: str  # "ira" or "roth"
+    kind: AccountKind
     balance: Decimal
     rate: Decimal  # nominal return (method a)
     owner: int = 0  # index into Scenario.people
@@ -165,7 +168,7 @@ class Scenario:
     base_withdrawal_adjust: tuple[tuple[str, int, Decimal], ...] = ()  # baseline only: (IRA, withdrawal index 0/1, amount added)
     ss_alt: tuple[SSBenefit, ...] = ()  # alternate benefit set (SPEC 11.1); `ss` and `ss_cut` are the primary set
     ss_alt_cut: tuple[Decimal, int] | None = None
-    ss_case: str = "primary"  # which set the plan uses: "primary", "alternate" or "none"; the baseline is always primary
+    ss_case: SSCase = "primary"  # which set the plan uses; the baseline is always primary
     taxable_basis: Decimal | None = None  # opening cost basis of the taxable account (SPEC 4.5); None = basis not tracked
     law_change: LawChange | None = None  # scheduled federal tax-law change, in the plan and the baseline (SPEC 8 step 6)
 
@@ -364,7 +367,7 @@ class _Run:
     accts: dict[str, Account]  # the live accounts
     conv_acct: str | None
     order: tuple[str, ...]  # automatic-withdrawal order (SPEC 7.7)
-    kinds: dict[str, str]  # the 4.3 rebalancing orders
+    kinds: dict[str, RebalKind]  # the 4.3 rebalancing orders
     track: bool  # 4.5: a blank basis is the opening balance, so growth from the start is taxed when sold; parity ignores basis (P18)
     h: Household
     med: Medicare | None

@@ -5,7 +5,9 @@ Pure helpers: flywheel/engine/core.py calls them from the year loop and keeps th
 
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, Decimal
+from typing import get_args
 
+from .literals import FillKind
 from .medicare import medicare_table, poverty_guideline, tier_of
 from .tax import DATA_DIR, rnd
 from .warn import Warn
@@ -33,7 +35,7 @@ class Contribution(Schedule):
     """IRA or Roth contribution (SPEC 7.1). Paid from taxable; a traditional one is deducted."""
 
 
-FILL_KINDS = ("bracket", "irmaa", "aca", "agi")
+FILL_KINDS = get_args(FillKind)
 FILL_CAP = D(10) ** 15  # a trial no account can reach: the conversion is then all the IRA can convert
 
 
@@ -44,7 +46,7 @@ class Fill:
     the tier (0-4), aca = a multiple of the poverty guideline (4 = 400%), agi = the amount in plan year 1
     (grown by `change` a year; 0 = not indexed). Ages are the source IRA owner's."""
 
-    kind: str
+    kind: FillKind
     value: Decimal
     start_age: int = 0
     end_age: int | None = None  # last age; None = horizon
