@@ -497,3 +497,16 @@ def test_spia_parity_quirk_p20_excludes_the_ratio_of_a_payment_grown_by_the_cola
     )
     rows = project(replace(s, parity=True)).rows[5:7]
     assert [(r.spia.payment, r.spia.taxable) for r in rows] == [(D(6000), D(3000)), (D(6600), D(3300))]
+
+
+def test_spia_funded_from_a_spouse_owned_ira_is_left_out_and_flagged():
+    cells = {**CELLS, **SPIA, **LOW, "E151": "i", "F46": "s"}  # IRA 1 is person 2's; RPM's ages are person 1's
+    s, _, flags = rpm.scenario(cells.get)
+    assert s.spia is None and ("Setup!E151", "not imported") in [(f.ref, f.category) for f in flags]
+    assert not any(f.ref == "Setup!I150" for f in flags)
+    assert rpm.scenario({**cells, "F46": "y"}.get)[0].spia.funding == "IRA 1"  # person 1's own IRA still imports
+
+
+def test_spia_blank_start_age_is_the_purchase_age_with_no_flag():
+    s, _, flags = rpm.scenario({**CELLS, **SPIA, "G151": None}.get)
+    assert s.spia.start_age == 70 and not any(f.ref == "Setup!G151" for f in flags)

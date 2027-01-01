@@ -329,13 +329,18 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     medicare = MedicareConfig(prior_magi=(num("E182"), num("F182")), part_d=num("E181") > 0, irmaa_in_expenses=yes("E185"))
 
     # the annuity, then the features with no import yet
-    spia = None  # Setup rows 150-152: RPM has one, on only when its price and purchase age are both nonzero
+    spia = funding = None  # Setup rows 150-152: RPM has one, on only when its price and purchase age are both nonzero
     if num("E150") and age("G150") is not None:
         funding = {"t": "taxable", "i": "ira1", "r": "roth1"}.get(str(cell("E151") or "t").strip().lower())
         if funding is None:
             flag(True, "changed", "Setup!E151", f"unknown SPIA funding {str(cell('E151'))!r}; used the taxable account")
             funding = "taxable"
-        buy, first = age("G150"), age("G151") or 0
+        if funding == "ira1" and owner["ira1"]:  # RPM's SPIA ages are person 1's; the engine's are its annuitant's, who must own the IRA
+            flags.append(Flag("not imported", "Setup!E151", "the SPIA is funded from IRA 1, which is person 2's; left out"))
+            funding = None
+    if funding:
+        buy = age("G150")
+        first = age("G151") or buy  # blank: starts when bought
         if first < buy:  # the engine pays nothing before the purchase; RPM's income row can start earlier
             flag(True, "changed", "Setup!G151", f"SPIA payments start at {first}, before the purchase age {buy}; started at {buy}")
             first = buy
