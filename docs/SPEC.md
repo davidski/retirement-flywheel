@@ -87,7 +87,7 @@ RPM's figures instead. The research behind all of them is in
 - On death, the survivor takes ownership of the deceased's traditional IRAs,
   and RMDs are recalculated on the survivor's age and RMD start age. The
   deceased's scheduled withdrawals and calculated conversions keep their own
-  age timeline.
+  age timeline. Contributions to the deceased's accounts stop.
 - All amounts are nominal dollars. A present-value view uses a user-set real
   discount rate (section 9.2).
 
@@ -115,8 +115,12 @@ Each year, for each scenario, in this order:
 10. The year's Medicare modified adjusted gross income (MAGI) is stored for the
     IRMAA test two years later.
 
-All income, withdrawals, RMDs, and event cash land in the taxable account.
-Contributions, expenses, QCDs, taxes, and taxable-funded SPIA purchases leave it.
+All income, withdrawals, RMDs net of QCDs, and event cash in land in the taxable
+account. Contributions, expenses (including Medicare base premiums when on a
+separate line), event cash out, taxes, the net ACA premium when it counts as an
+expense, and taxable-funded SPIA purchases leave it. A QCD is paid from its IRA
+straight to the charity: the IRA pays the larger of its RMD and the QCD, and
+only the RMD net of the QCD reaches the taxable account (7.5).
 Balances may go negative: the model warns (9.4) and continues. After the last
 plan year everything is zero; nothing is liquidated or sold at the end.
 
@@ -188,9 +192,10 @@ average, so earnings do not depend on the year's tax.
 
 Flows in the average, per account:
 
-- Taxable: every cash flow in 3.1 except tax: income, withdrawals and RMDs from
-  all accounts (scheduled and automatic), events, contributions paid, QCDs,
-  living expenses, a taxable-funded SPIA purchase.
+- Taxable: every cash flow in 3.1 except tax and the net ACA premium, both
+  paid at step 9: income, withdrawals and RMDs net of QCDs from all accounts
+  (scheduled and automatic), event cash in and out, contributions paid, living
+  and other expenses, a taxable-funded SPIA purchase.
 - Traditional IRA: contributions, scheduled and automatic withdrawals, RMD,
   conversions out, SPIA purchase.
 - Inherited IRA: RMD, scheduled and automatic withdrawals.
@@ -301,9 +306,7 @@ With tracking on, each year, in order:
    accounts (scheduled and automatic; an RMD counts net of any QCD paid from
    it), event cash, SPIA payments, and the taxed earnings, which are paid out:
    ordinary interest and dividends, the qualified/LTCG share, and tax-exempt
-   earnings (4.4). Outflows are the taxable account's in 3.1 (living expenses,
-   contributions, taxable-funded SPIA purchase, tax, the net ACA premium when
-   it counts as an expense). Cash pays outflows before anything is sold: cash
+   earnings (4.4). Outflows are the taxable account's in 3.1. Cash pays outflows before anything is sold: cash
    used = min(inflows, outflows), surplus = inflows − cash used. The surplus
    stays in the account with its own amount as basis.
 3. Net sale = min(max(0, outflows − inflows), V): only what cash does not cover
@@ -421,7 +424,7 @@ Per person:
   (taxed, not cash). An inheritance of an IRA is not an event: it is an
   inherited IRA (7.4) whose year inherited sets when it arrives.
 - An event fires in the year the person reaches its age, while they are alive;
-  its amounts are rounded to `Round_To`.
+  the year's summed cash in, cash out, and LTCG are each rounded to `Round_To`.
 - Cash is nominal: no inflation, no tax, no basis. It enters the taxable
   account and earns for half a year (4.1).
 - Include switch (RPM's include y/n per event): `Event.include`, true unless
@@ -444,7 +447,8 @@ Per person:
 - Medicare Part B/D base premiums: assumed inside living expenses (RPM);
   optional separate line with the same inflation: enrolled people × 12 × (the
   standard Part B premium from reference data, indexed after the last data year
-  to $0.10, plus an input monthly Part D premium in plan-year-1 dollars).
+  to $0.10, plus, when the scenario has Part D, an input monthly Part D premium
+  in plan-year-1 dollars).
 - Option: exclude income taxes (all federal and state tax set to 0).
 - Option: the net ACA premium after the premium tax credit (6.2).
 
@@ -815,7 +819,7 @@ Federal, per year:
    MAGI (AGI plus excluded foreign income, as in step 3; IRC 1411(d)) over the
    threshold ($200,000 single / $250,000 joint, not indexed). NII
    = taxable interest and dividends + qualified/LTCG + taxable SPIA income +
-   entered LTCG, each counted once, less the state tax allocated to NII when
+   entered LTCG + the gain realized on taxable-account sales (4.5), each counted once, less the state tax allocated to NII when
    itemizing: min(state tax, state and local tax (SALT) cap) × NII ÷ AGI (the ratio at most 1), not
    below 0. The SALT cap (IRC 164(b)(7), data) is the year's cap less 30% of
    MAGI over its threshold, not below $10,000; cap and threshold grow 1% a year
@@ -909,7 +913,8 @@ from their state's instructions. The editor helps by putting the inputs in
 the order those instructions use, and by saying which year the figures
 should come from (the plan's start year).
 
-**Inputs.** The Taxes section gets a **State tax** subsection:
+**Inputs.** The Taxes section gets a **State income tax** subsection, one
+column per state headed **Your state** and **After the move**:
 
 - **Method:** None, Flat rate, or Brackets. Existing scenarios open as Flat
   rate (state rate > 0) or None (0); their results do not change.
@@ -922,7 +927,7 @@ should come from (the plan's start year).
   is None).
 - **Deduction:** the state standard deduction per person, or the federal
   itemized amount. **Exemption:** an amount per person.
-- **Escalation:** a yearly rate that indexes the deduction, exemption, and
+- **Bracket growth %:** a yearly rate that indexes the deduction, exemption, and
   bracket bounds from plan year 2 (8.2). Blank means the plan's inflation;
   0 freezes them.
 - **Income the state taxes:** one share per stream in `STREAMS`: Social Security
@@ -934,11 +939,12 @@ should come from (the plan's start year).
 - **Move:** an optional second state, with the same inputs and a move year
   (`state_move_year`). The second state applies from that year on. A blank
   move year means no move, and the second state's inputs are then hidden and
-  not read. The first state needs a method (not None) to move from. The
-  second state is named "State 2" and the first "State".
+  not read. The first state needs a method (not None) to move from. The states
+  are stored as "State" and "State 2"; the names are not editable.
 
 **Validation.** The editor uses the engine's own `StateRules` checks:
-bracket bounds must rise, rates must be from 0 to 99.99%, and so on. It shows
+bracket bounds must rise, bracket rates must be from 0 to 99.99%, and so on.
+The editor limits a flat rate to 0 to 20%. It shows
 each error beside the field it concerns, never as a whole-form error. A
 bracket row with a blank bound and a blank rate is ignored. A row with one
 of the two filled in is an error.
@@ -1312,7 +1318,8 @@ measure. A sweep changes nothing in the scenario.
   a measure: both count a traditional IRA dollar like a Roth dollar, ignoring
   the tax still owed on it, so they would favour converting less.
 - A target the plan cannot use (an IRMAA tier without the Medicare inputs, a
-  rate with no top) is refused, not skipped. Runs are independent: the cost is
+  bracket a scheduled law change leaves without a top) is left out of the run;
+  the other targets still run. Runs are independent: the cost is
   one projection with fill trials (7.6.1) per target.
 
 ## 10. Reference data
@@ -1340,8 +1347,14 @@ Audience: an open-source successor to RPM for Bogleheads users.
 
 - **Run**: `uv run flywheel` from a clone, or `uvx --from
   git+https://github.com/davidski/retirement-flywheel flywheel`. Not published
-  to PyPI. A `[project.scripts]` entry point starts uvicorn on 127.0.0.1 only,
-  port 8765 by default (`--port`), and opens the browser (`--no-browser`).
+  to PyPI. A `[project.scripts]` entry point starts uvicorn on 127.0.0.1 by
+  default (`--host`; the app has no login, so keep it private), port 8765 by
+  default (`--port`), and opens the browser (`--no-browser`). It answers only
+  to `127.0.0.1` and `localhost`; `FLYWHEEL_ALLOWED_HOSTS` (comma-separated)
+  adds hostnames, for example behind a reverse proxy.
+- **Command line**: `flywheel run [scenario|-] [--compare|--sweep|--example]`
+  projects a scenario file, saved scenario name, or stdin without the web app
+  and prints the results as JSON, in the web app's results download envelope.
 - **Stack**: Starlette with Jinja2 templates; htmx vendored in the repo; Tailwind
   CSS built by the pinned standalone CLI (`just setup` fetches it once, `just css`
   builds), with the built CSS committed; charts are server-rendered SVG.
@@ -1394,10 +1407,10 @@ Audience: an open-source successor to RPM for Bogleheads users.
   of plain links per labeled category with the current chart marked rather than
   linked, over one shared chart. Balances: portfolio balance with the baseline
   and, beneath, the balances plan minus baseline (no tax still owed counted),
-  value of conversions (the break-even value of 9.2: after all taxes, plan minus baseline), balances by account stacked, taxable account balance. Income and spending:
+  value of conversions (the break-even value of 9.2: after all taxes, plan minus baseline), balances by account stacked, account mix, taxable account balance. Income and spending:
   income and expenses, expenses as a share of investments. Taxes: federal and
   state tax with average and marginal rates, taxable Social Security.
-  Withdrawals and RMDs: withdrawal rate, RMDs with the owners' IRAs and
+  Withdrawals: withdrawal rate, RMDs with the owners' IRAs and
   inherited IRAs as separate series. Each chart has its data table. The value chart is
   one single-axis area from a zero rule, the 9.2 break-even working per year in the
   chosen dollars (negatives drawn below the rule, never clamped), with the age ruler's
@@ -1487,9 +1500,9 @@ Audience: an open-source successor to RPM for Bogleheads users.
   benchmark premiums (a year, person, and annual amount table under ACA, 6.2; one row
   per person and year), and the heirs' return of each account (blank: its final-year
   rate, 9.3; an account not in the plan keeps none) have fields too.
-  Expense steps, temporary expenses, bracket rows, each adjustment table, and the
-  excluded foreign income and entered ACA benchmark tables
-  start with 4, 4, 12, 2, 2, and 2 rows; **Add row** gives one more (a button that
+  Expense steps, temporary expenses, bracket rows, each adjustment table, the
+  excluded foreign income and entered ACA benchmark tables, and cash events
+  start with 4, 4, 12, 2, 2, 2, and 1 rows; **Add row** gives one more (a button that
   posts the current fields to `/s/<name>/addrow` and sends the page to the new
   row), up to 40; each row has a **Remove** button (the same post to
   `/s/<name>/removerow`) that deletes it and moves the later rows up, and a
@@ -1533,8 +1546,10 @@ Audience: an open-source successor to RPM for Bogleheads users.
     keeps its inputs through edits, saving and reopening, but the stream is off
     in the plan (7.5). The row is checked like a ticked one, except that its
     age and limit checks do not run. The section summary counts it as off.
-  - Cash events: six rows inside Money out (Include, age, person, cash in, cash
-    out, capital gain, label of up to 120 characters); a row with an age, label
+  - Cash events: a table inside Money out (Include, age, person, cash in, cash
+    out, capital gain, label of up to 120 characters), one row to start;
+    **Add row** gives more, up to 40, and a scenario is refused only past 40
+    events. A row with an age, label
     or amount is an event. Include is ticked by default. Cleared, the row keeps
     its inputs through edits, saving and reopening, is checked like a ticked
     row, and is off in the plan (5.4). The section summary counts it as off.
