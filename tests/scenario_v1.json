@@ -1,0 +1,610 @@
+{
+  "format": "flywheel-scenario",
+  "version": 1,
+  "scenario": {
+    "start_year": 2026,
+    "years": 20,
+    "people": [
+      {
+        "birth_year": 1962,
+        "rmd_start_age": 75,
+        "death_age": null,
+        "qcd_offset": "123.45"
+      },
+      {
+        "birth_year": 1965,
+        "rmd_start_age": null,
+        "death_age": 80,
+        "qcd_offset": "0"
+      }
+    ],
+    "accounts": [
+      {
+        "name": "ira1",
+        "kind": "ira",
+        "balance": "100000.10",
+        "rate": "0.05",
+        "owner": 0,
+        "withdrawals": [
+          {
+            "amount": "1000",
+            "change": "0.03",
+            "start_age": 65,
+            "end_age": 80
+          },
+          {
+            "amount": "500",
+            "change": "0",
+            "start_age": 70,
+            "end_age": null
+          }
+        ],
+        "contribution": {
+          "amount": "2000",
+          "change": "0.01",
+          "start_age": 60,
+          "end_age": 64
+        },
+        "spouse_birth_year": 1965,
+        "inherited": null
+      },
+      {
+        "name": "ira2",
+        "kind": "ira",
+        "balance": "50000",
+        "rate": "0.04",
+        "owner": 1,
+        "withdrawals": [],
+        "contribution": null,
+        "spouse_birth_year": null,
+        "inherited": null
+      },
+      {
+        "name": "roth1",
+        "kind": "roth",
+        "balance": "30000",
+        "rate": "0.06",
+        "owner": 0,
+        "withdrawals": [],
+        "contribution": {
+          "amount": "500",
+          "change": "0",
+          "start_age": 0,
+          "end_age": null
+        },
+        "spouse_birth_year": null,
+        "inherited": null
+      },
+      {
+        "name": "conv",
+        "kind": "roth",
+        "balance": "1000",
+        "rate": "0.06",
+        "owner": 0,
+        "withdrawals": [
+          {
+            "amount": "100",
+            "change": "0",
+            "start_age": 0,
+            "end_age": null
+          }
+        ],
+        "contribution": null,
+        "spouse_birth_year": null,
+        "inherited": null
+      },
+      {
+        "name": "inh1",
+        "kind": "ira",
+        "balance": "20000",
+        "rate": "0.03",
+        "owner": 0,
+        "withdrawals": [
+          {
+            "amount": "300",
+            "change": "0",
+            "start_age": 64,
+            "end_age": 70
+          }
+        ],
+        "contribution": null,
+        "spouse_birth_year": null,
+        "inherited": {
+          "year": 2024,
+          "rule": "ten_year",
+          "first_rmd_age": null,
+          "schedule": [
+            "0.05",
+            "0.05",
+            "0.05",
+            "0.05",
+            "0.05",
+            "0.05",
+            "0.05",
+            "0.05",
+            "0.05",
+            "1"
+          ]
+        }
+      },
+      {
+        "name": "inh2",
+        "kind": "ira",
+        "balance": "10000",
+        "rate": "0.03",
+        "owner": 1,
+        "withdrawals": [],
+        "contribution": null,
+        "spouse_birth_year": null,
+        "inherited": {
+          "year": 2030,
+          "rule": "ten_year",
+          "first_rmd_age": null,
+          "schedule": [
+            "0.1",
+            "0.1111111111111111111111111111",
+            "0.125",
+            "0.1428571428571428571428571429",
+            "0.1666666666666666666666666667",
+            "0.2",
+            "0.25",
+            "0.3333333333333333333333333333",
+            "0.5",
+            "1"
+          ]
+        },
+        "include": false
+      }
+    ],
+    "taxable_balance": "250000",
+    "taxable_return": "0.035",
+    "qualified_share": "0.4",
+    "living_expenses": "60000",
+    "inflation": "0.02",
+    "steps": [
+      [
+        70,
+        "-0.1"
+      ],
+      [
+        80,
+        "-0.05"
+      ]
+    ],
+    "temporary_expenses": [
+      {
+        "amount": "12000",
+        "start_year": 2026,
+        "end_year": 2030
+      }
+    ],
+    "expense_adjustments": [
+      [
+        2027,
+        "-1500.5"
+      ]
+    ],
+    "agi_adjustments": [
+      [
+        2028,
+        "2500"
+      ],
+      [
+        2029,
+        "-300"
+      ]
+    ],
+    "auto_withdrawals": true,
+    "taxable_minimum": "10000",
+    "withdrawal_order": [
+      "ira2",
+      "ira1",
+      "roth1"
+    ],
+    "round_to": "0.01",
+    "federal_index": "0.025",
+    "exclude_taxes": true,
+    "parity": true,
+    "single_year": 2046,
+    "ss": [
+      {
+        "owner": 0,
+        "pia": "30000",
+        "claim_age": 67,
+        "fra_months": 800,
+        "first_months": 9,
+        "cola": "0.02",
+        "current": null,
+        "extra": "1200",
+        "extra_start": 62,
+        "extra_end": 70
+      },
+      {
+        "owner": 1,
+        "pia": "20000",
+        "claim_age": 67,
+        "fra_months": null,
+        "first_months": 12,
+        "cola": "0.02",
+        "current": "18000",
+        "extra": "0",
+        "extra_start": 0,
+        "extra_end": null
+      }
+    ],
+    "ss_spousal": true,
+    "ss_cut": [
+      "0.2",
+      2034
+    ],
+    "ss_tax_ends": 2040,
+    "incomes": [
+      {
+        "kind": "pension",
+        "amount": "12000",
+        "change": "0.01",
+        "start_age": 65,
+        "end_age": 90,
+        "owner": 0,
+        "survivor": "0.5"
+      },
+      {
+        "kind": "pension",
+        "amount": "1",
+        "change": "0",
+        "start_age": 0,
+        "end_age": null,
+        "owner": 0,
+        "survivor": null
+      },
+      {
+        "kind": "other",
+        "amount": "500",
+        "change": "-0.02",
+        "start_age": 0,
+        "end_age": null,
+        "owner": 1,
+        "survivor": null
+      },
+      {
+        "kind": "other",
+        "amount": "7",
+        "change": "0",
+        "start_age": 0,
+        "end_age": null,
+        "owner": 0,
+        "survivor": null
+      },
+      {
+        "kind": "earned",
+        "amount": "40000",
+        "change": "0",
+        "start_age": 60,
+        "end_age": 64,
+        "owner": 0,
+        "survivor": null
+      }
+    ],
+    "states": [
+      {
+        "name": "Statia",
+        "flat_rate": "0.05",
+        "flat_base": "taxable",
+        "brackets": [],
+        "brackets_mfj": null,
+        "deduction": "itemized",
+        "standard_deduction": "0",
+        "exemption": "0",
+        "escalation": "0.02",
+        "include": [
+          [
+            "ss",
+            "0"
+          ],
+          [
+            "pension1",
+            "0.5"
+          ]
+        ],
+        "agi_adjustments": [
+          [
+            2027,
+            "1000"
+          ]
+        ]
+      },
+      {
+        "name": "Otherland",
+        "flat_rate": null,
+        "flat_base": "agi",
+        "brackets": [
+          [
+            "0",
+            "0.02"
+          ],
+          [
+            "20000",
+            "0.04"
+          ]
+        ],
+        "brackets_mfj": [
+          [
+            "0",
+            "0.02"
+          ],
+          [
+            "40000",
+            "0.04"
+          ]
+        ],
+        "deduction": "standard",
+        "standard_deduction": "5000",
+        "exemption": "1000",
+        "escalation": "0.02",
+        "include": [],
+        "agi_adjustments": []
+      }
+    ],
+    "state_move_year": 2032,
+    "conversions": {
+      "source": "ira1",
+      "target": "conv",
+      "entered": [
+        [
+          2026,
+          "1000.5"
+        ],
+        [
+          2027,
+          "2000"
+        ]
+      ],
+      "schedule": null,
+      "withdrawals": [
+        [
+          2030,
+          "500"
+        ]
+      ],
+      "fill": null
+    },
+    "qcds": [
+      {
+        "source": "ira1",
+        "start_age": 71,
+        "amount": "1000",
+        "years": 3,
+        "include": false
+      }
+    ],
+    "medicare": {
+      "prior_magi": [
+        "1",
+        "2"
+      ],
+      "part_d": true,
+      "part_d_premium": "30",
+      "base_premiums": true,
+      "irmaa_in_expenses": false,
+      "excluded_foreign_income": [
+        [
+          2030,
+          "100"
+        ]
+      ]
+    },
+    "aca": {
+      "benchmark": [
+        "9000",
+        "0"
+      ],
+      "growth": "0.05",
+      "entered": [
+        [
+          2030,
+          0,
+          "11000"
+        ]
+      ],
+      "in_expenses": true
+    },
+    "spia": {
+      "price": "20000",
+      "funding": "ira2",
+      "purchase_age": 70,
+      "start_age": 71,
+      "income": "1500",
+      "end_age": 90,
+      "cola": "0.02",
+      "exclusion_ratio": "0",
+      "annuitant": 1,
+      "survivor": "0.5"
+    },
+    "events": [
+      {
+        "age": 70,
+        "person": 1,
+        "cash_in": "5000",
+        "cash_out": "1000",
+        "ltcg": "200",
+        "label": "gift"
+      },
+      {
+        "age": 75,
+        "person": 0,
+        "cash_in": "0",
+        "cash_out": "0",
+        "ltcg": "0",
+        "label": "",
+        "include": false
+      }
+    ],
+    "itemized": "30000",
+    "itemized_change": "0.01",
+    "itemized_end_year": 2040,
+    "allocation": {
+      "method": "c",
+      "mode": "r-t",
+      "returns": {
+        "stocks": "0.07",
+        "bonds": "0.03",
+        "tax_exempt": "0.02",
+        "money_market": "0.01"
+      },
+      "mixes": {
+        "taxable": {
+          "stocks": "0.4",
+          "bonds": "0.2",
+          "tax_exempt": "0.1"
+        },
+        "ira1": {
+          "stocks": "0.5",
+          "bonds": "0.25",
+          "tax_exempt": "0"
+        },
+        "ira2": {
+          "stocks": "0.5",
+          "bonds": "0.25",
+          "tax_exempt": "0"
+        },
+        "roth1": {
+          "stocks": "0.5",
+          "bonds": "0.25",
+          "tax_exempt": "0"
+        },
+        "conv": {
+          "stocks": "0.5",
+          "bonds": "0.25",
+          "tax_exempt": "0"
+        },
+        "inh1": {
+          "stocks": "0.5",
+          "bonds": "0.25",
+          "tax_exempt": "0"
+        },
+        "inh2": {
+          "stocks": "0.5",
+          "bonds": "0.25",
+          "tax_exempt": "0"
+        }
+      },
+      "target": "0.6",
+      "change_age": 70,
+      "mixes_after": {
+        "taxable": {
+          "stocks": "0.3",
+          "bonds": "0",
+          "tax_exempt": "0"
+        },
+        "ira1": {
+          "stocks": "0.3",
+          "bonds": "0",
+          "tax_exempt": "0"
+        },
+        "ira2": {
+          "stocks": "0.3",
+          "bonds": "0",
+          "tax_exempt": "0"
+        },
+        "roth1": {
+          "stocks": "0.3",
+          "bonds": "0",
+          "tax_exempt": "0"
+        },
+        "conv": {
+          "stocks": "0.3",
+          "bonds": "0",
+          "tax_exempt": "0"
+        },
+        "inh1": {
+          "stocks": "0.3",
+          "bonds": "0",
+          "tax_exempt": "0"
+        },
+        "inh2": {
+          "stocks": "0.3",
+          "bonds": "0",
+          "tax_exempt": "0"
+        }
+      },
+      "target_after": "0.4",
+      "tax_exempt_share": "0.1",
+      "undistributed_share": "0.2"
+    },
+    "base_withdrawal_adjust": [
+      [
+        "ira1",
+        0,
+        "-500"
+      ]
+    ],
+    "ss_alt": [
+      {
+        "owner": 0,
+        "pia": "24000",
+        "claim_age": 70,
+        "fra_months": null,
+        "first_months": 12,
+        "cola": "0.02",
+        "current": null,
+        "extra": "0",
+        "extra_start": 0,
+        "extra_end": null
+      }
+    ],
+    "ss_alt_cut": [
+      "0.2",
+      2032
+    ],
+    "ss_case": "alternate",
+    "taxable_basis": "180000",
+    "law_change": {
+      "year": 2030,
+      "rates": [
+        "0.1",
+        "0.1",
+        "0.1",
+        "0.1",
+        "0.1",
+        "0.1",
+        "0.1"
+      ],
+      "tops_single": [
+        "10000",
+        "20000",
+        "30000",
+        "40000",
+        "50000",
+        "60000"
+      ],
+      "tops_mfj": [
+        "20000",
+        "40000",
+        "60000",
+        "80000",
+        "100000",
+        "120000"
+      ],
+      "deduction_single": "12000",
+      "deduction_mfj": "24000"
+    }
+  },
+  "settings": {
+    "discount_rate": "0.025",
+    "heirs_rate": "0.22",
+    "heirs_divisor": "16.5",
+    "heirs_returns": [
+      [
+        "taxable",
+        "0.04"
+      ],
+      [
+        "ira1",
+        "0.05"
+      ]
+    ],
+    "heirs_pattern": "rmd",
+    "heirs_discount": "0.015",
+    "heirs_age": 45
+  }
+}

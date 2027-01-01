@@ -4,6 +4,7 @@ import dataclasses
 import json
 import typing
 from decimal import Decimal as D
+from pathlib import Path
 
 import pytest
 
@@ -504,3 +505,43 @@ def test_an_old_ss_baseline_that_is_null_or_equal_to_ss_is_just_dropped(value):
 def test_an_old_ss_baseline_that_would_lose_data_is_refused(extra):
     with pytest.raises(ValueError, match="ss_baseline"):
         loads(old_file(**extra)[1])
+
+
+def _kept(old, new, path="$"):
+    """Every value in `old` is in `new` unchanged; `new` may add fields (with their defaults)."""
+    if isinstance(old, dict):
+        assert isinstance(new, dict), path
+        for k, v in old.items():
+            assert k in new, f"{path}.{k}: dropped or renamed"
+            _kept(v, new[k], f"{path}.{k}")
+    elif isinstance(old, list):
+        assert isinstance(new, list) and len(new) == len(old), path
+        for i, (a, b) in enumerate(zip(old, new)):
+            _kept(a, b, f"{path}[{i}]")
+    else:
+        assert old == new, f"{path}: {old!r} became {new!r}"
+
+
+def test_a_frozen_version_1_file_still_loads_with_every_value_kept():
+    """tests/scenario_v1.json was saved once and is never regenerated. A failure here means a change breaks saved
+    files: until app v1.0, add an in-place fix to serialize._upgrade_v1; after it, bump VERSION and add an UPGRADES step."""
+    text = (Path(__file__).parent / "scenario_v1.json").read_text()
+    scenario, settings = loads(text)
+    old, new = json.loads(text), json.loads(dumps(scenario, settings))
+    _kept(old["scenario"], new["scenario"], "scenario")
+    _kept(old["settings"], new["settings"], "settings")
+
+
+def test_a_newer_file_names_the_app_that_saved_it():
+    d = json.loads(dumps(SINK)) | {"version": 99, "app_version": "v9.9.9"}
+    with pytest.raises(ValueError, match=r"saved by Retirement Flywheel v9.9.9; update this app"):
+        loads(json.dumps(d))
+    del d["app_version"]
+    with pytest.raises(ValueError, match="saved by a newer Retirement Flywheel"):
+        loads(json.dumps(d))
+
+
+def test_app_version_is_written_when_given_and_ignored_on_load():
+    text = dumps(SINK, SETTINGS, "v1.2.3")
+    assert json.loads(text)["app_version"] == "v1.2.3" and loads(text) == (SINK, SETTINGS)
+    assert "app_version" not in json.loads(dumps(SINK, SETTINGS))
