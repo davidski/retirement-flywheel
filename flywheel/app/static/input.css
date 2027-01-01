@@ -260,7 +260,7 @@
   .evs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding-bottom: 6px; }
   .evs > h4 { grid-column: 1 / -1; }
   .evs .fld { grid-template-columns: minmax(0, 1fr); }
-  .evs > .evhead { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0 20px; margin-top: 14px; }  /* heading, Include and Remove on one line, on the heading's baseline */
+  .evhead { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0 20px; margin-top: 14px; }  /* heading, Include and Remove on one line, on the heading's baseline */
   .evhead h4 { margin: 0; }
   .evhead .fld.chk { grid-template-columns: auto 1fr; align-items: baseline; padding: 0; } .evhead .fld.chk input[type=checkbox] { margin: 0; }
   .evhead .rm { margin-left: auto; }

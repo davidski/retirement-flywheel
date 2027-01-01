@@ -98,8 +98,8 @@
 <details class="sect" id="s-inherited"><summary><span>Inherited IRAs</span><span class="sum" id="sum-inherited">{{ sums.inherited }}</span></summary><fieldset><legend class="sr-only">Inherited IRAs</legend>
   <p class="note">A balance of 0 leaves the slot empty, and clearing Include switches a slot off without losing its inputs. Up to two. RMDs follow the ten-year rule or the stretch table (life expectancy).</p>
   {% for k in (1, 2) %}
-  <div class="grp" role="group" aria-labelledby="inh{{ k }}-h"><h4 id="inh{{ k }}-h">Inherited IRA {{ k }}</h4>
-  {{ chk("inh%d_on" % k, "Include") }}
+  <div class="grp" role="group" aria-labelledby="inh{{ k }}-h"><div class="evhead"><h4 id="inh{{ k }}-h">Inherited IRA {{ k }}</h4>
+  {{ chk("inh%d_on" % k, "Include") }}</div>
   {{ fld("inh%d_balance" % k, "Balance", "$") }}{{ sel("inh%d_owner" % k, "Owner", PEOPLE) }}
   {{ fld("inh%d_year" % k, "Year inherited") }}
   {{ sel("inh%d_rule" % k, "Rule", (("ten_year", "Ten-year"), ("stretch", "Stretch"))) }}
