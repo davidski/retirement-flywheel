@@ -274,6 +274,21 @@ def entered_withdrawal(c: Conversions | None, name: str, year: int, left: Decima
     return take
 
 
+def draw_layers(clear: Decimal, layers: tuple, year: int, draw: Decimal):
+    """SPEC 8.4.1: a draw from the conversion account uses the opening layer `clear`, then the `layers` ((year, amount),
+    oldest first), then earnings. Returns (clear left, layers left, the part from layers still inside their five
+    years in `year`, the part from earnings). Pure: the caller keeps the state."""
+    take = min(draw, clear)
+    clear, draw, early, kept = clear - take, draw - take, D(0), []
+    for y, amt in layers:
+        take = min(draw, amt)
+        draw -= take
+        early += take * (year <= y + 4)
+        if amt > take:
+            kept.append((y, amt - take))
+    return clear, tuple(kept), early, draw
+
+
 def last_data_year() -> int:
     return max(int(p.stem) for p in DATA_DIR.glob("*.toml"))
 

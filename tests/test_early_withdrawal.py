@@ -224,16 +224,14 @@ def test_roth_warning_scheduled_once_a_year_per_run():
     p = project(scen((roth(withdrawals=(Withdrawal(D(5000), start_age=50),)),), years=3))  # 59, 60, 61
     (w,) = kinds(p, "roth_early")
     assert (w.year, w.data) == (2027, dict(accounts=("roth",), amount=D(5000)))
-    assert "5-year and ordering rules are not modeled" in w and str(w).startswith("2027:")
+    assert "tax on Roth earnings is not modeled" in w and str(w).startswith("2027:")
     assert p.rows[0].tax.penalty == 0  # no penalty is modeled on a Roth
 
 
 def test_roth_warning_automatic_draw_and_conversion_account():
     conv = Account("conv", "roth", D(50000), D(0))
     c = Conversions("ira", "conv", withdrawals=((2027, D(7000)),))
-    p = project(scen((ira(), conv), years=1, conversions=c))
-    (w,) = kinds(p, "roth_early")
-    assert w.data == dict(accounts=("conv",), amount=D(7000))
+    assert not kinds(project(scen((ira(), conv), years=1, conversions=c)), "roth_early")  # inside the opening layer (SPEC 8.4.1)
     auto = project(scen((roth(),), years=1, taxable_balance=D(0), auto_withdrawals=True))
     (w,) = kinds(auto, "roth_early")
     assert w.data["accounts"] == ("roth",) and w.data["amount"] == auto.rows[0].automatic
@@ -266,3 +264,79 @@ def test_roth_warning_fires_while_any_of_the_year_is_before_59_and_a_half(m, yea
     p = project(scen((r,), people=(Person(1968, birth_month=m),), years=2))
     assert [w.year for w in kinds(p, "roth_early")] == years
     assert all(w.data["amount"] == 5000 for w in kinds(p, "roth_early"))  # the whole draw, not a pro-rata share
+
+
+# --- Conversion five-year rule (SPEC 8.4.1) -------------------------------------------------------------------
+# Person 1 born July 1977: 50 in 2027 and before 59 1/2 in all six years. Accounts earn nothing, so every figure is a
+# draw times 10%. The entered conversions are 20,000 in 2027 and in 2028.
+
+
+def ladder(draw, opening=D(0), **kw):
+    conv = Account("conv", "roth", opening, D(0))
+    c = Conversions("ira", "conv", entered=((2027, D(20000)), (2028, D(20000))), withdrawals=draw)
+    return scen((ira(), conv), birth=1977, years=6, taxable_balance=D(1000000), conversions=c, **kw)
+
+
+def pens(s):
+    return [r.penalty for r in project(s).rows]
+
+
+def test_ladder_draw_inside_five_years_is_penalized_and_after_is_not():
+    # layers: 2027 (20,000, early through 2031) and 2028 (20,000, early through 2032)
+    assert pens(ladder(((2030, D(20000)),))) == [0, 0, 0, D(2000), 0, 0]  # age 53: the 2027 layer is early: 10% of 20,000
+    assert pens(ladder(((2032, D(20000)),))) == [0] * 6  # 2032 is 2027 + 5: that layer is clear
+
+
+def test_ladder_draw_takes_the_oldest_layer_first():
+    # 2032: 20,000 from the clear 2027 layer, then 10,000 from the early 2028 layer
+    assert pens(ladder(((2032, D(30000)),))) == [0, 0, 0, 0, 0, D(1000)]
+    # 2031: both layers early: 30,000 x 10%
+    assert pens(ladder(((2031, D(30000)),))) == [0, 0, 0, 0, D(3000), 0]
+
+
+def test_ladder_draw_uses_the_opening_layer_before_any_conversion():
+    assert pens(ladder(((2028, D(45000)),), opening=D(10000))) == [
+        0,
+        D(3500),
+        0,
+        0,
+        0,
+        0,
+    ]  # 10,000 opening + 20,000 (2027) + 15,000 (2028): 35,000 early
+
+
+def test_ladder_draw_before_any_conversion_and_layers_carry_across_years():
+    # 2027 draw of 5,000 takes the year's own conversion (7.6); the rest of that layer is drawn in 2029
+    assert pens(ladder(((2027, D(5000)), (2029, D(15000))))) == [D(500), 0, D(1500), 0, 0, 0]
+    # a later draw starts from what earlier draws left: 5,000 of the 2027 layer after 2027's 15,000
+    assert pens(ladder(((2027, D(15000)), (2032, D(10000))))) == [D(1500), 0, 0, 0, 0, D(500)]  # 2032: 5,000 clear + 5,000 of 2028
+
+
+def test_ladder_draw_is_not_penalized_from_60_or_under_parity():
+    assert pens(dataclasses.replace(ladder(((2030, D(20000)),)), people=(Person(1970, birth_month=7),))) == [0] * 6  # age 60 in 2030
+    assert pens(ladder(((2030, D(20000)),), parity=True)) == [0] * 6  # P19
+    assert pens(ladder(((2030, D(20000)),))) == [0, 0, 0, D(2000), 0, 0]  # the same scenario without parity
+
+
+def test_earnings_draw_warns_and_a_layer_draw_does_not():
+    assert not kinds(project(ladder(((2030, D(20000)),))), "roth_early")  # a penalized layer draw is not a warning
+    conv = Account("conv", "roth", D(10000), D("0.1"))  # 2027 ends at 11,000: 10,000 opening and 1,000 earnings
+    c = Conversions("ira", "conv", withdrawals=((2028, D(10500)),))
+    p = project(scen((ira(), conv), birth=1977, years=2, conversions=c))
+    (w,) = kinds(p, "roth_early")
+    assert (w.year, w.data) == (2028, dict(accounts=("conv",), amount=D(10500)))
+    assert p.rows[1].penalty == 0  # earnings carry no penalty here (not modeled)
+    c = Conversions("ira", "conv", withdrawals=((2028, D(10000)),))
+    assert not kinds(project(scen((ira(), conv), birth=1977, years=2, conversions=c)), "roth_early")  # the opening layer only
+
+
+def test_automatic_draw_is_sized_to_cover_the_layer_penalty():
+    # 50,000 opening + the 2027 conversion of 10,000 (under the standard deduction: no tax). The draw W covers 54,500 of living
+    # plus 10% of the part over the opening layer: W = 54,500 + 0.1 (W - 50,000), so W = 55,000 and the penalty is 500.
+    conv = Account("conv", "roth", D(50000), D(0))
+    c = Conversions("ira", "conv", entered=((2027, D(10000)),))
+    s = scen((ira(), conv), birth=1977, years=1, taxable_balance=D(0), living_expenses=D(54500), conversions=c, auto_withdrawals=True)
+    (r,) = project(dataclasses.replace(s, withdrawal_order=("conv",))).rows
+    assert abs(r.automatic - 55000) <= 1  # the solve stops within 1 (8.3)
+    assert abs(r.penalty - 500) <= CENT and r.end["conv"] == 60000 - r.automatic  # 10% of the 5,000 over the opening layer
+    assert abs(r.end["taxable"]) <= 1  # the penalty is in the solve

@@ -14,6 +14,7 @@ from .conversions import (
     Qcd,
     contribution,
     convert,
+    draw_layers,
     entered_withdrawal,
     fill_active,
     fill_check,
@@ -364,6 +365,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     track = not s.parity
     basis = taxable if s.taxable_basis is None else s.taxable_basis
     unlisted_warned = False
+    clear, layers = bal.get(conv_acct, D(0)), ()  # SPEC 8.4.1: the conversion account's opening layer, then one layer per conversion year
     al = s.allocation
     kinds = {
         "taxable": "taxable",
@@ -484,6 +486,8 @@ def project(s: Scenario, data_for=None) -> Projection:
                     if a.kind == "ira" and not a.inherited and (m := early_months(ew, ages[qown[n]], s.people[qown[n]].birth_month))
                 }
             )
+            # SPEC 8.4.1: the conversion account's early layers join the base, by its owner's months
+            mc = 0 if s.parity or conv_acct not in accts else early_months(ew, ages[qown[conv_acct]], s.people[qown[conv_acct]].birth_month)
             young_sched = sum((sched[n] * m / 12 for n, m in young.items()), D(0))
 
             # Step 5: IRMAA from two years earlier (6.1), added to living expenses unless reported only.
@@ -583,9 +587,12 @@ def project(s: Scenario, data_for=None) -> Projection:
                 )
                 if st:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
                     tax = replace(tax, state=st, total=tax.total + st.tax)
+                early_layers = draw_layers(
+                    clear, layers + ((year, conv_total),), year, sched.get(conv_acct, D(0)) + take.get(conv_acct, D(0))
+                )[2]
                 pen = r(
-                    ew["rate"] * (young_sched + sum((take.get(n, D(0)) * m / 12 for n, m in young.items()), D(0)))
-                )  # SPEC 8.4, in the solve (8.3)
+                    ew["rate"] * (young_sched + sum((take.get(n, D(0)) * m / 12 for n, m in young.items()), D(0)) + early_layers * mc / 12)
+                )  # SPEC 8.4 and 8.4.1, in the solve (8.3); a trial leaves the layers as they were
                 tax = replace(tax, penalty=pen, total=tax.total + pen)
                 if s.exclude_taxes:  # SPEC 8 item 7: every income tax is 0; the return lines stay
                     tax = replace(
@@ -671,16 +678,19 @@ def project(s: Scenario, data_for=None) -> Projection:
             break
         last_amount, qcd_offset, living = la, qo, yl
         warns += tw
-        # SPEC 8.4: Roth and conversion-account draws by an owner with any of the year before 59 1/2, the survivor after a death (qown); the
-        # 5-year and ordering rules are not modeled
+        # SPEC 8.4.1: commit the year's draw to the layers, once
+        cdraw = sched.get(conv_acct, D(0)) + take.get(conv_acct, D(0))
+        clear, layers, _, cearn = draw_layers(clear, layers + ((year, conv_total),), year, cdraw)
+        # SPEC 8.4: Roth draws, and conversion-account draws that reach earnings, by an owner with any of the year before 59 1/2, the
+        # survivor after a death (qown)
         early = {
-            n: sched[n] + take.get(n, D(0))
+            n: (cdraw if cearn else D(0)) if n == conv_acct else sched[n] + take.get(n, D(0))
             for n, a in accts.items()
             if a.kind == "roth" and h.alive(qown[n], year) and early_months(ew, ages[qown[n]], s.people[qown[n]].birth_month)
         }
         early = {n: v for n, v in early.items() if v > 0}
         if early:
-            text = f"{year}: Roth withdrawal from {', '.join(early)} before 59½; the Roth 5-year and ordering rules are not modeled"
+            text = f"{year}: Roth withdrawal from {', '.join(early)} before 59½; tax on Roth earnings is not modeled"
             warns.append(Warn(text, "roth_early", year, dict(accounts=tuple(early), amount=sum(early.values(), D(0)))))
 
         # Step 9: tax is paid from the taxable account; end balances.
