@@ -15,12 +15,12 @@ from decimal import Decimal, InvalidOperation
 from html import escape
 
 from flywheel.app import charts, form, notes
-from flywheel.app.form import _year_data
 from flywheel.engine import Scenario, YearRow, rnd, sweep
 from flywheel.engine.compare import _sub
 from flywheel.engine.income import first_benefit
 from flywheel.engine.inherited import arrives
 from flywheel.engine.medicare import ACA_HIGH, ACA_LOW, aca_eligible_years, poverty_guideline
+from flywheel.engine.tax import year_data
 
 D = Decimal
 ZERO = D(0)
@@ -40,7 +40,7 @@ class Dollars:
 
 
 def brackets(s: Scenario, year: int, mfj: bool):
-    return _year_data(year, s.federal_index, s.round_to, s.law_change)["federal"]["brackets"]["mfj" if mfj else "single"]
+    return year_data(year, s.federal_index, s.round_to, s.law_change)["federal"]["brackets"]["mfj" if mfj else "single"]
 
 
 def marginal(s: Scenario, row: YearRow) -> Decimal:

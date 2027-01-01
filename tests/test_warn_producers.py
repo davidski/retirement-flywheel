@@ -72,7 +72,7 @@ def test_a_conversion_capped_at_the_ira_also_keeps_its_text():
 def test_an_account_outside_the_withdrawal_order_is_named():
     s = built().scenario
     s = dataclasses.replace(s, withdrawal_order=("IRA 1",), auto_withdrawals=True, living_expenses=D(9000000), taxable_minimum=D(1000))
-    w = first(project(s, form.data_for(s)).warnings, "idle_accounts")
+    w = first(project(s).warnings, "idle_accounts")
     assert (w.year, dict(w.data)) == (2027, dict(accounts=("Roth 1", "IRA 2", "Roth 2")))
 
 

@@ -37,6 +37,9 @@ D = Decimal
 MAX_ITER, TOL = 50, D(1)  # automatic-withdrawal solve (SPEC 8.3)
 
 
+_hints = functools.cache(typing.get_type_hints)  # per class; annotations never change at run time
+
+
 def _bad_type(v, t, path: str) -> str | None:
     """Path of the first value that does not match its annotation (Decimal means Decimal, never float or
     int; int never bool), or None. Walks nested dataclasses, tuples and dicts."""
@@ -61,7 +64,7 @@ def _bad_type(v, t, path: str) -> str | None:
     if is_dataclass(t):
         if not isinstance(v, t):
             return path
-        hints = typing.get_type_hints(type(v))
+        hints = _hints(type(v))
         return next((b for f in fields(v) if (b := _bad_type(getattr(v, f.name), hints[f.name], f"{path}.{f.name}"))), None)
     return None if isinstance(v, t) else path
 
