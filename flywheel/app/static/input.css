@@ -138,6 +138,7 @@
   .sub { color: var(--color-mute); max-width: 78ch; margin: 0 0 14px; }
   .lead { max-width: 78ch; margin: 0 0 10px; }  /* an intro paragraph above a .sub, same measure */
   .note { color: var(--color-mute); font-size: .9375rem; margin: 2px 0 6px; max-width: 70ch; }
+  caption .note { display: block; font-weight: 400; }  /* a table's own note under its caption */
 
   /* forms */
   .setup { max-width: 56rem; }  /* just past the Income and Social Security tables, so group rules end with the content */
