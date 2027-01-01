@@ -143,7 +143,7 @@
   .setup { max-width: 56rem; }  /* just past the Income and Social Security tables, so group rules end with the content */
   .setup .sect { margin-bottom: 22px; }
   /* Setup: six groups in order of use, one under the other; a group's own fields stay in a narrow column, its tables and collapsed sections use the width. */
-  .setup .gcol, .setup .sect .sect .fld { max-width: 27rem; }
+  .setup .gcol .fld:not(.chk), .setup .gcol > table, .setup .sect .sect .fld:not(.chk) { max-width: 27rem; }  /* notes and checkbox hints keep the .note measure */
   .sindex { position: sticky; top: var(--tabs-h); z-index: 9; display: flex; align-items: center; gap: 4px 18px; height: var(--index-h); margin: 0 -28px 14px; padding: 0 28px; overflow-x: auto; white-space: nowrap; background: var(--color-paper); border-bottom: 1px solid var(--color-rule); scrollbar-width: none; }
   .sindex a { color: var(--color-mute); text-decoration: none; padding: 2px 0; border-bottom: 2px solid transparent; }
   .sindex a:hover { color: var(--color-ink); border-color: var(--color-plan); }
