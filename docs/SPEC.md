@@ -272,7 +272,7 @@ flows) is not reproduced.
    method `a`, an input "tax-exempt share of taxable earnings" (default 0)
    replaces this (parity: P8).
 2. An undistributed share (input) of the non-tax-exempt earnings is never
-   taxed as earnings; with a cost basis entered, it is taxed when sold (4.5).
+   taxed as earnings. It adds no cost basis, so it is taxed when sold (4.5).
 3. A qualified-dividend/LTCG share (input) of the non-tax-exempt earnings is
    taxed at LTCG rates; it cannot exceed what the undistributed part leaves.
 4. What remains is ordinary interest and dividends.
@@ -284,11 +284,11 @@ as LTCG and are not cash (the sale amount is the cash).
 
 ### 4.5 Taxable-account cost basis
 
-One input: the taxable account's opening cost basis. Blank means basis is not
-tracked: sales realize no gain, and results are as they were before the input
-existed. An entered figure turns tracking on, and then the undistributed share
-of earnings (4.4), which adds no basis, is gain embedded in the account and
-taxed when sold. Basis is one average-cost figure for the whole account.
+One input: the taxable account's opening cost basis. Blank means the opening
+taxable balance, so gain from the plan's start is still taxed: the
+undistributed share of earnings (4.4), which adds no basis, is gain embedded in
+the account and taxed when sold. Basis is one average-cost figure for the whole
+account.
 
 With tracking on, each year, in order:
 

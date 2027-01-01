@@ -658,8 +658,8 @@ def test_aca_shows_in_year_by_year_year_detail_and_compare(opened):
     assert "(reported only)" in opened.get(f"/s/{NAME}/detail?y=2027").text
 
 
-def test_year_detail_shows_basis_and_gain_only_when_a_basis_is_given(opened):
-    assert "Taxable account cost basis" not in opened.get(f"/s/{NAME}/detail?y=2027").text
+def test_year_detail_shows_basis_and_gain(opened):
+    assert "Taxable account cost basis" in opened.get(f"/s/{NAME}/detail?y=2027").text  # blank: the opening balance
     edit(opened, taxable_basis="100000")
     html = opened.get(f"/s/{NAME}/detail?y=2027").text
     assert "Taxable account cost basis" in html and "Gain realized on sales" in html

@@ -334,8 +334,8 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         "names": names,
         "walk": walk,
         "tax_lines": ret,
-        "basis": None  # 4.5 is off with a blank basis input and under parity (P18)
-        if s.taxable_basis is None or s.parity
+        "basis": None  # 4.5 is off under parity (P18)
+        if s.parity
         else [("Cost basis, end of year", d(r.basis)), ("Gain realized on sales", d(r.realized_gain))],
         "irmaa_tier": r.medicare.tier if r.medicare else None,
         "state": (s.states[1] if r.year >= s.state_move_year else s.states[0]).name
