@@ -1,11 +1,11 @@
-"""Golden regression against RPM v27: four synthetic households (golden_m6_cases.py) run with parity=True, year by year.
+"""Golden regression against RPM v27: five synthetic households (golden_m6_cases.py) run with parity=True, year by year.
 
 Expected values are RPM's results for the same inputs, stored per field and year in golden_m6.json ("A/plan" is the
 plan, "A/base" the baseline with no conversions and default SS; case C has no baseline). A field passes when the engine
 is within 100 (Round_To) in every year outside its KNOWN ranges. KNOWN lists every divergence from RPM explicitly, by
 case, field and year range, with its id; those years are skipped (see test_known_divergence), never tolerated silently.
-Id: R10 (RPM keeps a survivor's larger Social Security benefit on the deceased's row) moves no total. Cases A, C and T
-(A with t-r rebalancing) match RPM in every field and year, and B matches except R10, the only KNOWN entry left, but only
+Id: R10 (RPM keeps a survivor's larger Social Security benefit on the deceased's row) moves no total. Cases A, C, T
+(A with t-r rebalancing) and Q (A with QCDs) match RPM in every field and year, and B matches except R10, the only KNOWN entry left, but only
 with RPM's own errors put back (tests/rpm_errors.py: V21, V48, V53, V54), since the engine does not reproduce them even
 with parity on (SPEC 2, 13b).
 A KNOWN range in which the engine matches in every year fails test_known_divergence: delete it.
@@ -114,6 +114,7 @@ FIELDS = {
     "RMD, owners": lambda r: r.rmd - r.inherited_rmd,
     "RMD, inherited": lambda r: r.inherited_rmd,
     "conversion": lambda r: r.conversion,
+    "QCD": lambda r: r.qcd,
     "contributions": lambda r: r.contributions,
     "scheduled withdrawals": lambda r: r.scheduled,
     "automatic withdrawals": lambda r: r.automatic,
