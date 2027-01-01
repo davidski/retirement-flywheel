@@ -66,8 +66,8 @@ RPM's figures instead. The research behind all of them is in
 ## 3. Household and timeline
 
 - One or two people (married filing jointly or single). Each has a birth year,
-  an optional birth month (used only to place a Social Security claim, 5.1;
-  blank = January), an optional death age, and the plan year in which a survivor switches to
+  an optional birth month (it places a Social Security claim, 5.1; the
+  early-withdrawal penalty does not use it yet, 8.4; blank = January), an optional death age, and the plan year in which a survivor switches to
   single filing. Person 1 is the primary person. Ages in schedules follow
   whose the schedule is: an account's withdrawals and contributions use its
   owner's age; the conversion schedule and the fill use the source IRA owner's
