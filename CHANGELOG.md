@@ -1,5 +1,77 @@
 # Changelog
 
+## [0.7.0](https://github.com/davidski/retirement-flywheel/compare/v0.6.0...v0.7.0) (2027-01-01)
+
+
+### Features
+
+* **app:** keep scenarios in %LOCALAPPDATA% on Windows ([7ace648](https://github.com/davidski/retirement-flywheel/commit/7ace6480afcdda973de9ecc488749d327d35c662))
+* **app:** show the taxable share of Social Security in the chart's tooltip ([c7df6d3](https://github.com/davidski/retirement-flywheel/commit/c7df6d376ebc8f09e8598849855826e7053ee333))
+* claiming age in years and months, placed by an optional birth month ([4a4318d](https://github.com/davidski/retirement-flywheel/commit/4a4318d2a90fffcc8e05b7bd624c2b9237381d5a))
+* **engine:** date the early-withdrawal penalty's 59½ by birth month ([6ff6c14](https://github.com/davidski/retirement-flywheel/commit/6ff6c141acb88d1aba111cc1ea4c435fc681f71a))
+* **engine:** model the 10% early-withdrawal penalty and warn on early Roth draws ([134c60d](https://github.com/davidski/retirement-flywheel/commit/134c60d7a804fc9a200d81a4554e2c24241acb6c))
+* **engine:** model the conversion five-year rule for the conversion account ([447d023](https://github.com/davidski/retirement-flywheel/commit/447d0230ba8efb8e87aa235d8ae4fa136c2dd195))
+* **import:** import inherited IRA scheduled withdrawals from RPM ([9fa443e](https://github.com/davidski/retirement-flywheel/commit/9fa443e3b95f5f14b1e2e4e941c0bc215aa63d8c))
+* **import:** import RPM base-case withdrawal adjustments ([d31f42a](https://github.com/davidski/retirement-flywheel/commit/d31f42a35587594485814d1d635419bd31ccc80e))
+* **import:** import RPM's SPIA, with parity quirk P20 for its uncapped exclusion ([66d170d](https://github.com/davidski/retirement-flywheel/commit/66d170d89a9efe58dca265a89fac621fedb74f7c))
+
+
+### Bug Fixes
+
+* **app:** balance the Year detail columns across screen widths ([00fb0d8](https://github.com/davidski/retirement-flywheel/commit/00fb0d890b9a8281276f6cc5c25fb3dfd8688846))
+* **app:** credit conversions in the Results headline only when nothing else differs from the baseline ([005f0a4](https://github.com/davidski/retirement-flywheel/commit/005f0a46dd36b913f5846e6d921eb68416943c26))
+* **app:** drop the Setup note that results recalculate as you type ([f514c16](https://github.com/davidski/retirement-flywheel/commit/f514c16086467f472c368ea149bc2a9a3b148b55))
+* **app:** even out the dark chart palette's lightness and match the plan colour to the first series ([7b05c6c](https://github.com/davidski/retirement-flywheel/commit/7b05c6c7b5dee042a98c4109a7f3d43a8d5515bb))
+* **app:** format saved date without non-portable %-d ([538ff97](https://github.com/davidski/retirement-flywheel/commit/538ff973092c682f33033b25272452b55f5284a9))
+* **app:** name the field each Who and when note is about ([68ff44a](https://github.com/davidski/retirement-flywheel/commit/68ff44a4b71326cab5fb714215c2268eb8c69ebb))
+* **app:** put each Who and when note under the fields it explains ([614a165](https://github.com/davidski/retirement-flywheel/commit/614a165e2919273deba142809b7906b194f1b289))
+* **app:** say an early Roth draw's year began before 59½, not the whole draw ([3d3c972](https://github.com/davidski/retirement-flywheel/commit/3d3c97219b091a86eb3549b8d4ae147676b1e76a))
+* **app:** tie the Social Security table's row notes to their inputs; set the editor's note rules in SPEC ([a7301bc](https://github.com/davidski/retirement-flywheel/commit/a7301bca981b3477348481d16bedb8d81d7ea4bb))
+* **app:** tie the Who and when notes to their fields for screen readers ([36d099d](https://github.com/davidski/retirement-flywheel/commit/36d099dd236960503e1794f584304f50d197e65b))
+* **engine:** judge the early Roth warning on the effective owner, so a survivor is covered ([737ee8b](https://github.com/davidski/retirement-flywheel/commit/737ee8b20ffdd3f5ecf9f5ad6d95d952246bbc16))
+* **engine:** name the bad value when a Literal field is outside its set ([09d3e01](https://github.com/davidski/retirement-flywheel/commit/09d3e01a3d32eec4203661df250fd84e7fbc2ba2))
+* **engine:** settle an automatic withdrawal that alternates between two rounded amounts at the larger ([80e9626](https://github.com/davidski/retirement-flywheel/commit/80e9626c66ef929bfdbe29c322fd5c2347676d1c))
+* **import:** leave out a SPIA funded from person 2's IRA, start a blank start age at purchase ([367c1d3](https://github.com/davidski/retirement-flywheel/commit/367c1d3228dd1342329cf2701e9dddce239d9394))
+* **import:** leave out a SPIA person 1 dies before buying, or with cells the engine refuses ([3d144e2](https://github.com/davidski/retirement-flywheel/commit/3d144e201b51de4dfe10b746dd1b3e03c9e49df5))
+* run on Windows: import uploads from memory, read files as UTF-8, refuse device names ([6bab054](https://github.com/davidski/retirement-flywheel/commit/6bab05421b8cb17a81613706b8509db7fe83d748))
+
+
+### Performance Improvements
+
+* **engine:** cache year_data and type hints; drop the app's data_for plumbing ([a5a2c75](https://github.com/davidski/retirement-flywheel/commit/a5a2c7578ace795e60acfeef8c38ed10476b7a2a))
+
+
+### Documentation
+
+* claiming age in years and months, birth month ([fae8ca3](https://github.com/davidski/retirement-flywheel/commit/fae8ca3b4bdb1c0e0ca2f8598aa5624a5fc5045e))
+* document the birth-month early-withdrawal penalty ([7a7bff3](https://github.com/davidski/retirement-flywheel/commit/7a7bff38f89e009c0bef60d5fb52a733f3130c27))
+* **engine:** shorten the taxable_basis comment ([4dcb657](https://github.com/davidski/retirement-flywheel/commit/4dcb657eb78934037c4041b991e29106f4a33acd))
+* fix the birth-month and claim-months import notes; drop the unused range readout ([1a6292c](https://github.com/davidski/retirement-flywheel/commit/1a6292cc226a2c857ca1a927a0ba555c6aaf3f99))
+* list what the model leaves out in VALIDATION.md ([52852f8](https://github.com/davidski/retirement-flywheel/commit/52852f879ea4b996a3f14a59410a8b7bb248d7a8))
+* note that the year-based 59 1/2 rule errs both ways by birth month ([1a950cf](https://github.com/davidski/retirement-flywheel/commit/1a950cfeea0a54799297c4001091c7f7f687b3a7))
+* note the pending birth-month refinement of the 59 1/2 rule ([00c4813](https://github.com/davidski/retirement-flywheel/commit/00c48139ee9fce6cd5fac2bea83a906824eff89b))
+* **parameters:** realign the accounts table ([045228b](https://github.com/davidski/retirement-flywheel/commit/045228b17796d7d8a4c3fa76abbb0394643caba0))
+* **readme:** mention the early-withdrawal penalty in Tax-aware projections ([de51937](https://github.com/davidski/retirement-flywheel/commit/de51937a25ce5055611f3bf0d1015b1c0a5512b7))
+* **readme:** shorten the early-withdrawal penalty mention ([7fcd9da](https://github.com/davidski/retirement-flywheel/commit/7fcd9dafa0f1e33919544a0a18d1302b2c44165b))
+* refresh the Setup screenshot for 0.7.0 ([2c8fac1](https://github.com/davidski/retirement-flywheel/commit/2c8fac173b04199f230fb29197133e0177f052b3))
+* show the validate-pe flags in the results table ([3f609e1](https://github.com/davidski/retirement-flywheel/commit/3f609e19229e7a421929324538b1da23e01ece82))
+* **spec:** claiming ages in years and months, placed by an optional birth month ([eb99497](https://github.com/davidski/retirement-flywheel/commit/eb994978ea6a073ea24713a9a270aa0cac8bf8c2))
+* **spec:** clarify conversion-account draw cap and layer losses ([2e102cb](https://github.com/davidski/retirement-flywheel/commit/2e102cb081caa3b569964d6eafb863b2fca2820f))
+* **spec:** drop the stray comma in the not-imported list ([12d8194](https://github.com/davidski/retirement-flywheel/commit/12d8194fb4987f6f1c37b5ee1dc2f3edd50a7b4a))
+* **spec:** explain why the measure is called Value of conversions ([fcf3c92](https://github.com/davidski/retirement-flywheel/commit/fcf3c924bb60fb4c64d44495aabae65348aeec5d))
+* specify the early-withdrawal penalty (SPEC 8.4, P19) with a golden example ([a1e4f35](https://github.com/davidski/retirement-flywheel/commit/a1e4f35bcad43f1cd5c7680d344359d5ecf97a7f))
+* **spec:** keep the alternate set's claiming age when upgrading older files ([a65a8e9](https://github.com/davidski/retirement-flywheel/commit/a65a8e947c31ebc56b1f95998454b7664b8fbe45))
+* **spec:** match SPEC to the code's cash flows, NII, events, sweep, state tax, and web app ([9dff005](https://github.com/davidski/retirement-flywheel/commit/9dff005e50b4e766fc984ef1eb11afce448b8a5e))
+* **spec:** match the baseline colour to the stylesheet ([82cb8dd](https://github.com/davidski/retirement-flywheel/commit/82cb8dd0c3e6bf4701f7c814f0f52c3729a25119))
+* **spec:** model the conversion five-year rule for the conversion account ([8c92192](https://github.com/davidski/retirement-flywheel/commit/8c921928f50f13dca8ac8b069c4c7a86896fc611))
+* **spec:** note that the early-withdrawal penalty does not use the birth month yet ([030b035](https://github.com/davidski/retirement-flywheel/commit/030b035fcc2309c1854d98cd8ca9108faf1806fc))
+* **spec:** record the decision not to build a claiming-age sweep ([c904a06](https://github.com/davidski/retirement-flywheel/commit/c904a06106a35b39acff3ea68fcfdd7e02c84161))
+* **spec:** state the import's alternate-block birth month and changed flag ([f57f623](https://github.com/davidski/retirement-flywheel/commit/f57f62306ec9e0990e0ece79df19725593536963))
+* **spec:** take the birth month from the alternate set when only it has a benefit ([d71cf5c](https://github.com/davidski/retirement-flywheel/commit/d71cf5cab2ca363d684b7a3f54afaeb5258cfbad))
+* **spec:** tie the penalty's owner to the RMD age rule, not the schedule ([c5114e4](https://github.com/davidski/retirement-flywheel/commit/c5114e45feb50db376db347f85f5338e4fd32d1f))
+* use named flags for validate-pe in VALIDATION.md ([c5c8832](https://github.com/davidski/retirement-flywheel/commit/c5c8832a8ff1526d4cd5ba97f15fae9f559d1cfa))
+* **validation:** describe what RPM covers instead of listing checks as missing ([b00123d](https://github.com/davidski/retirement-flywheel/commit/b00123d23b44529ced4819b6bf467e3fbfb7ea1c))
+
 ## [0.6.0](https://github.com/davidski/retirement-flywheel/compare/v0.5.0...v0.6.0) (2027-01-01)
 
 
