@@ -1152,7 +1152,9 @@ plan's value is strictly above the baseline's in every year through the end. If
 the plan is ahead from its first year, that year. Never ahead for good: "never";
 plan and baseline equal in every year (no conversions): "not applicable". The
 break-even age is each person's age in that year ("84 / 82" for two people; "deceased"
-for one who has died by then), with the year.
+for one who has died by then), with the year. The app labels the plan minus
+baseline value "Value of conversions", not "Conversion value": at brokerages
+and on Form 8606, a conversion's value is the amount converted.
 
 ### 9.3 Heirs' tax benefit
 
