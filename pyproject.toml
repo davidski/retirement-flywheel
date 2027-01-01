@@ -1,6 +1,6 @@
 [project]
 name = "retirement-flywheel"
-version = "0.6.0"
+version = "0.7.0"
 description = "Retirement planning model: Roth conversions, taxes and Social Security, run locally."
 requires-python = ">=3.12"
 dependencies = ["starlette>=0.40", "jinja2>=3.1", "uvicorn>=0.30", "openpyxl>=3.1"]
