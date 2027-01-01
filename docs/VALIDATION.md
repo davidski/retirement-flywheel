@@ -107,19 +107,25 @@ Yes. Changing the 2026 single 12% rate to 13% in `flywheel/data/2026.toml` made 
 the 2026 150% tier's initial applicable percentage from 4.19% to 4.29% made 13
 households fail, with a largest difference of $31.73.
 
-## 4. Not yet checked externally
+## 4. Checked only against RPM
 
-These calculations are covered only by unit tests, the golden examples, and
-RPM:
+These calculations have no independent implementation to compare against.
+They are covered by unit tests, the hand-worked golden examples, and the RPM
+v27 golden runs:
 
 - IRMAA tiers and the two-year MAGI lookback. Tier edges are unit-tested
   to $0.01 against CMS figures in `tests/test_medicare_events.py`.
 - ACA benchmark premiums other than the web UI default, and benchmark growth
   over the years
 - Itemized deductions, the SALT cap, AMT, and credits
-- State tax
-- Social Security benefit amounts, RMDs, inherited IRAs, and the
-  multi-year projection loop
+- Social Security benefit amounts, RMDs, and inherited IRAs. RPM has its own
+  copies of the IRS life-expectancy tables and SSA claiming factors, so the
+  golden runs compare these year by year.
+- State tax. You enter your state's figures (SPEC 8.2.1), so results depend
+  on those inputs as well as the arithmetic.
+- The multi-year projection loop. No independent model uses the same
+  year-to-year accounting. Beyond RPM, `tests/test_stress.py` and
+  `tests/test_integration_m3.py` check that balances stay consistent.
 
 ## 5. Using results near a threshold
 
