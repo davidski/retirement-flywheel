@@ -98,14 +98,14 @@
 <details class="sect" id="s-inherited"><summary><span>Inherited IRAs</span><span class="sum" id="sum-inherited">{{ sums.inherited }}</span></summary><fieldset><legend class="sr-only">Inherited IRAs</legend>
   <p class="note">A balance of 0 leaves the slot empty, and clearing Include switches a slot off without losing its inputs. Up to two. RMDs follow the ten-year rule or the stretch table (life expectancy).</p>
   {% for k in (1, 2) %}
-  <div class="grp" role="group" aria-labelledby="inh{{ k }}-h"><h4 id="inh{{ k }}-h">Inherited IRA {{ k }}</h4>
-  {{ chk("inh%d_on" % k, "Include") }}
+  <div class="grp" role="group" aria-labelledby="inh{{ k }}-h"><div class="evhead"><h4 id="inh{{ k }}-h">Inherited IRA {{ k }}</h4>
+  {{ chk("inh%d_on" % k, "Include") }}</div>
   {{ fld("inh%d_balance" % k, "Balance", "$") }}{{ sel("inh%d_owner" % k, "Owner", PEOPLE) }}
   {{ fld("inh%d_year" % k, "Year inherited") }}
   {{ sel("inh%d_rule" % k, "Rule", (("ten_year", "Ten-year"), ("stretch", "Stretch"))) }}
-  {{ fld("inh%d_first" % k, "First RMD age", ph="year after inheriting") }}</div>
+  {{ fld("inh%d_first" % k, "First RMD age", cls="when-stretch", ph="age the year after") }}</div>
   {% endfor %}
-  <p class="note">The first RMD age is the owner's age in the first year an RMD is due (the stretch rule); blank is the year after the inheritance.</p>
+  <p class="note">Under the stretch rule, the first RMD age is the owner's age in the first year an RMD is due; blank is their age the year after the inheritance.</p>
   <div class="scroll"><table>
     <caption>Ten-year schedule</caption>
     <thead><tr><th scope="col">Year after inheriting</th><th scope="col">Inherited IRA 1 %</th><th scope="col">Inherited IRA 2 %</th></tr></thead>

@@ -224,6 +224,7 @@
   .setup:has(#f-people option[value="1"]:checked) .fld.chk:has(#f-ss_spousal:not(:checked)),  /* top-ups need two people; a checked box stays so it can be cleared */
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
   .setup:has(#f-aca:not(:checked)) .when-aca,
+  .grp:has(select[id$="_rule"] option[value=ten_year]:checked) .when-stretch:not(:has(.err:not(:empty))),  /* the first RMD age is stretch-only */
   .setup:has(#f-exclude_taxes:checked) .when-taxes,
   .setup:has(#f-auto:not(:checked)) .when-auto,.setup:has(#f-wo_custom:not(:checked)) .when-custom,
   .setup:has(#f-base_premiums:not(:checked)) .when-base,
@@ -259,7 +260,7 @@
   .evs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding-bottom: 6px; }
   .evs > h4 { grid-column: 1 / -1; }
   .evs .fld { grid-template-columns: minmax(0, 1fr); }
-  .evs > .evhead { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0 20px; margin-top: 14px; }  /* heading, Include and Remove on one line, on the heading's baseline */
+  .evhead { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0 20px; margin-top: 14px; }  /* heading, Include and Remove on one line, on the heading's baseline */
   .evhead h4 { margin: 0; }
   .evhead .fld.chk { grid-template-columns: auto 1fr; align-items: baseline; padding: 0; } .evhead .fld.chk input[type=checkbox] { margin: 0; }
   .evhead .rm { margin-left: auto; }
