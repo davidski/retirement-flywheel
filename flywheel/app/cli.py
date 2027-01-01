@@ -73,7 +73,7 @@ def run(argv):
         if args.scenario == "-":
             scenario, settings = loads(sys.stdin.read())
         elif args.scenario.endswith(".json"):
-            with open(args.scenario) as f:
+            with open(args.scenario, encoding="utf-8") as f:
                 scenario, settings = loads(f.read())
         else:
             from flywheel.app import store

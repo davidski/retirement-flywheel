@@ -31,7 +31,7 @@ from tests.rpm_errors import rpm_errors
 
 TOL = D(100)
 FIFTY, HUNDRED = D(50), D(100)
-EXPECTED = json.loads((Path(__file__).parent / "golden_m6.json").read_text())
+EXPECTED = json.loads((Path(__file__).parent / "golden_m6.json").read_text(encoding="utf-8"))
 
 # ---- RPM's data figures ---------------------------------------------------------------------------------------------
 

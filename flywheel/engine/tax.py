@@ -20,7 +20,7 @@ def rnd(x: Decimal, unit: Decimal) -> Decimal:
 
 @functools.cache
 def _parse_year(year: int) -> dict:
-    return tomllib.loads((DATA_DIR / f"{year}.toml").read_text(), parse_float=D)
+    return tomllib.loads((DATA_DIR / f"{year}.toml").read_text(encoding="utf-8"), parse_float=D)
 
 
 def load_year(year: int) -> dict:

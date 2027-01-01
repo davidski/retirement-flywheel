@@ -8,7 +8,8 @@ from flywheel.engine.compare import Settings
 from flywheel.engine.core import Scenario
 from flywheel.engine.serialize import dumps, loads
 
-NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}")  # no path separators, no leading dot
+# No path separators, no leading dot, and no Windows device name (CON, NUL, COM1...) before the first dot.
+NAME = re.compile(r"(?!(?i:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$))[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}")
 MAX_BYTES = 1 << 20
 
 
@@ -29,7 +30,9 @@ def default_dir() -> Path:
 def _path(name: str, folder) -> Path:
     """The scenario's file inside `folder`. A symlink, or anything resolving outside the folder, is refused."""
     if not NAME.fullmatch(name):
-        raise ValueError(f"invalid scenario name: {name!r} (1-64 letters, digits, space, . _ -)")
+        raise ValueError(
+            f"invalid scenario name: {name!r} (1-64 letters, digits, space, . _ -; not a Windows device name such as CON or NUL)"
+        )
     base = Path(folder or default_dir()).resolve()
     path = base / f"{name}.json"
     if path.is_symlink() or path.resolve().parent != base:

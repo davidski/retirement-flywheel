@@ -5,11 +5,11 @@ never loses an edit. Everything is bound to 127.0.0.1 by `app.cli`; the middlewa
 (DNS rebinding) and a cross-site POST, because any web page can aim a form at localhost.
 """
 
+import io
 import json
 import os
 import re
 import subprocess
-import tempfile
 import zipfile
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -263,7 +263,9 @@ def create_app(folder=None) -> App:
 
     def check_new(request, to, renaming=None):
         if not store.NAME.fullmatch(to):
-            raise ValueError("Use 1 to 64 letters, digits, spaces, dots, dashes or underscores, starting with a letter or digit.")
+            raise ValueError(
+                "Use 1 to 64 letters, digits, spaces, dots, dashes, or underscores, starting with a letter or digit. Windows device names such as CON, NUL, or COM1 aren't allowed."
+            )
         for n in store.names(pick(request)):
             if n != renaming and store.slug(n) == store.slug(to):
                 raise ValueError(
@@ -349,10 +351,7 @@ def create_app(folder=None) -> App:
             check_new(request, name)
             if not book:
                 raise ValueError("Choose an RPM workbook to import.")
-            with tempfile.NamedTemporaryFile(suffix=".xlsx") as tmp:
-                tmp.write(book)
-                tmp.flush()
-                s, st, flags = rpm.read(tmp.name)
+            s, st, flags = rpm.read(io.BytesIO(book))
             store.save(name, s, st, folder=pick(request))
         except (ValueError, RuntimeError, OSError, zipfile.BadZipFile, KeyError) as e:
             return oops(f"Import failed: {e}")
