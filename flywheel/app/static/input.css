@@ -31,21 +31,21 @@
 /* Dark: chosen in the footer, or the system preference while Appearance is System. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme=light]) {
-    --color-paper: #192227; --color-ink: #BCC6CB; --color-rule: #34434C; --color-plan: #6DB7D4;
-    --color-base: #8E979E; --color-bad: #E39BC3; --color-mute: #8E9BA2;
+    --color-paper: #192227; --color-ink: #BCC6CB; --color-rule: #34434C; --color-plan: #3CADD1;
+    --color-base: #8E979E; --color-bad: #DA5FA7; --color-mute: #8E9BA2;
     --color-surface: #212B32; --color-field: #141B20; --color-field-line: #6B7F8A; --color-hover: #2A363E;
     --color-notice: #242F36; --color-primary-hover: #C2CED4; --color-other: #4F7F93;
     --color-head: var(--color-paper); --color-head-ink: var(--color-ink); --color-head-mute: var(--color-mute);
-    --s0: #3F8FB0; --s1: #E5B56C; --s2: #C46A9C; --s3: #8FD0A8; --s4: #7378C8; --s5: #B4C0C8; --cf-bar-op: .5;
+    --s0: #3CADD1; --s1: #DEA65B; --s2: #D46FA8; --s3: #71BA8E; --s4: #9277D1; --s5: #ACB8C0; --cf-bar-op: .5;
   }
 }
 :root[data-theme=dark] {
-  --color-paper: #192227; --color-ink: #BCC6CB; --color-rule: #34434C; --color-plan: #6DB7D4;
-  --color-base: #8E979E; --color-bad: #E39BC3; --color-mute: #8E9BA2;
+  --color-paper: #192227; --color-ink: #BCC6CB; --color-rule: #34434C; --color-plan: #3CADD1;
+  --color-base: #8E979E; --color-bad: #DA5FA7; --color-mute: #8E9BA2;
   --color-surface: #212B32; --color-field: #141B20; --color-field-line: #6B7F8A; --color-hover: #2A363E;
   --color-notice: #242F36; --color-primary-hover: #C2CED4; --color-other: #4F7F93;
     --color-head: var(--color-paper); --color-head-ink: var(--color-ink); --color-head-mute: var(--color-mute);
-  --s0: #3F8FB0; --s1: #E5B56C; --s2: #C46A9C; --s3: #8FD0A8; --s4: #7378C8; --s5: #B4C0C8; --cf-bar-op: .5;
+  --s0: #3CADD1; --s1: #DEA65B; --s2: #D46FA8; --s3: #71BA8E; --s4: #9277D1; --s5: #ACB8C0; --cf-bar-op: .5;
 }
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] { color-scheme: dark; }
