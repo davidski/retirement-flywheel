@@ -46,7 +46,9 @@ The full rules are in the [specification](docs/SPEC.md).
 
 ### Requirements
 
-Python 3.12 or later, plus one of these installers:
+Python 3.12 or later, [Git](https://git-scm.com/) (macOS includes it; on
+Debian, Ubuntu or Chromebook Linux run `sudo apt install git`), plus one of
+these installers:
 
 - [`pipx`](https://pipx.pypa.io/) (for example, `brew install pipx` or
   `python3 -m pip install --user pipx`).
@@ -71,6 +73,10 @@ flywheel
 
 To try the app once without installing it, run
 `uvx --from "retirement-flywheel @ git+https://github.com/davidski/retirement-flywheel" flywheel`.
+
+On Linux, if the shell reports `flywheel: command not found`, add
+`~/.local/bin` to your `PATH` with `pipx ensurepath` or `uv tool update-shell`
+(whichever installer you used), then open a new terminal.
 
 `flywheel` opens `http://127.0.0.1:8765` in your browser. To use another port
 and open the browser yourself, run `flywheel --port 9000 --no-browser`. Press
