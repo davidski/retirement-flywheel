@@ -592,3 +592,10 @@ def test_spia_cells_the_engine_refuses_leave_it_out_instead_of_stopping_the_impo
     s, _, flags = rpm.scenario({**CELLS, **SPIA, ref: value}.get)
     assert s.spia is None and (f"Setup!{ref}", "not imported") in [(f.ref, f.category) for f in flags]
     assert not any(f.ref == "Setup!I150" and f.category == "changed" for f in flags)
+
+
+def test_shares_outside_zero_to_one_are_clamped_and_flagged():
+    net = D(str(CELLS["E273"])) - D(str(CELLS.get("E274") or 0))
+    s, _, flags = rpm.scenario({**CELLS, "E276": float(net * D("1.38")), "E277": float(net * 2)}.get)
+    assert s.allocation is None and s.qualified_share == 1  # 0 undistributed, no tax-exempt -> no allocation
+    assert {(f.ref, f.category) for f in flags} == {("Setup!E276", "changed"), ("Setup!E277", "changed")}

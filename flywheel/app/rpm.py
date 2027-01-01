@@ -130,6 +130,16 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     # RPM rounds both shares to 2 decimals before using them (Setup F277, G276)
     qualified = (num("E277") / net).quantize(D("0.01"), ROUND_HALF_UP) if net else D(0)
     undistributed = (1 - num("E276") / net).quantize(D("0.01"), ROUND_HALF_UP) if net else D(0)
+    # E276/E277 can exceed net growth in the workbook; shares must stay 0 to 1
+    clamp = lambda v: min(max(v, D(0)), D(1))
+    flag(clamp(qualified) != qualified, "changed", "Setup!E277", f"qualified share {qualified} outside 0 to 1; used {clamp(qualified)}")
+    flag(
+        clamp(undistributed) != undistributed,
+        "changed",
+        "Setup!E276",
+        f"undistributed share {undistributed} outside 0 to 1; used {clamp(undistributed)}",
+    )
+    qualified, undistributed = clamp(qualified), clamp(undistributed)
     has_change = age("E102") is not None
     if method == "c":
 
