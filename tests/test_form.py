@@ -1282,6 +1282,18 @@ def test_results_headline_names_a_later_break_even_or_never():
     assert views.lede(compare(flat), flat, False, Settings()) == "This plan has no conversions, so it matches the baseline."
 
 
+def test_results_headline_credits_conversions_only_when_nothing_else_differs():
+    plan = lambda **kw: form.build({**form.EXAMPLE, **{f"conv_{y}": "0" for y in range(2027, 2037)}, **kw}).scenario
+    alt = plan(ss_case="alternate")  # no conversions; the baseline switches back to the primary set
+    c = compare(alt)
+    assert any(c.value_diff)
+    lede = views.lede(c, alt, False, Settings())
+    assert lede.startswith("Against the baseline, this plan ends ") and "onversions" not in lede.split(".")[0]
+    assert lede.endswith(" It differs from the baseline in Social Security.")
+    both = dataclasses.replace(alt, conversions=plan(conv_2027="100000").conversions)
+    assert views.lede(compare(both), both, False, Settings()).endswith(" It differs from the baseline in conversions and Social Security.")
+
+
 @pytest.mark.parametrize(
     "text, want",
     [
