@@ -272,7 +272,7 @@
   table { border-collapse: collapse; font-size: .9375rem; }
   table.accts input.amt { width: 6.5rem; } table.accts select { width: 8.5rem; }  /* constant: fits "Person 2 (out)" */ table.accts td.when-acct input.amt { width: 3.5rem; }  /* fits the narrow accounts column */
   table.accts { width: 100%; } table.accts th, table.accts td { padding-left: 6px; padding-right: 6px; } table.accts th:first-child { text-align: left; padding-left: 0; }
-  caption { text-align: left; font-weight: 700; padding: 10px 0 4px; }
+  caption, .caph { text-align: left; font-weight: 700; padding: 10px 0 4px; }
   th, td { padding: 4px 10px; border-bottom: 1px solid var(--color-rule); text-align: right; vertical-align: middle; }
   th[scope=row], th:first-child { text-align: left; } th[scope=row], tbody th:first-child { font-weight: 400; }
   thead th { font-weight: 700; border-bottom: 1.5px solid var(--color-ink); vertical-align: bottom; }
