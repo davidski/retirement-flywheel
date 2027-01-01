@@ -59,9 +59,10 @@ RPM's figures instead. The research behind all of them is in
   Social Security benefit cut; one pension and one other-income stream;
   flat-percent or bracket state tax; standard deductions.
 - Does not use: a SPIA, cash events, a conversion-account opening balance
-  or withdrawals, a scheduled tax-law change. The import (11.2) reads QCDs and
-  the alternative Social Security set, but the golden comparison does not
-  exercise them.
+  or withdrawals, a scheduled tax-law change. The import (11.2) reads the alternative
+  Social Security set, but the golden comparison does not exercise it. Case Q
+  of the golden comparison adds QCDs (from an IRA and an inherited IRA), each
+  no larger than its IRA's RMD, so RPM's shortcut (V24) gives the same figures.
 
 ## 3. Household and timeline
 

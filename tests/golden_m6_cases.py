@@ -27,7 +27,7 @@ from flywheel.engine import (
     StateRules,
     Withdrawal,
 )
-from flywheel.engine.conversions import Contribution, Conversions, Schedule
+from flywheel.engine.conversions import Contribution, Conversions, Qcd, Schedule
 
 START = 2026  # RPM v27's tax-factor year
 FED_INDEX = D("0.032")  # RPM's federal indexing rate as shipped
@@ -214,8 +214,15 @@ def case_t() -> Scenario:
     return dataclasses.replace(a, allocation=dataclasses.replace(a.allocation, mode="t-r"))
 
 
+def case_q() -> Scenario:
+    """Q: case A with two QCD streams, each no larger than its IRA's RMD and paid after age 70 1/2, so RPM's
+    shortcut (V24: the IRA keeps its balance, the taxable account pays the gift) gives the same figures as a real QCD:
+    IRA 1 from 75 (its RMD age, after the conversions have drawn it down) and the stretch inherited IRA from 71."""
+    return dataclasses.replace(case_a(), qcds=(Qcd("ira1", 75, D(3000), 4), Qcd("inh2", 71, D(2500), 5)))
+
+
 def cases() -> dict[str, Scenario]:
-    return {"A": case_a(), "B": case_b(), "C": case_c(), "T": case_t()}
+    return {"A": case_a(), "B": case_b(), "C": case_c(), "T": case_t(), "Q": case_q()}
 
 
 def unexpected(warnings: list[str]) -> list[str]:
