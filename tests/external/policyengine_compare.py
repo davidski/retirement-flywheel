@@ -1,6 +1,6 @@
 """Differential check of Retirement Flywheel federal tax against PolicyEngine-US (docs/VALIDATION.md).
 
-Not collected by pytest (needs policyengine-us, a large install). Run `just validate-pe [N] [seed]`.
+Not collected by pytest (needs policyengine-us, a large install). Run `just validate-pe [--n N] [--seed SEED]`.
 Synthetic, seeded households only. Exits 1 if any line differs by more than TOL.
 
 ACA: households aged 64 or under also compare the premium tax credit, with the web UI's default benchmark

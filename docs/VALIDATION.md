@@ -46,8 +46,8 @@ changes (OBBBA), including the senior deduction and its phase-out.
 Run it with:
 
 ```sh
-just validate-pe            # 450 random households, seed 2026, plus boundary cases
-just validate-pe 1000 99    # more households, another seed
+just validate-pe                     # --n 300 (plus 150 ACA-range) = 450 random, seed 2026, plus boundary cases
+just validate-pe --n 1000 --seed 99  # more households, another seed
 ```
 
 `tests/external/policyengine_compare.py` builds seeded synthetic households.
@@ -84,10 +84,10 @@ premium (`slcsp`). PolicyEngine then skips its own premium lookup by location.
 
 ### Results
 
-| Date       | PolicyEngine-US | Run                            | Households                                                          | Largest difference |
-| ---------- | --------------- | ------------------------------ | ------------------------------------------------------------------- | ------------------ |
-| 2026-12-30 | 2.299.11        | `just validate-pe` (seed 2026) | 678 (450 random + 228 boundary; 418 with the ACA credit): all match | $0.01              |
-| 2026-12-30 | 2.299.11        | `just validate-pe 1000 99`     | 1,728 (890 with the ACA credit): all match                          | $0.01              |
+| Date       | PolicyEngine-US | Run                                   | Households                                                          | Largest difference |
+| ---------- | --------------- | ------------------------------------- | ------------------------------------------------------------------- | ------------------ |
+| 2026-12-30 | 2.299.11        | `just validate-pe` (seed 2026)        | 678 (450 random + 228 boundary; 418 with the ACA credit): all match | $0.01              |
+| 2026-12-30 | 2.299.11        | `just validate-pe --n 1000 --seed 99` | 1,728 (890 with the ACA credit): all match                          | $0.01              |
 
 ### Form 8962 rounding (resolved)
 
@@ -117,7 +117,7 @@ v27 golden runs:
   to $0.01 against CMS figures in `tests/test_medicare_events.py`.
 - ACA benchmark premiums other than the web UI default, and benchmark growth
   over the years
-- Itemized deductions, the SALT cap, AMT, and credits
+- Itemized deductions and the SALT cap
 - Social Security benefit amounts, RMDs, and inherited IRAs. RPM has its own
   copies of the IRS life-expectancy tables and SSA claiming factors, so the
   golden runs compare these year by year.
@@ -127,7 +127,20 @@ v27 golden runs:
   year-to-year accounting. Beyond RPM, `tests/test_stress.py` and
   `tests/test_integration_m3.py` check that balances stay consistent.
 
-## 5. Using results near a threshold
+## 5. Not modeled
+
+These are outside the model, so no check covers them (the full list ends
+SPEC 8.3):
+
+- AMT and tax credits (except the ACA premium tax credit, SPEC 6.2)
+- Deduction phase-outs other than the OBBBA 65+ deduction's
+- Non-deductible IRA basis: every IRA withdrawal and conversion is taxable
+- Roth rules beyond the conversion five-year clock and ordering
+- Contribution limits, payroll tax, and the Social Security earnings test
+- Capital losses and carryforwards; taxable cost basis is one average, not
+  per lot
+
+## 6. Using results near a threshold
 
 The checks above show that the arithmetic is correct for years with
 published figures. They do not make projections precise. For any future year,
