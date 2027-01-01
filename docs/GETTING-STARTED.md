@@ -58,6 +58,9 @@ place of the ellipses:
 The amount is the strip's Value of conversions, in present value.
 The second part is the break-even age: "and ahead from the first year" when
 the plan never falls behind, or "Conversions don't pay off before the plan ends".
+If the plan also uses the alternate Social Security set or baseline-only IRA
+withdrawal adjustments, the headline compares the plan with the baseline instead
+of crediting the conversions, and names what differs.
 
 For the example, you end about **$168,000 better off**, ahead from the first
 year.

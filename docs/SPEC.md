@@ -1386,7 +1386,10 @@ Audience: an open-source successor to RPM for Bogleheads users.
   basis and realized gain (4.5); the tax-return lines);
   **Results** (a headline: the strip's net, in words, and when the conversions pay
   off, from the break-even year of 9.2 ("ahead from the first year", a year and the
-  ages, or "Conversions don't pay off before the plan ends"); year table with switchable column sets; a chart picker, one row
+  ages, or "Conversions don't pay off before the plan ends"). The headline credits the conversions only when they are
+  all that sets the plan apart from its baseline (9.1); when Social Security or baseline-only IRA withdrawals differ too,
+  it reads plan against baseline ("Against the baseline, this plan ends …", "The plan pays off from …") and names
+  every difference ("It differs from the baseline in conversions and Social Security."); year table with switchable column sets; a chart picker, one row
   of plain links per labeled category with the current chart marked rather than
   linked, over one shared chart. Balances: portfolio balance with the baseline
   and, beneath, the balances plan minus baseline (no tax still owed counted),

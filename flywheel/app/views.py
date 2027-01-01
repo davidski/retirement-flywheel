@@ -799,25 +799,46 @@ def end_pv(cmp, s: Scenario, nominal: bool, settings):
     return lambda x: x if nominal else rnd(x / factor ** len(cmp.years), s.round_to)
 
 
+def plan_differences(cmp, s: Scenario) -> list[str]:
+    """What sets the plan apart from its baseline (SPEC 9.1): conversions, the alternate Social Security set, baseline-only IRA withdrawals."""
+    out = ["conversions"] if any(r.conversion for r in cmp.plan.rows) else []
+    if s.ss_case != "primary":
+        out.append("Social Security")
+    if any(x for _, _, x in s.base_withdrawal_adjust):
+        out.append("IRA withdrawals")
+    return out
+
+
 def lede(cmp, s: Scenario, nominal: bool, settings) -> str:
-    """The Results headline (SPEC 11): the net of the strip, and when the conversions pay off for good (9.2)."""
+    """The Results headline (SPEC 11): the net of the strip, and when the plan pulls ahead for good (9.2). Credited to the
+    conversions only when they are all that differs from the baseline; otherwise plan versus baseline, naming the differences."""
     net = end_pv(cmp, s, nominal, settings)(cmp.value_diff[-1])
-    if not any(cmp.value_diff):
+    diffs = plan_differences(cmp, s)
+    if not diffs:
         return "This plan has no conversions, so it matches the baseline."
+    only_conv = diffs == ["conversions"]
+    if not any(cmp.value_diff):
+        return "This plan ends level with the baseline." + ("" if only_conv else f" It differs from the baseline in {_and(diffs)}.")
+    amount = "level" if round(net) == 0 else f"${abs(net):,.0f} {'better' if net > 0 else 'worse'} off"
     head = (
-        "With these conversions you end "
-        + ("level" if round(net) == 0 else f"${abs(net):,.0f} {'better' if net > 0 else 'worse'} off")
-        + " after all taxes"
+        f"With these conversions you end {amount} after all taxes"
+        if only_conv
+        else f"Against the baseline, this plan ends {amount} after all taxes"
     )
+    who = "Conversions" if only_conv else "The plan"
     y = cmp.break_even
     if y is None:
-        return head + ". Conversions don't pay off before the plan ends."
-    if y == cmp.years[0].year:
-        return head + ", and ahead from the first year."
-    return (
-        head
-        + f". Conversions pay off from {y}, at age{'s' if len(s.people) > 1 else ''} {ages_text(s, next(r for r in cmp.plan.rows if r.year == y), ' / ')}."
-    )
+        tail = f". {who} {'don' if only_conv else 'doesn'}'t pay off before the plan ends."
+    elif y == cmp.years[0].year:
+        tail = ", and ahead from the first year."
+    else:
+        tail = f". {who} {'pay' if only_conv else 'pays'} off from {y}, at age{'s' if len(s.people) > 1 else ''} {ages_text(s, next(r for r in cmp.plan.rows if r.year == y), ' / ')}."
+    return head + tail + ("" if only_conv else f" It differs from the baseline in {_and(diffs)}.")
+
+
+def _and(xs: list[str]) -> str:
+    """A serial-comma list: "a", "a and b", "a, b, and c"."""
+    return xs[0] if len(xs) == 1 else f"{xs[0]} and {xs[1]}" if len(xs) == 2 else ", ".join(xs[:-1]) + ", and " + xs[-1]
 
 
 def break_even(cmp, s: Scenario) -> dict:
