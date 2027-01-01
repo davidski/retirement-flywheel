@@ -187,14 +187,23 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         accounts.append(Account("conv", "roth", D(0), rates["conv"], owner=owner["ira1"]))
     sched = schedule or Inherited.__dataclass_fields__["schedule"].default
     for n, col, row in ((1, "E", 48), (2, "F", 49)):
-        if yes(f"{col}241") and num(f"{col}243"):
-            rule = "ten_year" if str(cell(f"{col}245")).strip().lower() == "t" else "stretch"
-            year, first = yr(age(f"{col}244")) or start, age(f"E{row}")
-            if year == start and rule == "stretch":  # RPM holds it in the start balance; its first RMD age is entered (7.4)
-                year -= 1  # not for ten_year: RPM's entry 1 in plan year 1 is the V48 error, so that arrives at year end
-            o = int(two and str(cell(f"F{row}") or "").strip().lower() == "s")  # the heir; E48/E49 is the heir's first RMD age
-            inh = Inherited(year, rule, None if first == year + 1 - people[o].birth_year else first, sched)  # None: the engine's default
-            accounts.append(Account(f"inh{n}", "ira", num(f"{col}243"), rates[f"ira{n}"], owner=o, inherited=inh))
+        w = flows((215 + n,))  # rows 216-217: scheduled withdrawals, your age like the owners' schedules
+        if not (yes(f"{col}241") and num(f"{col}243")):
+            flag(
+                w,
+                "not imported",
+                f"Setup!E{215 + n}:H{215 + n}",
+                f"inherited IRA {n} is not in the plan; its scheduled withdrawal is left out",
+            )
+            continue
+        rule = "ten_year" if str(cell(f"{col}245")).strip().lower() == "t" else "stretch"
+        year, first = yr(age(f"{col}244")) or start, age(f"E{row}")
+        if year == start and rule == "stretch":  # RPM holds it in the start balance; its first RMD age is entered (7.4)
+            year -= 1  # not for ten_year: RPM's entry 1 in plan year 1 is the V48 error, so that arrives at year end
+        o = int(two and str(cell(f"F{row}") or "").strip().lower() == "s")  # the heir; E48/E49 is the heir's first RMD age
+        inh = Inherited(year, rule, None if first == year + 1 - people[o].birth_year else first, sched)  # None: the engine's default
+        flag(o and w, "changed", f"inh{n}", "RPM schedules use your age; the spouse-owned account's schedule is kept as is")
+        accounts.append(Account(f"inh{n}", "ira", num(f"{col}243"), rates[f"ira{n}"], owner=o, withdrawals=w, inherited=inh))
     flag(
         num("E70"),
         "not imported",
@@ -351,7 +360,6 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         out = col in "IJ"
         events.append(Event(at, int(heir), cash_in=D(0) if out else amount, cash_out=amount if out else D(0), label=label))
     flag(yes("E33"), "not imported", "Setup!E33", "future federal rate changes are not imported")
-    flag(any(num(f"E{r}") for r in (216, 217)), "not imported", "Setup!E216:E217", "inherited IRA scheduled withdrawals are not imported")
     flag(any(num(f"E{r}") for r in (221, 222, 224)), "not imported", "Setup!E221:E224", "base-case withdrawal adjustments are not imported")
 
     temp = num("E177")

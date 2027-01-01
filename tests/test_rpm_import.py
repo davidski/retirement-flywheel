@@ -125,9 +125,9 @@ def test_flags_get_one_category_each():
     assert [(c, len(g)) for c, g in rpm.grouped(flags)] == [("not imported", 2), ("changed", 1), ("check", 1)]
 
 
-def test_inherited_withdrawals_and_base_adjustments_are_flagged_apart():
+def test_an_inherited_withdrawal_without_its_ira_is_flagged_and_base_adjustments_apart():
     _, _, flags = rpm.scenario({**CELLS, "E216": 1000}.get)
-    assert [(f.ref, f.message) for f in flags] == [("Setup!E216:E217", "inherited IRA scheduled withdrawals are not imported")]
+    assert [(f.ref, f.category) for f in flags] == [("Setup!E216:H216", "not imported")]
     _, _, flags = rpm.scenario({**CELLS, "E221": 1000}.get)
     assert [(f.ref, f.message) for f in flags] == [("Setup!E221:E224", "base-case withdrawal adjustments are not imported")]
 
@@ -283,6 +283,19 @@ def test_a_ten_year_inheritance_at_the_current_age_arrives_at_year_end():
     assert [a.inherited.year for a in s.accounts if a.inherited] == [2030]
     r = project(s).rows[0]
     assert (r.start["Inherited 1"], r.inherited_rmd, r.end["Inherited 1"]) == (0, 0, 90000)
+
+
+def test_an_inherited_ira_scheduled_withdrawal_imports_and_is_paid():
+    """Row 217 schedules 7,000 a year, growing 10%, from your age 66 to 67 (2031-2032) on inherited IRA 2."""
+    cells = CELLS | {"F241": "y", "F243": 80000, "F244": 65, "F245": "t", "E217": 7000, "F217": 0.1, "G217": 66, "H217": 67}
+    s, _, flags = rpm.scenario(cells.get, federal_index=0.03)
+    (inh,) = (a for a in s.accounts if a.inherited)
+    assert (inh.name, [(w.amount, w.change, w.start_age, w.end_age) for w in inh.withdrawals]) == (
+        "Inherited 2",
+        [(7000, D("0.1"), 66, 67)],
+    )
+    assert not [f for f in flags if "216" in f.ref or "217" in f.ref]
+    assert [r.scheduled for r in project(s).rows[:4]] == [0, 7000, 7700, 0]
 
 
 def test_a_spouse_inherited_ira_is_the_spouses_with_the_spouses_first_rmd_age():

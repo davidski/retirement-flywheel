@@ -1611,8 +1611,10 @@ workbook but the scenario: `flywheel/app/rpm.py`, `flywheel --import WORKBOOK NA
 the library's import form. It uses the v27 cell map (v26 is read with it and
 flagged); the imported scenario has `parity` on, and it round-trips through the
 editor unchanged. Not imported, and flagged when set: SPIA, future federal rate
-changes, inherited IRA scheduled withdrawals (rows 216-217), and base-case
-withdrawal adjustments (rows 221-224). The alternative SS block (rows 138-145, the
+changes, and base-case withdrawal adjustments (rows 221-224). Inherited IRA
+scheduled withdrawals (rows 216-217) import onto their inherited IRA, with ages
+kept as entered (your age; a spouse-heir's account is flagged as changed); one
+whose inherited IRA is not in the plan is flagged and left out. The alternative SS block (rows 138-145, the
 primary block's layout 11 rows down: PIA, FRA, start age, and first-year months in
 rows 138-139; COLA E140; started E141; automatic spousal E142; additional benefits
 rows 143-144; cut E145:F145) imports as the alternate benefit set whenever it
