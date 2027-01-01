@@ -985,7 +985,8 @@ shortfall together.
   being tried (in P13's single pass, at none).
 
 Not modeled in v1: AMT, deduction phase-outs other than the OBBBA 65+
-deduction's, credits, Roth 5-year and ordering rules (8.4 warns), non-deductible
+deduction's, credits, Roth rules beyond the conversion account's five-year
+clock and ordering (8.4.1; 8.4 warns), non-deductible
 IRA basis, contribution limits, payroll tax, the Social Security earnings test,
 capital losses and carryforwards. Cost basis is one average for the taxable
 account (4.5), not per lot.
@@ -999,8 +1000,8 @@ reference data (10), not indexed.
 - **Base.** The year's scheduled withdrawals (7.2) and automatic withdrawals
   (7.7) from traditional IRAs, in the tax-return year they are paid. Not in the
   base, so never penalized: RMDs, Roth conversions, QCDs, withdrawals from
-  inherited IRAs (7.4), and everything from a Roth or the conversion account.
-  RMDs cannot fall under 59½ anyway (the RMD start age is 72 or more, 7.3).
+  inherited IRAs (7.4), and everything from a Roth. Draws from the conversion
+  account are penalized only as 8.4.1 says. RMDs cannot fall under 59½ anyway (the RMD start age is 72 or more, 7.3).
 - **Age.** The law (IRC 72(t)(2)(A)(i)) turns on the day the owner reaches
   59½. The engine keeps a birth year and a birth month (3; blank = January) and
   assumes birth on the 1st of that month *m*, so 59½ is reached on the 1st of
@@ -1033,13 +1034,50 @@ reference data (10), not indexed.
 - **Parity.** P19: under `parity` there is no penalty, as in RPM.
 - **Roth warning.** A year in which any part of it is before the owner's 59½
   date (same rule and same owner, so the survivor after a death) and the owner
-  withdraws from a Roth or the conversion account, by a schedule, an entered
-  conversion-account withdrawal, or an automatic draw, gets one warning (9.4)
-  naming the accounts and the whole amount drawn. Roth earnings and converted
-  amounts taken within five years of the conversion can also bear tax and the 10%
-  penalty, and which dollars come out first (ordering) decides that; neither
-  rule is modeled, so the warning is the only sign. It is emitted under parity
-  too.
+  withdraws from a Roth, by a schedule or an automatic draw, or draws earnings
+  from the conversion account (8.4.1), gets one warning (9.4) naming the
+  accounts and the whole amount drawn. Roth earnings taken early can bear tax
+  and the 10% penalty; that is not modeled, so the warning is the only sign. It
+  is emitted under parity too.
+
+#### 8.4.1 Conversion five-year rule
+
+A converted amount withdrawn within five years of its conversion, before the
+owner's 59½, bears the 10% penalty of 8.4 (IRC 408A(d)(3)(F)). Withdrawals come
+out in a fixed order (Treas. Reg. 1.408A-6, Q&A 8): contributions, then
+conversions oldest first, then earnings. Only the conversion account is
+tracked; this is the early-retiree conversion ladder.
+
+- **Layers.** The conversion account holds, in order:
+  1. its opening balance, one layer assumed clear of every clock (the engine
+     does not know when it was converted);
+  2. one layer per plan year with a conversion (7.6, 7.6.1), its amount that
+     year's conversion, dated that year;
+  3. earnings: the balance less the other layers, never below 0.
+  A layer is the whole conversion: no IRA basis is modeled (8), so all of it
+  was taxed when converted. A loss reduces earnings first; a layer is never
+  reduced by a loss.
+- **Draws.** Every draw from the conversion account (an entered or calculated
+  withdrawal, 7.6, or an automatic draw, 7.7) uses up the layers in the order
+  above, the oldest first. Draws in a year are taken together, after the
+  year's conversion is added (7.6 lets the year's conversion be drawn).
+- **Clock.** A layer dated year *y* is early in years *y* to *y* + 4 (the clock
+  starts on 1 January of the conversion year, so it is clear from *y* + 5).
+- **Penalty.** The part of the year's draw that comes from early layers joins
+  the 8.4 base, with the same 59½ fraction, owner (the converting person, or
+  the survivor after a death) and rounding. A draw from the opening layer,
+  from a clear layer, or from earnings is not penalized. A draw from earnings
+  before 59½ gets the Roth warning (8.4).
+- **Other Roths.** A Roth account's balance is assumed to be all contributions
+  or clear conversions: no tax or penalty, and the Roth warning before 59½.
+- **Circularity.** Automatic draws are sized in trials (8.3), and each trial
+  uses its own layers, so the sizing covers the penalty. A trial leaves the
+  layers as they were.
+- **Baseline.** It has no conversions (9.1), so only the opening layer.
+- **Parity.** P19: no penalty under `parity`.
+- Not modeled: the Roth contribution and conversion history before the plan,
+  the five-year clock for earnings (qualified distributions), tax on earnings,
+  ordering across a person's other Roths, and the exceptions of IRC 72(t)(2).
 
 ## 9. Scenarios and outputs
 
@@ -1191,8 +1229,8 @@ rounded (3.2).
 
 - Negative end balance in any account, any year (count of years per case).
 - Non-convergence of the automatic-withdrawal solve.
-- A Roth or conversion-account withdrawal by an owner under 59½: the Roth
-  5-year and ordering rules are not modeled (8.4).
+- A Roth withdrawal, or a draw of conversion-account earnings, by an owner
+  under 59½: tax on Roth earnings is not modeled (8.4, 8.4.1).
 - Taxable account below its minimum after automatic withdrawals (by more than
   the larger of $1 and `Round_To`), and an unlisted account holding a balance
   then (7.7).
@@ -1714,7 +1752,8 @@ the parity scope, and it keeps RPM's heirs' tax figure for comparison.
   opening basis input is ignored. Without parity: 4.5.
 - **P19. No early-withdrawal penalty.** RPM does not model the 10% penalty on
   traditional IRA withdrawals before 59½, so under parity it is 0 and the tax is
-  as before. Without parity: 8.4. The early Roth warning is still emitted.
+  as before, including draws of early conversion layers (8.4.1). Without
+  parity: 8.4. The early Roth warning is still emitted.
 
 ### 13b. Divergences
 
