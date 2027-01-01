@@ -306,7 +306,8 @@ def create_app(folder=None) -> App:
         d = pick(request)
         rows = []
         for n in store.names(d):
-            meta = "Saved " + datetime.fromtimestamp(store._path(n, d).stat().st_mtime).strftime("%b %-d, %Y")
+            saved = datetime.fromtimestamp(store._path(n, d).stat().st_mtime)
+            meta = f"Saved {saved:%b} {saved.day}, {saved.year}"
             try:
                 s, _ = store.load(n, folder=d)
                 meta += f" · {s.start_year}–{s.start_year + s.years - 1}"
