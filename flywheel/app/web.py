@@ -546,7 +546,7 @@ def create_app(folder=None) -> App:
             which = request.query_params.get("chart", "balance")
             which = which if which in views.CHARTS else "balance"
             baseline = request.query_params.get("show") == "baseline" and which not in views.BOTH
-            sets = views.column_sets(s)
+            sets = views.column_sets(s, plan)
             cols = request.query_params.get("cols", "overview")
             cols = cols if cols in sets else "overview"
             ctx.update(

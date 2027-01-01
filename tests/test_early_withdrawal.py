@@ -1,0 +1,205 @@
+"""Early-withdrawal penalty and the early Roth warning (SPEC 8.4). Synthetic households; figures hand-checked from flywheel/data/2027.toml
+(single: standard deduction 16,600; 10% bracket to 12,800 of taxable income)."""
+
+from decimal import Decimal as D
+
+import pytest
+
+from flywheel.app import views
+from flywheel.engine import Account, Inherited, Person, Scenario, Withdrawal, compare, project
+from flywheel.engine.conversions import Conversions, Qcd
+
+CENT = D("0.01")
+
+
+def scen(accounts, birth=1968, **kw):
+    base = dict(
+        start_year=2027,
+        years=3,
+        people=(Person(birth),),
+        accounts=accounts,
+        taxable_balance=D(100000),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        living_expenses=D(30000),
+        round_to=CENT,
+    )
+    return Scenario(**{**base, **kw})
+
+
+def ira(**kw):
+    return Account("ira", "ira", D(300000), D(0), **kw)
+
+
+def roth(**kw):
+    return Account("roth", "roth", D(100000), D(0), **kw)
+
+
+W20 = Withdrawal(D(20000), start_age=50)
+
+
+def test_penalty_stops_the_year_the_age_is_60():
+    # born 1968: 59 in 2027 and 60 in 2028 (age is the age reached in the year; a half-year is met at 60, as for QCDs at 70 1/2)
+    p = project(scen((ira(withdrawals=(W20,)),), years=2))
+    assert [(r.age, r.tax.penalty, r.penalty) for r in p.rows] == [(59, D(2000), D(2000)), (60, 0, 0)]
+    assert p.rows[0].tax.total == p.rows[0].tax.ordinary_tax + D(2000)  # inside the year's total, paid from taxable
+    assert p.rows[0].end["taxable"] == D(100000) + 20000 - 30000 - p.rows[0].tax.total
+
+
+def test_two_schedules_and_two_owners_each_by_own_age():
+    a = Account("a", "ira", D(300000), D(0), withdrawals=(Withdrawal(D(10000)), Withdrawal(D(5000))))
+    b = Account("b", "ira", D(300000), D(0), owner=1, withdrawals=(Withdrawal(D(8000)),))
+    p = project(scen((a, b), people=(Person(1968), Person(1960)), years=1))  # 59 and 67
+    assert p.rows[0].tax.penalty == D(1500)  # only person 1's 15,000
+
+
+def test_automatic_draw_is_penalized_and_sized_to_cover_it():
+    s = scen((ira(),), years=1, taxable_balance=D(10000), living_expenses=D(40000), auto_withdrawals=True, taxable_minimum=D(5000))
+    (r,) = project(s).rows
+    assert r.automatic > 0 and abs(r.tax.penalty - r.automatic * D("0.10")) <= CENT / 2
+    assert abs(r.end["taxable"] - 5000) <= 1  # the penalty is in the solve, so the minimum still holds
+    (old,) = project(
+        scen(
+            (ira(),),
+            birth=1960,
+            years=1,
+            taxable_balance=D(10000),
+            living_expenses=D(40000),
+            auto_withdrawals=True,
+            taxable_minimum=D(5000),
+        )
+    ).rows
+    assert old.tax.penalty == 0 and old.automatic < r.automatic  # same plan at 67 needs less
+
+
+def test_automatic_draw_from_a_roth_is_not_penalized():
+    s = scen((roth(),), years=1, taxable_balance=D(0), auto_withdrawals=True)
+    (r,) = project(s).rows
+    assert r.automatic > 0 and r.tax.penalty == 0
+
+
+def test_inherited_ira_is_exempt():
+    inh = Account("inh", "ira", D(200000), D(0), inherited=Inherited(2025, "stretch"), withdrawals=(Withdrawal(D(15000)),))
+    p = project(scen((inh,), birth=1980, years=2))
+    assert all(r.rmd > 0 and r.scheduled == 15000 and r.tax.penalty == 0 for r in p.rows)
+    auto = project(scen((inh,), birth=1980, years=1, taxable_balance=D(0), auto_withdrawals=True))
+    assert auto.rows[0].automatic > 0 and auto.rows[0].tax.penalty == 0
+
+
+def test_roth_conversion_is_exempt():
+    conv = Account("conv", "roth", D(0), D(0))
+    c = Conversions("ira", "conv", entered=((2027, D(40000)),))
+    p = project(scen((ira(), conv), years=1, conversions=c))
+    assert p.rows[0].conversion == 40000 and p.rows[0].tax.agi == 40000 and p.rows[0].tax.penalty == 0
+
+
+def test_qcd_is_exempt():
+    p = project(scen((ira(),), birth=1950, years=1, qcds=(Qcd("ira", 77, D(5000), 1),)))
+    assert p.rows[0].qcd == 5000 and p.rows[0].tax.penalty == 0
+    young = project(scen((ira(),), years=1, qcds=(Qcd("ira", 50, D(5000), 1),)))  # before 70 1/2: none paid
+    assert young.rows[0].qcd == 0 and young.rows[0].tax.penalty == 0
+
+
+def test_rmd_owner_is_never_under_59():
+    p = project(scen((ira(),), birth=1952, years=1))
+    assert p.rows[0].rmd > 0 and p.rows[0].tax.penalty == 0
+
+
+def test_survivor_under_59_keeps_owner_penalty_base():
+    # person 1 (67) dies after 2027; person 2 (born 1970, 58 in 2028) takes the IRA, and its scheduled draw is judged on their age
+    p = project(scen((ira(withdrawals=(W20,)),), birth=1960, people=(Person(1960, death_age=67), Person(1970)), years=2))
+    assert [r.tax.penalty for r in p.rows] == [0, D(2000)]
+
+
+def test_parity_leaves_the_penalty_out():
+    p = project(scen((ira(withdrawals=(W20,)),), years=1, parity=True))
+    assert p.rows[0].tax.penalty == 0
+    assert p.rows[0].tax.total == p.rows[0].tax.ordinary_tax
+
+
+def test_excluded_taxes_exclude_the_penalty():
+    p = project(scen((ira(withdrawals=(W20,)),), years=1, exclude_taxes=True))
+    assert p.rows[0].tax.penalty == 0 and p.rows[0].tax.total == 0
+
+
+def test_summary_counts_the_penalty_in_taxes_and_present_value():
+    s = scen((ira(withdrawals=(W20,)),), years=2)
+    c = compare(s)
+    p = c.plan_summary
+    assert p.penalty == D(2000) and p.federal_tax == D(340 + 340) + 2000 and p.taxes == p.federal_tax + p.state_tax
+    assert p.taxes_pv > D(340 + 340)
+    assert c.baseline_summary.penalty == D(2000)  # the baseline has the same draws
+
+
+def test_no_penalty_outputs_are_unchanged():
+    # nothing under 59 1/2: no column, no detail line, no warning
+    s = scen((ira(withdrawals=(W20,)),), birth=1960, years=2)
+    c = compare(s)
+    plan = views.figs(s, c.plan.rows, _nominal(s))
+    assert all(f["penalty"] == 0 for f in plan)
+    assert "penalty" not in [k for _, cs in views.column_sets(s, plan).values() for k, _, _ in cs]
+    assert not any("Early-withdrawal" in a for a, _ in views.detail(s, c.plan.rows, plan, 0, _nominal(s))["tax_lines"])
+    assert not [w for w in c.plan.warnings if getattr(w, "kind", "") == "roth_early"]
+
+
+def _nominal(s):
+    return views.Dollars(True, s.inflation)
+
+
+def test_penalty_shows_as_a_column_csv_column_and_detail_line():
+    s = scen((ira(withdrawals=(W20,)),), years=2)
+    c = compare(s)
+    dol = _nominal(s)
+    plan, base = views.figs(s, c.plan.rows, dol), views.figs(s, c.baseline.rows, dol)
+    assert [f["penalty"] for f in plan] == [2000, 0]
+    assert "Early-withdrawal penalty" in [h for _, h, _ in views.column_sets(s, plan)["taxes"][1]]
+    assert "Early-withdrawal penalty" in views.csv_text(s, plan, base, dol).splitlines()[0]
+    lines = dict(views.detail(s, c.plan.rows, plan, 0, dol)["tax_lines"])
+    assert lines["Early-withdrawal penalty (10%)"] == 2000 and lines["Federal tax"] == 2340
+    assert "Early-withdrawal penalty (10%)" not in dict(views.detail(s, c.plan.rows, plan, 1, dol)["tax_lines"])
+
+
+# --- Roth warning ---------------------------------------------------------------------------------------------
+
+
+def kinds(p, kind):
+    return [w for w in p.warnings if getattr(w, "kind", None) == kind]
+
+
+def test_roth_warning_scheduled_once_a_year_per_run():
+    p = project(scen((roth(withdrawals=(Withdrawal(D(5000), start_age=50),)),), years=3))  # 59, 60, 61
+    (w,) = kinds(p, "roth_early")
+    assert (w.year, w.data) == (2027, dict(accounts=("roth",), amount=D(5000)))
+    assert "5-year and ordering rules are not modeled" in w and str(w).startswith("2027:")
+    assert p.rows[0].tax.penalty == 0  # no penalty is modeled on a Roth
+
+
+def test_roth_warning_automatic_draw_and_conversion_account():
+    conv = Account("conv", "roth", D(50000), D(0))
+    c = Conversions("ira", "conv", withdrawals=((2027, D(7000)),))
+    p = project(scen((ira(), conv), years=1, conversions=c))
+    (w,) = kinds(p, "roth_early")
+    assert w.data == dict(accounts=("conv",), amount=D(7000))
+    auto = project(scen((roth(),), years=1, taxable_balance=D(0), auto_withdrawals=True))
+    (w,) = kinds(auto, "roth_early")
+    assert w.data["accounts"] == ("roth",) and w.data["amount"] == auto.rows[0].automatic
+
+
+def test_roth_warning_survivor_under_59_draws_the_deceased_owners_roth():
+    # person 1 (born 1960) owns the Roth and dies after 2027; person 2 (born 1970, 58 in 2028) takes it over
+    r = roth(withdrawals=(Withdrawal(D(5000), start_age=50),))
+    p = project(scen((r,), people=(Person(1960, death_age=67), Person(1970)), years=2))
+    (w,) = kinds(p, "roth_early")
+    assert (w.year, w.data) == (2028, dict(accounts=("roth",), amount=D(5000)))
+
+
+def test_no_roth_warning_from_60_or_without_a_draw():
+    assert not kinds(project(scen((roth(withdrawals=(Withdrawal(D(5000), start_age=50),)),), birth=1960)), "roth_early")
+    assert not kinds(project(scen((roth(),))), "roth_early")  # nothing withdrawn
+    assert not kinds(project(scen((ira(withdrawals=(W20,)),))), "roth_early")  # a traditional IRA is the penalty's
+
+
+@pytest.mark.parametrize("parity", [False, True])
+def test_roth_warning_is_the_same_under_parity(parity):
+    p = project(scen((roth(withdrawals=(Withdrawal(D(5000), start_age=50),)),), years=1, parity=parity))
+    assert len(kinds(p, "roth_early")) == 1

@@ -54,7 +54,7 @@ class Figures:
     income: Decimal  # Social Security + SPIA payments + pensions, other and earned income
     after_tax: Decimal  # earnings + income - taxes (SPEC 9.2: RPM's definition, not spendable income)
     agi: Decimal
-    federal: Decimal  # ordinary + LTCG + NIIT
+    federal: Decimal  # ordinary + LTCG + NIIT + early-withdrawal penalty
     niit: Decimal  # inside `federal`
     state: Decimal
     irmaa: Decimal  # the year's surcharge; not inside `taxes`
@@ -63,6 +63,7 @@ class Figures:
     conversion: Decimal
     aca_credit: Decimal = D(0)  # premium tax credit (SPEC 6.2)
     aca_premium: Decimal = D(0)  # net premium after the credit
+    penalty: Decimal = D(0)  # early-withdrawal penalty (SPEC 8.4); inside `federal`
 
     @property
     def taxes(self) -> Decimal:
@@ -75,7 +76,7 @@ class Summary:
 
     ending: Decimal
     ending_pv: Decimal | None
-    federal_tax: Decimal  # includes NIIT
+    federal_tax: Decimal  # includes NIIT and the early-withdrawal penalty
     state_tax: Decimal
     niit: Decimal
     irmaa: Decimal
@@ -87,6 +88,7 @@ class Summary:
     heirs_tax: Decimal  # heirs' tax (9.3): present value of the 10-year projection, or one year under parity; see Comparison.heirs_benefit for the sign
     aca_credit: Decimal = D(0)  # lifetime premium tax credit (SPEC 6.2)
     aca_premium: Decimal = D(0)  # lifetime net premium
+    penalty: Decimal = D(0)  # lifetime early-withdrawal penalty (SPEC 8.4); inside `federal_tax`
 
     @property
     def taxes(self) -> Decimal:
@@ -201,6 +203,7 @@ def figures(row: YearRow) -> Figures:
         conversion=row.conversion,
         aca_credit=row.aca.credit if row.aca else D(0),
         aca_premium=row.aca.premium if row.aca else D(0),
+        penalty=t.penalty,
     )
 
 
@@ -312,6 +315,7 @@ def summarize(
         heirs_tax=heirs.total,
         aca_credit=total("aca_credit"),
         aca_premium=total("aca_premium"),
+        penalty=total("penalty"),
     ), heirs
 
 

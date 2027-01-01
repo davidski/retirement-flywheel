@@ -127,6 +127,7 @@ class Tax:
     niit: Decimal
     total: Decimal  # federal, plus state tax when the scenario has a state (SPEC 8.2)
     state: StateTax = StateTax()  # state detail; its tax is inside `total`
+    penalty: Decimal = D(0)  # 10% early-withdrawal penalty (SPEC 8.4); inside `total`, not in the bracket tax lines
 
 
 def federal_tax(

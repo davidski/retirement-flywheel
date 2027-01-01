@@ -108,6 +108,7 @@ def figs(s: Scenario, rows: list[YearRow], dol: Dollars) -> list[dict]:
                 "federal": d(fed),
                 "state": d(t.state.tax),
                 "niit": d(t.niit),
+                "penalty": d(t.penalty),
                 "taxes": d(t.total),
                 "irmaa": d(irmaa),
                 "tier": r.medicare.tier if r.medicare else 0,
@@ -143,8 +144,9 @@ def aca_possible(s: Scenario) -> bool:
     return any(s.start_year - p.birth_year <= 64 for p in s.people)
 
 
-def column_sets(s: Scenario) -> dict[str, tuple[str, list[tuple[str, str, str]]]]:
-    """name -> (label, [(figure key, header, kind)]). Account columns come from `acct_end:<name>` keys."""
+def column_sets(s: Scenario, plan: list[dict] = ()) -> dict[str, tuple[str, list[tuple[str, str, str]]]]:
+    """name -> (label, [(figure key, header, kind)]). Account columns come from `acct_end:<name>` keys. `plan`: the plan's `figs`;
+    the early-withdrawal penalty column (SPEC 8.4) shows only when some year has one."""
     names = [k for k in ("taxable", *(a.name for a in s.live))]
     pretty = lambda k: "Taxable" if k == "taxable" else k
     first = [("year", "Year", "text"), ("ages", "Ages", "text")]
@@ -170,6 +172,7 @@ def column_sets(s: Scenario) -> dict[str, tuple[str, list[tuple[str, str, str]]]
                 ("taxable_income", "Taxable income", "money"),
                 ("federal", "Federal tax", "money"),
                 ("state", "State tax", "money"),
+                *([("penalty", "Early-withdrawal penalty", "money")] if any(p["penalty"] for p in plan) else []),
                 ("avg_rate", "Average rate", "pct"),
                 ("marginal", "Marginal rate", "pct"),
                 ("irmaa", "IRMAA", "money"),
@@ -218,7 +221,7 @@ def column_sets(s: Scenario) -> dict[str, tuple[str, list[tuple[str, str, str]]]
 
 
 def year_table(s: Scenario, plan: list[dict], base: list[dict], which: str) -> Table:
-    cols = column_sets(s)[which][1]
+    cols = column_sets(s, plan)[which][1]
     rows, bad = [], set()
     for i, (p, b) in enumerate(zip(plan, base)):
         p = {**p, "vs": p["end"] - b["end"]}
@@ -232,7 +235,7 @@ def year_table(s: Scenario, plan: list[dict], base: list[dict], which: str) -> T
 def csv_text(s: Scenario, plan: list[dict], base: list[dict], dol: Dollars) -> str:
     """Every column of every year-by-year tab, once each, plus the baseline's year-end portfolio, in the view's dollars."""
     cols = {}
-    for _, cs in column_sets(s).values():
+    for _, cs in column_sets(s, plan).values():
         for k, h, kind in cs:
             cols.setdefault(k, (h, kind))  # a column on two tabs keeps its first name ("Portfolio", not "Total")
     cols = list(cols.items())
@@ -323,6 +326,8 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         ("Long-term capital gain from taxable-account sales", d(r.realized_gain)),
     ]
     ret[3:3] = [(a, x) for a, x in extra if x != 0]  # before the AGI they feed
+    if f["penalty"]:  # SPEC 8.4: only a year with a penalty gets the line
+        ret.insert(next(i for i, (a, _) in enumerate(ret) if a == "Federal tax"), ("Early-withdrawal penalty (10%)", f["penalty"]))
     return {
         "year": r.year,
         "ages": f["ages"],

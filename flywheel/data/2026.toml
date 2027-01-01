@@ -40,6 +40,11 @@ rate = 0.038
 single = 200000
 mfj = 250000
 
+[federal.early_withdrawal]
+# additional 10% tax on a taxable distribution before age 59 1/2, IRC sec. 72(t)(1), (2)(A)(i); not indexed
+rate = 0.10
+age = 59.5
+
 [federal.salt_cap]
 # SALT deduction cap, IRC sec. 164(b)(6)-(7) as amended by P.L. 119-21 (OBBBA):
 # https://www.law.cornell.edu/uscode/text/26/164

@@ -103,6 +103,13 @@ KINDS = {
             f"The inherited IRA {d['account']} still holds {usd(d['balance'])} after its 10-year deadline, the end of {d['deadline']}. That is a missed RMD."
         ),
     ),
+    "roth_early": (
+        lambda d: d["accounts"],
+        lambda f, d: "{} {} drawn before 59½; the Roth 5-year and ordering rules are not modeled".format(*_are(d["accounts"])),
+        lambda f, d: (
+            f"{usd(d['amount'])} was withdrawn from {', '.join(d['accounts'])} before its owner reached 59½. The Roth 5-year and ordering rules are not modeled, so tax and penalty on any earnings or conversions taken out are not counted."
+        ),
+    ),
     "taxable_min": (
         lambda d: None,
         lambda f, d: "the taxable account ends below its minimum",

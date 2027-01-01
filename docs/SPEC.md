@@ -107,7 +107,7 @@ Each year, for each scenario, in this order:
 7. Automatic withdrawals, if on (7.7), sized as in 8.3. They are flows in the
    step 6 earnings average (4.1), so steps 6 to 8 are solved together; the
    listed order is only the order of presentation.
-8. Federal and state tax on the year's income.
+8. Federal and state tax on the year's income, and the early-withdrawal penalty (8.4).
 9. Tax is paid from the taxable account in the same year, and so is the net ACA
    premium when it counts as an expense (6.2). End balances.
 10. The year's Medicare modified adjusted gross income (MAGI) is stored for the
@@ -558,6 +558,9 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
   the conversion. No schedule can draw that year's earnings.
 - IRA withdrawals are ordinary income; Roth and conversion-account withdrawals
   are untaxed. All go to the taxable account.
+- A traditional IRA withdrawal by an owner under 59½ also bears the 10%
+  early-withdrawal penalty (8.4); a Roth or conversion-account withdrawal by one
+  warns (8.4).
 
 ### 7.3 RMDs
 
@@ -757,7 +760,10 @@ gives exactly the same results as before.
   below its minimum.
 - The shortfall counts every taxable-account flow of the year. Sizing: 8.3. Cap
   under `parity`: P16a.
-- Taxed like scheduled withdrawals.
+- Taxed like scheduled withdrawals, including the early-withdrawal penalty and
+  warning (8.4). The penalty is part of the tax the sizing covers (8.3), so a
+  draw from an IRA owned by someone under 59½ is larger than the same shortfall
+  at an age without the penalty.
 
 ## 8. Taxes
 
@@ -971,10 +977,65 @@ shortfall together.
   being tried (in P13's single pass, at none).
 
 Not modeled in v1: AMT, deduction phase-outs other than the OBBBA 65+
-deduction's, credits, early-withdrawal penalties, Roth 5-year rules,
-non-deductible IRA basis, contribution limits, payroll tax, the Social Security
-earnings test, capital losses and carryforwards. Cost basis is one average for
-the taxable account (4.5), not per lot.
+deduction's, credits, Roth 5-year and ordering rules (8.4 warns), non-deductible
+IRA basis, contribution limits, payroll tax, the Social Security earnings test,
+capital losses and carryforwards. Cost basis is one average for the taxable
+account (4.5), not per lot.
+
+### 8.4 Early-withdrawal penalty
+
+An additional 10% federal tax on traditional IRA withdrawals before age 59½
+(IRC 72(t)(1), (2)(A)(i)). RPM does not model it. The rate and the age are in the
+reference data (10), not indexed.
+
+- **Base.** The year's scheduled withdrawals (7.2) and automatic withdrawals
+  (7.7) from traditional IRAs, in the tax-return year they are paid. Not in the
+  base, so never penalized: RMDs, Roth conversions, QCDs, withdrawals from
+  inherited IRAs (7.4), and everything from a Roth or the conversion account.
+  RMDs cannot fall under 59½ anyway (the RMD start age is 72 or more, 7.3).
+- **Age.** The engine keeps a birth year, not a birth date, and an age is the
+  age reached in the year (3). A half-year age is met in the first year whose
+  age is above it, as for QCDs at 70½ (7.5): the penalty applies while the
+  owner's age in the plan year is below 59½, that is through age 59, and stops
+  in the year the owner's age is 60. The rule errs both ways, because the law
+  (IRC 72(t)(2)(A)(i)) turns on the day the owner reaches 59½, not on the year: an owner born January to June reaches
+  59½ in the year of their 59th birthday, so that year's draws after that day are
+  penalized here but not by law (too much penalty); an owner born July to
+  December reaches 59½ in January to June of the year their age is 60, so that
+  year's draws before that day escape the penalty here but not by law (too
+  little). There is no part-year proration (3), and a birth-month input would
+  remove both errors. The owner is the person whose age drives the account's
+  RMD (3, 7.3): the account's owner, or the survivor after the owner's death,
+  who takes the IRA over (3). No exception in IRC 72(t)(2) is modeled (death,
+  disability, first home, medical costs, education, substantially equal
+  payments, and so on).
+- **Pending: birth month.** An optional per-person birth month is being added
+  for Social Security claiming (branch `docs/ss-claim-months`, 3 and 5.1). Once
+  it lands, the penalty should use it to find the month the owner reaches 59½
+  and penalize only that year's draws before it, which removes both errors above;
+  how to split an annual draw across months is to be decided then (for example
+  pro rata by months). With no birth month given, the year rule above stays.
+- **Amount.** 10% of the base, rounded (3.2). It is a separate line of the
+  return, after NIIT, and not part of the ordinary or capital-gains tax. It is
+  inside the year's total tax, the federal tax of 9.2, and the lifetime and
+  present-value tax figures; it is not deducted from AGI and adds no taxable
+  income. The year rows carry it as `penalty` (also `tax.penalty`); the Taxes
+  tab, the CSV, and the Year detail tax lines show it only in a plan in which
+  some year has one, so a plan without it reads as before.
+- **Circularity.** The penalty is computed in each trial of an automatic
+  withdrawal, from that trial's draw, so the sizing (8.3) covers it.
+- **Excluded taxes.** With income taxes excluded (8, item 7) the penalty is 0
+  too.
+- **Parity.** P19: under `parity` there is no penalty, as in RPM.
+- **Roth warning.** A year in which an owner under 59½ (same age rule and same
+  owner, so the survivor after a death) withdraws from a Roth or the conversion
+  account, by a schedule, an entered
+  conversion-account withdrawal, or an automatic draw, gets one warning (9.4)
+  naming the accounts and the amount. Roth earnings and converted amounts
+  taken within five years of the conversion can also bear tax and the 10%
+  penalty, and which dollars come out first (ordering) decides that; neither
+  rule is modeled, so the warning is the only sign. It is emitted under parity
+  too.
 
 ## 9. Scenarios and outputs
 
@@ -1030,7 +1091,7 @@ Per year, per scenario:
   tab (11.1). Its Portfolio row is the net cash flow across the household's
   edge; transfers between accounts are not changes.
 - Income by source; AGI, Medicare MAGI, taxable income; federal (ordinary, LTCG,
-  NIIT) and state tax; IRMAA surcharge and tier; ACA flags (6.2, computed every year; shown as
+  NIIT, early-withdrawal penalty) and state tax; IRMAA surcharge and tier; ACA flags (6.2, computed every year; shown as
   "ACA eligible" columns in Year by year); ACA
   benchmark premium, premium tax credit and net premium (6.2).
 - Average federal rate = federal tax ÷ taxable income (0 if none). Marginal
@@ -1044,7 +1105,7 @@ Per year, per scenario:
 - Expenses and warnings (9.4).
 
 Summary: ending portfolio (nominal and present value), lifetime taxes (federal
-including NIIT, state, total; present value of the total), lifetime IRMAA
+including NIIT and the early-withdrawal penalty, state, total; present value of the total), lifetime IRMAA
 surcharges (reported next to taxes, not in them), each person's ACA-eligible
 years (the flags' count, plan and baseline; shown when anyone is 64 or under in a plan
 year), lifetime ACA premium tax
@@ -1117,6 +1178,8 @@ rounded (3.2).
 
 - Negative end balance in any account, any year (count of years per case).
 - Non-convergence of the automatic-withdrawal solve.
+- A Roth or conversion-account withdrawal by an owner under 59½: the Roth
+  5-year and ordering rules are not modeled (8.4).
 - Taxable account below its minimum after automatic withdrawals (by more than
   the larger of $1 and `Round_To`), and an unlisted account holding a balance
   then (7.7).
@@ -1131,7 +1194,7 @@ rounded (3.2).
 Each warning keeps its text (`year: message`) and also carries what happened:
 a kind (negative balance, solve not converged, taxable below its minimum, idle
 account, capped scheduled withdrawal, capped conversion, capped conversion-account
-withdrawal, fill target exceeded or limited, SPIA skipped, QCD early or capped,
+withdrawal, early Roth withdrawal, fill target exceeded or limited, SPIA skipped, QCD early or capped,
 missed RMD), the year and its figures. The app words them in plain language from
 that data and never parses the text (11.1).
 
@@ -1190,8 +1253,8 @@ measure. A sweep changes nothing in the scenario.
 ## 10. Reference data
 
 Tax brackets, deductions, IRMAA tiers, RMD and life-expectancy tables (Uniform
-Lifetime, Joint Life, Single Life), Social Security claiming factors, NIIT and Social Security thresholds, OBBBA amounts, the SALT cap, QCD
-limits, and the ACA poverty guideline and applicable-percentage table live in
+Lifetime, Joint Life, Single Life), Social Security claiming factors, NIIT and Social Security thresholds, OBBBA amounts, the SALT cap, the early-withdrawal penalty's
+rate and age, QCD limits, and the ACA poverty guideline and applicable-percentage table live in
 versioned data files (`flywheel/data/<year>.toml`), one per tax year. Each value cites
 its source URL.
 Updating to a new year is a data change, not a code change.
@@ -1617,6 +1680,9 @@ the parity scope, and it keeps RPM's heirs' tax figure for comparison.
 - **P18. No taxable-account cost basis.** Sales from the taxable account realize
   no gain; only the qualified/LTCG share and entered gains are taxed. The
   opening basis input is ignored. Without parity: 4.5.
+- **P19. No early-withdrawal penalty.** RPM does not model the 10% penalty on
+  traditional IRA withdrawals before 59½, so under parity it is 0 and the tax is
+  as before. Without parity: 8.4. The early Roth warning is still emitted.
 
 ### 13b. Divergences
 
