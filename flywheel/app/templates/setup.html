@@ -144,7 +144,7 @@
     <h4>Taxable account earnings</h4>
     {{ fld("te_share", "Tax-exempt share", "%", "when-acct") }}
     {{ fld("qualified_share", "Qualified share", "%") }}{{ fld("undist_share", "Undistributed share", "%") }}
-    <p class="note">The tax-exempt share applies to one return per account only. The qualified share of taxable earnings is taxed as qualified dividends. The undistributed share of the non-tax-exempt earnings is never taxed. All three stay fixed for the whole plan.</p>
+    <p class="note">The tax-exempt share applies to one return per account only. The qualified share of taxable earnings is taxed as qualified dividends. The undistributed share of the non-tax-exempt earnings is not taxed as it is earned. With a cost basis entered, it is taxed as a long-term capital gain when sold. All three stay fixed for the whole plan.</p>
   </div>
   <div class="when-class">
     {{ mixtable("mx", "Mix of each account") }}
