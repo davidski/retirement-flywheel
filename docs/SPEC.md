@@ -1005,9 +1005,10 @@ reference data (10), not indexed.
   year's draws before that day escape the penalty here but not by law (too
   little). There is no part-year proration (3), and a birth-month input would
   remove both errors. The owner is the person whose age drives the account's
-  schedule (3): the account's owner, or the survivor after the owner's death
-  (3), who is treated as the owner of the IRA. No exception in IRC 72(t)(2) is modeled (death, disability, first home,
-  medical costs, education, substantially equal payments, and so on).
+  RMD (3, 7.3): the account's owner, or the survivor after the owner's death,
+  who takes the IRA over (3). No exception in IRC 72(t)(2) is modeled (death,
+  disability, first home, medical costs, education, substantially equal
+  payments, and so on).
 - **Pending: birth month.** An optional per-person birth month is being added
   for Social Security claiming (branch `docs/ss-claim-months`, 3 and 5.1). Once
   it lands, the penalty should use it to find the month the owner reaches 59½
