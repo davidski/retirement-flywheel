@@ -1,8 +1,3 @@
-// A range input's readout follows it while dragging (inline handlers are blocked by the CSP).
-document.addEventListener("input", (e) => {
-  if (e.target.matches("input[type=range]") && e.target.nextElementSibling?.tagName === "OUTPUT") e.target.nextElementSibling.value = e.target.value;
-});
-
 // Dollar inputs read 900,000 once left; the commas go before anything is sent (htmx, which also trims what the server would).
 const group = (t) => {
   const s = t.replace(/[,$\s]/g, "");
@@ -87,7 +82,7 @@ document.addEventListener("change", magiLookback);
 document.addEventListener("htmx:afterSettle", magiLookback);
 
 // Setup: the Social Security copy buttons copy every per-set input (ssp* to ssa* or back) and fire input and change, so the
-// range readouts, the form's debounced htmx post and the other listeners run. Nothing is saved until the user saves.
+// form's debounced htmx post and the other listeners run. Nothing is saved until the user saves.
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-ss-copy]");
   if (!b) return;

@@ -1017,9 +1017,9 @@ reference data (10), not indexed.
   who takes the IRA over (3). No exception in IRC 72(t)(2) is modeled (death,
   disability, first home, medical costs, education, substantially equal
   payments, and so on).
-- **Pending: birth month.** An optional per-person birth month is being added
-  for Social Security claiming (branch `docs/ss-claim-months`, 3 and 5.1). Once
-  it lands, the penalty should use it to find the month the owner reaches 59½
+- **Pending: use the birth month.** An optional per-person birth month now
+  exists (3, used for Social Security claiming in 5.1), and the penalty does not
+  use it yet. It should use it to find the month the owner reaches 59½
   and penalize only that year's draws before it, which removes both errors above;
   how to split an annual draw across months is to be decided then (for example
   pro rata by months). With no birth month given, the year rule above stays.
