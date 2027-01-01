@@ -706,7 +706,7 @@ def test_compare_labels_the_ten_year_heirs_tax(opened):
     edit(opened, parity="1")
     assert "one-year estimate (RPM parity)" in unescape(opened.get(f"/s/{NAME}/compare").text)
     setup = unescape(opened.get(f"/s/{NAME}/setup").text)
-    assert "Heirs' tax rate" in setup and "10 years after the plan" in setup and "used only by the one-year estimate" in setup
+    assert "Heirs' tax rate" in setup and "10 years after the plan" in setup and "heirs' tax is one year of tax" in setup
 
 
 # ---- sweep (SPEC 9.5) ---------------------------------------------------------------------------------------------
