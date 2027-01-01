@@ -510,3 +510,20 @@ def test_spia_funded_from_a_spouse_owned_ira_is_left_out_and_flagged():
 def test_spia_blank_start_age_is_the_purchase_age_with_no_flag():
     s, _, flags = rpm.scenario({**CELLS, **SPIA, "G151": None}.get)
     assert s.spia.start_age == 70 and not any(f.ref == "Setup!G151" for f in flags)
+
+
+def test_spia_is_left_out_when_person_1_dies_before_the_purchase_age():
+    s, _, flags = rpm.scenario({**CELLS, **SPIA, **LOW, "F41": 69}.get)  # bought at 70
+    assert s.spia is None and [(f.ref, f.category) for f in flags if "F41" in f.ref] == [("Setup!F41", "not imported")]
+    assert not any(f.ref == "Setup!I150" for f in flags)
+    assert rpm.scenario({**CELLS, **SPIA, **LOW, "F41": 70}.get)[0].spia is not None  # dies at the end of the purchase year
+
+
+@pytest.mark.parametrize(
+    "ref, value",
+    [("E150", -1), ("G150", -5), ("I150", -1), ("I151", -1), ("I151", -2), ("I152", 1.1), ("I152", -0.1)],
+)
+def test_spia_cells_the_engine_refuses_leave_it_out_instead_of_stopping_the_import(ref, value):
+    s, _, flags = rpm.scenario({**CELLS, **SPIA, ref: value}.get)
+    assert s.spia is None and (f"Setup!{ref}", "not imported") in [(f.ref, f.category) for f in flags]
+    assert not any(f.ref == "Setup!I150" and f.category == "changed" for f in flags)

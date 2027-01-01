@@ -340,30 +340,41 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
             funding = None
     if funding:
         buy = age("G150")
-        first = age("G151") or buy  # blank: starts when bought
-        if first < buy:  # the engine pays nothing before the purchase; RPM's income row can start earlier
-            flag(True, "changed", "Setup!G151", f"SPIA payments start at {first}, before the purchase age {buy}; started at {buy}")
-            first = buy
-        flag(
-            True,
-            "changed",
-            "Setup!I150",
-            "RPM pays the SPIA to the end of the plan even after your death; kept by paying all of it to the survivor",
+        entered = age("G151") or buy
+        first = max(entered, buy)  # blank: starts when bought; RPM's income row can start earlier, the engine's cannot
+        end, die = age("G152"), age("F41")
+        bad = (  # the engine refuses these (or buys nothing), where RPM runs them: leave the SPIA out rather than stop the import
+            ("E150", num("E150") < 0, "the price is negative"),
+            ("G150", buy < 0, "the purchase age is negative"),
+            ("I150", num("I150") < 0, "the income is negative"),
+            ("I151", num("I151") <= -1, "the COLA is -100% or lower"),
+            ("I152", not 0 <= num("I152") <= 1, "the exclusion ratio is outside 0 to 1"),
+            ("G152", end is not None and end < first, f"the SPIA ends at {end}, before it starts at {first}"),
+            ("F41", die is not None and die < buy, f"you die at {die}, before the purchase age {buy} (RPM buys and pays anyway)"),
         )
-        flag(
-            num("I152") and funding != "taxable",
-            "changed",
-            "Setup!I152",
-            "an exclusion ratio applies only to a taxable-funded SPIA; ignored",
-        )
-        end = age("G152")
-        if end is not None and end < first:
-            flags.append(Flag("not imported", "Setup!G152", f"the SPIA ends at {end}, before it starts at {first}; left out"))
+        if any(why for _, why, _ in bad):
+            flags.extend(Flag("not imported", f"Setup!{c}", f"{m}; the SPIA is left out") for c, why, m in bad if why)
         else:
-            fund = funding == "taxable"
-            spia = Spia(
-                num("E150"), funding, buy, first, num("I150"), end, num("I151"), num("I152") if fund else D(0), annuitant=0, survivor=D(1)
+            flag(
+                entered < buy,
+                "changed",
+                "Setup!G151",
+                f"SPIA payments start at {entered}, before the purchase age {buy}; started at {buy}",
             )
+            flag(
+                True,
+                "changed",
+                "Setup!I150",
+                "RPM pays the SPIA to the end of the plan even after your death; kept by paying all of it to the survivor",
+            )
+            flag(
+                num("I152") and funding != "taxable",
+                "changed",
+                "Setup!I152",
+                "an exclusion ratio applies only to a taxable-funded SPIA; ignored",
+            )
+            ratio = num("I152") if funding == "taxable" else D(0)
+            spia = Spia(num("E150"), funding, buy, first, num("I150"), end, num("I151"), ratio, annuitant=0, survivor=D(1))
     qcds = []  # Setup rows 249-254: two streams (E, F); D249 switches both on or off, here each stream's Include box
     for col in "EF":
         src, amount, first, yrs = (str(cell(f"{col}250") or "").strip().lower(), num(f"{col}253"), age(f"{col}251"), age(f"{col}254"))

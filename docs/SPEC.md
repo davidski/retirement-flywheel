@@ -1651,8 +1651,11 @@ person 1's first IRA, or person 1's first Roth; the start age is G151, the incom
 age G152 (blank: the horizon), and the exclusion ratio I152 (taxable-funded only; flagged and dropped
 otherwise). The annuitant is person 1. RPM pays the annuity to the end of the plan whether or not person 1 is alive, so the survivor share
 imports as 100%, and the import flags it as changed. A start age before the purchase
-age is moved up to the purchase age (flagged as changed), and an end age before the start age leaves the
-SPIA out (flagged). The exclusion is RPM's, under `parity` (P20).
+age is moved up to the purchase age (flagged as changed); a blank start age is the purchase age.
+The SPIA is left out, with a "not imported" flag naming the cell, when its funding is IRA 1 and that IRA is
+person 2's (E151), when person 1 dies before the purchase age (F41; RPM buys and pays anyway, the engine
+buys nothing), when the end age is before the start age, and when a value is one the engine refuses:
+a negative price, purchase age, or income, a COLA of -100% or lower, or an exclusion ratio outside 0 to 1. The exclusion is RPM's, under `parity` (P20).
 
 ### 11.3 Include switches
 
