@@ -70,15 +70,18 @@ def run(argv):
     if not args.scenario:
         ap.error("give a scenario, or --example")
     try:
+        report = []
         if args.scenario == "-":
-            scenario, settings = loads(sys.stdin.read())
+            scenario, settings = loads(sys.stdin.read(), report)
         elif args.scenario.endswith(".json"):
             with open(args.scenario, encoding="utf-8") as f:
-                scenario, settings = loads(f.read())
+                scenario, settings = loads(f.read(), report)
         else:
             from flywheel.app import store
 
-            scenario, settings = store.load(args.scenario)
+            scenario, settings = store.load(args.scenario, report=report)
+        for line in report:
+            print(line, file=sys.stderr)
         if args.sweep:
             out = sweep(scenario, settings)
         elif args.compare:

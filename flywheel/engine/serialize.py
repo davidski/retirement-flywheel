@@ -14,6 +14,7 @@ from .compare import Settings
 from .conversions import Qcd
 from .core import Account, Scenario
 from .events import Event
+from .income import moved_claim
 
 # VERSION changes only when a file's layout changes in a way the previous loader can't read. Until app v1.0
 # such changes stay at version 1 with an in-place fix in `_upgrade_v1`; after it, bump VERSION and add a step to
@@ -172,7 +173,44 @@ def _migrate_ss_baseline(sc: dict) -> None:
     sc["ss_alt"], sc["ss_alt_cut"], sc["ss"], sc["ss_case"] = sc.get("ss", []), sc.get("ss_cut"), base, "alternate"
 
 
-def _upgrade_v1(sc):
+def _upgrade_first_months(sc: dict, report: list) -> None:
+    """Files from before the claiming age took months (SPEC 9): each benefit had first-year months m. The birth month
+    becomes 13 - m from the primary set (the alternate set when only it holds the person's benefit), and an alternate
+    benefit whose m differs moves its claiming age to keep its first benefit month, within 62y 0m to 70y 0m."""
+    sets = [[b for b in sc.get(k) or () if isinstance(b, dict) and type(b.get("owner")) is int] for k in ("ss", "ss_alt")]
+    if not any("first_months" in b for bs in sets for b in bs):
+        return
+    m = {}  # owner -> first-year months, primary set first
+    for bs in sets:
+        for b in bs:
+            if type(b.get("first_months", 12)) is not int or not 1 <= b.get("first_months", 12) <= 12:
+                raise ValueError("scenario.ss: first_months must be a whole number, 1 to 12")
+            m.setdefault(b.get("owner"), b.get("first_months", 12))
+    people = sc.get("people")
+    for o, months in m.items():
+        if isinstance(people, list) and 0 <= o < len(people) and isinstance(people[o], dict):
+            people[o].setdefault("birth_month", 13 - months)
+    primary = {b.get("owner"): b.get("first_months", 12) for b in sets[0]}
+    for b in sets[1]:
+        if (
+            b.get("owner") in primary
+            and b.get("current") is None
+            and type(b.get("claim_age")) is int
+            and (shift := primary[b["owner"]] - b.get("first_months", 12))
+        ):
+            got, held = moved_claim(b["claim_age"], shift)
+            b["claim_age"], b["claim_months"] = divmod(got, 12)
+            if held:
+                report.append(
+                    f"Person {b['owner'] + 1}'s alternate claiming age is {got // 12}y {got % 12}m, the limit of 62y 0m to 70y 0m, "
+                    "so its first benefit month has moved."
+                )
+    for bs in sets:
+        for b in bs:
+            b.pop("first_months", None)
+
+
+def _upgrade_v1(sc, report):
     """Version-1 files saved before a layout change made before app v1.0, fixed in place."""
     if isinstance(sc, dict) and isinstance(sc.get("medicare"), dict) and "aca" in sc["medicare"]:  # milestone 7 files: ACA inside Medicare
         moved = sc["medicare"].pop("aca")
@@ -181,6 +219,8 @@ def _upgrade_v1(sc):
         sc["aca"] = sc.get("aca") if moved is None else moved
     if isinstance(sc, dict) and "ss_baseline" in sc:
         _migrate_ss_baseline(sc)
+    if isinstance(sc, dict):
+        _upgrade_first_months(sc, report)  # after the baseline move: it decides which set holds which benefit
     if isinstance(sc, dict) and any(isinstance(a, dict) and a.get("name") in OLD_NAMES for a in sc.get("accounts") or ()):
         sc = _renamed(sc)  # files from before the RPM account layout: the editor's per-person names
     return sc
@@ -190,8 +230,9 @@ def _upgrade_v1(sc):
 UPGRADES: dict[int, typing.Callable[[dict], dict]] = {}
 
 
-def loads(text: str) -> tuple[Scenario, Settings]:
-    """Parse a file written by `dumps`. Every failure is a ValueError."""
+def loads(text: str, report: list | None = None) -> tuple[Scenario, Settings]:
+    """Parse a file written by `dumps`. Every failure is a ValueError. An upgrade that changes a result (a claiming age
+    clamped to its limits) adds a message to `report`."""
     try:
         doc = json.loads(text, object_pairs_hook=_no_dups, parse_constant=_no_constants)
     except (json.JSONDecodeError, RecursionError) as e:
@@ -207,7 +248,7 @@ def loads(text: str) -> tuple[Scenario, Settings]:
     if doc.keys() - {"format", "version", "app_version", "scenario", "settings"} or "scenario" not in doc:
         raise ValueError("scenario file needs exactly: format, version, scenario, settings (and optionally app_version)")
     if v == 1:
-        doc["scenario"] = _upgrade_v1(doc["scenario"])
+        doc["scenario"] = _upgrade_v1(doc["scenario"], [] if report is None else report)
     for n in range(v, VERSION):
         doc = UPGRADES[n](doc)
     sc = doc["scenario"]

@@ -17,9 +17,9 @@ class SSBenefit:
 
     owner: int = 0
     pia: Decimal = D(0)
-    claim_age: int = 67  # whole years, 62-70 (ignored once started)
+    claim_age: int = 67  # years, 62-70 (ignored once started)
+    claim_months: int = 0  # months past `claim_age`, 0-11; the claiming age is at most 70y 0m
     fra_months: int | None = None  # None = from the birth year (data file)
-    first_months: int = 12  # months paid in the first benefit year
     cola: Decimal | None = None  # None = the plan's inflation (resolved by Scenario)
     current: Decimal | None = None
     extra: Decimal = D(0)  # additional benefit outside the model, today's dollars
@@ -55,9 +55,11 @@ def valid_income(s, ss=None) -> bool:
             0 <= b.owner < n
             and b.pia >= 0
             and (b.cola is None or b.cola > -1)
-            and 1 <= b.first_months <= 12
             and (b.current is None or b.current >= 0)
-            and (b.current is not None or (62 <= b.claim_age <= 70 and b.claim_age >= s.start_year - s.people[b.owner].birth_year))
+            and (
+                b.current is not None
+                or (0 <= b.claim_months < 12 and 744 <= claim_total(b) <= 840 and first_benefit(s.people[b.owner], b)[0] >= s.start_year)
+            )
             and s.people[b.owner].birth_year >= 1943  # delayed credits and FRA table start there
             and (b.fra_months is None or 744 <= b.fra_months <= 804)
             and b.extra >= 0
@@ -83,8 +85,27 @@ def valid_income(s, ss=None) -> bool:
     )
 
 
+def claim_total(b: SSBenefit) -> int:
+    """The claiming age in months."""
+    return b.claim_age * 12 + b.claim_months
+
+
+def first_benefit(person, b: SSBenefit) -> tuple[int, int]:
+    """(year, first month 1-12) the owner reaches the claiming age (SPEC 5.1): month birth month + claim months of the
+    year the claim years are reached, carried into the next year past 12."""
+    y, m = divmod(person.birth_month - 1 + b.claim_months, 12)
+    return person.birth_year + b.claim_age + y, m + 1
+
+
+def moved_claim(years: int, shift: int) -> tuple[int, bool]:
+    """The claiming age `years` years + `shift` months as months, held to 62y 0m to 70y 0m, and whether it was held."""
+    want = years * 12 + shift
+    got = min(max(want, 744), 840)
+    return got, got != want
+
+
 def claim_factor(claim_months: int, fra_months: int, d: dict, spousal: bool = False) -> Decimal:
-    """Benefit factor for claiming at `claim_months` (whole ages: a multiple of 12) against FRA.
+    """Benefit factor for claiming at `claim_months` against FRA.
     Early: reduction per month (SPEC 5.1, data). Late: delayed credits, none for a spousal benefit."""
     ss = d["household"]["social_security"]
     frac = lambda k: D(ss[k][0]) / D(ss[k][1])
@@ -131,12 +152,12 @@ def ss_schedule(s, years, d_at, r) -> dict[int, tuple[Decimal, ...]]:
         age1 = y1 - p.birth_year
         fra[i] = fra_months(p, b, d)
         if b.current is not None:
-            start, raw = y1, b.current
+            (start, first), raw = (y1, 1), b.current
         else:
-            start = y1 + b.claim_age - age1
-            raw = b.pia * (1 + b.cola) ** (start - y1) * claim_factor(b.claim_age * 12, fra[i], d)
-        start_y[i] = start
-        months = 12 if b.current is not None else b.first_months
+            start, first = first_benefit(p, b)
+            raw = b.pia * (1 + b.cola) ** (start - y1) * claim_factor(claim_total(b), fra[i], d)
+        start_y[i] = start, first
+        months = 13 - first
         own[i] = _path(years, start, raw, b.cola, cut, r, months)
         # The deceased's benefit as it would have run: owner dead before claiming earns no credits after death.
         notional[i] = own[i]
@@ -161,13 +182,13 @@ def ss_schedule(s, years, d_at, r) -> dict[int, tuple[Decimal, ...]]:
         for i, j in ((0, 1), (1, 0)):
             excess = by_owner[j].pia / 2 - by_owner[i].pia
             if excess > 0:
-                start = max(start_y[i], start_y[j])
-                later = by_owner[i] if start_y[i] >= start_y[j] else by_owner[j]  # the later claim sets the first-year months
-                months = 12 if later.current is not None else later.first_months
+                start, first = max(start_y[i], start_y[j])  # the later claim sets the first month
+                months = 13 - first
                 # reduced by the months before FRA when the spousal benefit begins (20 CFR 404.410(b)), not at the own
                 # claim; both benefits already started: the entered amounts run unadjusted
                 both_started = by_owner[i].current is not None and by_owner[j].current is not None
-                factor = D(1) if both_started else claim_factor((start - s.people[i].birth_year) * 12, fra[i], d, spousal=True)
+                age = (start - s.people[i].birth_year) * 12 + first - s.people[i].birth_month  # i's age in months when it begins
+                factor = D(1) if both_started else claim_factor(age, fra[i], d, spousal=True)
                 raw = excess * (1 + by_owner[i].cola) ** (start - y1) * factor
                 spousal[i] = _path(years, start, raw, by_owner[i].cola, cut, r, months)
     out = {}

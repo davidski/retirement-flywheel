@@ -32,6 +32,7 @@ from flywheel.engine import (
 from flywheel.engine.compare import Settings
 from flywheel.engine.conversions import Contribution, Conversions, Fill, Qcd, Schedule
 from flywheel.engine.core import Expense
+from flywheel.engine.income import first_benefit
 from flywheel.engine.serialize import dumps, from_data, loads, to_data
 
 NAMES = ["ira1", "ira2", "roth1", "conv", "inh1", "inh2"]
@@ -45,7 +46,7 @@ SINK = Scenario(
     parity=True,
     exclude_taxes=True,
     single_year=2046,
-    people=(Person(1962, rmd_start_age=75, qcd_offset=D("123.45")), Person(1965, death_age=80)),
+    people=(Person(1962, rmd_start_age=75, qcd_offset=D("123.45"), birth_month=4), Person(1965, death_age=80)),
     accounts=(
         Account(
             "ira1",
@@ -84,7 +85,7 @@ SINK = Scenario(
     auto_withdrawals=True,
     taxable_minimum=D(10000),
     withdrawal_order=("ira2", "ira1", "roth1"),
-    ss=(SSBenefit(0, D(30000), 67, 800, 9, D("0.02"), None, D(1200), 62, 70), SSBenefit(1, D(20000), current=D(18000))),
+    ss=(SSBenefit(0, D(30000), 67, 3, 800, D("0.02"), None, D(1200), 62, 70), SSBenefit(1, D(20000), current=D(18000))),
     ss_spousal=True,
     ss_cut=(D("0.2"), 2034),
     ss_tax_ends=2040,
@@ -544,6 +545,10 @@ def test_a_frozen_version_1_file_still_loads_with_every_value_kept():
     text = (Path(__file__).parent / "scenario_v1.json").read_text(encoding="utf-8")
     scenario, settings = loads(text)
     old, new = json.loads(text), json.loads(dumps(scenario, settings))
+    # The first-year months become the birth month and, for the alternate set, a claiming age in months (SPEC 9).
+    assert [b.pop("first_months") for b in old["scenario"]["ss"] + old["scenario"]["ss_alt"]] == [9, 12, 12]
+    old["scenario"]["people"][0]["birth_month"], old["scenario"]["people"][1]["birth_month"] = 4, 1
+    old["scenario"]["ss_alt"][0]["claim_age"], old["scenario"]["ss_alt"][0]["claim_months"] = 69, 9  # 70y 0m, 3 months earlier
     _kept(old["scenario"], new["scenario"], "scenario")
     _kept(old["settings"], new["settings"], "settings")
 
@@ -561,3 +566,82 @@ def test_app_version_is_written_when_given_and_ignored_on_load():
     text = dumps(SINK, SETTINGS, "v1.2.3")
     assert json.loads(text)["app_version"] == "v1.2.3" and loads(text) == (SINK, SETTINGS)
     assert "app_version" not in json.loads(dumps(SINK, SETTINGS))
+
+
+# ---- files from before the claiming age took months (SPEC 9) ------------------------------------------------------
+
+
+def months_file(ss, alt=(), people=2):
+    """A version-1 file as saved then: whole-year claiming ages and first-year months per benefit, no birth months.
+    Each benefit is (owner, claim age, months) or (owner, claim age, months, current)."""
+    sc = Scenario(
+        start_year=2026,
+        years=4,
+        round_to=D("0.01"),
+        people=(Person(1962), Person(1964))[:people],
+        accounts=(),
+        taxable_balance=D(0),
+        taxable_return=D(0),
+        qualified_share=D(0),
+        living_expenses=D(0),
+    )
+    doc = json.loads(dumps(sc))
+    benefit = lambda owner, age, m, cur=None: {
+        "owner": owner, "pia": "24000", "claim_age": age, "fra_months": None, "first_months": m, "cola": "0",
+        "current": cur, "extra": "0", "extra_start": 0, "extra_end": None,
+    }  # fmt: skip
+    doc["scenario"]["ss"] = [benefit(*b) for b in ss]
+    doc["scenario"]["ss_alt"] = [benefit(*b) for b in alt]
+    doc["scenario"]["ss_case"] = "alternate" if alt else "primary"
+    for p in doc["scenario"]["people"]:
+        del p["birth_month"]
+    return json.dumps(doc)
+
+
+def ss_of(s, i=0):
+    return [(b.owner, b.claim_age, b.claim_months) for b in (s.ss_alt if s.ss_case == "alternate" else s.ss)][i]
+
+
+def test_first_year_months_become_the_birth_month_and_the_figures_stay():
+    s, _ = loads(months_file([(0, 65, 9), (1, 67, 12)]))
+    assert [p.birth_month for p in s.people] == [4, 1] and s.ss[0].claim_months == 0 and s.ss[0].claim_age == 65
+    # born 1962 in April, 65y 0m: April 2027, 9 months of a benefit 24 months early (FRA 67): 24,000 x (1 - 24 x 5/9%) = 20,800
+    assert [r.household.ss[0] for r in project(s).rows] == [0, D(15600), D(20800), D(20800)]
+    assert "first_months" not in dumps(s, SETTINGS)
+
+
+def test_the_birth_month_comes_from_the_alternate_set_when_only_it_holds_the_benefit():
+    s, _ = loads(months_file([(0, 65, 9)], [(1, 67, 3)]))
+    assert [p.birth_month for p in s.people] == [4, 10]
+    assert ss_of(s) == (1, 67, 0)  # no primary benefit for person 2: nothing to move
+
+
+@pytest.mark.parametrize(
+    "alt_months, age",
+    [(9, (67, 0)), (6, (67, 3)), (12, (66, 9)), (1, (67, 8))],
+)
+def test_an_alternate_set_keeps_its_first_benefit_month_by_moving_its_claiming_age(alt_months, age):
+    report = []
+    s, _ = loads(months_file([(0, 67, 9)], [(0, 67, alt_months)]), report)
+    assert ss_of(s) == (0, *age) and report == []
+    assert s.people[0].birth_month == 4
+    # the first benefit month is the one the alternate set had: 13 - its months
+    assert first_benefit(s.people[0], s.ss_alt[0]) == (1962 + 67, 13 - alt_months)
+
+
+@pytest.mark.parametrize("owner, age, alt_months, held", [(0, 70, 6, (70, 0)), (1, 62, 12, (62, 0))])  # born 1962 and 1964
+def test_an_alternate_claiming_age_pushed_past_its_limits_is_held_and_reported(owner, age, alt_months, held):
+    report = []
+    s, _ = loads(months_file([(owner, age, 9)], [(owner, age, alt_months)]), report)
+    assert ss_of(s) == (owner, *held) and len(report) == 1 and f"Person {owner + 1}" in report[0] and "62y 0m to 70y 0m" in report[0]
+
+
+def test_a_started_alternate_benefit_is_not_moved():
+    report = []
+    s, _ = loads(months_file([(0, 67, 9)], [(0, 70, 6, "18000")]), report)
+    assert ss_of(s) == (0, 70, 0) and report == []
+
+
+def test_a_bad_first_year_months_in_an_old_file_is_refused():
+    with pytest.raises(ValueError, match="first_months"):
+        loads(months_file([(0, 67, 13)]))

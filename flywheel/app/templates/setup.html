@@ -1,8 +1,5 @@
 {% extends "scen.html" %}
 {% from "_macros.html" import fld, sel, chk with context %}
-{% macro age(key, label, cls="") %}
-<td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><span class="age"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="range" min="62" max="70" step="1" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] or 67 }}" aria-describedby="err-{{ key }}"><output for="f-{{ key }}" aria-hidden="true">{{ v[key] or 67 }}</output></span><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
-{% endmacro %}
 {% macro cell(key, label, money=False, cls="", mode="decimal") %}
 <td{% if cls %} class="{{ cls }}"{% endif %}><label class="sr-only" for="f-{{ key }}">{{ label }}</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="{{ mode }}" spellcheck="false"{% if money %} data-money{% endif %} class="amt" aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}><div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div></td>
 {% endmacro %}
@@ -53,6 +50,7 @@
     </div>
 {% endmacro %}
 {% set PEOPLE = (("1", "Person 1"), ("2", "Person 2")) %}
+{% set MONTHS = (("", "Not set"), ("1", "January"), ("2", "February"), ("3", "March"), ("4", "April"), ("5", "May"), ("6", "June"), ("7", "July"), ("8", "August"), ("9", "September"), ("10", "October"), ("11", "November"), ("12", "December")) %}
 {% block tab %}
 <h2 class="sr-only">Setup</h2>
 <p class="sub">Results recalculate a moment after you stop typing. Percentages are typed as percentages (5 means 5%).</p>
@@ -68,10 +66,11 @@
 <div class="gcol">
   {{ fld("start_year", "Start year") }}{{ fld("years", "Plan length (years)", ph="1 to 40") }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
-  {{ fld("p1_birth", "Person 1 birth year") }}{{ fld("p1_death", "Person 1 death age", ph="through the plan") }}
-  {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ fld("p2_death", "Person 2 death age", cls="only-two", ph="through the plan") }}
+  {{ fld("p1_birth", "Person 1 birth year") }}{{ sel("p1_birth_month", "Person 1 birth month", MONTHS) }}{{ fld("p1_death", "Person 1 death age", ph="through the plan") }}
+  {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ sel("p2_birth_month", "Person 2 birth month", MONTHS, cls="only-two") }}{{ fld("p2_death", "Person 2 death age", cls="only-two", ph="through the plan") }}
   {{ fld("single_year", "Survivor files single from", cls="only-two", ph="after first death") }}
   {{ fld("p1_rmd_age", "Person 1 RMD start age", ph="SECURE 2.0") }}{{ fld("p2_rmd_age", "Person 2 RMD start age", cls="only-two", ph="SECURE 2.0") }}
+  <p class="note">The birth month only places a Social Security claim in the year; not set counts as January.</p>
   <p class="note">Blank uses the SECURE 2.0 age for the birth year (72 to 75). A later age, such as 75 for someone born in 1955, delays RMDs.</p>
 </div>
 </fieldset></details>
@@ -232,7 +231,7 @@
       <tr><td></td><th scope="col" class="set-p">Person 1</th><th scope="col" class="only-two set-p">Person 2</th><th scope="col" class="set-a">Person 1</th><th scope="col" class="only-two set-a">Person 2</th></tr>
     </thead>
     <tbody>
-      {% set SS_NOTES = {"months": "Months paid in the first benefit year; 12 for a full year.", "fra": "Formerly full retirement age. Years and months, such as 66y 6m; blank takes it from the birth year.", "extra_to": "The extra benefit is paid outside the model's rules, in today's dollars, from the \"from\" age (blank: now) to the \"to\" age (blank: the end of the plan), and grows by the same adjustment.", "current": "A benefit already being paid: the monthly amount today, grown by the cost-of-living adjustment, paid for a full first year. It overrides the claiming age and first-year months; the PIA is then needed only for spousal top-ups. Leave blank if not yet started."} %}
+      {% set SS_NOTES = {"age": "Years and months, such as 67y 3m, from 62y 0m to 70y 0m. The first benefit month follows from the birth month in Who and when; a full year is paid from the next year.", "fra": "Formerly full retirement age. Years and months, such as 66y 6m; blank takes it from the birth year.", "extra_to": "The extra benefit is paid outside the model's rules, in today's dollars, from the \"from\" age (blank: now) to the \"to\" age (blank: the end of the plan), and grows by the same adjustment.", "current": "A benefit already being paid: the monthly amount today, grown by the cost-of-living adjustment, paid for a full first year. It overrides the claiming age; the PIA is then needed only for spousal top-ups. Leave blank if not yet started."} %}
       {% macro ssrow(f, label, money, mode="decimal") %}
       <tr><th scope="row">{{ label }}{% if money %} ${% endif %}{% if f in ("pia", "current") %}{% for tag in ("p", "a") %}{% for i in (1, 2) %}<input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="ss{{ tag }}{{ i }}_{{ f }}_y" value="{{ v["ss%s%d_%s_y" % (tag, i, f)] }}">{% endfor %}{% endfor %}{% endif %}</th>
         {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ cell("ss%s%d_%s" % (tag, i, f), "%s, %s set, person %d" % (label, "primary" if tag == "p" else "alternate", i), money=money, cls=("only-two " if i == 2 else "") ~ ("set-a" if tag == "a" else "set-p"), mode=mode) }}{% endfor %}{% endfor %}</tr>
@@ -242,10 +241,8 @@
       {{ ssrow("pia", "PIA, per month", True) }}
       <tr class="rownote"><td colspan="5"><p class="note">Your monthly benefit at standard monthly benefit age (full retirement age), from your SSA statement. 0 for none. Grows by the cost-of-living adjustment until claiming. Already receiving benefits? Use Current benefit below instead.</p></td></tr>
       {{ ssrow("current", "Current benefit, per month, already started", True) }}
-      <tr><th scope="row">Claiming age</th>
-        {% for tag in ("p", "a") %}{% for i in (1, 2) %}{{ age("ss%s%d_age" % (tag, i), "Claiming age, %s set, person %d" % ("primary" if tag == "p" else "alternate", i), ("only-two " if i == 2 else "") ~ ("set-a" if tag == "a" else "set-p")) }}{% endfor %}{% endfor %}</tr>
-      {% for f, label, money in (("months", "First-year months", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Standard monthly benefit age", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False)) %}
-      {{ ssrow(f, label, money, "text" if f == "fra" else "decimal") }}
+      {% for f, label, money in (("age", "Claiming age", False), ("cola", "Cost-of-living adjustment %", False), ("fra", "Standard monthly benefit age", False), ("extra", "Extra benefit per year", True), ("extra_from", "Extra benefit from age", False), ("extra_to", "Extra benefit to age", False)) %}
+      {{ ssrow(f, label, money, "text" if f in ("age", "fra") else "decimal") }}
       {% endfor %}
       <tr><th scope="row">Across-the-board cut %</th>
         {{ cell("ssp_cut", "Primary cut, percent", cls="set-p") }}<td class="only-two set-p"></td>{{ cell("ssa_cut", "Alternate cut, percent", cls="set-a") }}<td class="only-two set-a"></td></tr>

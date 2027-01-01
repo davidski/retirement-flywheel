@@ -71,6 +71,7 @@ class Person:
     rmd_start_age: int | None = None  # None = SECURE 2.0 age for the birth year (data file)
     death_age: int | None = None  # last full year of income (SPEC 3)
     qcd_offset: Decimal = D(0)  # before the plan: deductible IRA contributions from age 70 1/2, less QCD reductions (7.5)
+    birth_month: int = 1  # 1-12; places a Social Security claim in the year (SPEC 5.1); blank is January
 
 
 @dataclass(frozen=True)
@@ -217,6 +218,7 @@ class Scenario:
                 if len(self.people) == 2 and 0 <= a.owner < 2
             ),
             "people: birth_year no later than start_year": lambda: all(p.birth_year <= self.start_year for p in self.people),
+            "people: birth_month 1 to 12": lambda: all(1 <= p.birth_month <= 12 for p in self.people),
             "events: person must be a listed person": lambda: all(e.person < len(self.people) for e in self.events),
             "aca: one benchmark per person": lambda: self.aca is None or len(self.aca.benchmark) == len(self.people),  # SPEC 6.2
             "spia: annuitant a listed person, paid from a valid account": lambda: (

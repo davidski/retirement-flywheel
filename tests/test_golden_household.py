@@ -8,7 +8,7 @@ S = Scenario(
     start_year=2026,
     years=4,
     round_to=D("0.01"),
-    people=(Person(1952, death_age=76), Person(1956)),
+    people=(Person(1952, death_age=76), Person(1956, birth_month=7)),
     accounts=(
         Account("ira1", "ira", D(300000), D(0), owner=0, withdrawals=(Withdrawal(D(60000), D(0), 74, 75),)),
         Account("ira2", "ira", D(100000), D(0), owner=1),
@@ -19,7 +19,7 @@ S = Scenario(
     living_expenses=D(80000),
     ss=(
         SSBenefit(owner=0, current=D(30000), cola=D("0.02")),
-        SSBenefit(owner=1, pia=D(20000), claim_age=70, first_months=6, cola=D("0.02")),
+        SSBenefit(owner=1, pia=D(20000), claim_age=70, cola=D("0.02")),
     ),
     incomes=(
         IncomeStream("pension", D(24000), start_age=70, owner=0, survivor=D("0.5")),
