@@ -545,12 +545,16 @@ def test_a_frozen_version_1_file_still_loads_with_every_value_kept():
     text = (Path(__file__).parent / "scenario_v1.json").read_text(encoding="utf-8")
     scenario, settings = loads(text)
     old, new = json.loads(text), json.loads(dumps(scenario, settings))
-    # The first-year months become the birth month and, for the alternate set, a claiming age in months (SPEC 9).
+    # The first-year months become the birth month (SPEC 9); every claiming age stays.
     assert [b.pop("first_months") for b in old["scenario"]["ss"] + old["scenario"]["ss_alt"]] == [9, 12, 12]
     old["scenario"]["people"][0]["birth_month"], old["scenario"]["people"][1]["birth_month"] = 4, 1
-    old["scenario"]["ss_alt"][0]["claim_age"], old["scenario"]["ss_alt"][0]["claim_months"] = 69, 9  # 70y 0m, 3 months earlier
     _kept(old["scenario"], new["scenario"], "scenario")
     _kept(old["settings"], new["settings"], "settings")
+    # The plan uses the alternate set (12 months there, 9 in the primary set). Its first benefit year now pays 9/12 of the
+    # year (born April, 70 in April 2032); every later year is what it was to the cent.
+    paid = {r.year: r.household.ss[0] for r in project(scenario).rows}
+    assert paid[2032] == D("20108.75")  # was 26811.67
+    assert [paid[y] for y in range(2033, 2038)] == [D(x) for x in ("27347.90", "27894.86", "28452.76", "29021.82", "29602.26")]
 
 
 def test_a_newer_file_names_the_app_that_saved_it():
@@ -616,30 +620,17 @@ def test_the_birth_month_comes_from_the_alternate_set_when_only_it_holds_the_ben
     assert ss_of(s) == (1, 67, 0)  # no primary benefit for person 2: nothing to move
 
 
-@pytest.mark.parametrize(
-    "alt_months, age",
-    [(9, (67, 0)), (6, (67, 3)), (12, (66, 9)), (1, (67, 8))],
-)
-def test_an_alternate_set_keeps_its_first_benefit_month_by_moving_its_claiming_age(alt_months, age):
-    report = []
-    s, _ = loads(months_file([(0, 67, 9)], [(0, 67, alt_months)]), report)
-    assert ss_of(s) == (0, *age) and report == []
-    assert s.people[0].birth_month == 4
-    # the first benefit month is the one the alternate set had: 13 - its months
-    assert first_benefit(s.people[0], s.ss_alt[0]) == (1962 + 67, 13 - alt_months)
+@pytest.mark.parametrize("alt_months", [9, 6, 12, 1])
+def test_an_alternate_set_keeps_its_claiming_age_and_its_first_year_follows_the_birth_month(alt_months):
+    s, _ = loads(months_file([(0, 67, 9)], [(0, 67, alt_months)]))
+    assert s.people[0].birth_month == 4 and ss_of(s) == (0, 67, 0)
+    # born April: claiming at 67 starts in April 2029 whatever the alternate set's months were; the next year is in full
+    assert first_benefit(s.people[0], s.ss_alt[0]) == (1962 + 67, 4)
 
 
-@pytest.mark.parametrize("owner, age, alt_months, held", [(0, 70, 6, (70, 0)), (1, 62, 12, (62, 0))])  # born 1962 and 1964
-def test_an_alternate_claiming_age_pushed_past_its_limits_is_held_and_reported(owner, age, alt_months, held):
-    report = []
-    s, _ = loads(months_file([(owner, age, 9)], [(owner, age, alt_months)]), report)
-    assert ss_of(s) == (owner, *held) and len(report) == 1 and f"Person {owner + 1}" in report[0] and "62y 0m to 70y 0m" in report[0]
-
-
-def test_a_started_alternate_benefit_is_not_moved():
-    report = []
-    s, _ = loads(months_file([(0, 67, 9)], [(0, 70, 6, "18000")]), report)
-    assert ss_of(s) == (0, 70, 0) and report == []
+def test_a_started_alternate_benefit_keeps_its_claiming_age():
+    s, _ = loads(months_file([(0, 67, 9)], [(0, 70, 6, "18000")]))
+    assert ss_of(s) == (0, 70, 0)
 
 
 def test_a_bad_first_year_months_in_an_old_file_is_refused():

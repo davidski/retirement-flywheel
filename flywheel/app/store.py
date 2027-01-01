@@ -60,11 +60,11 @@ def save(name: str, scenario: Scenario, settings: Settings | None = None, folder
     return path
 
 
-def load(name: str, folder=None, report: list | None = None) -> tuple[Scenario, Settings]:
+def load(name: str, folder=None) -> tuple[Scenario, Settings]:
     path = _path(name, folder)
     if path.stat().st_size > MAX_BYTES:
         raise ValueError(f"{path.name} is too large to be a scenario")
-    return loads(path.read_text(encoding="utf-8"), report)
+    return loads(path.read_text(encoding="utf-8"))
 
 
 def names(folder=None) -> list[str]:

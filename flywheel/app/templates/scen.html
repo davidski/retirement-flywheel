@@ -29,7 +29,6 @@
 {% block strip %}{% include "_strip.html" %}{% endblock %}
 {% block main %}
 {% if error %}<p class="problem" role="alert">{{ error }}</p>{% endif %}
-{% if d.upgraded %}<p class="good" role="status">{{ d.upgraded }}</p>{% endif %}
 {% if note %}<p class="good" role="status">{% if note.startswith("Imported.") and not d.readonly %}Imported. RPM compatibility is on, so results reproduce RPM v27's quirks. <a href="/s/{{ name|slug }}/setup#f-parity">Turn it off</a> for the engine's own rules.{{ note[9:] }}{% else %}{{ note }}{% endif %}</p>{% endif %}
 <div id="problem">{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}</div>
   {% if sh and tab in ("results", "detail", "cashflow", "compare") %}

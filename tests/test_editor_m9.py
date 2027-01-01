@@ -1,7 +1,6 @@
 """Milestone 9: the editor shows what an RPM import fills (contributions, steps, temporary expenses, state tax, itemized
 deduction, Social Security COLA and birth months, federal indexing, inherited IRA RMD age and schedule). Every value is invented."""
 
-import json
 import re
 from dataclasses import replace
 from decimal import Decimal as D
@@ -832,31 +831,3 @@ def test_the_social_security_table_has_the_monthly_labels_the_order_and_the_copy
     assert (saved.ss[0].pia, saved.ss_alt[0].current) == (37200, D("14814.72"))
     page = c.get("/s/demo/setup").text
     assert 'name="ssp1_pia" value="3100"' in page and 'name="ssa1_current" value="1234.56"' in page
-
-
-def test_opening_an_old_file_says_when_its_alternate_claiming_age_was_held(tmp_path):
-    def old_file(alt_months):  # the default scenario as saved before claiming ages took months, person 1 claiming at 70
-        b = form.build(form.DEFAULTS | dict(ssp1_age="70", ssa1_age="70"))
-        doc = json.loads(dumps(b.scenario, b.settings))["scenario"]
-        for p in doc["people"]:
-            del p["birth_month"]
-        for key, m in (("ss", 9), ("ss_alt", alt_months)):
-            for x in doc[key]:
-                x["first_months"] = m
-                del x["claim_months"]
-        return json.dumps(
-            {
-                "format": "flywheel-scenario",
-                "version": 1,
-                "scenario": doc,
-                "settings": json.loads(dumps(b.scenario, b.settings))["settings"],
-            }
-        )
-
-    c = TestClient(create_app(tmp_path / "scn"), base_url="http://127.0.0.1:8765")
-    (tmp_path / "scn").mkdir()
-    (tmp_path / "scn" / "Old.json").write_text(old_file(6), encoding="utf-8")
-    page = c.get("/s/old/setup").text
-    assert "Person 1&#39;s alternate claiming age is 70y 0m" in page and 'name="p1_birth_month"' in page
-    (tmp_path / "scn" / "Fine.json").write_text(old_file(9), encoding="utf-8")
-    assert "alternate claiming age is" not in c.get("/s/fine/setup").text

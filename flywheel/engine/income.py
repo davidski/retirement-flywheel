@@ -97,13 +97,6 @@ def first_benefit(person, b: SSBenefit) -> tuple[int, int]:
     return person.birth_year + b.claim_age + y, m + 1
 
 
-def moved_claim(years: int, shift: int) -> tuple[int, bool]:
-    """The claiming age `years` years + `shift` months as months, held to 62y 0m to 70y 0m, and whether it was held."""
-    want = years * 12 + shift
-    got = min(max(want, 744), 840)
-    return got, got != want
-
-
 def claim_factor(claim_months: int, fra_months: int, d: dict, spousal: bool = False) -> Decimal:
     """Benefit factor for claiming at `claim_months` against FRA.
     Early: reduction per month (SPEC 5.1, data). Late: delayed credits, none for a spousal benefit."""

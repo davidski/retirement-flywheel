@@ -33,7 +33,6 @@ from flywheel.engine import (
 )
 from flywheel.engine.compare import Settings
 from flywheel.engine.conversions import Contribution, Conversions, Qcd, Schedule
-from flywheel.engine.income import moved_claim
 from flywheel.engine.serialize import from_data, to_data
 from flywheel.engine.tax import year_data
 
@@ -236,22 +235,14 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
 
     (ss, m1), (ss_alt, m2) = benefits(0), benefits(11)
     # First-year months map as older scenario files do (SPEC 9): the birth month is 13 - the primary months (the alternate's when
-    # only it holds the person's benefit), and an alternate set with other months moves its claiming age to keep its first benefit month.
+    # only it holds the person's benefit); claiming ages stay.
     people = tuple(replace(p, birth_month=13 - (m2 | m1).get(i, 12)) for i, p in enumerate(people))
-
-    def moved(b):
-        if b.current is not None or b.owner not in m1 or not (shift := m1[b.owner] - m2[b.owner]):
-            return b
-        got, held = moved_claim(b.claim_age, shift)
-        flag(
-            held,
-            "changed",
-            f"Setup!G{138 + b.owner}",
-            f"first-year months differ from the primary set's; claiming age held to {got // 12}y {got % 12}m",
-        )
-        return replace(b, claim_age=got // 12, claim_months=got % 12)
-
-    ss_alt = tuple(map(moved, ss_alt))
+    flag(
+        any(b.current is None and b.owner in m1 and m1[b.owner] != m2[b.owner] for b in ss_alt),
+        "changed",
+        "Setup!J138:J139",
+        "the alternative set's first-year months differ from the primary set's; its first-year payment now follows the birth month",
+    )
     for shift, tag, bens in ((0, "", ss), (11, "alternative ", ss_alt)):
         flag(
             yes(f"E{130 + shift}") and (bens or not shift) and not any(b.current is not None for b in bens),

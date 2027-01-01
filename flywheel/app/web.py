@@ -64,7 +64,6 @@ class Draft:
     good: form.Built | None = None  # the last build that worked: tabs keep showing it while an input is wrong
     readonly: str | None = None  # why the editor cannot show this scenario; results still work (an RPM import, say)
     mtime: int = 0  # the file's st_mtime_ns when loaded: a clean draft whose file changed since is read again
-    upgraded: str = ""  # what opening an older file changed in the results, shown above the tabs
 
     @property
     def shown(self) -> form.Built | None:
@@ -185,7 +184,7 @@ def create_app(folder=None) -> App:
         if name not in drafts:
             try:
                 mtime = store._path(name, pick(request)).stat().st_mtime_ns
-                s, st = store.load(name, folder=pick(request), report=(up := []))
+                s, st = store.load(name, folder=pick(request))
             except FileNotFoundError:
                 raise HTTPException(404) from None
             except (ValueError, OSError) as e:
@@ -198,9 +197,9 @@ def create_app(folder=None) -> App:
                 except (ValueError, ArithmeticError, KeyError, IndexError) as e2:
                     raise HTTPException(422, f"{name} cannot be opened here: {e2}") from None
                 v = dict(form.DEFAULTS)  # never shown: the editing tabs show the notice instead
-                drafts[name] = Draft(name, v, dict(v), built, built, readonly=str(e), mtime=mtime, upgraded=" ".join(up))
+                drafts[name] = Draft(name, v, dict(v), built, built, readonly=str(e), mtime=mtime)
                 return drafts[name]
-            drafts[name] = d = Draft(name, v, dict(v), form.build(v), mtime=mtime, upgraded=" ".join(up))
+            drafts[name] = d = Draft(name, v, dict(v), form.build(v), mtime=mtime)
             d.good = d.built if d.built.cmp else None
         return drafts[name]
 
