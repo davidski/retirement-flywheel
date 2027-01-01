@@ -8,7 +8,11 @@ earnings on any account (return 0), so every line is a plain sum. Other cases (e
 Roth warning) are in `tests/test_early_withdrawal.py`.
 
 Age rule (8.4): the engine has a birth year only, and an age is the age reached in the year. The penalty
-applies while that age is below 59.5, so through 59, and stops in the year the age is 60.
+applies while that age is below 59.5, so through 59, and stops in the year the age is 60. The law turns on
+the day the owner reaches 59.5 (IRC 72(t)(2)(A)(i)), so the rule errs both ways: an owner born January to
+June reaches 59.5 in the age-59 year, and that year's draws after that day are penalized here but not by
+law; an owner born July to December reaches it in January to June of the age-60 year, and that year's
+draws before that day escape the penalty here but not by law. A birth-month input would remove both.
 
 ## A. Scheduled draw across the boundary (`Round_To` = $0.01)
 

@@ -997,12 +997,16 @@ reference data (10), not indexed.
   age reached in the year (3). A half-year age is met in the first year whose
   age is above it, as for QCDs at 70½ (7.5): the penalty applies while the
   owner's age in the plan year is below 59½, that is through age 59, and stops
-  in the year the owner's age is 60. Someone who turns 59½ during the year of
-  their 59th birthday is therefore still penalized that year (a birth-month
-  input would remove this); there is no part-year proration (3). The owner is the
-  person whose age drives the account's schedule (3): the account's owner, or
-  the survivor after the owner's death (3), who is treated as the owner of the
-  IRA. No exception in IRC 72(t)(2) is modeled (death, disability, first home,
+  in the year the owner's age is 60. The rule errs both ways, because the law
+  (IRC 72(t)(2)(A)(i)) turns on the day the owner reaches 59½, not on the year: an owner born January to June reaches
+  59½ in the year of their 59th birthday, so that year's draws after that day are
+  penalized here but not by law (too much penalty); an owner born July to
+  December reaches 59½ in January to June of the year their age is 60, so that
+  year's draws before that day escape the penalty here but not by law (too
+  little). There is no part-year proration (3), and a birth-month input would
+  remove both errors. The owner is the person whose age drives the account's
+  schedule (3): the account's owner, or the survivor after the owner's death
+  (3), who is treated as the owner of the IRA. No exception in IRC 72(t)(2) is modeled (death, disability, first home,
   medical costs, education, substantially equal payments, and so on).
 - **Amount.** 10% of the base, rounded (3.2). It is a separate line of the
   return, after NIIT, and not part of the ordinary or capital-gains tax. It is
@@ -1016,8 +1020,9 @@ reference data (10), not indexed.
 - **Excluded taxes.** With income taxes excluded (8, item 7) the penalty is 0
   too.
 - **Parity.** P19: under `parity` there is no penalty, as in RPM.
-- **Roth warning.** A year in which an owner under 59½ (same age rule) withdraws
-  from a Roth or the conversion account, by a schedule, an entered
+- **Roth warning.** A year in which an owner under 59½ (same age rule and same
+  owner, so the survivor after a death) withdraws from a Roth or the conversion
+  account, by a schedule, an entered
   conversion-account withdrawal, or an automatic draw, gets one warning (9.4)
   naming the accounts and the amount. Roth earnings and converted amounts
   taken within five years of the conversion can also bear tax and the 10%
