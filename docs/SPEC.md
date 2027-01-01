@@ -974,9 +974,9 @@ shortfall together.
 - Default: solve each year exactly by fixed-point iteration on the withdrawal
   amount (tolerance $1, max 50 iterations). With `Round_To` above $1, stop when
   two successive withdrawals round to the same amount (with rounded trial
-  amounts, that is the same test as the tolerance). Report non-convergence;
-  rounding can make the trial amounts alternate between two values, which also
-  ends as a non-convergence warning after 50 iterations.
+  amounts, that is the same test as the tolerance). Rounding can make the trial
+  amounts alternate between two values; stop then too, at the larger one, so the
+  taxable account keeps its minimum. Report any other non-convergence.
   Never depend on spreadsheet-style iterative calculation.
 - A fill-to-target conversion (7.6.1) is an outer search around the year: each
   trial conversion runs the whole year, this solve included, so the target holds
