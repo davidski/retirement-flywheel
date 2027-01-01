@@ -1063,7 +1063,8 @@ it, never partly read.
 
 Files saved before the claiming age took months store whole-year claiming ages
 and first-year months *m* per benefit set. They are read in place (version 1):
-the owner's birth month becomes 13 − *m* from the primary set, and the claiming
+the owner's birth month becomes 13 − *m* from the primary set (the alternate
+set when only it holds a benefit for that person), and the claiming
 age keeps its whole years. An alternate set whose *m* differs keeps its first
 benefit month by moving its claiming age: later by the difference when its *m* is
 smaller, earlier when larger. If that would fall outside 62y 0m to 70y 0m, the
