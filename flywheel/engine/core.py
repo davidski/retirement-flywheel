@@ -352,9 +352,8 @@ def project(s: Scenario, data_for=None) -> Projection:
     order = tuple(n for n in s.withdrawal_order if n in accts) if s.withdrawal_order is not None else tuple(sorted(accts, key=rank))
     bal = {n: D(0) if inh.arrives(a, s.start_year) else r(a.balance) for n, a in accts.items()}
     taxable = r(s.taxable_balance)
-    # Blank basis leaves 4.5 off, so a plan without the input keeps its old results even with an undistributed share (4.4);
-    # parity ignores basis (P18).
-    track = s.taxable_basis is not None and not s.parity
+    # 4.5: a blank basis is the opening balance, so growth from the start is taxed when sold; parity ignores basis (P18).
+    track = not s.parity
     basis = taxable if s.taxable_basis is None else s.taxable_basis
     unlisted_warned = False
     al = s.allocation
@@ -587,7 +586,7 @@ def project(s: Scenario, data_for=None) -> Projection:
 
             def settle(W, addback=D(0)):
                 """`trial` plus the 4.5 gain it implies, solved together (8.3). Iterating up from 0 only ever raises the
-                gain (tax and premium rise with it), so it settles on an exact repeat; no basis (blank, or parity P18): no gain."""
+                gain (tax and premium rise with it), so it settles on an exact repeat; no basis (parity P18): no gain."""
                 gain = D(0)
                 for _ in range(MAX_ITER):
                     used = gain

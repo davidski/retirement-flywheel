@@ -4,7 +4,8 @@ Synthetic household. Test: `tests/test_golden_allocation.py`. Single person born
 1966 (age 60 in 2026), plan 2026-2028, `Round_To` = $0.01, `parity` off, no
 inflation, no automatic withdrawals. Covers SPEC 4.2 (class returns, glide path
 at age 62), 4.3 (`r-t`: surplus stock cut from the end of the order, then a
-shortfall filled by headroom), and 4.4 (tax-exempt, undistributed, qualified).
+shortfall filled by headroom), and 4.4 (tax-exempt, undistributed, qualified). The cost basis is left blank, so it is the opening
+taxable balance (4.5): selling realizes the undistributed part as gain.
 
 ## Inputs
 
@@ -28,28 +29,29 @@ Roth, taxable, IRA 1.
 
 ## 2026 (age 60)
 
-| Line                          | Working                                                                                                             |                                  Amount |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------: |
-| Flows before earnings         | taxable +10,000 − 20,000; IRA −10,000; Roth 0                                                                       |                   −10,000 / −10,000 / 0 |
-| End before earnings           | 90,000 / 190,000 / 100,000                                                                                          |                           total 380,000 |
-| Stock target                  | 60% × 380,000                                                                                                       |                                 228,000 |
-| Desired stock (start × share) | Roth 80,000; taxable 40,000; IRA 140,000                                                                            |                                 260,000 |
-| Flow stock (flow × share)     | Roth 0; taxable −4,000; IRA −7,000                                                                                  |                                 −11,000 |
-| Shortfall                     | 228,000 + 11,000 − 260,000 = −21,000                                                                                |                                    none |
-| Roth stock                    | min(80,000, 228,000)                                                                                                |                                  80,000 |
-| Taxable stock                 | min(40,000, 148,000 + 4,000); left 148,000 − 40,000 + 4,000 = 112,000                                               |                                  40,000 |
-| IRA stock (residual)          | 112,000 + 7,000                                                                                                     |                                 119,000 |
-| Check                         | 80,000 + (40,000 − 4,000) + (119,000 − 7,000)                                                                       |                                 228,000 |
-| Roth earnings                 | stock avg 80,000 × 8% = 6,400; non-stock avg 20,000 × 4% = 800                                                      |                                7,200.00 |
-| Taxable non-stock mix         | 20 / 30 / 10 of 60: bonds ⅓, tax-exempt ½, money market ⅙                                                           |                                         |
-| Taxable stock earnings        | avg (40,000 + 36,000) / 2 = 38,000 × 8%                                                                             |                                   3,040 |
-| Taxable non-stock earnings    | start 60,000, end 54,000, avg 57,000 × (⅓·4% + ½·3% + ⅙·1% = 3%)                                                    |                                   1,710 |
-| **Taxable earnings**          | 3,040 + 1,710                                                                                                       |                            **4,750.00** |
-| Tax-exempt earnings           | 57,000 × ½ × 3%                                                                                                     |                                  855.00 |
-| IRA earnings                  | stock avg (119,000 + 112,000) / 2 = 115,500 × 8% = 9,240; non-stock avg (81,000 + 78,000) / 2 = 79,500 × 4% = 3,180 |                               12,420.00 |
-| Taxable split                 | 4,750 − 855 = 3,895; undistributed 50% = 1,947.50; qualified 25% = 973.75; interest 3,895 − 1,947.50 − 973.75       |                                  973.75 |
-| AGI                           | IRA 10,000 + interest 973.75 + qualified 973.75                                                                     |                               11,947.50 |
-| **End balances**              | taxable 90,000 + 4,750; IRA 190,000 + 12,420; Roth 100,000 + 7,200                                                  | **94,750.00 / 202,420.00 / 107,200.00** |
+| Line                          | Working                                                                                                                                                                                                   |                                  Amount |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------: |
+| Flows before earnings         | taxable +10,000 − 20,000; IRA −10,000; Roth 0                                                                                                                                                             |                   −10,000 / −10,000 / 0 |
+| End before earnings           | 90,000 / 190,000 / 100,000                                                                                                                                                                                |                           total 380,000 |
+| Stock target                  | 60% × 380,000                                                                                                                                                                                             |                                 228,000 |
+| Desired stock (start × share) | Roth 80,000; taxable 40,000; IRA 140,000                                                                                                                                                                  |                                 260,000 |
+| Flow stock (flow × share)     | Roth 0; taxable −4,000; IRA −7,000                                                                                                                                                                        |                                 −11,000 |
+| Shortfall                     | 228,000 + 11,000 − 260,000 = −21,000                                                                                                                                                                      |                                    none |
+| Roth stock                    | min(80,000, 228,000)                                                                                                                                                                                      |                                  80,000 |
+| Taxable stock                 | min(40,000, 148,000 + 4,000); left 148,000 − 40,000 + 4,000 = 112,000                                                                                                                                     |                                  40,000 |
+| IRA stock (residual)          | 112,000 + 7,000                                                                                                                                                                                           |                                 119,000 |
+| Check                         | 80,000 + (40,000 − 4,000) + (119,000 − 7,000)                                                                                                                                                             |                                 228,000 |
+| Roth earnings                 | stock avg 80,000 × 8% = 6,400; non-stock avg 20,000 × 4% = 800                                                                                                                                            |                                7,200.00 |
+| Taxable non-stock mix         | 20 / 30 / 10 of 60: bonds ⅓, tax-exempt ½, money market ⅙                                                                                                                                                 |                                         |
+| Taxable stock earnings        | avg (40,000 + 36,000) / 2 = 38,000 × 8%                                                                                                                                                                   |                                   3,040 |
+| Taxable non-stock earnings    | start 60,000, end 54,000, avg 57,000 × (⅓·4% + ½·3% + ⅙·1% = 3%)                                                                                                                                          |                                   1,710 |
+| **Taxable earnings**          | 3,040 + 1,710                                                                                                                                                                                             |                            **4,750.00** |
+| Tax-exempt earnings           | 57,000 × ½ × 3%                                                                                                                                                                                           |                                  855.00 |
+| IRA earnings                  | stock avg (119,000 + 112,000) / 2 = 115,500 × 8% = 9,240; non-stock avg (81,000 + 78,000) / 2 = 79,500 × 4% = 3,180                                                                                       |                               12,420.00 |
+| Taxable split                 | 4,750 − 855 = 3,895; undistributed 50% = 1,947.50; qualified 25% = 973.75; interest 3,895 − 1,947.50 − 973.75                                                                                             |                                  973.75 |
+| Realized gain (4.5)           | basis blank, so the opening 100,000; sale 10,000 − cash 2,802.50 (973.75 + 973.75 + 855) = 7,197.50 of holdings 100,000 + 1,947.50 = 101,947.50; 7,197.50 × (1 − 100,000 / 101,947.50); basis → 92,939.99 |                                  137.49 |
+| AGI                           | IRA 10,000 + interest 973.75 + qualified 973.75 + gain 137.49                                                                                                                                             |                               12,084.99 |
+| **End balances**              | taxable 90,000 + 4,750; IRA 190,000 + 12,420; Roth 100,000 + 7,200                                                                                                                                        | **94,750.00 / 202,420.00 / 107,200.00** |
 
 ## 2027 (age 61)
 
@@ -69,7 +71,8 @@ Roth, taxable, IRA 1.
 | Tax-exempt earnings | 55,350 × ½ × 3%                                                                                                                      |                                  830.25 |
 | IRA earnings        | stock avg 119,962 − 3,500 = 116,462 × 8% = 9,316.96; non-stock avg (82,458 + 79,458) / 2 = 80,958 × 4% = 3,238.32                    |                               12,555.28 |
 | Taxable split       | 4,612.50 − 830.25 = 3,782.25; undistributed 1,891.125 → 1,891.13; qualified 945.5625 → 945.56; interest 3,782.25 − 1,891.13 − 945.56 |                                  945.56 |
-| AGI                 | 10,000 + 945.56 + 945.56                                                                                                             |                               11,891.12 |
+| Realized gain (4.5) | sale 5,000 − cash 2,721.37 = 2,278.63 of holdings 94,750 + 1,891.13 = 96,641.13 with basis 92,939.99; basis → 90,748.63              |                                   87.27 |
+| AGI                 | 10,000 + 945.56 + 945.56 + 87.27                                                                                                     |                               11,978.39 |
 | **End balances**    | taxable 89,750 + 4,612.50; IRA 192,420 + 12,555.28; Roth 102,200 + 7,538.40                                                          | **94,362.50 / 204,975.28 / 109,738.40** |
 
 ## 2028 (age 62: second mixes, 50% target)
@@ -91,5 +94,6 @@ Roth, taxable, IRA 1.
 | Tax-exempt earnings   | 73,490 × ⅜ × 3% = 826.7625                                                                                                                   |                                  826.76 |
 | IRA earnings          | stock avg 81,990.112 − 2,000 = 79,990.112 × 8% = 6,399.20896; non-stock avg (122,985.168 + 116,985.168) / 2 = 119,985.168 × 4% = 4,799.40672 |                               11,198.62 |
 | Taxable split         | 3,858.23 − 826.76 = 3,031.47; undistributed 1,515.735 → 1,515.74; qualified 757.8675 → 757.87; interest 3,031.47 − 1,515.74 − 757.87         |                                  757.86 |
-| AGI                   | 10,000 + 757.86 + 757.87                                                                                                                     |                               11,515.73 |
+| Realized gain (4.5)   | sale 5,000 − cash 2,342.49 = 2,657.51 of holdings 94,362.50 + 1,515.74 = 95,878.24 with basis 90,748.63; basis → 88,233.30                   |                                  142.18 |
+| AGI                   | 10,000 + 757.86 + 757.87 + 142.18                                                                                                            |                               11,657.91 |
 | **End balances**      | taxable 89,362.50 + 3,858.23; IRA 194,975.28 + 11,198.62; Roth 104,738.40 + 8,286.56                                                         | **93,220.73 / 206,173.90 / 113,024.96** |

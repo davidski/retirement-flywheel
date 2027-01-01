@@ -80,8 +80,8 @@
 <div class="gcol">
   <h4>Taxable account</h4>
   {{ fld("taxable_balance", "Taxable balance", "$") }}
-  {{ fld("taxable_basis", "Taxable cost basis", "$", ph="blank: ignore basis") }}
-  <p class="note">One average-cost basis for the whole account. Leave it blank to ignore basis, so sales realize no gain. With a figure, selling to cover spending realizes a long-term capital gain.</p>
+  {{ fld("taxable_basis", "Taxable cost basis", "$", ph="blank: the balance") }}
+  <p class="note">One average-cost basis for the whole account. Selling to cover spending realizes a long-term capital gain on the part above basis. Left blank, the basis is the taxable balance, so only growth from the plan's start is taxed. Enter your actual basis if it is lower.</p>
   <h4>IRAs and Roths</h4>
   <table class="accts">
     <caption class="sr-only">IRA and Roth accounts</caption>
@@ -144,7 +144,7 @@
     <h4>Taxable account earnings</h4>
     {{ fld("te_share", "Tax-exempt share", "%", "when-acct") }}
     {{ fld("qualified_share", "Qualified share", "%") }}{{ fld("undist_share", "Undistributed share", "%") }}
-    <p class="note">The tax-exempt share applies to one return per account only. The qualified share of taxable earnings is taxed as qualified dividends. The undistributed share of the non-tax-exempt earnings is never taxed. All three stay fixed for the whole plan.</p>
+    <p class="note">The tax-exempt share applies to one return per account only. The qualified share of taxable earnings is taxed each year as qualified dividends. The undistributed share is growth the account keeps instead of paying out, such as a fund's price rising. It is not taxed as it is earned, and it adds no cost basis, so it is taxed as a long-term capital gain when sold. All three stay fixed for the whole plan.</p>
   </div>
   <div class="when-class">
     {{ mixtable("mx", "Mix of each account") }}

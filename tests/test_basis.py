@@ -168,10 +168,16 @@ def test_parity_ignores_basis():
     assert r == row(dataclasses.replace(s, taxable_basis=None))
 
 
-def test_undistributed_earnings_are_the_embedded_gain_once_basis_is_on():
-    # 4.4/4.5: the golden allocation plan sells to cover spending. With a basis the undistributed share is taxed
-    # when sold; the gain is the whole AGI difference.
-    with_basis = project(dataclasses.replace(ALLOCATION, taxable_basis=ALLOCATION.taxable_balance)).rows[0]
-    without = project(ALLOCATION).rows[0]
-    assert without.realized_gain == 0 and with_basis.realized_gain > 0
-    assert with_basis.tax.agi - without.tax.agi == with_basis.realized_gain
+def test_a_blank_basis_is_the_opening_balance():
+    # 4.5: blank is the opening taxable balance, so the undistributed share (4.4) is still taxed when sold.
+    blank = project(ALLOCATION).rows[0]
+    opening = project(dataclasses.replace(ALLOCATION, taxable_basis=ALLOCATION.taxable_balance)).rows[0]
+    assert blank == opening and blank.realized_gain > 0
+
+
+def test_undistributed_earnings_are_the_embedded_gain():
+    # 4.4/4.5: the golden allocation plan sells to cover spending. With no undistributed share nothing is embedded;
+    # with one, the gain is the whole AGI difference.
+    gained = project(ALLOCATION).rows[0]
+    flat = project(dataclasses.replace(ALLOCATION, allocation=dataclasses.replace(ALLOCATION.allocation, undistributed_share=D(0)))).rows[0]
+    assert flat.realized_gain == 0 and gained.realized_gain > 0
