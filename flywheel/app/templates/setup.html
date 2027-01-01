@@ -66,12 +66,12 @@
 <div class="gcol">
   {{ fld("start_year", "Start year") }}{{ fld("years", "Plan length (years)", ph="1 to 40") }}
   {{ sel("people", "People", (("1", "One"), ("2", "Two"))) }}
-  {{ fld("p1_birth", "Person 1 birth year") }}{{ sel("p1_birth_month", "Person 1 birth month", MONTHS) }}{{ fld("p1_death", "Person 1 death age", ph="through the plan") }}
-  {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ sel("p2_birth_month", "Person 2 birth month", MONTHS, cls="only-two") }}{{ fld("p2_death", "Person 2 death age", cls="only-two", ph="through the plan") }}
+  {{ fld("p1_birth", "Person 1 birth year") }}{{ sel("p1_birth_month", "Person 1 birth month", MONTHS, hint="hint-birth-month") }}{{ fld("p1_death", "Person 1 death age", ph="through the plan") }}
+  {{ fld("p2_birth", "Person 2 birth year", cls="only-two") }}{{ sel("p2_birth_month", "Person 2 birth month", MONTHS, cls="only-two", hint="hint-birth-month") }}{{ fld("p2_death", "Person 2 death age", cls="only-two", ph="through the plan") }}
   {{ fld("single_year", "Survivor files single from", cls="only-two", ph="after first death") }}
-  {{ fld("p1_rmd_age", "Person 1 RMD start age", ph="SECURE 2.0") }}{{ fld("p2_rmd_age", "Person 2 RMD start age", cls="only-two", ph="SECURE 2.0") }}
-  <p class="note">Birth month is used to work out when Social Security starts, and so how much of the first year it pays. Not set counts as January.</p>
-  <p class="note">RMD start age: blank uses the SECURE 2.0 age for the birth year (72 to 75). A later age, such as 75 for someone born in 1955, delays RMDs.</p>
+  {{ fld("p1_rmd_age", "Person 1 RMD start age", ph="SECURE 2.0", hint="hint-rmd-age") }}{{ fld("p2_rmd_age", "Person 2 RMD start age", cls="only-two", ph="SECURE 2.0", hint="hint-rmd-age") }}
+  <p class="note" id="hint-birth-month">Birth month is used to work out when Social Security starts, and so how much of the first year it pays. Not set counts as January.</p>
+  <p class="note" id="hint-rmd-age">RMD start age: blank uses the SECURE 2.0 age for the birth year (72 to 75). A later age, such as 75 for someone born in 1955, delays RMDs.</p>
 </div>
 </fieldset></details>
 
