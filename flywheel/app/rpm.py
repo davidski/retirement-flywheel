@@ -406,7 +406,31 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         out = col in "IJ"
         events.append(Event(at, int(heir), cash_in=D(0) if out else amount, cash_out=amount if out else D(0), label=label))
     flag(yes("E33"), "not imported", "Setup!E33", "future federal rate changes are not imported")
-    flag(any(num(f"E{r}") for r in (221, 222, 224)), "not imported", "Setup!E221:E224", "base-case withdrawal adjustments are not imported")
+    # base-case adjustments (rows 221-224): added to a plan withdrawal (rows 205-206, 208) in the baseline, on its growth and ages
+    base_adjust = []
+    for r, name, plan_row, rows in ((221, "ira1", 205, (205, 206)), (222, "ira1", 206, (205, 206)), (224, "ira2", 208, (208,))):
+        if not (amt := num(f"E{r}")):
+            continue
+        ref = f"Setup!E{r}:H{r}"
+        if not num(f"E{plan_row}"):
+            flag(True, "not imported", ref, f"there is no plan withdrawal in row {plan_row} to adjust; left out")
+            continue
+        base_adjust.append((name, sum(1 for x in rows if x < plan_row and num(f"E{x}")), amt))
+        # RPM's adjustment row drives the whole baseline withdrawal: a blank F/G/H there means 0 growth, start age 0, no end
+        mine = (num(f"F{r}"), age(f"G{r}") or 0, age(f"H{r}"))
+        own = (num(f"F{plan_row}"), age(f"G{plan_row}") or 0, age(f"H{plan_row}"))
+        flag(
+            mine != own,
+            "changed",
+            ref,
+            f"the adjustment follows the plan withdrawal's growth and ages (row {plan_row}), not these",
+        )
+    flag(
+        base_adjust and yes("I30"),
+        "check",
+        "Setup!E221:E224",
+        "automatic withdrawals already size the baseline, so the base-case adjustments may not be needed",
+    )
 
     temp = num("E177")
     s = Scenario(
@@ -425,6 +449,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         qcds=tuple(qcds),
         temporary_expenses=(Expense(temp, yr(age("F177")) or start, yr(age("G177")) or start + years - 1),) if temp else (),
         auto_withdrawals=yes("I30"),
+        base_withdrawal_adjust=tuple(base_adjust),
         taxable_minimum=num("I29"),
         round_to=num("I28") or D(100),
         federal_index=D(str(federal_index)) if federal_index is not None else D(0),
