@@ -15,6 +15,9 @@ from .conversions import Qcd
 from .core import Account, Scenario
 from .events import Event
 
+# VERSION changes only when a file's layout changes in a way the previous loader can't read. Until app v1.0
+# such changes stay at version 1 with an in-place fix in `_upgrade_v1`; after it, bump VERSION and add a step to
+# UPGRADES. tests/scenario_v1.json is a frozen version-1 file: it must keep loading.
 FORMAT, VERSION = "flywheel-scenario", 1
 RESULTS_FORMAT, RESULTS_SCHEMA = "flywheel-results", 1
 OLD_NAMES = {"P1 IRA": "IRA 1", "P1 Roth": "Roth 1", "P2 IRA": "IRA 2", "P2 Roth": "Roth 2"}
@@ -117,11 +120,13 @@ def from_data(t, v, path="$"):
     raise TypeError(f"{path}: no JSON form for {t}")
 
 
-def dumps(scenario: Scenario, settings: Settings | None = None) -> str:
+def dumps(scenario: Scenario, settings: Settings | None = None, app_version: str | None = None) -> str:
     """The file text. Refuses (ValueError) anything `loads` would not read back identically, such as a
-    Decimal made from a float (68 digits) or 1E+16, so a good file is never replaced by a dead one."""
+    Decimal made from a float (68 digits) or 1E+16, so a good file is never replaced by a dead one.
+    `app_version` is recorded for people and for the newer-file message; loading ignores it."""
     settings = settings or Settings()
-    text = json.dumps({"format": FORMAT, "version": VERSION, "scenario": to_data(scenario), "settings": to_data(settings)}, indent=2) + "\n"
+    head = {"format": FORMAT, "version": VERSION} | ({"app_version": app_version} if app_version else {})
+    text = json.dumps(head | {"scenario": to_data(scenario), "settings": to_data(settings)}, indent=2) + "\n"
     try:
         back = loads(text)
     except ValueError as e:
@@ -167,19 +172,8 @@ def _migrate_ss_baseline(sc: dict) -> None:
     sc["ss_alt"], sc["ss_alt_cut"], sc["ss"], sc["ss_case"] = sc.get("ss", []), sc.get("ss_cut"), base, "alternate"
 
 
-def loads(text: str) -> tuple[Scenario, Settings]:
-    """Parse a file written by `dumps`. Every failure is a ValueError."""
-    try:
-        doc = json.loads(text, object_pairs_hook=_no_dups, parse_constant=_no_constants)
-    except (json.JSONDecodeError, RecursionError) as e:
-        raise ValueError(f"not valid JSON: {e}") from None
-    if not isinstance(doc, dict) or doc.get("format") != FORMAT:
-        raise ValueError("not a Retirement Flywheel scenario file")
-    if type(doc.get("version")) is not int or doc["version"] != VERSION:  # JSON true and 1.0 equal 1 in Python
-        raise ValueError(f"unsupported scenario file version: {doc.get('version')!r}")
-    if doc.keys() - {"format", "version", "scenario", "settings"} or "scenario" not in doc:
-        raise ValueError("scenario file needs exactly: format, version, scenario, settings")
-    sc = doc["scenario"]
+def _upgrade_v1(sc):
+    """Version-1 files saved before a layout change made before app v1.0, fixed in place."""
     if isinstance(sc, dict) and isinstance(sc.get("medicare"), dict) and "aca" in sc["medicare"]:  # milestone 7 files: ACA inside Medicare
         moved = sc["medicare"].pop("aca")
         if moved is not None and sc.get("aca") is not None:
@@ -189,4 +183,32 @@ def loads(text: str) -> tuple[Scenario, Settings]:
         _migrate_ss_baseline(sc)
     if isinstance(sc, dict) and any(isinstance(a, dict) and a.get("name") in OLD_NAMES for a in sc.get("accounts") or ()):
         sc = _renamed(sc)  # files from before the RPM account layout: the editor's per-person names
+    return sc
+
+
+# UPGRADES[n] turns a version-n document into version n + 1 (the whole document: format, version, scenario, settings).
+UPGRADES: dict[int, typing.Callable[[dict], dict]] = {}
+
+
+def loads(text: str) -> tuple[Scenario, Settings]:
+    """Parse a file written by `dumps`. Every failure is a ValueError."""
+    try:
+        doc = json.loads(text, object_pairs_hook=_no_dups, parse_constant=_no_constants)
+    except (json.JSONDecodeError, RecursionError) as e:
+        raise ValueError(f"not valid JSON: {e}") from None
+    if not isinstance(doc, dict) or doc.get("format") != FORMAT:
+        raise ValueError("not a Retirement Flywheel scenario file")
+    v = doc.get("version")
+    if type(v) is int and v > VERSION:  # JSON true and 1.0 equal 1 in Python
+        by = f"Retirement Flywheel {doc['app_version']}" if isinstance(doc.get("app_version"), str) else "a newer Retirement Flywheel"
+        raise ValueError(f"this scenario file (version {v}) was saved by {by}; update this app (it reads version {VERSION}) to open it")
+    if type(v) is not int or v < 1:
+        raise ValueError(f"unsupported scenario file version: {v!r}")
+    if doc.keys() - {"format", "version", "app_version", "scenario", "settings"} or "scenario" not in doc:
+        raise ValueError("scenario file needs exactly: format, version, scenario, settings (and optionally app_version)")
+    if v == 1:
+        doc["scenario"] = _upgrade_v1(doc["scenario"])
+    for n in range(v, VERSION):
+        doc = UPGRADES[n](doc)
+    sc = doc["scenario"]
     return from_data(Scenario, sc, "scenario"), from_data(Settings, doc.get("settings", {}), "settings")

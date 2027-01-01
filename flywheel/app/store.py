@@ -39,7 +39,9 @@ def _path(name: str, folder) -> Path:
 
 def save(name: str, scenario: Scenario, settings: Settings | None = None, folder=None) -> Path:
     """Write (or replace) the named scenario; the file is never left half-written."""
-    text = dumps(scenario, settings)  # refuses what loads would refuse, before the file is touched
+    from flywheel.app.web import app_version  # lazy: web imports store
+
+    text = dumps(scenario, settings, app_version())  # refuses what loads would refuse, before the file is touched
     if len(text.encode("utf-8")) > MAX_BYTES:  # load() would refuse it
         raise ValueError(f"cannot save: scenario is larger than {MAX_BYTES} bytes")
     path = _path(name, folder)

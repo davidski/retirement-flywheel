@@ -984,6 +984,12 @@ name, clone, and diff scenarios.
 Saved scenarios are JSON files in `$XDG_DATA_HOME/flywheel/scenarios`
 (default `~/.local/share/flywheel/scenarios`), or in `$FLYWHEEL_SCENARIOS`; pages
 show the folder with `~` for the home directory.
+Each file carries `format` (`flywheel-scenario`), `version`, and the
+`app_version` that saved it. Version 1 stays open until app v1.0: a layout change
+before then is read in place from older version-1 files. After v1.0 a change
+the previous loader cannot read bumps `version`, with an upgrade step from each
+earlier version. A file newer than the app is refused with the version that saved
+it, never partly read.
 
 ### 9.1 Baseline
 
