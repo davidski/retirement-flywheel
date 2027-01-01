@@ -1,14 +1,14 @@
-{% macro fld(key, label, unit="", cls="", ph="", mode="decimal") %}
+{% macro fld(key, label, unit="", cls="", ph="", mode="decimal", hint="") %}
 <div class="fld{% if cls %} {{ cls }}{% endif %}">
   <label for="f-{{ key }}">{{ label }}{% if unit in ("%", "$") %}<span class="sr-only"> ({{ "percent" if unit == "%" else "dollars" }})</span>{% endif %}</label>
-  <span class="inp"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="{{ mode }}" spellcheck="false"{% if unit == "$" %} data-money{% endif %}{% if ph %} placeholder="{{ ph }}"{% endif %} aria-describedby="err-{{ key }}"{% if errors[key] %} aria-invalid="true"{% endif %}>{% if unit %}<span class="unit" aria-hidden="true">{{ unit }}</span>{% endif %}</span>
+  <span class="inp"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-{{ key }}" name="{{ key }}" value="{{ v[key] }}" inputmode="{{ mode }}" spellcheck="false"{% if unit == "$" %} data-money{% endif %}{% if ph %} placeholder="{{ ph }}"{% endif %} aria-describedby="err-{{ key }}{% if hint %} {{ hint }}{% endif %}"{% if errors[key] %} aria-invalid="true"{% endif %}>{% if unit %}<span class="unit" aria-hidden="true">{{ unit }}</span>{% endif %}</span>
   <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>
 </div>
 {% endmacro %}
-{% macro sel(key, label, options, cls="") %}
+{% macro sel(key, label, options, cls="", hint="") %}
 <div class="fld{% if cls %} {{ cls }}{% endif %}">
   <label for="f-{{ key }}">{{ label }}</label>
-  <span class="inp"><select id="f-{{ key }}" name="{{ key }}" aria-describedby="err-{{ key }}">{% for val, text in options %}<option value="{{ val }}"{% if v[key] == val %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></span>
+  <span class="inp"><select id="f-{{ key }}" name="{{ key }}" aria-describedby="err-{{ key }}{% if hint %} {{ hint }}{% endif %}">{% for val, text in options %}<option value="{{ val }}"{% if v[key] == val %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></span>
   <div id="err-{{ key }}" class="err">{% if errors[key] %}<span class="sr-only">Problem: </span>{{ errors[key] }}{% endif %}</div>
 </div>
 {% endmacro %}

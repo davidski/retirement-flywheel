@@ -1280,3 +1280,41 @@ def test_results_headline_names_a_later_break_even_or_never():
     assert views.lede(compare(short), short, False, Settings()).endswith(". Conversions don't pay off before the plan ends.")
     flat = plan()
     assert views.lede(compare(flat), flat, False, Settings()) == "This plan has no conversions, so it matches the baseline."
+
+
+@pytest.mark.parametrize(
+    "text, want",
+    [
+        ("67", (67, 0)),
+        ("66y 3m", (66, 3)),
+        ("66 3", (66, 3)),
+        ("66.25", (66, 3)),
+        ("795", (66, 3)),
+        ("62y 0m", (62, 0)),
+        ("70y 0m", (70, 0)),
+        ("", (67, 0)),
+    ],
+)
+def test_the_claiming_age_is_read_in_years_and_months_like_the_full_retirement_age(text, want):
+    b = form.build(values(ssp1_age=text, p1_birth="1965"))  # 62 in 2027
+    assert b.errors == {} and (b.scenario.ss[0].claim_age, b.scenario.ss[0].claim_months) == want
+
+
+@pytest.mark.parametrize("text", ["70y 1m", "61y 11m", "67y 12m", "abc", "67.3"])
+def test_a_claiming_age_outside_62y_to_70y_or_not_in_whole_months_is_refused(text):
+    assert "ssp1_age" in form.build(values(ssp1_age=text)).errors
+
+
+def test_the_birth_month_is_optional_and_places_the_claim_in_the_calendar():
+    b = form.build(values(p1_birth="1960", p1_birth_month="11", ssp1_age="66y 3m", start_year="2026"))
+    assert b.errors == {} and b.scenario.people[0].birth_month == 11
+    v = form.values_of(b.scenario, b.settings)
+    assert (v["p1_birth_month"], v["ssp1_age"]) == ("11", "66y 3m")
+    assert form.build(values(p1_birth_month="")).scenario.people[0].birth_month == 1  # blank: January
+    assert form.values_of(form.build(values(p1_birth_month="1")).scenario, Settings())["p1_birth_month"] == ""
+
+
+def test_a_claim_that_falls_before_the_plan_starts_names_the_input_and_the_birth_month_can_fix_it():
+    early = dict(p1_birth="1960", start_year="2027", ssp1_age="66y 11m")  # January 1960 + 66y 11m: December 2026
+    assert "ssp1_age" in form.build(values(**early)).errors
+    assert form.build(values(**early, p1_birth_month="2")).errors == {}  # January 2027

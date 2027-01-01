@@ -47,13 +47,28 @@ def test_claiming_factors():
 
 
 def test_first_year_months_then_grows_from_full_amount():
-    s = with_ss(BASE, SSBenefit(pia=D(24000), claim_age=66, first_months=3, cola=D("0.05")), years=3)
+    october = dataclasses.replace(BASE, people=(Person(1960, birth_month=10),))  # 66 in October 2026: 3 months paid
+    s = with_ss(october, SSBenefit(pia=D(24000), claim_age=66, cola=D("0.05")), years=3)
     # 12 months early at FRA 67: 24,000 x 0.93333 = 22,400; 3 months = 5,600; 2027 grows from the full amount
     assert ss_paid(s) == [D(5600), D(23520), D(24696)]
 
 
+def test_first_benefit_month_rolls_into_the_next_year_and_sets_the_first_year_share():
+    november = dataclasses.replace(BASE, people=(Person(1960, birth_month=11),))
+    # 66y 3m in November 1960 is month 11 + 3 = 14: February 2027, 11 months paid. 9 months before FRA 67: 24,000 x (1 - 9 x 5/9%)
+    s = with_ss(november, SSBenefit(pia=D(24000), claim_age=66, claim_months=3, cola=D(0)), years=3)
+    assert ss_paid(s) == [0, D(20900), D(22800)]
+
+
+def test_claiming_months_reduce_and_credit_the_benefit_by_the_month():
+    s = dataclasses.replace(BASE, people=(Person(1960, birth_month=4),), years=4)
+    one = lambda age, months: ss_paid(with_ss(s, SSBenefit(pia=D(30000), claim_age=age, claim_months=months, cola=D(0))))[-1]
+    assert one(66, 6) == D(30000) * (1 - 6 * D(5) / 900)  # 6 months before FRA
+    assert one(67, 6) == D(30000) * (1 + 6 * D(2) / 300)  # 6 months of delayed credit
+
+
 def test_benefits_already_started_are_unadjusted():
-    s = with_ss(BASE, SSBenefit(current=D(20000), cola=D("0.03"), first_months=3), years=2)
+    s = with_ss(dataclasses.replace(BASE, people=(Person(1960, birth_month=10),)), SSBenefit(current=D(20000), cola=D("0.03")), years=2)
     assert ss_paid(s) == [D(20000), D(20600)]
 
 
@@ -108,6 +123,13 @@ def test_deceased_before_claiming_earns_no_credits_after_death():
     # person 1 dies in 2028 at 68, before claiming at 70: credits to 68 only (12 months x 2/3% = 8%)
     assert ss_paid(s, 0) == [0] * 6
     assert ss_paid(s, 1) == [0, 10000, 10000, 32400, 32400, 32400]
+    # a claim at 68y 1m in December starts in January 2029, after the death: the same credits, none for the months past 68
+    s = dataclasses.replace(
+        s,
+        people=(Person(1960, death_age=68, birth_month=12), Person(1960)),
+        ss=(SSBenefit(0, pia=D(30000), claim_age=68, claim_months=1), s.ss[1]),
+    )
+    assert ss_paid(s, 0) == [0] * 6 and ss_paid(s, 1) == [0, 10000, 10000, 32400, 32400, 32400]
 
 
 def test_spousal_top_up_is_own_plus_excess_from_later_claim():
@@ -125,6 +147,19 @@ def test_spousal_top_up_is_own_plus_excess_from_later_claim():
     # claiming late earns credits on the own benefit only: 10,000 x (1 + 44 x 2/3%) + 5,000
     late = dataclasses.replace(s, people=(Person(1960), Person(1956)), ss=(s.ss[0], SSBenefit(1, pia=D(10000), claim_age=70)))
     assert ss_paid(late, 1)[1] == D("17933.33")
+
+
+def test_spousal_reduction_counts_the_months_and_the_first_year_follows_the_later_claim():
+    s = with_ss(
+        dataclasses.replace(COUPLE, people=(Person(1960, birth_month=6), Person(1964))),
+        SSBenefit(0, pia=D(30000), claim_age=67, cola=D(0)),
+        SSBenefit(1, pia=D(10000), claim_age=62, cola=D(0)),
+        years=3,
+        ss_spousal=True,
+    )
+    # person 1 claims at 62 in January 2026 and gets 7,000. The later claim is person 0's, in June 2027 (7 months paid); person 1 is
+    # then 63y 5m, 43 months before FRA: 1 - 36 x 25/36% - 7 x 5/12% = 0.720833, so 5,000 x 0.720833 = 3,604.17 (3,500 if whole years)
+    assert ss_paid(s, 1) == [7000, D("9102.43"), D("10604.17")]
 
 
 def test_tax_ends_year_zeroes_taxable_benefits():

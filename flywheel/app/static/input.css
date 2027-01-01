@@ -288,7 +288,6 @@
   table.convs td input.amt, td input.amt { width: 7.5rem; }
   table.rows th, table.rows td { padding: 4px 4px; } table.rows input.amt { width: 4.5rem; } table.rows input.amt[data-money] { width: 7.5rem; }  /* years, ages and percents are short; the Add row tables fit the Spending column */
   table.rows .rm { padding: 0 8px; }
-  .age { display: flex; align-items: center; gap: 8px; width: 7.5rem; margin-left: auto; }  /* same right edge and width as the inputs in the column */ .age input { flex: 1; min-width: 0; accent-color: var(--color-plan); } .age output { width: 2ch; font-variant-numeric: tabular-nums; }
   table.lib { width: 100%; max-width: 70rem; margin-bottom: 20px; }
   table.lib td, table.lib th { text-align: left; }
   table.lib input { width: 11rem; }

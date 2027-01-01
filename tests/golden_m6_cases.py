@@ -121,7 +121,7 @@ def case_b() -> Scenario:
     return Scenario(
         start_year=START,
         years=28,
-        people=(Person(1960), Person(1962, death_age=80)),
+        people=(Person(1960), Person(1962, death_age=80, birth_month=4)),
         accounts=(
             Account("ira1", "ira", D(700000), D("0.055")),
             Account("ira2", "ira", D(250000), D("0.05"), withdrawals=(Withdrawal(D(12000), D(0), 66, 76),)),
@@ -140,7 +140,7 @@ def case_b() -> Scenario:
         parity=True,
         ss=(
             SSBenefit(0, pia=D(14000), claim_age=67, cola=D("0.02")),
-            SSBenefit(1, pia=D(36000), claim_age=67, cola=D("0.02"), first_months=9),
+            SSBenefit(1, pia=D(36000), claim_age=67, cola=D("0.02")),
         ),
         incomes=(IncomeStream("pension", D(18000), D("0.01"), 68, None, 0),),
         states=(

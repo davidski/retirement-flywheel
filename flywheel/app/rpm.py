@@ -210,11 +210,12 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     fra_table = year_data(start)["household"]["social_security"]["fra_months_by_birth_year"]
 
     def benefits(shift):
-        out = []
+        out, firsts = [], {}  # firsts: person -> RPM's months in the first benefit year
         for i, r in enumerate((127 + shift, 128 + shift)[: len(people)]):
             if pia := num(f"E{r}"):
                 fra = age(f"F{r}")
                 default = max(m for by, m in fra_table if by <= people[i].birth_year)
+                first = age(f"J{r}") or 12
                 started = yes(f"E{130 + shift}") and age(f"G{r}") == start - people[i].birth_year  # RPM: entered amount used as is (ss R4)
                 out.append(
                     SSBenefit(
@@ -222,7 +223,6 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
                         pia=pia,
                         claim_age=age(f"G{r}") or 67,
                         fra_months=None if fra is None or fra * 12 == default else fra * 12,
-                        first_months=age(f"J{r}") or 12,
                         cola=num(f"E{129 + shift}"),
                         extra=num(f"E{r + 5}"),
                         extra_start=age(f"G{r + 5}") or 0,
@@ -230,9 +230,19 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
                         current=pia if started else None,
                     )
                 )
-        return tuple(out)
+                firsts[i] = first
+        return tuple(out), firsts
 
-    ss, ss_alt = benefits(0), benefits(11)
+    (ss, m1), (ss_alt, m2) = benefits(0), benefits(11)
+    # First-year months map as older scenario files do (SPEC 9): the birth month is 13 - the primary months (the alternate's when
+    # only it holds the person's benefit); claiming ages stay.
+    people = tuple(replace(p, birth_month=13 - (m2 | m1).get(i, 12)) for i, p in enumerate(people))
+    flag(
+        any(b.current is None and b.owner in m1 and m1[b.owner] != m2[b.owner] for b in ss_alt),
+        "changed",
+        "Setup!J138:J139",
+        "the alternative set's first-year months differ from the primary set's; its first-year payment now follows the birth month",
+    )
     for shift, tag, bens in ((0, "", ss), (11, "alternative ", ss_alt)):
         flag(
             yes(f"E{130 + shift}") and (bens or not shift) and not any(b.current is not None for b in bens),

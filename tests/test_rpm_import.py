@@ -409,3 +409,15 @@ def test_an_empty_alternative_set_keeps_the_primary_spousal_setting():
     s, _, flags = rpm.scenario((CELLS | {"E29": "y", "E131": "n", "E142": "y"}).get)
     assert (s.ss_case, s.ss_alt, s.ss_spousal) == ("alternate", (), False)
     assert not [f for f in flags if f.ref == "Setup!E142"]
+
+
+def test_first_year_months_become_birth_months_and_the_alternative_claiming_ages_stay():
+    # primary J127 = 9 (birth month 4), J128 = 12 (January); the alternative block's 6 months are not moved into its claiming age (SPEC 9)
+    cells = CELLS | ALT | {"J127": 9, "J128": 12, "J138": 6, "J139": 12, "G139": 65}
+    s, _, flags = rpm.scenario(cells.get)
+    assert [p.birth_month for p in s.people] == [4, 1]
+    assert [(b.claim_age, b.claim_months) for b in s.ss] == [(68, 0), (67, 0)]
+    assert [(b.claim_age, b.claim_months) for b in s.ss_alt] == [(66, 0), (65, 0)]
+    assert [(f.ref, f.category) for f in flags] == [("Setup!J138:J139", "changed")]  # its first-year payment now follows the birth month
+    _, _, flags = rpm.scenario((CELLS | ALT | {"J127": 9, "J138": 9}).get)
+    assert flags == []

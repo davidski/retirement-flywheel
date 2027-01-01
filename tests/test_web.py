@@ -1325,3 +1325,17 @@ def test_results_headline_gives_the_net_and_when_the_conversions_pay_off(opened)
     assert re.fullmatch(r"With these conversions you end \$[\d,]+ better off after all taxes, and ahead from the first year\.", lede)
     net = re.search(r"Value of conversions</dt><dd>\+([\d,]+)<", html).group(1)
     assert f"${net} better off" in lede  # the same figure as the strip's headline
+
+
+def test_setup_notes_are_tied_to_their_fields(opened):
+    html = opened.get(f"/s/{NAME}/setup").text
+    ids = set(re.findall(r'\bid="([^"]+)"', html))
+    refs = {r for group in re.findall(r'aria-describedby="([^"]+)"', html) for r in group.split()}
+    assert refs <= ids, refs - ids
+    for key, hint in (
+        ("p1_birth_month", "hint-birth-month"),
+        ("p2_rmd_age", "hint-rmd-age"),
+        ("ssa2_age", "hint-ss-age"),
+        ("ssp1_extra", "hint-ss-extra_to"),
+    ):
+        assert re.search(rf'id="f-{key}"[^>]*aria-describedby="err-{key} {hint}"', html)

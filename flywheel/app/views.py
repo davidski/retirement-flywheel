@@ -18,6 +18,7 @@ from flywheel.app import charts, form, notes
 from flywheel.app.form import _year_data
 from flywheel.engine import Scenario, YearRow, rnd, sweep
 from flywheel.engine.compare import _sub
+from flywheel.engine.income import first_benefit
 from flywheel.engine.inherited import arrives
 from flywheel.engine.medicare import ACA_HIGH, ACA_LOW, aca_eligible_years, poverty_guideline
 
@@ -447,7 +448,7 @@ def marks(s: Scenario, rows: list[YearRow]) -> list[tuple[int, str]]:
     for b in s.ss if s.ss_case == "primary" else s.ss_alt if s.ss_case == "alternate" else ():
         out.append(
             (
-                s.people[b.owner].birth_year + b.claim_age - p1,
+                first_benefit(s.people[b.owner], b)[0] - p1,
                 f"{'Person ' + str(b.owner + 1) if two else 'You'} claim{'s' if two else ''} Social Security",
             )
         )

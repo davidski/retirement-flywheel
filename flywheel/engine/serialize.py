@@ -172,6 +172,26 @@ def _migrate_ss_baseline(sc: dict) -> None:
     sc["ss_alt"], sc["ss_alt_cut"], sc["ss"], sc["ss_case"] = sc.get("ss", []), sc.get("ss_cut"), base, "alternate"
 
 
+def _upgrade_first_months(sc: dict) -> None:
+    """Files from before the claiming age took months (SPEC 9): each benefit had first-year months m. The birth month
+    becomes 13 - m from the primary set (the alternate set when only it holds the person's benefit); claiming ages stay."""
+    sets = [[b for b in sc.get(k) or () if isinstance(b, dict) and type(b.get("owner")) is int] for k in ("ss", "ss_alt")]
+    m = {}  # owner -> first-year months, primary set first
+    for bs in sets:
+        for b in bs:
+            if "first_months" in b:
+                if type(b["first_months"]) is not int or not 1 <= b["first_months"] <= 12:
+                    raise ValueError("scenario.ss: first_months must be a whole number, 1 to 12")
+                m.setdefault(b["owner"], b["first_months"])
+    people = sc.get("people")
+    for o, months in m.items():
+        if isinstance(people, list) and 0 <= o < len(people) and isinstance(people[o], dict):
+            people[o].setdefault("birth_month", 13 - months)
+    for bs in sets:
+        for b in bs:
+            b.pop("first_months", None)
+
+
 def _upgrade_v1(sc):
     """Version-1 files saved before a layout change made before app v1.0, fixed in place."""
     if isinstance(sc, dict) and isinstance(sc.get("medicare"), dict) and "aca" in sc["medicare"]:  # milestone 7 files: ACA inside Medicare
@@ -181,6 +201,8 @@ def _upgrade_v1(sc):
         sc["aca"] = sc.get("aca") if moved is None else moved
     if isinstance(sc, dict) and "ss_baseline" in sc:
         _migrate_ss_baseline(sc)
+    if isinstance(sc, dict):
+        _upgrade_first_months(sc)  # after the baseline move: it decides which set holds which benefit
     if isinstance(sc, dict) and any(isinstance(a, dict) and a.get("name") in OLD_NAMES for a in sc.get("accounts") or ()):
         sc = _renamed(sc)  # files from before the RPM account layout: the editor's per-person names
     return sc

@@ -1,5 +1,5 @@
 """Milestone 9: the editor shows what an RPM import fills (contributions, steps, temporary expenses, state tax, itemized
-deduction, Social Security COLA and months, federal indexing, inherited IRA RMD age and schedule). Every value is invented."""
+deduction, Social Security COLA and birth months, federal indexing, inherited IRA RMD age and schedule). Every value is invented."""
 
 import re
 from dataclasses import replace
@@ -64,7 +64,7 @@ def imported():
 def test_an_imported_workbook_round_trips_through_the_editor():
     s, settings = imported()
     assert s.accounts[0].contribution and s.steps and s.temporary_expenses and s.itemized and len(s.states[0].brackets) == 3
-    assert s.federal_index == D("0.032") and s.ss[0].first_months == 9 and s.ss[0].cola == D("0.02")
+    assert s.federal_index == D("0.032") and s.people[0].birth_month == 4 and s.people[1].birth_month == 7 and s.ss[0].cola == D("0.02")
     inh = next(a for a in s.accounts if a.inherited).inherited
     assert (inh.first_rmd_age, inh.schedule) == (70, SCHEDULE)
     v = form.values_of(s, settings)  # not read-only
@@ -88,7 +88,7 @@ def test_the_editor_form_posts_an_imported_scenario_back_unchanged(tmp_path):
         "sb3_rate",
         "state_inc_ss",
         "ssp1_cola",
-        "ssp1_months",
+        "p1_birth_month",
         "itemized",
         "fed_index",
         "inh1_s10",
@@ -132,7 +132,7 @@ def test_older_files_open_unchanged():
         dict(temp1_amount="12000", temp1_start="2030", temp1_end="2032", temp2_amount="500", temp2_start="2040", temp2_end="2040"),
         dict(itemized="30000", itemized_change="2", itemized_end="2040"),
         dict(itemized="30000", state_method="flat", state_deduction="itemized"),
-        dict(fed_index="3.2", ssp1_cola="1.5", ssp1_months="7", ssa2_months="3"),
+        dict(fed_index="3.2", ssp1_cola="1.5", p1_birth_month="7", ssa2_age="66y 3m"),
         dict(state_method="none"),
         dict(state_method="flat", state_rate="5", state_base="taxable", state_std="4000", state_exempt="900", state_escalation="0"),
         dict(
@@ -174,7 +174,7 @@ def test_new_fields_build_the_engine_inputs():
             itemized_end="2035",
             fed_index="3",
             ssp1_cola="1",
-            ssp1_months="8",
+            p1_birth_month="5",
             state_method="brackets",
             sb1_rate="3",
             sb2_lo="20000",
@@ -186,7 +186,7 @@ def test_new_fields_build_the_engine_inputs():
     assert s.accounts[3].contribution.amount == 2000 and s.steps == ((70, D("-0.1")),)
     assert [(e.amount, e.start_year, e.end_year) for e in s.temporary_expenses] == [(900, 2030, 2031)]
     assert (s.itemized, s.itemized_end_year, s.federal_index) == (25000, 2035, D("0.03"))
-    assert (s.ss[0].cola, s.ss[0].first_months, s.ss[1].first_months) == (D("0.01"), 8, 12)
+    assert (s.ss[0].cola, s.people[0].birth_month, s.people[1].birth_month) == (D("0.01"), 5, 1)
     st = s.states[0]
     assert st.brackets == ((0, D("0.03")), (20000, D("0.06"))) and st.brackets_mfj is None and st.deduction == "itemized"
     assert st.escalation == s.inflation and dict(st.include) == {"ss": 0}  # a blank escalation follows inflation
@@ -217,7 +217,7 @@ def test_other_field_errors_name_the_input():
         (dict(temp1_amount="5", temp1_start="2031"), "temp1_end"),
         (dict(ctb_p1_ira_amount="5", ctb_p1_ira_start="70", ctb_p1_ira_end="60"), "ctb_p1_ira_end"),
         (dict(itemized_end="2020"), "itemized_end"),
-        (dict(ssp1_months="13"), "ssp1_months"),
+        (dict(ssp1_age="70y 1m"), "ssp1_age"),
         (dict(inh1_balance="9", inh1_s3="10"), "inh1_s1"),  # a partly filled schedule
         (dict(inh1_balance="9", inh1_s1="101", **{f"inh1_s{j}": "1" for j in range(2, 11)}), "inh1_s1"),
     ):
@@ -332,7 +332,7 @@ SS_OVER = dict(
     ssp2_cola="0",
     ssa1_extra="500",
     ssa2_fra="804",
-    ssa2_months="6",
+    ssa2_age="66y 6m",
 )
 
 
@@ -342,7 +342,12 @@ def test_social_security_cola_fra_and_extra_benefit_round_trip_per_person():
     p1, p2 = b.scenario.ss
     assert (p1.cola, p1.fra_months, p1.extra, p1.extra_start, p1.extra_end) == (D("0.015"), 798, 2400, 66, 75)
     assert (p2.cola, p2.fra_months, p2.extra_end) == (0, None, None)  # a COLA of 0 is a COLA; blank follows inflation
-    assert b.scenario.ss_alt[1].fra_months == 804 and b.scenario.ss_alt[0].extra == 500 and b.scenario.ss[1].cola != b.scenario.ss[0].cola
+    assert (
+        b.scenario.ss_alt[1].fra_months == 804
+        and (b.scenario.ss_alt[1].claim_age, b.scenario.ss_alt[1].claim_months) == (66, 6)
+        and b.scenario.ss_alt[0].extra == 500
+        and b.scenario.ss[1].cola != b.scenario.ss[0].cola
+    )
     v = form.values_of(b.scenario, b.settings)
     assert (v["ssp1_cola"], v["ssp2_cola"], v["ssa1_cola"], v["ssp1_extra_from"], v["ssp2_extra_to"]) == ("1.5", "0", "", "66", "")
     again = form.build(v)
@@ -492,7 +497,7 @@ def test_add_row_buttons_name_their_table_and_go_at_the_limit(tmp_path):
 
 
 def test_a_social_security_benefit_already_started_round_trips_per_person_and_set():
-    over = dict(ssp1_current="2500", ssp2_pia="0", ssp2_current="0", ssa1_current="1500.5", ssa1_months="6")
+    over = dict(ssp1_current="2500", ssp2_pia="0", ssp2_current="0", ssa1_current="1500.5", p1_birth_month="6")
     b = form.build(form.DEFAULTS | over)
     assert not b.errors and not b.problem, (b.errors, b.problem)
     p1, p2 = b.scenario.ss
@@ -812,7 +817,7 @@ def test_the_social_security_table_has_the_monthly_labels_the_order_and_the_copy
         page.index("PIA, per month $")
         < page.index("Current benefit, per month, already started $")
         < page.index(">Claiming age<")
-        < page.index("First-year months")
+        < page.index("Cost-of-living adjustment %")
     )
     assert "Your monthly benefit at standard monthly benefit age (full retirement age), from your SSA statement." in page
     assert "Already receiving benefits? Use Current benefit below instead." in page

@@ -104,7 +104,7 @@ STREAM_LABELS = {  # the state's income shares (SPEC 8.2): label of each stream 
     "other1": "Other income 1",
     "other2": "Other income 2",
 }
-SS_FIELDS = ("months", "cola", "fra", "extra", "extra_from", "extra_to", "current")  # per person and set: ss{p|a}{1|2}_<field>
+SS_FIELDS = ("cola", "fra", "extra", "extra_from", "extra_to", "current")  # per person and set: ss{p|a}{1|2}_<field>
 SHARE_DEFAULT = {s: "0" if s == "exempt_interest" else "100" for s in STREAMS}
 
 
@@ -133,8 +133,10 @@ def _defaults() -> dict[str, str]:
         "aca_growth": "5",
         "aca_expenses": "1",
         "p1_birth": "1962",
+        "p1_birth_month": "",
         "p1_death": "95",
         "p2_birth": "1964",
+        "p2_birth_month": "",
         "p2_death": "95",
         "taxable_balance": "400000",
         "taxable_basis": "",
@@ -168,15 +170,15 @@ def _defaults() -> dict[str, str]:
         "ss_case": "primary",
         "ss_spousal": "0",
         "ssp1_pia": "3000",
-        "ssp1_age": "67",
+        "ssp1_age": "67y 0m",
         "ssp2_pia": "2000",
-        "ssp2_age": "67",
+        "ssp2_age": "67y 0m",
         "ssp_cut": "",
         "ssp_cut_year": "",
         "ssa1_pia": "3000",
-        "ssa1_age": "67",
+        "ssa1_age": "67y 0m",
         "ssa2_pia": "2000",
-        "ssa2_age": "67",
+        "ssa2_age": "67y 0m",
         "ssa_cut": "21",
         "ssa_cut_year": "2033",
         "conv_mode": "entered",
@@ -211,8 +213,8 @@ def _defaults() -> dict[str, str]:
         for i in (
             1,
             2,
-        ):  # per person: months in the first year, COLA (blank: inflation), FRA in months (blank: from the birth year), extra benefit
-            v.update({f"ss{tag}{i}_{f}": "12" if f == "months" else "0" if f == "extra" else "" for f in SS_FIELDS})
+        ):  # per person: COLA (blank: inflation), FRA in months (blank: from the birth year), extra benefit
+            v.update({f"ss{tag}{i}_{f}": "0" if f == "extra" else "" for f in SS_FIELDS})
             v.update({f"ss{tag}{i}_pia_y": "", f"ss{tag}{i}_current_y": ""})  # the exact yearly amount behind the monthly one, if any
     for k in (1, 2):
         v.update(
@@ -308,10 +310,10 @@ EXAMPLE = {  # the shipped example: large IRAs and Social Security at 70, so ten
     "taxable_balance": "600000",
     "p1_ira": "1600000",
     "p2_ira": "800000",
-    "ssp1_age": "70",
-    "ssp2_age": "70",
-    "ssa1_age": "70",
-    "ssa2_age": "70",
+    "ssp1_age": "70y 0m",
+    "ssp2_age": "70y 0m",
+    "ssa1_age": "70y 0m",
+    "ssa2_age": "70y 0m",
     "conv_amount": "100000",
     **{f"conv_{y}": "100000" for y in range(2027, 2037)},
 }
@@ -356,6 +358,8 @@ CHOICES = {
     "ret_method": ("a", "c"),
     "rebal": ("o", "t-r", "r-t"),
     "ss_case": ("primary", "alternate", "none"),
+    "p1_birth_month": ("", *map(str, range(1, 13))),  # blank: January
+    "p2_birth_month": ("", *map(str, range(1, 13))),
     "state_method": ("none", "flat", "brackets"),
     "state_base": ("agi", "taxable"),
     "state_deduction": ("standard", "itemized"),
@@ -385,6 +389,7 @@ CHOICES["m_state_method"] = ("flat", "brackets")  # a move needs a state to move
 
 PERSON2 = {  # person 2 as a one-person scenario reopens: blank, not the example couple's values
     "p2_birth": "",
+    "p2_birth_month": "",
     "p2_death": "",
     "single_year": "",
     "p2_ira": "0",
@@ -514,8 +519,9 @@ class _Parse:
             return self._fail(k, "Enter a whole number")
         return None if d is None else int(d)
 
-    def fra(self, k):
-        """Full retirement age as whole months, 744 to 804 (62 to 67). Blank = None. One number up to 70 is years ("67",
+    def age_months(self, k, lo=744, hi=804):
+        """An age as whole months, `lo` to `hi` (default the full retirement age, 62 to 67; a claiming age is 62 to 70).
+        Blank = None. One number up to 70 is years ("67",
         "66.5"); one from 744 is months, as saved files and RPM have it ("798"); two numbers are years then months, whatever
         is between them ("66y 6m", "66 6", "66:6")."""
         text = self.v.get(k, "").strip()
@@ -533,8 +539,8 @@ class _Parse:
                 raise ValueError
         except ValueError:
             return self._fail(k, "Enter years and months, such as 66y 6m")
-        if months != months.to_integral_value() or not 744 <= months <= 804:
-            return self._fail(k, "Enter an age from 62y 0m to 67y 0m, in whole months")
+        if months != months.to_integral_value() or not lo <= months <= hi:
+            return self._fail(k, f"Enter an age from {lo // 12}y 0m to {hi // 12}y 0m, in whole months")
         return int(months)
 
     def pct(self, k, lo=-50, hi=100, blank_ok=False):
@@ -957,6 +963,7 @@ def build(v: dict[str, str]) -> Built:
     years = p.whole("years", 1, 40)
     round_to = p.dec("round_to", D("0.01"), D(10000))
     ppl = [(p.whole(f"p{i}_birth", 1900, 2100), p.whole(f"p{i}_death", 0, 120, blank_ok=True)) for i in (1, 2)[:n]]
+    bmonths = [int(v[f"p{i}_birth_month"] or 1) for i in (1, 2)[:n]]  # blank: January
     rmd_ages = [p.whole(f"p{i}_rmd_age", 72, 120, blank_ok=True) for i in (1, 2)[:n]]  # blank: SECURE 2.0 by birth year (SPEC 7.3)
     offsets = [p.dec(f"p{i}_qcd_offset") or D(0) for i in (1, 2)[:n]]
     for i, (b, dead) in enumerate(ppl, 1):
@@ -965,7 +972,8 @@ def build(v: dict[str, str]) -> Built:
         if start and b and dead is not None and b + dead < start:
             p._fail(f"p{i}_death", "Death age is before the start year")
     people = tuple(
-        Person(b or 1960, rmd_start_age=ra, death_age=dead, qcd_offset=off) for ((b, dead), off, ra) in zip(ppl, offsets, rmd_ages)
+        Person(b or 1960, rmd_start_age=ra, death_age=dead, qcd_offset=off, birth_month=bm)
+        for ((b, dead), off, ra, bm) in zip(ppl, offsets, rmd_ages, bmonths)
     )
     single_year = p.whole("single_year", 1900, 2200, blank_ok=True) if n == 2 else None  # blank: the year after the first death
     if single_year is not None and all(b for b, _ in ppl):
@@ -1042,10 +1050,9 @@ def build(v: dict[str, str]) -> Built:
         for i in (1, 2)[:n]:
             k = f"ss{tag}{i}_"
             pia = _annual(p.dec(k + "pia"), v, k + "pia")
-            age = p.whole(k + "age", 62, 70)
-            months = p.whole(k + "months", 1, 12)
+            age = p.age_months(k + "age", 744, 840)  # blank: 67
             cola = p.pct(k + "cola", -10, 50, blank_ok=True)  # blank: the plan's inflation
-            fra = p.fra(k + "fra")  # months; blank: from the birth year
+            fra = p.age_months(k + "fra")  # months; blank: from the birth year
             extra = p.dec(k + "extra")
             current = _annual(p.opt(k + "current"), v, k + "current")  # blank: not started; set: the benefit already paid
             first, last = p.whole(k + "extra_from", 0, MAX_AGE, blank_ok=True), p.whole(k + "extra_to", 0, MAX_AGE, blank_ok=True)
@@ -1057,15 +1064,14 @@ def build(v: dict[str, str]) -> Built:
                 b = ppl[i - 1][0]
                 if b and b < 1943:
                     p._fail(f"ss{tag}{i}_pia", "Social Security needs a birth year of 1943 or later")
-                if current is None and age and start and b and age < start - b:  # a started benefit has no claiming age to check
-                    p._fail(f"ss{tag}{i}_age", f"Already past {age} in {start}; use a later age")
+                if current is None and age and start and b and b + (age + bmonths[i - 1] - 1) // 12 < start:  # a started benefit has none
+                    p._fail(f"ss{tag}{i}_age", f"Already past {age // 12}y {age % 12}m in {start}; use a later age")
                 out.append(
                     SSBenefit(
                         i - 1,
                         pia,
-                        age or 67,
+                        *divmod(age or 804, 12),
                         fra,
-                        months or 12,
                         (inflation if cola is None else cola) or D(0),
                         current=current,
                         extra=extra or D(0),
@@ -1485,7 +1491,6 @@ def _plan_values(s: Scenario) -> dict[str, str]:
             k = f"ss{tag}{b.owner + 1}_"
             v.update(
                 {
-                    k + "months": str(b.first_months),
                     k + "cola": "" if b.cola == s.inflation else pct(b.cola),
                     k + "fra": "" if b.fra_months is None else f"{b.fra_months // 12}y {b.fra_months % 12}m",
                     k + "extra": txt(b.extra),
@@ -1562,6 +1567,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
         for i, pe in enumerate(s.people, 1):
             v[f"p{i}_birth"], v[f"p{i}_death"] = str(pe.birth_year), "" if pe.death_age is None else str(pe.death_age)
             v[f"p{i}_rmd_age"] = "" if pe.rmd_start_age is None else str(pe.rmd_start_age)
+            v[f"p{i}_birth_month"] = "" if pe.birth_month == 1 else str(pe.birth_month)
         for slug, name, _ in ACCOUNT_SLOTS:
             if a := acct.get(name):
                 v.update({slug: txt(a.balance), f"{slug}_return": pct(a.rate), f"{slug}_owner": str(a.owner + 1)})
@@ -1599,7 +1605,7 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
             for i in (1, 2):
                 v[f"ss{tag}{i}_pia"] = "0"
             for b in bens:
-                v[f"ss{tag}{b.owner + 1}_pia"], v[f"ss{tag}{b.owner + 1}_age"] = txt(_monthly(b.pia)), str(b.claim_age)
+                v[f"ss{tag}{b.owner + 1}_pia"], v[f"ss{tag}{b.owner + 1}_age"] = txt(_monthly(b.pia)), f"{b.claim_age}y {b.claim_months}m"
                 v[f"ss{tag}{b.owner + 1}_pia_y"] = _exact(b.pia)
             v[f"ss{tag}_cut"], v[f"ss{tag}_cut_year"] = (pct(ct[0]), str(ct[1])) if ct else ("", "")
         for slot in SLOTS:
