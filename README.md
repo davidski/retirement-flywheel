@@ -237,7 +237,7 @@ just test     # pytest
 just lint     # ruff check and format check
 just setup    # once: fetch the pinned Tailwind standalone CLI into .tools/
 just css      # rebuild flywheel/app/static/app.css (committed); add --watch while editing templates
-just validate-pe 300 2026  # compare federal tax with PolicyEngine-US on N seeded synthetic households
+just validate-pe --n 300 --seed 2026  # compare federal tax with PolicyEngine-US on N seeded synthetic households
 ```
 
 `just setup` downloads the Tailwind build for Apple silicon Macs. On Linux or
