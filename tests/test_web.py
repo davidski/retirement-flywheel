@@ -1241,7 +1241,10 @@ def test_unit_words_are_in_the_label_and_inherited_groups_are_named(opened):
     html = opened.get(f"/s/{NAME}/setup").text
     assert re.search(r'<label for="f-inflation">Inflation<span class="sr-only"> \(percent\)</span></label>', html)
     assert re.search(r'<label for="f-taxable_balance">Taxable balance<span class="sr-only"> \(dollars\)</span></label>', html)
-    assert 'role="group" aria-labelledby="inh1-h"><h4 id="inh1-h">Inherited IRA 1' in html and 'aria-labelledby="inh2-h"' in html
+    assert (
+        'role="group" aria-labelledby="inh1-h"><div class="evhead"><h4 id="inh1-h">Inherited IRA 1' in html
+        and 'aria-labelledby="inh2-h"' in html
+    )
 
 
 def test_a_switched_off_qcd_stream_saves_and_reopens_editable(opened):
