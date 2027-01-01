@@ -84,6 +84,15 @@ def test_a_solve_that_does_not_settle_is_reported_with_its_pass_limit(monkeypatc
     assert (w.year, dict(w.data)) == (2027, dict(iterations=1))
 
 
+def test_a_withdrawal_alternating_between_two_rounded_amounts_settles_at_the_larger():
+    """With $100 rounding, the example couple five years younger has years (2035, 2043) whose solve alternates between
+    two amounts. It settles at the larger one, so the year ends at or above the cash minimum, with no warning."""
+    b = built(auto="1", p1_birth="1967", p2_birth="1969")
+    assert not [w for w in b.cmp.plan.warnings if w.kind in ("auto_nonconv", "taxable_min")]
+    rows = {row.year: row for row in b.cmp.plan.rows}
+    assert all(rows[y].end["taxable"] >= b.scenario.taxable_minimum for y in (2035, 2043))
+
+
 @pytest.mark.parametrize("kind, over, year, data", FORM_CASES, ids=[f"{c[0]}-{i}" for i, c in enumerate(FORM_CASES)])
 def test_each_real_warning_is_worded_for_its_year(kind, over, year, data):
     b = built(**over)

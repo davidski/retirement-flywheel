@@ -832,12 +832,15 @@ def _auto_solve(c: _Run, y: _Year, t: _Trial) -> tuple[int, _Out]:
         W, iters = r(min(max(D(0), need), t.capacity)), 1
         out = _settle(c, y, t, W)
     elif s.auto_withdrawals:
+        before = None  # the trial amount two passes back
         for iters in range(1, MAX_ITER + 1):  # noqa: B007 (read after the loop)
             sizing_tax = c.prior_tax if s.parity else out.tax.total  # parity: P1, prior year's tax, 0 in year 1
             need = s.taxable_minimum - (t.cash + out.earn_t - sizing_tax - _paid(c, out.aca))  # shortfall before W's own cash
             new = r(min(max(D(0), need), t.capacity))
             done = abs(new - W) <= TOL  # rounded steps: equal when Round_To > 1 (SPEC 8.3)
-            W = new
+            if not done and new == before:  # rounding alternates between two amounts: take the larger, which meets the minimum
+                new, done = max(new, W), True
+            before, W = W, new
             out = _settle(c, y, t, W)
             if done:
                 break
