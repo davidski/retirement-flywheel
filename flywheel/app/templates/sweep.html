@@ -16,7 +16,8 @@
   <button class="primary">Test targets</button>
 </form>
 <p class="note">Ages are the converting person's. Blank uses the ages of your current conversions{% if now %} ({{ now[0] }} to {{ now[1] if now[1] is not none else "the end of the plan" }}){% endif %}; a blank To age with a From age runs to the end of the plan.</p>
-<div id="sweep-result" aria-live="polite">
+<div id="sweep-result" aria-live="polite"{% if pending %} hx-post="/s/{{ name|slug }}/sweep" hx-trigger="load" hx-select="#sweep-result" hx-swap="outerHTML"{% endif %}>
+{% if pending %}<p class="sub">Running the test with the default ages and targets…</p><noscript><p class="sub">Select <strong>Test targets</strong> to run it.</p></noscript>{% endif %}
 {% if sweep_error %}<p class="problem" role="alert">{{ sweep_error }}</p>{% endif %}
 {% if result %}
 <div class="sweep">

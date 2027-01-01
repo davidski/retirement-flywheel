@@ -716,10 +716,12 @@ def sweep(c, **kw):
     return c.post(f"/s/{NAME}/sweep", data=kw)
 
 
-def test_sweep_tab_runs_the_default_targets_on_load(opened):
+def test_sweep_tab_opens_first_then_runs_the_default_targets_on_load(opened):
     r = opened.get(f"/s/{NAME}/sweep")
     body = r.text.split('id="sweep-result"')[1]
-    assert r.status_code == 200 and "<svg" in body and body.count(">Use in plan</button>") == 7
+    assert r.status_code == 200 and "<svg" not in body and 'hx-trigger="load"' in body.split(">")[0]
+    body = sweep(opened).text.split('id="sweep-result"')[1]  # what the placeholder posts: an empty form
+    assert "<svg" in body and body.count(">Use in plan</button>") == 7 and 'hx-trigger="load"' not in body
 
 
 def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened):
