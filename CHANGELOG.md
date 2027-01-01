@@ -1,5 +1,112 @@
 # Changelog
 
+## [0.6.0](https://github.com/davidski/retirement-flywheel/compare/v0.5.0...v0.6.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **engine:** treat a blank taxable cost basis as the opening balance
+* **cli:** `flywheel run` output moves under `results`; read `.results.diff` instead of `.diff`.
+
+### Features
+
+* **app:** call the strip and sweep net measure Value of conversions ([0c43ce6](https://github.com/davidski/retirement-flywheel/commit/0c43ce6d8e6265c6e3f7d3ea313d73d8e99503b1))
+* **app:** call the strip and sweep net measure Value of conversions ([16163ac](https://github.com/davidski/retirement-flywheel/commit/16163ac9197110be2175b833367c19d759ad9621))
+* **app:** run the default test targets when the Test targets tab opens ([7eb9ffd](https://github.com/davidski/retirement-flywheel/commit/7eb9ffd4b666fe7d6ae3502b5d0a183fd5af09f5))
+* **app:** run the default test targets when the Test targets tab opens ([c051e25](https://github.com/davidski/retirement-flywheel/commit/c051e2500904447199d56dd9f20dfd315dc428d7))
+* **cashflow:** previous and next year links beside Show ([02878d0](https://github.com/davidski/retirement-flywheel/commit/02878d0a0978773f88e00164c708a8d2544d29a1))
+* **cashflow:** previous and next year links beside Show, as on Year detail ([3a1acac](https://github.com/davidski/retirement-flywheel/commit/3a1acac496c0eb1270f4c261d983d576449d5e51))
+* **cashflow:** step between the whole plan and the first year ([3ef045a](https://github.com/davidski/retirement-flywheel/commit/3ef045a6babad3e77dc03ee9d547981192fe1903))
+* **cashflow:** step between the whole plan and the first year ([2fe80f4](https://github.com/davidski/retirement-flywheel/commit/2fe80f4d469da2837b8033cb445ed1ca3f746046))
+* **cli:** wrap `flywheel run` output in the versioned results envelope ([7db8f96](https://github.com/davidski/retirement-flywheel/commit/7db8f96bb9e19f2477b1997876ccae3b8d7243cb))
+* **compare:** colour every unfavourable difference the same way ([dffc1f3](https://github.com/davidski/retirement-flywheel/commit/dffc1f3bc3290b5fbb1ceef5480fce318cf821d8))
+* **compare:** colour every unfavourable difference the same way ([2527844](https://github.com/davidski/retirement-flywheel/commit/2527844980822637d915105f98878cb5fcc3cf78))
+* **engine:** prepare scenario files for a frozen schema ([9b03098](https://github.com/davidski/retirement-flywheel/commit/9b03098898591846c0a06dcdea217dfcef092c41))
+* **engine:** prepare scenario files for a frozen schema ([2c9b7d2](https://github.com/davidski/retirement-flywheel/commit/2c9b7d25c0da32a43e811adc73c92943d7eece88))
+* **engine:** treat a blank taxable cost basis as the opening balance ([d3519f2](https://github.com/davidski/retirement-flywheel/commit/d3519f2395ad0b85148203e0a724b134786fe7a2))
+* **import:** read the alternative Social Security set and QCD streams from RPM workbooks ([25d0109](https://github.com/davidski/retirement-flywheel/commit/25d0109b704ac1a95eb3d7c9e8fec114418cb8c7))
+* **import:** read the alternative Social Security set and QCD streams from RPM workbooks ([2110012](https://github.com/davidski/retirement-flywheel/commit/2110012fae1c0d74b257ccc989b25122928f0f44))
+* **import:** warn that RPM compatibility is on and tidy the import report ([2c6fef6](https://github.com/davidski/retirement-flywheel/commit/2c6fef60dbf1d9ece482757e744a6502fcb4119d))
+* **import:** warn that RPM compatibility is on and tidy the import report ([b1c6f0e](https://github.com/davidski/retirement-flywheel/commit/b1c6f0e2cdf4167175466d7bd66c064cc8567a34))
+* **results:** headline the net after all taxes and when the conversions pay off ([fd2e75a](https://github.com/davidski/retirement-flywheel/commit/fd2e75a0e06302853e0925e376aad9f959101652))
+* **results:** headline the net after all taxes and when the conversions pay off ([d288c28](https://github.com/davidski/retirement-flywheel/commit/d288c28402e7778ce0527de9cf734c37f1d3b214))
+* **results:** toggle each chart between plan and baseline on shared axes ([845ad6f](https://github.com/davidski/retirement-flywheel/commit/845ad6ffe4f3c8e6971e8d27935d14faaa1f9b6e))
+* **results:** toggle each chart between plan and baseline on shared axes ([69acb5a](https://github.com/davidski/retirement-flywheel/commit/69acb5a7f026eec6560081e2c12500919dbc393a))
+* **strip:** headline ending portfolio less heirs' tax and add break-even age ([f2463ae](https://github.com/davidski/retirement-flywheel/commit/f2463ae36d98625f10ed59ff5bfa846ffba04eec))
+* **strip:** headline ending portfolio less heirs' tax and add break-even age ([88e8a5e](https://github.com/davidski/retirement-flywheel/commit/88e8a5e759fe96ceb9f0412189b55b3a404a8eb4))
+
+
+### Bug Fixes
+
+* **app:** drop "(RPM flag)" from the ACA-eligible years label ([b9e1380](https://github.com/davidski/retirement-flywheel/commit/b9e13808bc7ba0e9c0771c3710bacce7409b9b83))
+* **app:** drop "(RPM flag)" from the ACA-eligible years label ([39d6cf3](https://github.com/davidski/retirement-flywheel/commit/39d6cf3217e7a9d455033a0c9ed3db171fce6e1a))
+* **app:** drop the undistributed-share sentence from the cost basis note ([8b7b47a](https://github.com/davidski/retirement-flywheel/commit/8b7b47aa407057e1614430ffc60125c41d6be9f3))
+* **app:** drop the undistributed-share sentence from the cost basis note ([a0e89d2](https://github.com/davidski/retirement-flywheel/commit/a0e89d22cb60dc2a6037feeae6979fcf7c3e996f))
+* **app:** keep results tabs, chart picker, and baseline toggle in place on reload ([980c065](https://github.com/davidski/retirement-flywheel/commit/980c06595aed1c72bc5ac851f2f81c048ea928c5))
+* **app:** keep results tabs, chart picker, and baseline toggle in place on reload ([e8908b5](https://github.com/davidski/retirement-flywheel/commit/e8908b58a51fac9ebd46caf13c9ff662742107c8))
+* **app:** let Setup notes and checkbox hints use the full note width ([057f1c4](https://github.com/davidski/retirement-flywheel/commit/057f1c47d1353817e83adaf63cd4b7c10214aaa7))
+* **app:** let Setup notes and checkbox hints use the full note width ([fe61501](https://github.com/davidski/retirement-flywheel/commit/fe61501e148a48b86f6edfedf15e811ab803d391))
+* **app:** let the adjustment notes wrap at page width, not table width ([4e655c5](https://github.com/davidski/retirement-flywheel/commit/4e655c5e01591b0a676805b3e42c27646a0a1557))
+* **app:** put the inherited IRA Include box beside its title, as on cash events ([fcbc35e](https://github.com/davidski/retirement-flywheel/commit/fcbc35e467df528163974a91991e06ca5be9ce4e))
+* **app:** show the inherited IRA first RMD age only under the stretch rule ([3bedfc5](https://github.com/davidski/retirement-flywheel/commit/3bedfc574e896a89ab5cf0ed44f65adc94ddf9e6))
+* **app:** split the Results headline into two sentences ([e9dac9d](https://github.com/davidski/retirement-flywheel/commit/e9dac9d152bbe907abf962689a1e3f2730975a43))
+* **app:** split the Results headline into two sentences ([96b0777](https://github.com/davidski/retirement-flywheel/commit/96b077760edbaa8e64c0013163a04470c3a2846e))
+* **app:** tidy the inherited IRA inputs ([685ec67](https://github.com/davidski/retirement-flywheel/commit/685ec6737aa0e2390635734ba58894397db10a85))
+* **compare:** give the parity baseline an ending present value ([8c03d6f](https://github.com/davidski/retirement-flywheel/commit/8c03d6fbdf3f6c618a8419e80006a486ba160246))
+* **compare:** give the parity baseline an ending present value ([854181f](https://github.com/davidski/retirement-flywheel/commit/854181f59efbe2b151a0c1cb8af3b0b1f9e216d8))
+* **compare:** show the break-even age row as plain text like the other rows ([eef8f71](https://github.com/davidski/retirement-flywheel/commit/eef8f7102f40f07242fb0a9d0099a0e1a8a12d4c))
+* **engine:** cap an account's loss at its balance before earnings ([cf5ebc9](https://github.com/davidski/retirement-flywheel/commit/cf5ebc9affca2a48f61de676efa3ac0246d3a18e))
+* **engine:** cap an account's loss at its balance before earnings ([08ecc8b](https://github.com/davidski/retirement-flywheel/commit/08ecc8bf33c623ef0e563ba098eb664c36b7de99))
+* **form:** treat a blank discount rate as zero ([f992190](https://github.com/davidski/retirement-flywheel/commit/f9921906cfa4e09228e2cd9ac11aadaf6ea1ec25))
+* **form:** treat a blank discount rate as zero ([05eb4ed](https://github.com/davidski/retirement-flywheel/commit/05eb4ed208b805cdf38580d9bf81e826556c1223))
+* **import:** follow the selected set's spousal setting, flag a missing QCD source whatever D249 says ([5a457e1](https://github.com/davidski/retirement-flywheel/commit/5a457e116d99a165e301b32d62c34d0b3df42bbb))
+* **import:** keep the primary spousal setting when the alternative set is empty ([3f8429b](https://github.com/davidski/retirement-flywheel/commit/3f8429b15c64168c8bc68151fbfb2f1253ad4764))
+* **library:** drop the save note from the welcome screen ([78f2032](https://github.com/davidski/retirement-flywheel/commit/78f2032c96caf5c26dc568a4ce0159f123da1ef2))
+* **library:** drop the save note from the welcome screen ([505b9b4](https://github.com/davidski/retirement-flywheel/commit/505b9b4ca7d445f091bf97bcb4fea5d73739f98d))
+* **results:** call the break-even chart value of conversions ([dddc574](https://github.com/davidski/retirement-flywheel/commit/dddc57484f75c2552fb447409b678f98387b4286))
+* **setup:** label the prior-year MAGI boxes with their years ([4c3ab73](https://github.com/davidski/retirement-flywheel/commit/4c3ab730d4144b072be23093273fb8e3489c3c35))
+* **setup:** label the prior-year MAGI boxes with their years ([f3cb0a9](https://github.com/davidski/retirement-flywheel/commit/f3cb0a968327e55f82070382ab7c48a35ab2c905))
+* **strip:** name a deceased person in the break-even age and say what parity changes in the strip lead ([602bb05](https://github.com/davidski/retirement-flywheel/commit/602bb05fb10bf66bb5982a32a48bf929d53b7279))
+* **strip:** one present-value factor for the net, younger heirs per year, break-even on Compare for any people ([734f63e](https://github.com/davidski/retirement-flywheel/commit/734f63ee895beabd6cd27ba73911608807ae6b0d))
+* **strip:** use ⓘ for the caution line and align warning icons ([f382682](https://github.com/davidski/retirement-flywheel/commit/f3826828c0f60e92c319261f89c9e9f37505f56d))
+* **strip:** use ⓘ for the caution line and align warning icons ([883d08e](https://github.com/davidski/retirement-flywheel/commit/883d08e7911e5beba3b0bf180facc9cffacfb633))
+* **sweep:** drop after-tax income as a test-target measure ([df99676](https://github.com/davidski/retirement-flywheel/commit/df996760889dd486b292a6999d8f88b276e7d85e))
+* **sweep:** drop after-tax income as a test-target measure ([71888a2](https://github.com/davidski/retirement-flywheel/commit/71888a270024829345d3932f7737e2fdd1f9c5a9))
+* **sweep:** rank by ending less heirs' tax by default and drop ending portfolio ([5d962b1](https://github.com/davidski/retirement-flywheel/commit/5d962b1fa750bdb2918fc7a1ea2d2a1efaa5ffdc))
+* **sweep:** rank by ending less heirs' tax by default and drop ending portfolio ([06b5711](https://github.com/davidski/retirement-flywheel/commit/06b5711d86785780d098819a65703e537060a325))
+* **ui:** name the IRMAA surcharges setting instead of "the Medicare model" ([1e46732](https://github.com/davidski/retirement-flywheel/commit/1e46732cabc3a1d81ee5bba5b259784537c2baf1))
+* **ui:** name the IRMAA surcharges setting instead of "the Medicare model" ([6ef555c](https://github.com/davidski/retirement-flywheel/commit/6ef555cab4cf54a13e4bf96982940f271c058291))
+* **web:** make Save a no-op when nothing changed ([8e284e9](https://github.com/davidski/retirement-flywheel/commit/8e284e9354d80a6471178fc8d1a0da63d2e06eba))
+* **web:** make Save a no-op when nothing changed ([4f6ee49](https://github.com/davidski/retirement-flywheel/commit/4f6ee490a818112e567c72a06b29c73b359e9553))
+* **web:** read request bodies into a bytearray to avoid quadratic copying ([7955b85](https://github.com/davidski/retirement-flywheel/commit/7955b85957b3f34712feb62ae0b94b5bbe49ce84))
+* **web:** read request bodies into a bytearray to avoid quadratic copying ([9587e86](https://github.com/davidski/retirement-flywheel/commit/9587e868394a5a20d82ae7c078bb10a54ccea1ab))
+
+
+### Performance Improvements
+
+* **app:** open Test targets at once and run the sweep after the page loads ([7817fbb](https://github.com/davidski/retirement-flywheel/commit/7817fbbbd78529c554daea2346c5bae7133427d2))
+* **app:** open Test targets at once and run the sweep after the page loads ([b0f41f9](https://github.com/davidski/retirement-flywheel/commit/b0f41f910d8b60c4c977bb1aa9e4da04b8802ad8))
+
+
+### Documentation
+
+* **app:** drop the ACA note's IRMAA aside ([03850e9](https://github.com/davidski/retirement-flywheel/commit/03850e9d66ff5e8e10569ce72774149825c702ec))
+* **app:** drop the ACA note's IRMAA aside ([62974d4](https://github.com/davidski/retirement-flywheel/commit/62974d42dccb3e6f9221f926424b2e8080f09d05))
+* **app:** explain each one-off adjustment under its own table heading ([3db00db](https://github.com/davidski/retirement-flywheel/commit/3db00db083613409708e1549f0f7ecf58d1e5651))
+* **app:** explain each one-off adjustment under its own table heading ([261b85f](https://github.com/davidski/retirement-flywheel/commit/261b85ffa3b4323335ea98d917e005ff1102b968))
+* **app:** explain the heirs' RMD divisor on the setup page ([f768a3e](https://github.com/davidski/retirement-flywheel/commit/f768a3e47804cb69e28bc32c0e6d185cbe85b399))
+* **app:** note the one-year heirs' tax estimate under parity in Sources and compatibility ([ac77dcd](https://github.com/davidski/retirement-flywheel/commit/ac77dcd52dadae5946d0ed05243f2fd740bc3c77))
+* **app:** note the one-year heirs' tax estimate under parity in Sources and compatibility ([68c0a7f](https://github.com/davidski/retirement-flywheel/commit/68c0a7fc7861d0156e2999944927f7519701ba9e))
+* **app:** say where ACA premiums go when not paid as an expense ([61f3d3b](https://github.com/davidski/retirement-flywheel/commit/61f3d3b29a283eb5265f698cfd3b8b6fc26b4689))
+* **parameters:** mark the alternative SS set and QCDs as imported ([e05d144](https://github.com/davidski/retirement-flywheel/commit/e05d14440fe6a70b494270efa662038946a8390e))
+* refresh README screenshots for 0.6.0 ([25a8e98](https://github.com/davidski/retirement-flywheel/commit/25a8e98319956554efc670cc7b8fa004d45da5a5))
+* refresh README screenshots for 0.6.0 ([1116ce4](https://github.com/davidski/retirement-flywheel/commit/1116ce41569d7437460801eebc403a2ca43855d6))
+* refresh README screenshots for the new strip and Results headline ([0ba0421](https://github.com/davidski/retirement-flywheel/commit/0ba04214d2368022bfac29a2ac216728e3a726b4))
+* refresh README screenshots for the new strip and Results headline ([9dc5ebd](https://github.com/davidski/retirement-flywheel/commit/9dc5ebdb322a232547fff3d618ba4f3505d0404e))
+* **results:** clarify the value of conversions note ([2a9bd30](https://github.com/davidski/retirement-flywheel/commit/2a9bd30325a73f6594979fe7b94fba7084b3f667))
+* use named flags for validate-pe in the README ([1302d6f](https://github.com/davidski/retirement-flywheel/commit/1302d6f4e5eccbe3c0b4312d954ec35f9b52ff32))
+* use named flags for validate-pe in the README ([ed5f887](https://github.com/davidski/retirement-flywheel/commit/ed5f887667dd1c97e20aee92710295ca1079fa57))
+
 ## [0.5.0](https://github.com/davidski/retirement-flywheel/compare/v0.4.0...v0.5.0) (2026-12-31)
 
 
