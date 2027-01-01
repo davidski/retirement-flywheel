@@ -66,6 +66,7 @@ def _apply_law(f: dict, law: LawChange, n: int, up: Decimal, unit: Decimal) -> N
             f["standard_deduction"][st] = x
 
 
+@functools.lru_cache(maxsize=1024)
 def year_data(year: int, index_rate: Decimal = D(0), round_to: Decimal = HUNDRED, law: LawChange | None = None) -> dict:
     """Reference data for `year`: its file if one exists, else the last file indexed (SPEC 8.1).
 
@@ -74,8 +75,9 @@ def year_data(year: int, index_rate: Decimal = D(0), round_to: Decimal = HUNDRED
     Each year builds on the prior year's rounded figures, except the 65+ addition,
     which compounds the last data year's amount (SPEC 3.2).
     A law change replaces its figures from its year on (8 step 6), in data years too.
+    Cached: callers share the returned dict and must not change it.
     """
-    last = max(int(p.stem) for p in DATA_DIR.glob("*.toml"))
+    last = DATA_YEARS[-1]
     d = load_year(min(year, last))
     if year > last:
         _index(d, year, last, index_rate, round_to)

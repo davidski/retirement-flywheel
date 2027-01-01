@@ -7,7 +7,6 @@ or into per-field messages; `values_of` is its inverse and refuses a scenario th
 import re
 from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
-from functools import lru_cache
 
 from flywheel.engine import (
     AcaConfig,
@@ -32,7 +31,7 @@ from flywheel.engine.compare import Comparison, compare
 from flywheel.engine.conversions import Contribution, Conversions, Fill, Qcd, Schedule
 from flywheel.engine.inherited import DEFAULT_SCHEDULE
 from flywheel.engine.state import STREAMS
-from flywheel.engine.tax import LawChange, year_data
+from flywheel.engine.tax import LawChange
 
 D = Decimal
 BIG = D(10) ** 12
@@ -470,15 +469,6 @@ def clean(key: str, text: str) -> str:
     if key in CHOICES and text not in CHOICES[key]:
         return DEFAULTS[key]
     return text
-
-
-@lru_cache(maxsize=1024)
-def _year_data(year, index, round_to, law=None):  # parsing the TOML dominates a projection; the engine never changes what it gets
-    return year_data(year, index, round_to, law)
-
-
-def data_for(s: Scenario):
-    return lambda year: _year_data(year, s.federal_index, s.round_to, s.law_change)
 
 
 @dataclass
@@ -1247,7 +1237,7 @@ def build(v: dict[str, str]) -> Built:
             events=events,
             spia=spia,
         )
-        return Built(s, st, cmp=compare(s, settings=st, data_for=data_for(s)))
+        return Built(s, st, cmp=compare(s, settings=st))
     except FileNotFoundError:
         return Built(errors={"start_year": f"No reference data for {start}"})
     except (ValueError, ArithmeticError, KeyError, IndexError):

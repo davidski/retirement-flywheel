@@ -193,7 +193,7 @@ def create_app(folder=None) -> App:
                 v = form.values_of(s, st)
             except ValueError as e:
                 try:
-                    built = form.Built(s, st, cmp=form.compare(s, settings=st, data_for=form.data_for(s)))
+                    built = form.Built(s, st, cmp=form.compare(s, settings=st))
                 except (ValueError, ArithmeticError, KeyError, IndexError) as e2:
                     raise HTTPException(422, f"{name} cannot be opened here: {e2}") from None
                 v = dict(form.DEFAULTS)  # never shown: the editing tabs show the notice instead
@@ -475,10 +475,9 @@ def create_app(folder=None) -> App:
             lo, hi = sweep_ages(f)
             ages = (ctx["now"][0] if lo is None else lo, ctx["now"][1] if hi is None and lo is None else hi)
             targets = sweep.targets_for(s, f.get("irmaa") == "1", f.get("aca") == "1")
-            data_for = form.data_for(s)
-            sw = sweep.sweep(s, settings, targets, ages, data_for)
-            proj = project(s, data_for)
-            ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(s, proj, settings, data_for), sweep.fill_warnings(proj)))
+            sw = sweep.sweep(s, settings, targets, ages)
+            proj = project(s)
+            ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(s, proj, settings), sweep.fill_warnings(proj)))
         except (ValueError, ArithmeticError, KeyError, IndexError) as e:
             ctx["sweep_error"] = str(e) or "The engine rejected this sweep."
         return page(request, "sweep.html", **ctx)
@@ -585,8 +584,7 @@ def create_app(folder=None) -> App:
             if other:
                 try:
                     o_s, _ = store.load(other, folder=pick(request))
-                    same = (o_s.federal_index, o_s.round_to, o_s.law_change) == (s.federal_index, s.round_to, s.law_change)
-                    cmp = compare(s, o_s, ctx["sh"].settings, data_for=form.data_for(s) if same else None)
+                    cmp = compare(s, o_s, ctx["sh"].settings)
                     label = other
                 except FileNotFoundError:
                     ctx["other_error"] = "That scenario no longer exists."

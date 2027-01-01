@@ -293,7 +293,7 @@ def test_results_json(opened):
     body = r.json()
     assert body["format"] == "flywheel-results" and body["dollars"] == "nominal"
     s, st = store.load(EXAMPLE, opened.app.folder)
-    cmp = form.compare(s, settings=st, data_for=form.data_for(s))
+    cmp = form.compare(s, settings=st)
     rows = body["results"]["plan"]["rows"]
     assert len(rows) == len(cmp.plan.rows) and rows[-1]["end"] == {k: str(v) for k, v in cmp.plan.rows[-1].end.items()}
     opened.post(f"/s/{NAME}/dollars", data={"mode": "nominal", "next": "/"})  # the page's dollars never change the file
@@ -329,7 +329,7 @@ def test_compare_year_table_deflates_from_the_plans_start_year(opened):
     opened.post("/s/later/save")
     o_s, _ = store.load("Later", opened.app.folder)
     first = s.start_year + 2  # the first shared year; the plan began two years earlier
-    cmp = form.compare(s, o_s, st, data_for=form.data_for(s))
+    cmp = form.compare(s, o_s, st)
     assert cmp.first_year == first and cmp.narrowed
     row = cmp.plan.rows[0]
     html = opened.get(f"/s/{NAME}/compare?other=later").text  # today's dollars by default
