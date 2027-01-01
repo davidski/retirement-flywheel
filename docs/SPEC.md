@@ -1202,6 +1202,10 @@ Not reproduced from RPM: results storage slots, the Summary and AA Summary
 pages, the conversion verdict text, the plan/baseline waterfall, and the Social
 Security breakeven. Scenario save, clone and diff replace them.
 
+Not planned: a Social Security claiming-age sweep or calculator. Choose the
+claiming age with a dedicated tool such as Open Social Security
+(opensocialsecurity.com), then enter it in the scenario.
+
 ### 9.5 Conversion sweep
 
 Beyond RPM. The **Test targets** tab (next to Roth conversions) runs the plan once per fill target (7.6.1) and sets each
