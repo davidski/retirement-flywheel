@@ -1,6 +1,7 @@
 """Early-withdrawal penalty and the early Roth warning (SPEC 8.4). Synthetic households; figures hand-checked from flywheel/data/2027.toml
 (single: standard deduction 16,600; 10% bracket to 12,800 of taxable income)."""
 
+import dataclasses
 from decimal import Decimal as D
 
 import pytest
@@ -8,6 +9,7 @@ import pytest
 from flywheel.app import views
 from flywheel.engine import Account, Inherited, Person, Scenario, Withdrawal, compare, project
 from flywheel.engine.conversions import Conversions, Qcd
+from flywheel.engine.core import early_months
 
 CENT = D("0.01")
 
@@ -16,7 +18,7 @@ def scen(accounts, birth=1968, **kw):
     base = dict(
         start_year=2027,
         years=3,
-        people=(Person(birth),),
+        people=(Person(birth, birth_month=7),),  # born in July: 59 1/2 is on Jan 1 of the age-60 year, so age 59 is all penalized
         accounts=accounts,
         taxable_balance=D(100000),
         taxable_return=D(0),
@@ -49,7 +51,7 @@ def test_penalty_stops_the_year_the_age_is_60():
 def test_two_schedules_and_two_owners_each_by_own_age():
     a = Account("a", "ira", D(300000), D(0), withdrawals=(Withdrawal(D(10000)), Withdrawal(D(5000))))
     b = Account("b", "ira", D(300000), D(0), owner=1, withdrawals=(Withdrawal(D(8000)),))
-    p = project(scen((a, b), people=(Person(1968), Person(1960)), years=1))  # 59 and 67
+    p = project(scen((a, b), people=(Person(1968, birth_month=7), Person(1960)), years=1))  # 59 and 67
     assert p.rows[0].tax.penalty == D(1500)  # only person 1's 15,000
 
 
@@ -109,6 +111,58 @@ def test_survivor_under_59_keeps_owner_penalty_base():
     # person 1 (67) dies after 2027; person 2 (born 1970, 58 in 2028) takes the IRA, and its scheduled draw is judged on their age
     p = project(scen((ira(withdrawals=(W20,)),), birth=1960, people=(Person(1960, death_age=67), Person(1970)), years=2))
     assert [r.tax.penalty for r in p.rows] == [0, D(2000)]
+
+
+# --- birth month: 59 1/2 falls on the 1st of month m + 6 (SPEC 8.4) ---------------------------------------------
+
+# born 1968: age 59 in 2027, 60 in 2028. Penalized months: age 59 -> m + 5 (at most 12); age 60 -> m - 7 (at least 0).
+# The draw is 20,000 a year, so the penalty is 10% x 20,000 x months / 12.
+MONTHS = [
+    (1, D("1000"), D("0")),  # 6/12 in 2027
+    (6, D("1833.33"), D("0")),  # 11/12 in 2027: 59 1/2 is Dec 1
+    (7, D("2000"), D("0")),  # all of 2027; 59 1/2 is Jan 1 2028, so none of 2028
+    (12, D("2000"), D("833.33")),  # all of 2027; 5/12 of 2028: 59 1/2 is Jun 1
+]
+
+
+@pytest.mark.parametrize("m, pen59, pen60", MONTHS)
+def test_penalty_is_pro_rata_to_the_months_before_59_and_a_half(m, pen59, pen60):
+    p = project(scen((ira(withdrawals=(W20,)),), people=(Person(1968, birth_month=m),), years=2))
+    assert [r.tax.penalty for r in p.rows] == [pen59, pen60] and [r.penalty for r in p.rows] == [pen59, pen60]
+    assert [r.tax.total - r.tax.ordinary_tax for r in p.rows] == [pen59, pen60]  # the penalty is inside the total
+
+
+def test_penalty_months_run_from_zero_to_twelve_around_59_and_a_half():
+    ew = dict(age=D("59.5"))
+    assert [early_months(ew, 58, m) for m in (1, 12)] == [12, 12]
+    assert [early_months(ew, 59, m) for m in range(1, 13)] == [6, 7, 8, 9, 10, 11, 12, 12, 12, 12, 12, 12]
+    assert [early_months(ew, 60, m) for m in range(1, 13)] == [0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5]
+    assert early_months(ew, 61, 12) == 0
+
+
+def test_a_blank_birth_month_is_january():
+    assert project(scen((ira(withdrawals=(W20,)),), people=(Person(1968),), years=1)).rows[0].tax.penalty == D(1000)
+
+
+def test_survivor_is_judged_on_their_own_birth_month():
+    # person 1 (born 1960, month 1) dies after 2027; person 2 (born 1969, month 12) is 59 in 2028 and 60 in 2029
+    people = (Person(1960, death_age=67), Person(1969, birth_month=12))
+    p = project(scen((ira(withdrawals=(W20,)),), people=people, years=3))
+    assert [r.tax.penalty for r in p.rows] == [0, D(2000), D("833.33")]
+
+
+def test_automatic_draw_penalty_is_pro_rata_inside_the_solve():
+    # born 1967, month 12: age 60 in 2027, and 5/12 of the year is before 59 1/2 (the golden example, B2)
+    s = scen((ira(),), people=(Person(1967, birth_month=12),), years=1, taxable_balance=D(10000), living_expenses=D(40000), round_to=D(100))
+    s = dataclasses.replace(s, auto_withdrawals=True)
+    (r,) = project(s).rows
+    assert (r.automatic, r.tax.penalty, r.end["taxable"], r.iterations) == (D(33100), D(1400), 0, 4)
+    # born in January at 59 (6/12): the draw is larger than with no penalty and smaller than with all of it
+    (h,) = project(dataclasses.replace(s, people=(Person(1968, birth_month=1),))).rows
+    assert (h.automatic, h.tax.penalty, h.end["taxable"]) == (D(33500), D(1700), 0)
+    (full,) = project(dataclasses.replace(s, people=(Person(1968, birth_month=7),))).rows
+    (none,) = project(dataclasses.replace(s, people=(Person(1960),))).rows
+    assert none.automatic < r.automatic < h.automatic < full.automatic
 
 
 def test_parity_leaves_the_penalty_out():
@@ -203,3 +257,12 @@ def test_no_roth_warning_from_60_or_without_a_draw():
 def test_roth_warning_is_the_same_under_parity(parity):
     p = project(scen((roth(withdrawals=(Withdrawal(D(5000), start_age=50),)),), years=1, parity=parity))
     assert len(kinds(p, "roth_early")) == 1
+
+
+@pytest.mark.parametrize("m, years", [(1, [2027]), (6, [2027]), (7, [2027]), (12, [2027, 2028])])
+def test_roth_warning_fires_while_any_of_the_year_is_before_59_and_a_half(m, years):
+    # born 1968 (59 in 2027, 60 in 2028): at age 60 only month 12 has days before the 59 1/2 date (Jun 1)
+    r = roth(withdrawals=(Withdrawal(D(5000), start_age=50),))
+    p = project(scen((r,), people=(Person(1968, birth_month=m),), years=2))
+    assert [w.year for w in kinds(p, "roth_early")] == years
+    assert all(w.data["amount"] == 5000 for w in kinds(p, "roth_early"))  # the whole draw, not a pro-rata share
