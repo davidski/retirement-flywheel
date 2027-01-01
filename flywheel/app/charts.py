@@ -498,9 +498,10 @@ def rate(ages, years, plan: list[float], base: list[float] | None = None, name="
     )
 
 
-def bars(ages, years, series: dict[str, list[float]], what: str) -> Chart:
+def bars(ages, years, series: dict[str, list[float]], what: str, extra=None) -> Chart:
     """One stacked-bar panel of named dollar series (zero-based; negatives would hang below the zero rule), named in the key
-    under the chart, with a Total column in the table when there are several. A series that is 0 every year is left out."""
+    under the chart, with a Total column in the table when there are several. A series that is 0 every year is left out.
+    `extra`: more table (and hover) columns, {header: (formatter, values)}, drawn as nothing."""
     series = {k: v for k, v in series.items() if any(v)} or dict(list(series.items())[:1])
     names = list(series)
     n, rm = len(ages), R
@@ -515,7 +516,7 @@ def bars(ages, years, series: dict[str, list[float]], what: str) -> Chart:
     cols = {k: (money, v) for k, v in series.items()}
     if n and len(names) > 1:
         cols["Total"] = (money, [sum(v[i] for v in series.values()) for i in range(n)])
-    h, r = _cols(ages, years, **cols)
+    h, r = _cols(ages, years, **cols, **(extra or {}))
     return Chart(_svg(ages, years, [panel], label, bars=True, rm=rm, tips=(h, r)), label, [(f"f{j}", k) for j, k in enumerate(names)], h, r)
 
 

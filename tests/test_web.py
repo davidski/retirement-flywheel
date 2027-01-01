@@ -124,6 +124,7 @@ def test_new_charts_say_what_they_show(opened):
         return opened.get(f"/s/{NAME}/results?chart={c}").text
 
     assert "Taxable" in get("taxable_ss") and "Not taxable" in get("taxable_ss")
+    assert "Share taxable" in get("taxable_ss") and re.search(r"data-tip=\"[^\"]*Share taxable: \d+%", get("taxable_ss"))
     assert "Owners&#39; IRAs" in get("rmds") and "Inherited IRAs" not in get("rmds")  # the example has no inherited IRA
     assert "Expenses as a share of investments, ages" in get("expense_share")
     assert "Taxable account balance, ages" in get("taxable_balance")
