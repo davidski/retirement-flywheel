@@ -2,6 +2,7 @@
 
 import os
 import re
+import sys
 from pathlib import Path
 
 from flywheel.engine.compare import Settings
@@ -19,9 +20,11 @@ def slug(name: str) -> str:
 
 
 def default_dir() -> Path:
-    """$FLYWHEEL_SCENARIOS, else $XDG_DATA_HOME/flywheel/scenarios (XDG default ~/.local/share)."""
+    """$FLYWHEEL_SCENARIOS; else %LOCALAPPDATA%\\flywheel\\scenarios on Windows; else $XDG_DATA_HOME/flywheel/scenarios (XDG default ~/.local/share)."""
     if env := os.environ.get("FLYWHEEL_SCENARIOS"):
         return Path(env)
+    if sys.platform == "win32":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "flywheel" / "scenarios"
     xdg = os.environ.get("XDG_DATA_HOME", "")
     base = Path(xdg) if os.path.isabs(xdg) else Path.home() / ".local" / "share"  # XDG: a relative value is ignored
     return base / "flywheel" / "scenarios"

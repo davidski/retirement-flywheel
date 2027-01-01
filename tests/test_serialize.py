@@ -415,6 +415,7 @@ def test_store_refuses_a_scenario_too_large_to_load(tmp_path):
 def test_default_dir_follows_xdg(tmp_path, monkeypatch):
     from flywheel.app.store import default_dir
 
+    monkeypatch.setattr(store.sys, "platform", "linux")
     for k in ("FLYWHEEL_SCENARIOS", "XDG_DATA_HOME"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
@@ -426,6 +427,19 @@ def test_default_dir_follows_xdg(tmp_path, monkeypatch):
     assert default_dir() == tmp_path / "data" / "flywheel" / "scenarios"
     monkeypatch.setenv("FLYWHEEL_SCENARIOS", str(tmp_path / "x"))
     assert default_dir() == tmp_path / "x"
+
+
+def test_default_dir_on_windows_is_localappdata(tmp_path, monkeypatch):
+    monkeypatch.setattr(store.sys, "platform", "win32")
+    monkeypatch.delenv("FLYWHEEL_SCENARIOS", raising=False)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "ignored"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    assert store.default_dir() == tmp_path / "Local" / "flywheel" / "scenarios"
+    monkeypatch.delenv("LOCALAPPDATA")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert store.default_dir() == tmp_path / "AppData" / "Local" / "flywheel" / "scenarios"
+    monkeypatch.setenv("FLYWHEEL_SCENARIOS", str(tmp_path / "x"))
+    assert store.default_dir() == tmp_path / "x"
 
 
 def test_pages_show_the_folder_with_a_tilde(tmp_path, monkeypatch):
