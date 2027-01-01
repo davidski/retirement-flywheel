@@ -46,7 +46,7 @@ changes (OBBBA), including the senior deduction and its phase-out.
 Run it with:
 
 ```sh
-just validate-pe                     # 450 random households, seed 2026, plus boundary cases
+just validate-pe                     # --n 300 (plus 150 ACA-range) = 450 random, seed 2026, plus boundary cases
 just validate-pe --n 1000 --seed 99  # more households, another seed
 ```
 
@@ -84,10 +84,10 @@ premium (`slcsp`). PolicyEngine then skips its own premium lookup by location.
 
 ### Results
 
-| Date       | PolicyEngine-US | Run                            | Households                                                          | Largest difference |
-| ---------- | --------------- | ------------------------------ | ------------------------------------------------------------------- | ------------------ |
-| 2026-12-30 | 2.299.11        | `just validate-pe` (seed 2026) | 678 (450 random + 228 boundary; 418 with the ACA credit): all match | $0.01              |
-| 2026-12-30 | 2.299.11        | `just validate-pe 1000 99`     | 1,728 (890 with the ACA credit): all match                          | $0.01              |
+| Date       | PolicyEngine-US | Run                                   | Households                                                          | Largest difference |
+| ---------- | --------------- | ------------------------------------- | ------------------------------------------------------------------- | ------------------ |
+| 2026-12-30 | 2.299.11        | `just validate-pe` (seed 2026)        | 678 (450 random + 228 boundary; 418 with the ACA credit): all match | $0.01              |
+| 2026-12-30 | 2.299.11        | `just validate-pe --n 1000 --seed 99` | 1,728 (890 with the ACA credit): all match                          | $0.01              |
 
 ### Form 8962 rounding (resolved)
 
