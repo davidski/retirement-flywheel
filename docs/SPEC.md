@@ -1536,6 +1536,15 @@ Audience: an open-source successor to RPM for Bogleheads users.
   portfolio balance with its plan-minus-baseline panel). Area, stacked, and bar
   charts start the y-axis at 0, and negative values are drawn below a zero rule,
   never clamped; line charts need not start at 0.
+- **Notes in the editor**: a note sits beside what it explains, never gathered at
+  the end of a section. A note about one field, or a pair of per-person fields,
+  goes directly under it (under the pair); a note about a table row goes in a
+  row under that row; a note about how to fill in a table or group comes before
+  it, as its introduction. Notes stay visible text, not tooltips. Each input a
+  note explains lists the note's `id` in its `aria-describedby`, after its error
+  element, so a screen reader announces it on focus (`hint` on `fld`, `sel`,
+  `cell`, and `selcell`; one note may serve several inputs). A note names its
+  field when it could be read apart from it ("RMD start age: blank uses...").
   - Editor coverage. IRA 1, IRA 2, Roth 1, and Roth 2 can each belong to either
     person; a slot whose owner is not in the plan is left out. Conversions pick a
     source IRA and a target, a Roth of the same owner or a separate Conversion

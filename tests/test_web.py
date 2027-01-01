@@ -1332,5 +1332,10 @@ def test_setup_notes_are_tied_to_their_fields(opened):
     ids = set(re.findall(r'\bid="([^"]+)"', html))
     refs = {r for group in re.findall(r'aria-describedby="([^"]+)"', html) for r in group.split()}
     assert refs <= ids, refs - ids
-    for key, hint in (("p1_birth_month", "hint-birth-month"), ("p2_rmd_age", "hint-rmd-age")):
+    for key, hint in (
+        ("p1_birth_month", "hint-birth-month"),
+        ("p2_rmd_age", "hint-rmd-age"),
+        ("ssa2_age", "hint-ss-age"),
+        ("ssp1_extra", "hint-ss-extra_to"),
+    ):
         assert re.search(rf'id="f-{key}"[^>]*aria-describedby="err-{key} {hint}"', html)
