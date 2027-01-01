@@ -1572,7 +1572,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   focus, AA contrast, a data-table alternative for each chart, reduced motion
   respected. Desktop first (1280 px+), usable on tablets; phones view results.
 - **Design**: cool chart-paper palette (paper #F6F8F7, ink #1F2B33, grid
-  #D3DCDF, plan #1D6A86, baseline #8C9399 dashed, unfavorable #8A3A68);
+  #D3DCDF, plan #1D6A86, baseline #767E85 dashed, unfavorable #8A3A68);
   Atkinson Hyperlegible Next with tabular figures; tabs across the top, each
   given the full width; the Results tab's full-width horizon chart with an age
   ruler marking SS claiming, first RMD, and deaths, and the Roth conversions
