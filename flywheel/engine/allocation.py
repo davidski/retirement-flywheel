@@ -2,9 +2,12 @@
 
 from dataclasses import dataclass, field
 from decimal import Decimal
+from typing import get_args
+
+from .literals import AllocMethod, AllocMode, RebalKind
 
 D = Decimal
-KINDS = ("taxable", "roth", "conversion", "ira", "inherited")  # account kinds the rebalancing order knows
+KINDS = get_args(RebalKind)  # account kinds the rebalancing order knows
 
 
 @dataclass(frozen=True)
@@ -48,8 +51,8 @@ class Allocation:
     From `change_age` (person 1's age) `mixes_after` and `target_after` apply; class returns do not change.
     """
 
-    method: str = "a"
-    mode: str = "o"
+    method: AllocMethod = "a"
+    mode: AllocMode = "o"
     returns: ClassReturns | None = None
     mixes: dict[str, Mix] = field(default_factory=dict)
     target: Decimal | None = None

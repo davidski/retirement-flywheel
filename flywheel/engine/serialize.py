@@ -98,6 +98,10 @@ def from_data(t, v, path="$"):
         if not d.is_finite() or (d and not -40 <= d.adjusted() <= 15):
             raise ValueError(f"{path}: decimal out of range: {v!r}")
         return d
+    if o is typing.Literal:
+        if not isinstance(v, str):
+            raise _bad(path, "a string", v)
+        return v
     if t is bool or t is str:
         if not isinstance(v, t):
             raise _bad(path, t.__name__, v)

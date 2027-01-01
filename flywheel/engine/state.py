@@ -8,6 +8,7 @@ states; a move to the second one happens in a given plan year.
 from dataclasses import dataclass
 from decimal import Decimal
 
+from .literals import StateBase, StateDeduction
 from .tax import StateTax, rnd
 
 D = Decimal
@@ -28,10 +29,10 @@ class StateRules:
 
     name: str
     flat_rate: Decimal | None = None  # exactly one of flat_rate / brackets
-    flat_base: str = "agi"  # "agi" or "taxable" (state taxable income)
+    flat_base: StateBase = "agi"  # "taxable" is state taxable income
     brackets: Brackets = ()  # single filer
     brackets_mfj: Brackets | None = None  # None = same table as single (V19)
-    deduction: str = "standard"  # "standard" or "itemized" (the federal itemized amount)
+    deduction: StateDeduction = "standard"  # "itemized" is the federal itemized amount
     standard_deduction: Decimal = D(0)  # per person
     exemption: Decimal = D(0)  # per person
     escalation: Decimal | None = None  # None = the plan's inflation (resolved by Scenario)

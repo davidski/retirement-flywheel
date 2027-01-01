@@ -7,6 +7,7 @@ one scheduled withdrawal live on the account.
 from dataclasses import dataclass
 from decimal import Decimal
 
+from .literals import InheritedRule
 from .warn import Warn
 
 D = Decimal
@@ -18,7 +19,7 @@ MAX_INHERITED = 2  # SPEC 7.4
 class Inherited:
     year: int  # year inherited. Before the plan: Account.balance is the start balance.
     #            In or after the first plan year: it arrives at the end of that year (arrives()).
-    rule: str = "ten_year"  # "ten_year" or "stretch"
+    rule: InheritedRule = "ten_year"
     first_rmd_age: int | None = None  # stretch; None = owner's age in the year after `year`
     schedule: tuple[Decimal, ...] = DEFAULT_SCHEDULE  # ten_year: entry k applies in year `year` + k
 

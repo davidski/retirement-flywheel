@@ -6,6 +6,8 @@ Everything here depends on inputs only (no balances, no taxes), so whole schedul
 from dataclasses import dataclass
 from decimal import Decimal
 
+from .literals import IncomeKind
+
 D = Decimal
 
 
@@ -31,7 +33,7 @@ class SSBenefit:
 class IncomeStream:
     """Pension, other income or earned income (SPEC 5.2). Ages are the owner's."""
 
-    kind: str  # "pension", "other" or "earned"
+    kind: IncomeKind
     amount: Decimal
     change: Decimal = D(0)  # yearly change, may be negative
     start_age: int = 0
