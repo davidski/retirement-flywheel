@@ -46,8 +46,8 @@ changes (OBBBA), including the senior deduction and its phase-out.
 Run it with:
 
 ```sh
-just validate-pe            # 450 random households, seed 2026, plus boundary cases
-just validate-pe 1000 99    # more households, another seed
+just validate-pe                     # 450 random households, seed 2026, plus boundary cases
+just validate-pe --n 1000 --seed 99  # more households, another seed
 ```
 
 `tests/external/policyengine_compare.py` builds seeded synthetic households.
