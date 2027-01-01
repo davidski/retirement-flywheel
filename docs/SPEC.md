@@ -1064,11 +1064,10 @@ it, never partly read.
 Files saved before the claiming age took months store whole-year claiming ages
 and first-year months *m* per benefit set. They are read in place (version 1):
 the owner's birth month becomes 13 − *m* from the primary set (the alternate
-set when only it holds a benefit for that person), and the claiming
-age keeps its whole years. An alternate set whose *m* differs keeps its first
-benefit month by moving its claiming age: later by the difference when its *m* is
-smaller, earlier when larger. If that would fall outside 62y 0m to 70y 0m, the
-age is clamped and the load reports the change.
+set when only it holds a benefit for that person), and every claiming age keeps
+its whole years. An alternate set whose *m* differs keeps its claiming age, so
+its first benefit year pays the share the birth month gives rather than *m*/12;
+later years are unchanged.
 
 ### 9.1 Baseline
 
@@ -1567,8 +1566,8 @@ primary block's layout 11 rows down: PIA, FRA, start age, and first-year months 
 rows 138-139; COLA E140; started E141; automatic spousal E142; additional benefits
 rows 143-144; cut E145:F145) imports as the alternate benefit set whenever it
 holds a benefit, and E29 `y` selects it as the case (`n` keeps Primary). First-year months map as older
-scenario files do (9): the birth month is 13 − the primary block's months, and a
-different alternate block's months move that set's claiming age. RPM's
+scenario files do (9): the birth month is 13 − the primary block's months, and the
+alternate block keeps its claiming age. RPM's
 claiming ages are floored to whole years, as RPM does (V20). The
 engine has one spousal setting and escalates additional benefits at the set's own COLA,
 so a differing E142 in a couple (E142 is followed when E29 is `y` and the set holds a benefit, E131 otherwise), or a differing E140 with an additional benefit, is flagged as
