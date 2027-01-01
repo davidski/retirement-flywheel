@@ -411,6 +411,7 @@ Per person:
   of a taxable-funded payment is net investment income; IRA payments are not.
   An IRA purchase is not a distribution.
 - All payments go to the taxable account.
+- Parity: the exclusion is ratio × each year's payment with no cap (P20).
 
 ### 5.4 Events
 
@@ -1610,8 +1611,8 @@ Reads the Setup inputs of an RPM v26/v27 workbook into a scenario (with
 workbook but the scenario: `flywheel/app/rpm.py`, `flywheel --import WORKBOOK NAME`, or
 the library's import form. It uses the v27 cell map (v26 is read with it and
 flagged); the imported scenario has `parity` on, and it round-trips through the
-editor unchanged. Not imported, and flagged when set: SPIA, future federal rate
-changes, and base-case withdrawal adjustments (rows 221-224). Inherited IRA
+editor unchanged. Not imported, and flagged when set: future federal rate
+changes and base-case withdrawal adjustments (rows 221-224). Inherited IRA
 scheduled withdrawals (rows 216-217) import onto their inherited IRA, with ages
 kept as entered (your age; a spouse-heir's account is flagged as changed); one
 whose inherited IRA is not in the plan is flagged and left out. The alternative SS block (rows 138-145, the
@@ -1643,6 +1644,18 @@ reads them. Automatic spousal benefits (E131 `y`) import as spousal top-ups for 
 engine adds the excess where RPM replaces the own benefit (V4). The second state is read from column G and the move age H283 as a
 year, at least the start year. The import does not reproduce V11 (RPM reads the
 first state's deduction choice for the second): the second state keeps its own.
+
+The SPIA (Setup rows 150-152) imports when its price (E150) and purchase age (G150)
+are both nonzero, as RPM leaves it off otherwise. Funding E151 `t`, `i`, or `r` maps to the taxable account,
+person 1's first IRA, or person 1's first Roth; the start age is G151, the income I150, the COLA I151, the end
+age G152 (blank: the horizon), and the exclusion ratio I152 (taxable-funded only; flagged and dropped
+otherwise). The annuitant is person 1. RPM pays the annuity to the end of the plan whether or not person 1 is alive, so the survivor share
+imports as 100%, and the import flags it as changed. A start age before the purchase
+age is moved up to the purchase age (flagged as changed); a blank start age is the purchase age.
+The SPIA is left out, with a "not imported" flag naming the cell, when its funding is IRA 1 and that IRA is
+person 2's (E151), when person 1 dies before the purchase age (F41; RPM buys and pays anyway, the engine
+buys nothing), when the end age is before the start age, and when a value is one the engine refuses:
+a negative price, purchase age, or income, a COLA of -100% or lower, or an exclusion ratio outside 0 to 1. The exclusion is RPM's, under `parity` (P20).
 
 ### 11.3 Include switches
 
@@ -1764,6 +1777,11 @@ the parity scope, and it keeps RPM's heirs' tax figure for comparison.
   traditional IRA withdrawals before 59½, so under parity it is 0 and the tax is
   as before, including draws of early conversion layers (8.4.1). Without
   parity: 8.4. The early Roth warning is still emitted.
+- **P20. The SPIA exclusion never ends.** A taxable-funded SPIA excludes the
+  exclusion ratio times each year's payment, rounded (3.2), with no cap at the
+  price recovered. The payment includes any COLA growth, so the excluded amount
+  grows with it. Without parity: a fixed dollar amount (ratio × first payment),
+  stopping once the price is recovered (5.3). [medicare E4]
 
 ### 13b. Divergences
 
@@ -1881,9 +1899,11 @@ Earnings and outputs:
   and the rest as plan minus baseline. Retirement Flywheel uses plan minus
   baseline throughout (heirs' benefit keeps its section 9.3 sign). [outputs C4]
 - **V34.** RPM credits IRA- and Roth-funded SPIA payments back to the funding
-  account (the IRA ones also taxed), pays income when the purchase was skipped,
-  and applies the exclusion ratio to every payment forever. [medicare E1, E2,
-  E4; loop Q9]
+  account (the IRA ones also taxed) and pays income when the purchase was
+  skipped for a low balance. Here there is no purchase and no income, with a
+  warning, even under `parity`. RPM also applies the exclusion ratio to every
+  payment forever, which `parity` reproduces (P20). [medicare E1, E2, E4; loop
+  Q9]
 - **V35.** RPM's heirs' calculation taxes the baseline's Roth conversion
   account, but that account is always 0 in RPM's baseline, so it never fires.
   Retirement Flywheel taxes no Roth balance. [outputs R20, C5]

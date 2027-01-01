@@ -27,6 +27,7 @@ from flywheel.engine import (
     Mix,
     Person,
     Scenario,
+    Spia,
     SSBenefit,
     StateRules,
     Withdrawal,
@@ -327,8 +328,53 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     # Medicare: RPM always works out IRMAA; E185 says whether it is a living expense
     medicare = MedicareConfig(prior_magi=(num("E182"), num("F182")), part_d=num("E181") > 0, irmaa_in_expenses=yes("E185"))
 
-    # features with no import yet
-    flag(num("E150"), "not imported", "Setup!E150", "the SPIA is not imported")
+    # the annuity, then the features with no import yet
+    spia = funding = None  # Setup rows 150-152: RPM has one, on only when its price and purchase age are both nonzero
+    if num("E150") and age("G150") is not None:
+        funding = {"t": "taxable", "i": "ira1", "r": "roth1"}.get(str(cell("E151") or "t").strip().lower())
+        if funding is None:
+            flag(True, "changed", "Setup!E151", f"unknown SPIA funding {str(cell('E151'))!r}; used the taxable account")
+            funding = "taxable"
+        if funding == "ira1" and owner["ira1"]:  # RPM's SPIA ages are person 1's; the engine's are its annuitant's, who must own the IRA
+            flags.append(Flag("not imported", "Setup!E151", "the SPIA is funded from IRA 1, which is person 2's; left out"))
+            funding = None
+    if funding:
+        buy = age("G150")
+        entered = age("G151") or buy
+        first = max(entered, buy)  # blank: starts when bought; RPM's income row can start earlier, the engine's cannot
+        end, die = age("G152"), age("F41")
+        bad = (  # the engine refuses these (or buys nothing), where RPM runs them: leave the SPIA out rather than stop the import
+            ("E150", num("E150") < 0, "the price is negative"),
+            ("G150", buy < 0, "the purchase age is negative"),
+            ("I150", num("I150") < 0, "the income is negative"),
+            ("I151", num("I151") <= -1, "the COLA is -100% or lower"),
+            ("I152", not 0 <= num("I152") <= 1, "the exclusion ratio is outside 0 to 1"),
+            ("G152", end is not None and end < first, f"the SPIA ends at {end}, before it starts at {first}"),
+            ("F41", die is not None and die < buy, f"you die at {die}, before the purchase age {buy} (RPM buys and pays anyway)"),
+        )
+        if any(why for _, why, _ in bad):
+            flags.extend(Flag("not imported", f"Setup!{c}", f"{m}; the SPIA is left out") for c, why, m in bad if why)
+        else:
+            flag(
+                entered < buy,
+                "changed",
+                "Setup!G151",
+                f"SPIA payments start at {entered}, before the purchase age {buy}; started at {buy}",
+            )
+            flag(
+                True,
+                "changed",
+                "Setup!I150",
+                "RPM pays the SPIA to the end of the plan even after your death; kept by paying all of it to the survivor",
+            )
+            flag(
+                num("I152") and funding != "taxable",
+                "changed",
+                "Setup!I152",
+                "an exclusion ratio applies only to a taxable-funded SPIA; ignored",
+            )
+            ratio = num("I152") if funding == "taxable" else D(0)
+            spia = Spia(num("E150"), funding, buy, first, num("I150"), end, num("I151"), ratio, annuitant=0, survivor=D(1))
     qcds = []  # Setup rows 249-254: two streams (E, F); D249 switches both on or off, here each stream's Include box
     for col in "EF":
         src, amount, first, yrs = (str(cell(f"{col}250") or "").strip().lower(), num(f"{col}253"), age(f"{col}251"), age(f"{col}254"))
@@ -374,6 +420,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         living_expenses=num("E173"),
         inflation=num("F173"),
         steps=((age("G173"), num("H173")),) if age("G173") and num("H173") else (),
+        spia=spia,
         events=tuple(events),
         qcds=tuple(qcds),
         temporary_expenses=(Expense(temp, yr(age("F177")) or start, yr(age("G177")) or start + years - 1),) if temp else (),

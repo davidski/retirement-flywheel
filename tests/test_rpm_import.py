@@ -9,7 +9,7 @@ import pytest
 from flywheel.app import form, rpm, store
 from flywheel.app.cli import main
 from flywheel.app.store import load
-from flywheel.engine import Event, project
+from flywheel.engine import Event, Spia, project
 from flywheel.engine.conversions import Qcd
 
 # a synthetic couple on the v27 Setup map: method a, calculated conversions, one IRA 1 withdrawal
@@ -99,11 +99,15 @@ def test_cells_become_the_scenario():
     assert len(project(s).rows) == 20
 
 
+LOW = {"E173": 1000}  # living expenses that leave the taxable account able to buy the annuity
+SPIA = {"E150": 50000, "E151": "t", "G150": 70, "G151": 70, "I150": 6000, "I151": 0.02, "I152": 0.4}  # bought and paid at 70
+
+
 def test_unmapped_inputs_are_flagged():
-    cells = {**CELLS, "E150": 50000, "D249": "y", "E29": "y"}
+    cells = {**CELLS, "E70": 5000, "D249": "y", "E29": "y"}
     _, _, flags = rpm.scenario(cells.get, version="26")
     cited = " ".join(map(str, flags))
-    for ref in ("v26", "E150"):
+    for ref in ("v26", "E70"):
         assert ref in cited
     assert not any(f.category == "not imported" and f.ref in ("Setup!D249", "Setup!E29") for f in flags)
 
@@ -111,18 +115,18 @@ def test_unmapped_inputs_are_flagged():
 def test_flags_get_one_category_each():
     cells = {
         **CELLS,
-        "E150": 50000,
+        **SPIA,
         "E262": "s",
         "E70": 5000,
-    }  # SPIA, a filing status that disagrees with the spouse age, an inherited balance
+    }  # a SPIA, a filing status that disagrees with the spouse age, an inherited balance
     _, _, flags = rpm.scenario(cells.get, version="26")
     assert {f.ref: f.category for f in flags} == {
         "Readme!E1": "check",
         "Setup!E262": "changed",
         "Setup!E70": "not imported",
-        "Setup!E150": "not imported",
+        "Setup!I150": "changed",
     }
-    assert [(c, len(g)) for c, g in rpm.grouped(flags)] == [("not imported", 2), ("changed", 1), ("check", 1)]
+    assert [(c, len(g)) for c, g in rpm.grouped(flags)] == [("not imported", 1), ("changed", 2), ("check", 1)]
 
 
 def test_an_inherited_withdrawal_without_its_ira_is_flagged_and_base_adjustments_apart():
@@ -180,12 +184,13 @@ def test_web_import_saves_the_scenario_and_lists_what_was_left_out(tmp_path):
     assert load("From RPM", folder=tmp_path / "scn") == rpm.scenario(CELLS.get, federal_index=0.03)[:2]
 
     wb = openpyxl.load_workbook(tmp_path / "rpm.xlsx")
-    wb["Setup"]["E150"] = 50000  # a SPIA: not imported
-    wb.save(tmp_path / "spia.xlsx")
-    r = c.post("/import", data={"name": "With SPIA"}, files={"book": ("spia.xlsx", (tmp_path / "spia.xlsx").read_bytes())})
+    wb["Setup"]["E70"] = 5000  # an inherited balance: not imported
+    wb.save(tmp_path / "inherited.xlsx")
+    r = c.post("/import", data={"name": "With inherited"}, files={"book": ("inherited.xlsx", (tmp_path / "inherited.xlsx").read_bytes())})
     assert (
         'role="status"' in r.text
-        and "for the engine's own rules.\n\nNot imported:\n• the SPIA is not imported (Setup!E150)" in r.text
+        and "for the engine's own rules.\n\nNot imported:\n• inherited IRA start balance is not read; enter inherited IRAs in the events section (E241:F245) (Setup!E70)"
+        in r.text
         and 'role="alert"' not in r.text
     )
 
@@ -239,6 +244,7 @@ def test_cash_events_are_imported():
         {"E241": 5000, "E244": 70},  # a cash event
         {"E276": 1104.8302},  # undistributed share 0.88951698 -> RPM's 0.89
         {"F173": 0.03125, "E81": 0.04375},  # three-decimal percentages
+        SPIA | {"G152": 85},
         {"E46": 73, "E47": 80},  # RMD start ages other than SECURE 2.0's 75 for these birth years
     ],
 )
@@ -434,3 +440,90 @@ def test_first_year_months_become_birth_months_and_the_alternative_claiming_ages
     assert [(f.ref, f.category) for f in flags] == [("Setup!J138:J139", "changed")]  # its first-year payment now follows the birth month
     _, _, flags = rpm.scenario((CELLS | ALT | {"J127": 9, "J138": 9}).get)
     assert flags == []
+
+
+def test_spia_imports_from_rows_150_to_152():
+    s, _, flags = rpm.scenario({**CELLS, **SPIA, **LOW, "G152": 85}.get)
+    assert s.spia == Spia(D(50000), "taxable", 70, 70, D(6000), 85, D("0.02"), D("0.4"), annuitant=0, survivor=D(1))
+    assert [(f.ref, f.category) for f in flags] == [("Setup!I150", "changed")]  # RPM pays on after your death
+    assert project(s).rows[5].spia.purchase == D(50000)  # age 70 is the sixth plan year
+
+
+@pytest.mark.parametrize("code, name", [("i", "IRA 1"), ("r", "Roth 1")])
+def test_spia_funding_codes_map_to_person_1s_first_ira_and_roth(code, name):
+    s, _, flags = rpm.scenario({**CELLS, **SPIA, "E151": code}.get)
+    assert s.spia.funding == name and s.spia.exclusion_ratio == 0
+    assert ("Setup!I152", "changed") in [(f.ref, f.category) for f in flags]  # the ratio is taxable-funded only
+
+
+def test_spia_blank_end_age_is_the_horizon_and_no_price_or_purchase_age_is_no_spia():
+    s, _, _ = rpm.scenario({**CELLS, **SPIA}.get)
+    assert s.spia.end_age is None
+    for off in ({"E150": 0}, {"G150": None}):
+        s, _, flags = rpm.scenario({**CELLS, **SPIA, **off}.get)
+        assert s.spia is None and not flags
+
+
+def test_spia_starting_before_its_purchase_is_clamped_and_flagged():
+    s, _, flags = rpm.scenario({**CELLS, **SPIA, "G151": 68}.get)
+    assert s.spia.start_age == 70
+    assert [f.ref for f in flags if "G151" in f.ref] == ["Setup!G151"]
+
+
+def test_spia_ending_before_it_starts_is_left_out():
+    s, _, flags = rpm.scenario({**CELLS, **SPIA, "G152": 69}.get)
+    assert s.spia is None and ("Setup!G152", "not imported") in [(f.ref, f.category) for f in flags]
+
+
+def test_imported_spia_keeps_paying_after_person_1_dies():
+    s, _, _ = rpm.scenario({**CELLS, **SPIA, **LOW, "F41": 72}.get)  # person 1 dies at 72
+    rows = project(s).rows
+    assert rows[-1].spia.payment > 0 and not rows[-1].household.alive[0]
+
+
+def test_spia_parity_quirk_p20_excludes_the_ratio_of_every_payment_with_no_cap():
+    """P20: a 5,000 price, 6,000 a year, 40%: the fixed 2,400 stops at the price (third year: 200); parity keeps excluding."""
+    spia = Spia(D(5000), "taxable", 70, 70, D(6000), exclusion_ratio=D("0.4"))
+    s = replace(rpm.scenario({**CELLS, **SPIA, **LOW}.get)[0], spia=spia)
+    taxable = lambda parity: [r.spia.taxable for r in project(replace(s, parity=parity)).rows[5:9]]
+    assert taxable(True) == [D(3600)] * 4
+    assert taxable(False) == [D(3600), D(3600), D(5800), D(6000)]
+
+
+def test_spia_parity_quirk_p20_excludes_the_ratio_of_a_payment_grown_by_the_cola():
+    s = replace(
+        rpm.scenario({**CELLS, **SPIA, **LOW}.get)[0],
+        spia=Spia(D(90000), "taxable", 70, 70, D(6000), cola=D("0.1"), exclusion_ratio=D("0.5")),
+    )
+    rows = project(replace(s, parity=True)).rows[5:7]
+    assert [(r.spia.payment, r.spia.taxable) for r in rows] == [(D(6000), D(3000)), (D(6600), D(3300))]
+
+
+def test_spia_funded_from_a_spouse_owned_ira_is_left_out_and_flagged():
+    cells = {**CELLS, **SPIA, **LOW, "E151": "i", "F46": "s"}  # IRA 1 is person 2's; RPM's ages are person 1's
+    s, _, flags = rpm.scenario(cells.get)
+    assert s.spia is None and ("Setup!E151", "not imported") in [(f.ref, f.category) for f in flags]
+    assert not any(f.ref == "Setup!I150" for f in flags)
+    assert rpm.scenario({**cells, "F46": "y"}.get)[0].spia.funding == "IRA 1"  # person 1's own IRA still imports
+
+
+def test_spia_blank_start_age_is_the_purchase_age_with_no_flag():
+    s, _, flags = rpm.scenario({**CELLS, **SPIA, "G151": None}.get)
+    assert s.spia.start_age == 70 and not any(f.ref == "Setup!G151" for f in flags)
+
+
+def test_spia_is_left_out_when_person_1_dies_before_the_purchase_age():
+    s, _, flags = rpm.scenario({**CELLS, **SPIA, **LOW, "F41": 69}.get)  # bought at 70
+    assert s.spia is None and [(f.ref, f.category) for f in flags if "F41" in f.ref] == [("Setup!F41", "not imported")]
+    assert not any(f.ref == "Setup!I150" for f in flags)
+    assert rpm.scenario({**CELLS, **SPIA, **LOW, "F41": 70}.get)[0].spia is not None  # dies at the end of the purchase year
+
+
+@pytest.mark.parametrize(
+    "ref, value",
+    [("E150", -1), ("G150", -5), ("I150", -1), ("I151", -1), ("I151", -2), ("I152", 1.1), ("I152", -0.1)],
+)
+def test_spia_cells_the_engine_refuses_leave_it_out_instead_of_stopping_the_import(ref, value):
+    s, _, flags = rpm.scenario({**CELLS, **SPIA, ref: value}.get)
+    assert s.spia is None and (f"Setup!{ref}", "not imported") in [(f.ref, f.category) for f in flags]
+    assert not any(f.ref == "Setup!I150" and f.category == "changed" for f in flags)

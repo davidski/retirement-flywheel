@@ -89,8 +89,8 @@ class SpiaYear:
 
 
 class SpiaState:
-    def __init__(self, spia: Spia, kind: str, r):
-        self.s, self.kind, self.r = spia, kind, r
+    def __init__(self, spia: Spia, kind: str, r, parity: bool = False):
+        self.s, self.kind, self.r, self.parity = spia, kind, r, parity
         self.price = r(spia.price)
         self.first = True
         self.owned = self.skipped = False
@@ -124,9 +124,12 @@ class SpiaState:
         if self.kind == "ira":
             taxable = pay
         elif self.kind == "taxable" and pay:
-            if self.exclusion is None:
-                self.exclusion = r(s.exclusion_ratio * pay)
-            ex = min(pay, self.exclusion, max(D(0), self.price - self.recovered))
+            if self.parity:  # P20: ratio x each year's payment, no cap at the price
+                ex = min(pay, r(s.exclusion_ratio * pay))
+            else:
+                if self.exclusion is None:
+                    self.exclusion = r(s.exclusion_ratio * pay)
+                ex = min(pay, self.exclusion, max(D(0), self.price - self.recovered))
             self.recovered += ex
             taxable = nii = pay - ex
         return SpiaYear(purchase, pay, taxable, nii, warning)

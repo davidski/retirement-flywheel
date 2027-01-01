@@ -139,7 +139,7 @@ class Scenario:
     round_to: Decimal = D(100)  # SPEC 3.2; 0.01 = exact cents
     federal_index: Decimal | None = None  # indexing rate after the last data year (SPEC 8.1); None = inflation
     exclude_taxes: bool = False  # SPEC 8 item 7: no income tax in any year, both scenarios
-    parity: bool = False  # RPM quirks (SPEC 13a): P1, P3, P6, P8, P13, P16a, P17, P18, P19
+    parity: bool = False  # RPM quirks (SPEC 13a): P1, P3, P6, P8, P13, P16a, P17, P18, P19, P20
     single_year: int | None = None  # year a survivor files single; None = the year after the first death (SPEC 3)
     ss: tuple[SSBenefit, ...] = ()  # Social Security, one per person (SPEC 5.1)
     ss_spousal: bool = False
@@ -376,7 +376,7 @@ def project(s: Scenario, data_for=None) -> Projection:
     h = Household(s, data_for)
     med = Medicare(s.medicare, s.inflation, s.federal_index, s.round_to, s.start_year) if s.medicare else None
     credit = Aca(s.aca, s.federal_index, s.round_to) if s.aca else None
-    spia = SpiaState(s.spia, s.spia.kind(s.live), r) if s.spia else None
+    spia = SpiaState(s.spia, s.spia.kind(s.live), r, s.parity) if s.spia else None
     rows, warns = [], []
     qcd_offset = [p.qcd_offset for p in s.people]
     state_years = state_schedule(
