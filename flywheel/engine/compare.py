@@ -31,7 +31,7 @@ class Settings:
     def __post_init__(self):
         names = [n for n, _ in self.heirs_returns]
         if bad := _bad_type(self, Settings, "settings"):
-            raise ValueError(f"invalid type at {bad}: Decimal amounts and rates, int ages and years")
+            raise ValueError(bad)
         rules = {
             "discount_rate: above -100%": self.discount_rate > -1,
             "heirs_rate: 0 to 1": 0 <= self.heirs_rate <= 1,

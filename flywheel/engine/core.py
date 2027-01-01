@@ -43,34 +43,35 @@ _hints = functools.cache(typing.get_type_hints)  # per class; annotations never 
 
 
 def _bad_type(v, t, path: str) -> str | None:
-    """Path of the first value that does not match its annotation (Decimal means Decimal, never float or
-    int; int never bool), or None. Walks nested dataclasses, tuples and dicts."""
+    """Message for the first value that does not match its annotation (Decimal means Decimal, never float or
+    int; int never bool; a Literal one of its values), or None. Walks nested dataclasses, tuples and dicts."""
+    mismatch = f"invalid type at {path}: Decimal amounts and rates, int ages and years"
     o, args = typing.get_origin(t), typing.get_args(t)
     if o in (typing.Union, types.UnionType):
-        return None if any(_bad_type(v, a, path) is None for a in args) else path
+        return None if any(_bad_type(v, a, path) is None for a in args) else mismatch
     if o is tuple:
         if not isinstance(v, tuple):
-            return path
+            return mismatch
         items = zip(v, args * len(v) if args[-1:] == (Ellipsis,) and len(args) == 2 else args)
         if args[-1:] != (Ellipsis,) and len(v) != len(args):
-            return path
+            return mismatch
         return next((b for i, (x, a) in enumerate(items) if a is not Ellipsis and (b := _bad_type(x, a, f"{path}[{i}]"))), None)
     if o is typing.Literal:
-        return None if v in args else path
+        return None if v in args else f"invalid value at {path}: {v!r} is not one of {', '.join(map(repr, args))}"
     if o is dict:
         if not isinstance(v, dict):
-            return path
+            return mismatch
         return next((b for k, x in v.items() if (b := _bad_type(k, args[0], path) or _bad_type(x, args[1], f"{path}[{k!r}]"))), None)
     if t is type(None):
-        return None if v is None else path
+        return None if v is None else mismatch
     if t is int:
-        return None if isinstance(v, int) and not isinstance(v, bool) else path
+        return None if isinstance(v, int) and not isinstance(v, bool) else mismatch
     if is_dataclass(t):
         if not isinstance(v, t):
-            return path
+            return mismatch
         hints = _hints(type(v))
         return next((b for f in fields(v) if (b := _bad_type(getattr(v, f.name), hints[f.name], f"{path}.{f.name}"))), None)
-    return None if isinstance(v, t) else path
+    return None if isinstance(v, t) else mismatch
 
 
 @dataclass(frozen=True)
@@ -181,7 +182,7 @@ class Scenario:
                 object.__setattr__(self, f, tuple(replace(b, cola=inf(b.cola)) for b in getattr(self, f)))
             object.__setattr__(self, "states", tuple(replace(t, escalation=inf(t.escalation)) for t in self.states))
         if bad := _bad_type(self, Scenario, "scenario"):  # SPEC 11: validated at the boundary
-            raise ValueError(f"invalid type at {bad}: Decimal amounts and rates, int ages and years")
+            raise ValueError(bad)
         names = [a.name for a in self.accounts]
         # In order: a later rule may rely on an earlier one (e.g. account owners in range before indexing people).
         rules = {
