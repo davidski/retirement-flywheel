@@ -103,9 +103,9 @@
   {{ fld("inh%d_balance" % k, "Balance", "$") }}{{ sel("inh%d_owner" % k, "Owner", PEOPLE) }}
   {{ fld("inh%d_year" % k, "Year inherited") }}
   {{ sel("inh%d_rule" % k, "Rule", (("ten_year", "Ten-year"), ("stretch", "Stretch"))) }}
-  {{ fld("inh%d_first" % k, "First RMD age", ph="year after inheriting") }}</div>
+  {{ fld("inh%d_first" % k, "First RMD age", cls="when-stretch", ph="age the year after") }}</div>
   {% endfor %}
-  <p class="note">The first RMD age is the owner's age in the first year an RMD is due (the stretch rule); blank is the year after the inheritance.</p>
+  <p class="note">Under the stretch rule, the first RMD age is the owner's age in the first year an RMD is due; blank is their age the year after the inheritance.</p>
   <div class="scroll"><table>
     <caption>Ten-year schedule</caption>
     <thead><tr><th scope="col">Year after inheriting</th><th scope="col">Inherited IRA 1 %</th><th scope="col">Inherited IRA 2 %</th></tr></thead>

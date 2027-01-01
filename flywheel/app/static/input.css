@@ -224,6 +224,7 @@
   .setup:has(#f-people option[value="1"]:checked) .fld.chk:has(#f-ss_spousal:not(:checked)),  /* top-ups need two people; a checked box stays so it can be cleared */
   .setup:has(#f-medicare:not(:checked)) .when-medicare,
   .setup:has(#f-aca:not(:checked)) .when-aca,
+  .grp:has(select[id$="_rule"] option[value=ten_year]:checked) .when-stretch:not(:has(.err:not(:empty))),  /* the first RMD age is stretch-only */
   .setup:has(#f-exclude_taxes:checked) .when-taxes,
   .setup:has(#f-auto:not(:checked)) .when-auto,.setup:has(#f-wo_custom:not(:checked)) .when-custom,
   .setup:has(#f-base_premiums:not(:checked)) .when-base,
