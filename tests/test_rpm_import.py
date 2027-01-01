@@ -456,18 +456,20 @@ def test_spia_funding_codes_map_to_person_1s_first_ira_and_roth(code, name):
     assert ("Setup!I152", "changed") in [(f.ref, f.category) for f in flags]  # the ratio is taxable-funded only
 
 
-def test_spia_blank_end_age_is_the_horizon_and_no_price_or_purchase_age_is_no_spia():
-    s, _, _ = rpm.scenario({**CELLS, **SPIA}.get)
-    assert s.spia.end_age is None
-    for off in ({"E150": 0}, {"G150": None}):
-        s, _, flags = rpm.scenario({**CELLS, **SPIA, **off}.get)
-        assert s.spia is None and not flags
+def test_spia_blank_end_age_is_the_horizon():
+    assert rpm.scenario({**CELLS, **SPIA}.get)[0].spia.end_age is None
+
+
+@pytest.mark.parametrize("off", [{"E150": 0}, {"G150": None}])
+def test_spia_with_no_price_or_purchase_age_is_no_spia_and_no_flag(off):
+    s, _, flags = rpm.scenario({**CELLS, **SPIA, **off}.get)
+    assert s.spia is None and not flags
 
 
 def test_spia_starting_before_its_purchase_is_clamped_and_flagged():
     s, _, flags = rpm.scenario({**CELLS, **SPIA, "G151": 68}.get)
     assert s.spia.start_age == 70
-    assert [f.ref for f in flags if "G151" in f.ref] == ["Setup!G151"]
+    assert [(f.ref, f.category) for f in flags if "G151" in f.ref] == [("Setup!G151", "changed")]
 
 
 def test_spia_ending_before_it_starts_is_left_out():
@@ -477,8 +479,10 @@ def test_spia_ending_before_it_starts_is_left_out():
 
 def test_imported_spia_keeps_paying_after_person_1_dies():
     s, _, _ = rpm.scenario({**CELLS, **SPIA, **LOW, "F41": 72}.get)  # person 1 dies at 72
+    alive = rpm.scenario({**CELLS, **SPIA, **LOW}.get)[0]
     rows = project(s).rows
-    assert rows[-1].spia.payment > 0 and not rows[-1].household.alive[0]
+    assert not rows[-1].household.alive[0] and rows[-1].spia.payment > 0
+    assert [r.spia.payment for r in rows] == [r.spia.payment for r in project(alive).rows]  # the full payment, as if alive
 
 
 def test_spia_parity_quirk_p20_excludes_the_ratio_of_every_payment_with_no_cap():

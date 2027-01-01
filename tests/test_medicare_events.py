@@ -211,8 +211,9 @@ def test_spia_ira_and_roth_funding():
     assert roth[0].end["roth"] == 100000 and roth[0].spia.taxable == 0 and roth[0].tax.agi == roth[0].rmd
 
 
-def test_spia_skipped_when_price_exceeds_balance_pays_nothing():
-    p = project(spia_scn(price=D(250000), funding="roth"))
+@pytest.mark.parametrize("parity", [False, True])  # RPM pays the income anyway; a known divergence, not a parity quirk
+def test_spia_skipped_when_price_exceeds_balance_pays_nothing(parity):
+    p = project(dataclasses.replace(spia_scn(price=D(250000), funding="roth"), parity=parity))
     assert all(r.spia.payment == 0 and r.spia.purchase == 0 for r in p.rows)
     assert [r.end["roth"] for r in p.rows] == [200000] * 3
     assert len([w for w in p.warnings if "SPIA purchase skipped" in w]) == 1 and p.warnings[0].startswith("2026")
