@@ -23,7 +23,7 @@ earned income that ends; RMDs, with the survivor's age driving the deceased's IR
 | Taxable account                     | $200,000, 0% return                                                            |
 | Living expenses                     | $80,000 a year, no inflation                                                   |
 | Person 1 Social Security            | already started: $30,000 now, COLA 2%                                          |
-| Person 2 Social Security            | PIA $20,000, claims at 70 (2026), 6 months paid in 2026, COLA 2%               |
+| Person 2 Social Security            | PIA $20,000, born in July, claims at 70 (2026): 6 months paid, COLA 2%         |
 | Pension (person 1)                  | $24,000, no change, from age 70, survivor share 50%                            |
 | Other income (person 1)             | $5,000, +3% a year, from age 70, survivor share 100% (default)                 |
 | Earned income (person 2)            | $30,000, ages 60-70                                                            |
