@@ -452,7 +452,7 @@ def create_app(folder=None) -> App:
 
     @editor("sweep")
     async def sweep_tab(request):
-        """Run the sweep (SPEC 9.5) and show it: GET with the default ages and targets, POST with the form's; nothing is kept, so each run is a fresh projection."""
+        """Show the sweep (SPEC 9.5): GET renders the page with a placeholder that POSTs on load; POST runs it with the form's ages and targets (blank: the defaults); nothing is kept, so each run is a fresh projection."""
         ctx = scenario_ctx(request, name_of(request), "sweep")
         ctx.update(result=None, sweep_error=None, f={}, now=None)
         if not ctx["sh"]:
@@ -467,7 +467,10 @@ def create_app(folder=None) -> App:
             c = Conversions(src, tgt)
             s = replace(s, conversions=c)
         ctx["now"] = sweep.default_ages(s)
-        f = ctx["f"] = await body(request) if request.method == "POST" else {}
+        if request.method == "GET":  # the page first; its placeholder posts back for the sweep, so the tab opens at once
+            ctx["pending"] = True
+            return page(request, "sweep.html", **ctx)
+        f = ctx["f"] = await body(request)
         try:
             lo, hi = sweep_ages(f)
             ages = (ctx["now"][0] if lo is None else lo, ctx["now"][1] if hi is None and lo is None else hi)
