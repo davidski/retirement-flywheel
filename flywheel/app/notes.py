@@ -107,7 +107,7 @@ KINDS = {
         lambda d: d["accounts"],
         lambda f, d: "{} {} drawn before 59½; the Roth 5-year and ordering rules are not modeled".format(*_are(d["accounts"])),
         lambda f, d: (
-            f"{usd(d['amount'])} was withdrawn from {', '.join(d['accounts'])} before its owner reached 59½. The Roth 5-year and ordering rules are not modeled, so tax and penalty on any earnings or conversions taken out are not counted."
+            f"{usd(d['amount'])} was withdrawn from {', '.join(d['accounts'])} in a year that began before its owner reached 59½. The Roth 5-year and ordering rules are not modeled, so tax and penalty on any earnings or conversions taken out are not counted."
         ),
     ),
     "taxable_min": (
