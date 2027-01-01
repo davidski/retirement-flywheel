@@ -3,6 +3,7 @@
 import functools
 import types
 import typing
+from collections.abc import Callable
 from dataclasses import dataclass, fields, is_dataclass, replace
 from decimal import Decimal
 
@@ -28,7 +29,7 @@ from .conversions import (
 from .events import Event, EventYear, Spia, SpiaState, SpiaYear, events_for
 from .household import Household, HouseholdYear, valid_household
 from .income import IncomeStream, SSBenefit, valid_income
-from .medicare import Aca, AcaConfig, AcaYear, Medicare, MedicareConfig, MedicareYear, aca_flags, aca_magi, medicare_magi
+from .medicare import Aca, AcaConfig, AcaYear, IrmaaYear, Medicare, MedicareConfig, MedicareYear, aca_flags, aca_magi, medicare_magi
 from .state import StateRules, state_schedule, state_tax, valid_states
 from .tax import LawChange, Tax, federal_tax, rnd, year_data
 from .warn import Warn
@@ -353,8 +354,113 @@ def with_ss_case(s: Scenario) -> Scenario:
     return replace(s, ss=s.ss_alt if alt else (), ss_cut=s.ss_alt_cut if alt else None, ss_case="primary")
 
 
-def project(s: Scenario, data_for=None) -> Projection:
-    s = with_ss_case(s)
+@dataclass
+class _Run:
+    """What one projection keeps: the inputs fixed for the run, then the state handed from each year to the next."""
+
+    s: Scenario
+    r: Callable[[Decimal], Decimal]
+    data_for: Callable[[int], dict]
+    accts: dict[str, Account]  # the live accounts
+    conv_acct: str | None
+    order: tuple[str, ...]  # automatic-withdrawal order (SPEC 7.7)
+    kinds: dict[str, str]  # the 4.3 rebalancing orders
+    track: bool  # 4.5: a blank basis is the opening balance, so growth from the start is taxed when sold; parity ignores basis (P18)
+    h: Household
+    med: Medicare | None
+    credit: Aca | None
+    spia: SpiaState | None
+    state_years: list
+    # carried from one year to the next
+    bal: dict[str, Decimal]  # start balances of the accounts
+    taxable: Decimal  # start balance of the taxable account
+    basis: Decimal  # its cost basis (SPEC 4.5)
+    item: Decimal  # the itemized deduction, grown from the rounded figure set in year 1
+    clear: Decimal  # SPEC 8.4.1: the conversion account's opening layer, then one layer per conversion year
+    layers: tuple
+    last_amount: dict[tuple[str, int], Decimal]  # uncapped scheduled amount, by (account, index)
+    qcd_offset: list[Decimal]
+    living: Decimal | None = None
+    prior_tax: Decimal = D(0)
+    unlisted_warned: bool = False
+
+
+@dataclass
+class _Year:
+    """One plan year's fixed inputs: the year's data and household, and the SPIA and event figures (SPEC 3.1 step 3)."""
+
+    n: int
+    year: int
+    ages: list[int]
+    d: dict
+    hy: HouseholdYear
+    itemized: Decimal
+    foreign: Decimal
+    ew: dict  # early-withdrawal figures (SPEC 8.4)
+    rate: dict[str, Decimal]  # return rates; an account arriving this year is set to 0 (7.4)
+    sp: SpiaYear
+    ev: EventYear
+    buy: dict[str, Decimal]  # SPIA purchase, by funding account
+
+
+@dataclass
+class _Draws:
+    """One trial's RMDs, scheduled withdrawals and conversion, per account (SPEC 3.1 step 3)."""
+
+    rmd: dict[str, Decimal]
+    sched: dict[str, Decimal]
+    avail: dict[str, Decimal]  # before automatic withdrawals and earnings
+    contrib: dict[str, Decimal]
+    taxed_rmd: dict[str, Decimal]
+    qcd: dict[str, Decimal]
+    qown: dict[str, int]  # whose age and limit apply to each account's QCDs and early-withdrawal months
+    qcd_tax: dict[str, Decimal]
+    conv_total: Decimal
+    arrive: dict[str, Decimal]  # an inherited IRA arriving this year (7.4)
+    la: dict[tuple[str, int], Decimal]  # the trial's copies of the carried state, committed when the trial is the answer
+    qo: list[Decimal]
+    tw: list[Warn]
+
+
+@dataclass
+class _Trial:
+    """Everything a trial year fixes before the automatic-withdrawal solve: draws, expenses and the taxable account's cash."""
+
+    dr: _Draws
+    young: dict[str, int]  # traditional IRAs with months before 59 1/2 (SPEC 8.4)
+    mc: int  # the same for the conversion account (8.4.1)
+    young_sched: Decimal
+    iy: IrmaaYear | None
+    irmaa: Decimal
+    yl: Decimal  # living expenses
+    temp: Decimal
+    agi_adj: Decimal
+    inflow: Decimal  # cash into and out of the taxable account before W, earnings and tax; 4.5 needs the two apart
+    outflow: Decimal
+    cash: Decimal
+    avg: dict[str, Decimal]  # parity only (P16a)
+    earn0: dict[str, Decimal]
+    caps: dict[str, Decimal]
+    capacity: Decimal
+
+
+class _Out(typing.NamedTuple):
+    """A trial's result for a given automatic withdrawal."""
+
+    paid: Decimal  # automatic withdrawals actually drawn
+    take: dict[str, Decimal]
+    earn_t: Decimal
+    earn: dict[str, Decimal]
+    interest: Decimal
+    qd: Decimal
+    tax: Tax
+    te: Decimal
+    undist: Decimal
+    aca: AcaYear | None
+    gain: Decimal = D(0)  # SPEC 4.5, added by `_settle`
+
+
+def _start(s: Scenario, data_for) -> _Run:
     r = lambda x: rnd(x, s.round_to)
     data_for = functools.cache(data_for or s.data)  # read-only within a run
     accts = {a.name: a for a in s.live}
@@ -364,393 +470,513 @@ def project(s: Scenario, data_for=None) -> Projection:
     order = tuple(n for n in s.withdrawal_order if n in accts) if s.withdrawal_order is not None else tuple(sorted(accts, key=rank))
     bal = {n: D(0) if inh.arrives(a, s.start_year) else r(a.balance) for n, a in accts.items()}
     taxable = r(s.taxable_balance)
-    # 4.5: a blank basis is the opening balance, so growth from the start is taxed when sold; parity ignores basis (P18).
-    track = not s.parity
     basis = taxable if s.taxable_basis is None else s.taxable_basis
-    unlisted_warned = False
-    clear, layers = bal.get(conv_acct, D(0)), ()  # SPEC 8.4.1: the conversion account's opening layer, then one layer per conversion year
-    al = s.allocation
     kinds = {
         "taxable": "taxable",
         **{n: "inherited" if a.inherited else "conversion" if n == conv_acct else a.kind for n, a in accts.items()},
     }  # the 4.3 rebalancing orders
-    last_amount: dict[tuple[str, int], Decimal] = {}  # uncapped scheduled amount, by (account, index)
-    living, prior_tax = None, D(0)
     h = Household(s, data_for)
-    med = Medicare(s.medicare, s.inflation, s.federal_index, s.round_to, s.start_year) if s.medicare else None
-    credit = Aca(s.aca, s.federal_index, s.round_to) if s.aca else None
-    spia = SpiaState(s.spia, s.spia.kind(s.live), r, s.parity) if s.spia else None
-    rows, warns = [], []
-    qcd_offset = [p.qcd_offset for p in s.people]
-    state_years = state_schedule(
-        s.states, s.state_move_year, s.start_year, s.years, s.round_to, [2 if h.mfj(s.start_year + n) else 1 for n in range(s.years)]
+    return _Run(
+        s=s,
+        r=r,
+        data_for=data_for,
+        accts=accts,
+        conv_acct=conv_acct,
+        order=order,
+        kinds=kinds,
+        track=not s.parity,
+        h=h,
+        med=Medicare(s.medicare, s.inflation, s.federal_index, s.round_to, s.start_year) if s.medicare else None,
+        credit=Aca(s.aca, s.federal_index, s.round_to) if s.aca else None,
+        spia=SpiaState(s.spia, s.spia.kind(s.live), r, s.parity) if s.spia else None,
+        state_years=state_schedule(
+            s.states, s.state_move_year, s.start_year, s.years, s.round_to, [2 if h.mfj(s.start_year + n) else 1 for n in range(s.years)]
+        ),
+        bal=bal,
+        taxable=taxable,
+        basis=basis,
+        item=s.itemized,
+        clear=bal.get(conv_acct, D(0)),
+        layers=(),
+        last_amount={},
+        qcd_offset=[p.qcd_offset for p in s.people],
     )
 
-    for n in range(h.n):
-        year = s.start_year + n
-        ages = [year - p.birth_year for p in s.people]
-        d = data_for(year)
-        hy = h.year(year)
-        item = s.itemized if n == 0 else rnd(item * (1 + s.itemized_change), D(50))  # grows from the rounded figure, set in year 1  # noqa: F821
-        itemized = item if s.itemized_end_year is None or year <= s.itemized_end_year else D(0)
-        foreign = dict(s.medicare.excluded_foreign_income).get(year, D(0)) if s.medicare else D(0)
-        rate = {"taxable": s.taxable_return, **{n: a.rate for n, a in accts.items()}}
-        if al:
-            rate = al.rates(ages[0], rate)  # SPEC 4.2: class-mix rates, glide path
 
-        # 3.1 step 3: SPIA purchase (5.3) and events (5.4), judged on start balances.
-        sp = (
-            spia.year(
-                year, ages[s.spia.annuitant], taxable if s.spia.funding == "taxable" else bal[s.spia.funding], hy.alive[s.spia.annuitant]
-            )
-            if spia
-            else SpiaYear()
+def _spia_events(c: _Run, year: int, ages: list[int], hy: HouseholdYear, warns: list) -> tuple[SpiaYear, EventYear, dict]:
+    """3.1 step 3: SPIA purchase (5.3) and events (5.4), judged on start balances."""
+    s = c.s
+    sp = (
+        c.spia.year(
+            year,
+            ages[s.spia.annuitant],
+            c.taxable if s.spia.funding == "taxable" else c.bal[s.spia.funding],
+            hy.alive[s.spia.annuitant],
         )
-        if sp.warning:
-            warns.append(sp.warning)
-        ev = events_for(s.live_events, ages, hy.alive, r)  # while the person is alive (5.4)
-        buy = {s.spia.funding: sp.purchase} if spia else {}
+        if c.spia
+        else SpiaYear()
+    )
+    if sp.warning:
+        warns.append(sp.warning)
+    ev = events_for(s.live_events, ages, hy.alive, c.r)  # while the person is alive (5.4)
+    return sp, ev, {s.spia.funding: sp.purchase} if c.spia else {}
 
+
+def _open_year(c: _Run, n: int, warns: list) -> _Year:
+    s = c.s
+    year = s.start_year + n
+    ages = [year - p.birth_year for p in s.people]
+    d = c.data_for(year)
+    hy = c.h.year(year)
+    if n:
+        c.item = rnd(c.item * (1 + s.itemized_change), D(50))  # grows from the rounded figure, set in year 1
+    itemized = c.item if s.itemized_end_year is None or year <= s.itemized_end_year else D(0)
+    foreign = dict(s.medicare.excluded_foreign_income).get(year, D(0)) if s.medicare else D(0)
+    rate = {"taxable": s.taxable_return, **{name: a.rate for name, a in c.accts.items()}}
+    if s.allocation:
+        rate = s.allocation.rates(ages[0], rate)  # SPEC 4.2: class-mix rates, glide path
+    sp, ev, buy = _spia_events(c, year, ages, hy, warns)
+    return _Year(n, year, ages, d, hy, itemized, foreign, d["federal"]["early_withdrawal"], rate, sp, ev, buy)
+
+
+def _rmd(c: _Run, y: _Year, name: str, a: Account) -> Decimal:
+    """3.1 step 3: the account's RMD on its start balance (SPEC 3, 7.3, 7.4)."""
+    s, r = c.s, c.r
+    if a.inherited:  # the beneficiary's own timeline, also after their death (not SPEC 3's survivor rule)
+        return inh.rmd(a, y.year, s.people[a.owner].birth_year, c.bal[name], y.d, r)
+    if a.kind != "ira":
+        return D(0)
+    table = y.d["rmd"]["start_age_by_birth_year"]
+    rp = c.h.rmd_person(a.owner, y.year)  # the survivor after the owner's death (SPEC 3)
+    owner, rage = s.people[rp], y.ages[rp]
+    start_age = owner.rmd_start_age or max(sa for by, sa in table if by <= owner.birth_year)
+    if rage < start_age:
+        return D(0)
+    # Joint Life only while owner and spouse beneficiary both live (SPEC 3, 7.3)
+    joint = a.spouse_birth_year is not None and rp == a.owner and (len(s.people) < 2 or c.h.alive(1 - a.owner, y.year))
+    spouse = y.year - a.spouse_birth_year if joint else None
+    return max(D(0), r(c.bal[name] / rmd_divisor(y.d, rage, spouse)))
+
+
+def _withdrawals(
+    c: _Run, y: _Year, name: str, a: Account, left: Decimal, floor: Decimal, la: dict, tw: list
+) -> tuple[Decimal, Decimal, Decimal]:
+    """3.1 step 3: the account's scheduled withdrawals, each capped at what is left, with the conversion after withdrawal 1
+    and before 2 (7.6). Returns (left, paid, conversion)."""
+    s, r, year = c.s, c.r, y.year
+    age = y.ages[a.owner]
+    paid, cv = D(0), None
+    for i, w in enumerate(a.withdrawals):
+        if i == 1:  # the conversion comes after scheduled withdrawal 1 and before 2 (SPEC 3.1)
+            cv = convert(s.conversions, name, year, age, left, la, r, tw, floor)
+            left = left - cv
+        if age < w.start_age or (w.end_age is not None and age > w.end_age):
+            continue
+        prev = la.get((name, i))
+        want = r(w.amount) if prev is None else max(D(0), r(prev * (1 + w.change)))
+        la[name, i] = want  # grows from the uncapped amount (V28)
+        take = min(want, max(D(0), left))
+        if take < want:
+            text = f"{year}: scheduled withdrawal from {name} capped at {take} (wanted {want})"
+            tw.append(Warn(text, "wd_cap", year, dict(account=name, take=take, want=want)))
+        left, paid = left - take, paid + take
+    if cv is None:  # fewer than two schedules: the conversion follows them all
+        cv = convert(s.conversions, name, year, age, left, la, r, tw, floor)
+        left = left - cv
+    take = entered_withdrawal(s.conversions, name, year, left, r, tw)  # conversion account, entered by year
+    return left - take, paid + take, cv
+
+
+def _scheduled(c: _Run, y: _Year, floor: Decimal) -> _Draws:
+    """3.1 step 3: RMD on the start balance, then scheduled withdrawals, each capped at what is left. A trial changes only
+    its own copies of the carried state; the trial that ends the search commits them (`_close_year`)."""
+    s, r, h, accts, year = c.s, c.r, c.h, c.accts, y.year
+    la, qo, tw = dict(c.last_amount), list(c.qcd_offset), []
+    rmd, sched, avail, contrib, taxed_rmd, conv_in = {}, {}, {}, {}, {}, {}
+    # an IRA taken over at a death is the survivor's for QCDs; an inherited IRA stays its beneficiary's (7.5)
+    qown = {n: a.owner if a.inherited else h.rmd_person(a.owner, year) for n, a in accts.items()}
+    qcd = qcd_amounts(s.live_qcds, qown, y.ages, y.d, year, s.federal_index, c.bal, r, tw)
+    conv_total = D(0)
+    # Inherited IRAs arriving this year join at year end: no RMD or earnings (rate 0), but withdrawable (7.4).
+    arrive = {n: r(a.balance) if inh.arrives(a, s.start_year) and a.inherited.year == year else D(0) for n, a in accts.items()}
+    y.rate.update({n: D(0) for n in accts if arrive[n]})
+    for name, a in sorted(accts.items(), key=lambda kv: kv[1].kind == "roth"):  # IRAs first: they feed the conversion account
+        contrib[name] = contribution(a, y.ages[a.owner], la, r) if h.alive(a.owner, year) else D(0)  # none after death
+        rmd[name] = _rmd(c, y, name, a)
+        # a QCD counts toward the RMD: the IRA pays the larger, only the rest is taxable income (SPEC 7.5)
+        taxed_rmd[name] = rmd[name] - min(rmd[name], qcd.get(name, D(0)))
+        left = c.bal[name] + arrive[name] + contrib[name] + conv_in.get(name, D(0)) - max(rmd[name], qcd.get(name, D(0)))
+        left -= y.buy.get(name, D(0))  # SPIA purchase: after the RMD, before withdrawal 1 and the conversion (3.1)
+        left, paid, cv = _withdrawals(c, y, name, a, left, floor, la, tw)
+        if cv:
+            conv_total, conv_in[s.conversions.target] = conv_total + cv, cv
+        sched[name], avail[name] = paid, left  # avail: before automatic withdrawals and earnings
+    qcd_tax = qcd_taxable(qcd, qown, qo, contrib, accts, y.ages, y.d)
+    return _Draws(rmd, sched, avail, contrib, taxed_rmd, qcd, qown, qcd_tax, conv_total, arrive, la, qo, tw)
+
+
+def _early_base(c: _Run, y: _Year, dr: _Draws) -> tuple[dict[str, int], int, Decimal]:
+    """SPEC 8.4: the penalty base is scheduled and automatic draws from traditional IRAs, pro rata to the months of the year
+    before the owner reaches 59 1/2. RMDs, conversions, QCDs and inherited IRAs are never in `sched` or `take` for this
+    purpose. Parity: RPM has none. Returns (months by IRA, the conversion account's months, the scheduled part of the base)."""
+    s, ew, ages = c.s, y.ew, y.ages
+    young = (
+        {}
+        if s.parity
+        else {
+            n: m
+            for n, a in c.accts.items()
+            if a.kind == "ira" and not a.inherited and (m := early_months(ew, ages[dr.qown[n]], s.people[dr.qown[n]].birth_month))
+        }
+    )
+    # SPEC 8.4.1: the conversion account's early layers join the base, by its owner's months
+    cq = dr.qown.get(c.conv_acct)
+    mc = 0 if s.parity or c.conv_acct not in c.accts else early_months(ew, ages[cq], s.people[cq].birth_month)
+    return young, mc, sum((dr.sched[n] * m / 12 for n, m in young.items()), D(0))
+
+
+def _expenses(c: _Run, y: _Year) -> tuple[Decimal, Decimal, Decimal]:
+    """Living expenses (year 1 as entered, then inflation and step changes), temporary expenses, and the AGI adjustment."""
+    s, r, year = c.s, c.r, y.year
+    if c.living is None:
+        yl = r(s.living_expenses)
+    else:
+        yl = c.living * (1 + s.inflation)
+        for step_age, pct in s.steps:
+            if step_age == y.ages[0]:
+                yl *= 1 + pct
+        yl = r(yl)
+    temp = sum((e.amount for e in s.temporary_expenses if e.start_year <= year <= e.end_year), D(0))
+    # one-off adjustment (SPEC 6): a taxable outflow like `temp`, but never part of next year's `living` base;
+    # reported with the temporary expenses
+    temp += sum((r(a) for yr, a in s.expense_adjustments if yr == year), D(0))
+    agi_adj = sum((r(a) for yr, a in s.agi_adjustments if yr == year), D(0))
+    return yl, temp, agi_adj
+
+
+def _trial_setup(c: _Run, y: _Year, floor: Decimal) -> _Trial:
+    """One trial year up to the automatic-withdrawal solve: step 3 draws, step 5 IRMAA, expenses and the taxable cash."""
+    s, r, order, accts = c.s, c.r, c.order, c.accts
+    dr = _scheduled(c, y, floor)
+    young, mc, young_sched = _early_base(c, y, dr)
+    # Step 5: IRMAA from two years earlier (6.1), added to living expenses unless reported only.
+    iy = c.med.begin(y.year, y.ages, c.h.death, y.hy.mfj) if c.med else None
+    irmaa = iy.irmaa if iy and s.medicare.irmaa_in_expenses else D(0)
+    yl, temp, agi_adj = _expenses(c, y)
+    # Steps 6-8: earnings, automatic withdrawals and tax. Automatic withdrawals W are flows in the
+    # earnings average (4.1) and add taxable income, so everything is evaluated for a given W.
+    premiums = iy.premiums if iy else D(0)
+    taxable_buy = y.sp.purchase if c.spia and s.spia.funding == "taxable" else D(0)
+    # cash into and out of the taxable account before W, earnings and tax; 4.5 needs the two apart
+    inflow = sum(dr.taxed_rmd.values()) + sum(dr.sched.values()) + y.hy.income + y.sp.payment + y.ev.cash_in
+    outflow = sum(dr.contrib.values()) + yl + irmaa + temp + premiums + y.ev.cash_out + taxable_buy
+    cash = c.taxable + inflow - outflow
+    avg, earn0 = {}, {}
+    if s.parity:  # P16a: the average leaves out automatic withdrawals
+        avg = dr.avail
+        earn0 = {nm: _earnings(y.rate[nm], c.bal[nm], avg[nm], r) for nm in accts}
+        caps = {nm: max(D(0), dr.avail[nm] + earn0[nm]) for nm in order}  # drained to 0, its earnings fixed (7.7)
+    else:
+        caps = {nm: _drain_cap(y.rate[nm], c.bal[nm], dr.avail[nm], r) for nm in order}
+    return _Trial(dr, young, mc, young_sched, iy, irmaa, yl, temp, agi_adj, inflow, outflow, cash, avg, earn0, caps, sum(caps.values()))
+
+
+def _trial_earnings(c: _Run, y: _Year, t: _Trial, W: Decimal, addback: Decimal):
+    """SPEC 4.1 and 4.3-4.4 for an automatic withdrawal W: (draw per account, W left undrawn, taxable earnings, account
+    earnings, tax-exempt earnings). `addback`: P13's sizing pass leaves IRA contributions out of the taxable average."""
+    s, r, accts, al, rate = c.s, c.r, c.accts, c.s.allocation, y.rate
+    avail, arrive = t.dr.avail, t.dr.arrive
+    take, left = {}, W
+    for name in c.order:
+        take[name] = min(left, t.caps[name])
+        left -= take[name]
+    earn_t = _earnings(rate["taxable"], c.taxable, t.cash + W - left + addback, r)
+    earn = (
+        t.earn0
+        if s.parity
+        else {
+            name: _account_earnings(rate[name], c.bal[name], avail[name], take.get(name, D(0)), t.caps.get(name, D(0)), r) for name in accts
+        }
+    )
+    te = D(0)
+    if al:  # SPEC 4.3 rebalancing replaces the rate-based earnings; 4.4 split
+        end_b = {
+            "taxable": t.cash + W - left + addback,
+            **{nm: t.avg[nm] if s.parity else avail[nm] - take.get(nm, D(0)) for nm in accts},
+        }
+        keep = {nm for nm in accts if take.get(nm, D(0)) > 0 and take[nm] >= t.caps[nm]}  # drained: 7.7
+        start_b = {"taxable": c.taxable, **c.bal}
+        for nm in (nm for nm in accts if arrive[nm]):  # an inherited IRA arriving this year (7.4)
+            end_b[nm] = D(0)  # outside the portfolio until it arrives at year end: no earnings, in every mode
+        e, te = al.earnings(y.ages[0], start_b, end_b, c.kinds, s.parity, r, {"taxable": earn_t, **earn}, keep)
+        earn_t, earn = (
+            e["taxable"],
+            {nm: D(0) if arrive[nm] else e[nm] for nm in accts},
+        )  # an arriving account earns 0 (R5)
+    return take, left, earn_t, earn, te
+
+
+def _nontaxable_ss(hy: HouseholdYear) -> Decimal:
+    return sum(hy.ss, D(0)) - hy.ss_taxable  # ACA MAGI adds it (6.2)
+
+
+def _trial_tax(c: _Run, y: _Year, t: _Trial, take: dict, earn_t: Decimal, te: Decimal, gain: Decimal):
+    """SPEC 8 steps 1-7 for a trial's earnings and draws: (interest, qualified dividends, tax-exempt earnings, undistributed
+    earnings, tax, ACA estimate). `gain`: the SPEC 4.5 gain, taxed as LTCG."""
+    s, r, h, hy, d, accts, al, dr, sp, ev = c.s, c.r, c.h, y.hy, y.d, c.accts, c.s.allocation, t.dr, y.sp, y.ev
+    year, ages, itemized, foreign = y.year, y.ages, y.itemized, y.foreign
+    income = max(D(0), earn_t)  # a loss lowers the balance but is not income
+    qd = r(s.qualified_share * income)
+    interest = income - qd
+    undist = D(0)
+    if al:
+        te, undist, qd, interest = al.split(income, te, s.qualified_share, r)
+    dist = sum((dr.taxed_rmd[nm] + dr.sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
+    dist += dr.conv_total + sum(dr.qcd_tax.values())  # IRA distributions and conversions, net of excluded QCDs (8.2)
+    ira = dist - sum((dr.contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))  # IRA contributions are deducted
+    ordinary = ira + interest + hy.ordinary + sp.taxable + t.agi_adj
+    ltcg = qd + ev.ltcg + gain
+    hy.ss_taxable = h.taxable_ss(hy, ordinary + ltcg + te)  # SPEC 8 step 2: provisional income
+    st = None
+    if c.state_years:  # on federal AGI, before federal tax: NIIT allocates state tax when itemizing (8 step 5)
+        streams = {"ira": dist, "ltcg": ltcg, "ss": hy.ss_taxable, "exempt_interest": te, **hy.by_stream}
+        st = state_tax(
+            c.state_years[y.n], ordinary + hy.ss_taxable + ltcg, streams, s.round_to, count=2 if hy.mfj else 1, itemized=itemized
+        )
+    tax = federal_tax(
+        d,
+        hy.filer_ages[0],
+        ordinary + hy.ss_taxable,
+        ltcg,
+        interest + ltcg + sp.nii,
+        s.round_to,
+        mfj=hy.mfj,
+        ages=hy.filer_ages,
+        itemized=itemized,
+        foreign=foreign,
+        state_tax=st.tax if st else D(0),
+    )
+    if st:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
+        tax = replace(tax, state=st, total=tax.total + st.tax)
+    early_layers = draw_layers(
+        c.clear, c.layers + ((year, dr.conv_total),), year, dr.sched.get(c.conv_acct, D(0)) + take.get(c.conv_acct, D(0))
+    )[2]
+    pen = r(
+        y.ew["rate"] * (t.young_sched + sum((take.get(n, D(0)) * m / 12 for n, m in t.young.items()), D(0)) + early_layers * t.mc / 12)
+    )  # SPEC 8.4 and 8.4.1, in the solve (8.3); a trial leaves the layers as they were
+    tax = replace(tax, penalty=pen, total=tax.total + pen)
+    if s.exclude_taxes:  # SPEC 8 item 7: every income tax is 0; the return lines stay
+        tax = replace(tax, ordinary_tax=D(0), qd_tax=D(0), niit=D(0), penalty=D(0), total=D(0), state=replace(tax.state, tax=D(0)))
+    aca = (
+        c.credit.year(year, ages, hy.alive, 2 if hy.mfj else 1, aca_magi(tax.agi, te, foreign, _nontaxable_ss(hy), s.round_to))
+        if c.credit
+        else None
+    )
+    return interest, qd, te, undist, tax, aca
+
+
+def _trial(c: _Run, y: _Year, t: _Trial, W: Decimal, addback: Decimal, gain: Decimal) -> _Out:
+    """The year for a given automatic withdrawal W (SPEC 8.3): earnings, then tax."""
+    take, left, earn_t, earn, te = _trial_earnings(c, y, t, W, addback)
+    interest, qd, te, undist, tax, aca = _trial_tax(c, y, t, take, earn_t, te, gain)
+    return _Out(W - left, take, earn_t, earn, interest, qd, tax, te, undist, aca)
+
+
+def _paid(c: _Run, aca: AcaYear | None) -> Decimal:
+    """The net ACA premium, an expense (6.2)."""
+    return aca.premium if aca and c.s.aca.in_expenses else D(0)
+
+
+def _realized(c: _Run, t: _Trial, out: _Out) -> tuple[Decimal, Decimal]:
+    """SPEC 4.5 for one trial: (realized gain, year-end basis), from the trial's own tax and premium.
+    Taxed earnings are paid out as cash, and cash pays the outflows first; only the rest is sold."""
+    payout = out.interest + out.qd + out.te
+    cash_in, need = t.inflow + out.paid + payout, t.outflow + out.tax.total + _paid(c, out.aca)
+    value, surplus = c.taxable + out.earn_t - payout, max(D(0), cash_in - need)  # value: start balance + undistributed (or the loss)
+    if value <= 0:
+        return D(0), c.basis + surplus
+    sale = min(max(D(0), need - cash_in), value)
+    return c.r(max(D(0), sale * (1 - c.basis / value))), c.basis * (1 - sale / value) + surplus  # basis above value: no gain
+
+
+def _settle(c: _Run, y: _Year, t: _Trial, W: Decimal, addback: Decimal = D(0)) -> _Out:
+    """`_trial` plus the 4.5 gain it implies, solved together (8.3). Iterating up from 0 only ever raises the
+    gain (tax and premium rise with it), so it settles on an exact repeat; no basis (parity P18): no gain."""
+    gain = D(0)
+    for _ in range(MAX_ITER):
+        used = gain
+        out = _trial(c, y, t, W, addback, used)
+        new = _realized(c, t, out)[0] if c.track else D(0)
+        if new == gain:
+            break
+        gain = new
+    else:  # out of passes: return the gain this out's tax was computed with, not the newer one
+        # ponytail: no warning; each pass shrinks the step by marginal rate x gain ratio, so ~30 passes
+        # reach $0.01. Add a Warn kind if this ever fires.
+        gain = used
+    return out._replace(gain=gain)
+
+
+def _auto_solve(c: _Run, y: _Year, t: _Trial) -> tuple[int, _Out]:
+    """SPEC 8.3: size the automatic withdrawal W to keep the taxable account at its minimum. Returns (passes, result)."""
+    s, r = c.s, c.r
+    W, iters = D(0), 0
+    out = _settle(c, y, t, W)
+    if s.auto_withdrawals and s.parity:  # P13: one pass, earnings without W and without IRA contributions
+        z = _settle(c, y, t, D(0), sum(t.dr.contrib.values()))
+        need = s.taxable_minimum - (t.cash + z.earn_t - c.prior_tax - _paid(c, z.aca))
+        W, iters = r(min(max(D(0), need), t.capacity)), 1
+        out = _settle(c, y, t, W)
+    elif s.auto_withdrawals:
+        for iters in range(1, MAX_ITER + 1):  # noqa: B007 (read after the loop)
+            sizing_tax = c.prior_tax if s.parity else out.tax.total  # parity: P1, prior year's tax, 0 in year 1
+            need = s.taxable_minimum - (t.cash + out.earn_t - sizing_tax - _paid(c, out.aca))  # shortfall before W's own cash
+            new = r(min(max(D(0), need), t.capacity))
+            done = abs(new - W) <= TOL  # rounded steps: equal when Round_To > 1 (SPEC 8.3)
+            W = new
+            out = _settle(c, y, t, W)
+            if done:
+                break
+        else:
+            text = f"{y.year}: automatic withdrawal did not converge in {MAX_ITER} iterations"
+            t.dr.tw.append(Warn(text, "auto_nonconv", y.year, dict(iterations=MAX_ITER)))
+    return iters, out
+
+
+def _fill_feedback(c: _Run, y: _Year, t: _Trial, out: _Out, search) -> Decimal | None:
+    """SPEC 7.6.1: tell the fill search how the trial came out. Returns the next conversion floor to try, or None when
+    the trial just run is the answer (after its warnings)."""
+    s, cfg, year, conv_total = c.s, c.s.conversions, y.year, t.dr.conv_total
+    magi = medicare_magi(out.tax.agi, out.te, y.foreign, s.round_to)  # the one MAGI the ACA credit uses too (6.2)
+    ok, measure, limit = fill_check(s, cfg.fill, y.d, year, y.hy.mfj, out.tax, magi, magi + _nontaxable_ss(y.hy))
+    try:
+        return search.send((ok, conv_total, limit - measure))
+    except StopIteration as e:
+        if e.value == "over":
+            data = dict(kind=cfg.fill.kind, level=cfg.fill.value, measure=measure, limit=limit)
+            t.dr.tw.append(Warn(f"{year}: fill target already exceeded with no fill ({measure} over {limit})", "fill_over", year, data))
+        elif e.value == "capped" and conv_total:  # nothing to warn about once the IRA is empty
+            text = f"{year}: fill limited to {conv_total}, all the {cfg.source} can convert; the target has room left"
+            t.dr.tw.append(Warn(text, "fill_capped", year, dict(converted=conv_total, source=cfg.source)))
+    return None
+
+
+def _roth_early_warning(c: _Run, y: _Year, dr: _Draws, take: dict, cdraw: Decimal, cearn: Decimal, warns: list) -> None:
+    """SPEC 8.4: Roth draws, and conversion-account draws that reach earnings, by an owner with any of the year before 59 1/2,
+    the survivor after a death (qown)."""
+    s, year = c.s, y.year
+    early = {
+        n: (cdraw if cearn else D(0)) if n == c.conv_acct else dr.sched[n] + take.get(n, D(0))
+        for n, a in c.accts.items()
+        if a.kind == "roth" and c.h.alive(dr.qown[n], year) and early_months(y.ew, y.ages[dr.qown[n]], s.people[dr.qown[n]].birth_month)
+    }
+    early = {n: v for n, v in early.items() if v > 0}
+    if early:
+        text = f"{year}: Roth withdrawal from {', '.join(early)} before 59½; tax on Roth earnings is not modeled"
+        warns.append(Warn(text, "roth_early", year, dict(accounts=tuple(early), amount=sum(early.values(), D(0)))))
+
+
+def _end_warnings(c: _Run, y: _Year, end: dict[str, Decimal], warns: list) -> None:
+    s, accts, year = c.s, c.accts, y.year
+    if s.auto_withdrawals and end["taxable"] < s.taxable_minimum - max(TOL, s.round_to):
+        text = f"{year}: taxable ends at {end['taxable']}, below its minimum {s.taxable_minimum}"
+        warns.append(Warn(text, "taxable_min", year, dict(end=end["taxable"], minimum=s.taxable_minimum)))
+        idle = [nm for nm in accts if nm not in c.order and end[nm] > 0]
+        if idle and not c.unlisted_warned:
+            c.unlisted_warned = True
+            text = f"{year}: {', '.join(idle)} not in the withdrawal order, never drawn automatically"
+            warns.append(Warn(text, "idle_accounts", year, dict(accounts=tuple(idle))))
+    warns += [Warn(f"{year}: {k} ended negative ({v})", "negative", year, dict(account=k, balance=v)) for k, v in end.items() if v < 0]
+    warns += inh.deadline_warnings(accts, end, year, s.start_year)
+
+
+def _close_year(c: _Run, y: _Year, t: _Trial, out: _Out, iters: int, warns: list) -> YearRow:
+    """SPEC 3.1 step 9 and the year's warnings: commit the answer trial's state, then hand the end balances to the next year."""
+    s, r, accts, dr, year, hy = c.s, c.r, c.accts, t.dr, y.year, y.hy
+    paid_auto, take, earn_t, earn, interest, qd, tax, te, undist, aca, gain = out
+    c.last_amount, c.qcd_offset, c.living = dr.la, dr.qo, t.yl
+    warns += dr.tw
+    # SPEC 8.4.1: commit the year's draw to the layers, once
+    cdraw = dr.sched.get(c.conv_acct, D(0)) + take.get(c.conv_acct, D(0))
+    c.clear, c.layers, _, cearn = draw_layers(c.clear, c.layers + ((year, dr.conv_total),), year, cdraw)
+    _roth_early_warning(c, y, dr, take, cdraw, cearn, warns)
+
+    # Step 9: tax is paid from the taxable account; end balances.
+    end = {"taxable": r(t.cash + paid_auto + earn_t - tax.total - _paid(c, aca))}
+    end.update({name: r(dr.avail[name] - take.get(name, D(0)) + earn[name]) for name in accts})
+    basis = max(
+        D(0), _realized(c, t, out)[1] if c.track else end["taxable"]
+    )  # from the start basis; kept below, once the row has been read
+    _end_warnings(c, y, end, warns)
+    my = c.med.end(year, t.iy, tax.agi, te) if c.med else None
+    flags = aca_flags(
+        year,
+        y.ages,
+        hy.alive,
+        2 if hy.mfj else 1,
+        medicare_magi(tax.agi, te, y.foreign, s.round_to),
+        _nontaxable_ss(hy),
+        s.federal_index,
+    )
+    row = YearRow(
+        year,
+        y.ages[0],
+        {"taxable": c.taxable, **c.bal},
+        {"taxable": earn_t, **earn},
+        end,
+        sum(dr.rmd.values(), D(0)),
+        sum(dr.sched.values(), D(0)),
+        paid_auto,
+        interest,
+        qd,
+        t.yl + t.irmaa,
+        t.temp,
+        tax,
+        iters,
+        hy,
+        dr.conv_total,
+        sum(dr.contrib.values(), D(0)),
+        sum(dr.qcd.values(), D(0)),
+        sum((v for k, v in dr.rmd.items() if accts[k].inherited), D(0)),
+        my,
+        y.ev if s.live_events else None,
+        y.sp if c.spia else None,
+        te,
+        undist,
+        sum(dr.qcd_tax.values(), D(0)),
+        {"taxable": t.cash + paid_auto - c.taxable, **{nm: dr.avail[nm] - take.get(nm, D(0)) - c.bal[nm] for nm in accts}},
+        aca,
+        sum(dr.rmd.values(), D(0)) - sum(dr.taxed_rmd.values(), D(0)),
+        basis,
+        gain,
+        flags,
+        tax.penalty,
+    )
+    c.basis = basis
+    c.taxable, c.bal, c.prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
+    return row
+
+
+def project(s: Scenario, data_for=None) -> Projection:
+    s = with_ss_case(s)
+    c = _start(s, data_for)
+    rows, warns = [], []
+    for n in range(c.h.n):
+        y = _open_year(c, n, warns)
         # SPEC 7.6.1: a fill-to-target year is evaluated in trials of the conversion; undo what a trial changed.
         cfg = s.conversions
         search = (
             fill_search(fill_step(s.round_to, s.auto_withdrawals))
-            if cfg and cfg.fill and fill_active(cfg.fill, ages[accts[cfg.source].owner])
+            if cfg and cfg.fill and fill_active(cfg.fill, y.ages[c.accts[cfg.source].owner])
             else None
         )
         floor = next(search) if search else D(0)
         while True:
-            # A trial changes only these copies; the trial that ends the search commits them after the loop.
-            la, qo, tw = dict(last_amount), list(qcd_offset), []
-            # 3.1 step 3: RMD on the start balance, then scheduled withdrawals, each capped at what is left.
-            rmd, sched, avail, contrib, taxed_rmd, conv_in = {}, {}, {}, {}, {}, {}
-            # an IRA taken over at a death is the survivor's for QCDs; an inherited IRA stays its beneficiary's (7.5)
-            qown = {n: a.owner if a.inherited else h.rmd_person(a.owner, year) for n, a in accts.items()}
-            qcd = qcd_amounts(s.live_qcds, qown, ages, d, year, s.federal_index, bal, r, tw)
-            conv_total = D(0)
-            # Inherited IRAs arriving this year join at year end: no RMD or earnings (rate 0), but withdrawable (7.4).
-            arrive = {n: r(a.balance) if inh.arrives(a, s.start_year) and a.inherited.year == year else D(0) for n, a in accts.items()}
-            rate.update({n: D(0) for n in accts if arrive[n]})
-            for name, a in sorted(accts.items(), key=lambda kv: kv[1].kind == "roth"):  # IRAs first: they feed the conversion account
-                owner, age = s.people[a.owner], ages[a.owner]
-                rmd[name] = D(0)
-                contrib[name] = contribution(a, age, la, r) if h.alive(a.owner, year) else D(0)  # none after death
-                if a.inherited:  # the beneficiary's own timeline, also after their death (not SPEC 3's survivor rule)
-                    rmd[name] = inh.rmd(a, year, owner.birth_year, bal[name], d, r)
-                elif a.kind == "ira":
-                    table = d["rmd"]["start_age_by_birth_year"]
-                    rp = h.rmd_person(a.owner, year)  # the survivor after the owner's death (SPEC 3)
-                    owner, rage = s.people[rp], ages[rp]
-                    start_age = owner.rmd_start_age or max(sa for by, sa in table if by <= owner.birth_year)
-                    if rage >= start_age:  # Joint Life only while owner and spouse beneficiary both live (SPEC 3, 7.3)
-                        joint = a.spouse_birth_year is not None and rp == a.owner and (len(s.people) < 2 or h.alive(1 - a.owner, year))
-                        spouse = year - a.spouse_birth_year if joint else None
-                        rmd[name] = max(D(0), r(bal[name] / rmd_divisor(d, rage, spouse)))
-                # a QCD counts toward the RMD: the IRA pays the larger, only the rest is taxable income (SPEC 7.5)
-                taxed_rmd[name] = rmd[name] - min(rmd[name], qcd.get(name, D(0)))
-                left = bal[name] + arrive[name] + contrib[name] + conv_in.get(name, D(0)) - max(rmd[name], qcd.get(name, D(0)))
-                left -= buy.get(name, D(0))  # SPIA purchase: after the RMD, before withdrawal 1 and the conversion (3.1)
-                paid, cv = D(0), None
-                for i, w in enumerate(a.withdrawals):
-                    if i == 1:  # the conversion comes after scheduled withdrawal 1 and before 2 (SPEC 3.1)
-                        cv = convert(s.conversions, name, year, age, left, la, r, tw, floor)
-                        left = left - cv
-                    if age < w.start_age or (w.end_age is not None and age > w.end_age):
-                        continue
-                    prev = la.get((name, i))
-                    want = r(w.amount) if prev is None else max(D(0), r(prev * (1 + w.change)))
-                    la[name, i] = want  # grows from the uncapped amount (V28)
-                    take = min(want, max(D(0), left))
-                    if take < want:
-                        text = f"{year}: scheduled withdrawal from {name} capped at {take} (wanted {want})"
-                        tw.append(Warn(text, "wd_cap", year, dict(account=name, take=take, want=want)))
-                    left, paid = left - take, paid + take
-                if cv is None:  # fewer than two schedules: the conversion follows them all
-                    cv = convert(s.conversions, name, year, age, left, la, r, tw, floor)
-                    left = left - cv
-                if cv:
-                    conv_total, conv_in[s.conversions.target] = conv_total + cv, cv
-                take = entered_withdrawal(s.conversions, name, year, left, r, tw)  # conversion account, entered by year
-                left, paid = left - take, paid + take
-                sched[name], avail[name] = paid, left  # avail: before automatic withdrawals and earnings
-
-            qcd_tax = qcd_taxable(qcd, qown, qo, contrib, accts, ages, d)
-
-            # SPEC 8.4: the penalty base is scheduled and automatic draws from traditional IRAs, pro rata to the months of
-            # the year before the owner reaches 59 1/2. RMDs, conversions, QCDs and inherited IRAs are never in `sched` or
-            # `take` for this purpose. Parity: RPM has none.
-            ew = d["federal"]["early_withdrawal"]
-            young = (
-                {}
-                if s.parity
-                else {
-                    n: m
-                    for n, a in accts.items()
-                    if a.kind == "ira" and not a.inherited and (m := early_months(ew, ages[qown[n]], s.people[qown[n]].birth_month))
-                }
-            )
-            # SPEC 8.4.1: the conversion account's early layers join the base, by its owner's months
-            mc = 0 if s.parity or conv_acct not in accts else early_months(ew, ages[qown[conv_acct]], s.people[qown[conv_acct]].birth_month)
-            young_sched = sum((sched[n] * m / 12 for n, m in young.items()), D(0))
-
-            # Step 5: IRMAA from two years earlier (6.1), added to living expenses unless reported only.
-            iy = med.begin(year, ages, h.death, hy.mfj) if med else None
-            irmaa = iy.irmaa if iy and s.medicare.irmaa_in_expenses else D(0)
-
-            # Living expenses (year 1 as entered, then inflation and step changes), temporary expenses.
-            if living is None:
-                yl = r(s.living_expenses)
-            else:
-                yl = living * (1 + s.inflation)
-                for step_age, pct in s.steps:
-                    if step_age == ages[0]:
-                        yl *= 1 + pct
-                yl = r(yl)
-            temp = sum((e.amount for e in s.temporary_expenses if e.start_year <= year <= e.end_year), D(0))
-            # one-off adjustment (SPEC 6): a taxable outflow like `temp`, but never part of next year's `living` base;
-            # reported with the temporary expenses
-            temp += sum((r(a) for y, a in s.expense_adjustments if y == year), D(0))
-            agi_adj = sum((r(a) for y, a in s.agi_adjustments if y == year), D(0))
-
-            # Steps 6-8: earnings, automatic withdrawals and tax. Automatic withdrawals W are flows in the
-            # earnings average (4.1) and add taxable income, so everything is evaluated for a given W.
-            premiums = iy.premiums if iy else D(0)
-            taxable_buy = sp.purchase if spia and s.spia.funding == "taxable" else D(0)
-            # cash into and out of the taxable account before W, earnings and tax; 4.5 needs the two apart
-            inflow = sum(taxed_rmd.values()) + sum(sched.values()) + hy.income + sp.payment + ev.cash_in
-            outflow = sum(contrib.values()) + yl + irmaa + temp + premiums + ev.cash_out + taxable_buy
-            cash = taxable + inflow - outflow
-            if s.parity:  # P16a: the average leaves out automatic withdrawals
-                avg = avail
-                earn0 = {nm: _earnings(rate[nm], bal[nm], avg[nm], r) for nm in accts}
-                caps = {nm: max(D(0), avail[nm] + earn0[nm]) for nm in order}  # drained to 0, its earnings fixed (7.7)
-            else:
-                caps = {nm: _drain_cap(rate[nm], bal[nm], avail[nm], r) for nm in order}
-            capacity = sum(caps.values())
-
-            def trial(W, addback, gain):
-                # gain: the SPEC 4.5 gain, taxed as LTCG; addback: P13's sizing pass leaves IRA contributions out of the taxable average
-                take, left = {}, W
-                for name in order:
-                    take[name] = min(left, caps[name])
-                    left -= take[name]
-                earn_t = _earnings(rate["taxable"], taxable, cash + W - left + addback, r)
-                earn = (
-                    earn0
-                    if s.parity
-                    else {
-                        name: _account_earnings(rate[name], bal[name], avail[name], take.get(name, D(0)), caps.get(name, D(0)), r)
-                        for name, a in accts.items()
-                    }
-                )
-                te, undist = D(0), D(0)
-                if al:  # SPEC 4.3 rebalancing replaces the rate-based earnings; 4.4 split
-                    end_b = {
-                        "taxable": cash + W - left + addback,
-                        **{nm: avg[nm] if s.parity else avail[nm] - take.get(nm, D(0)) for nm in accts},
-                    }
-                    keep = {nm for nm in accts if take.get(nm, D(0)) > 0 and take[nm] >= caps[nm]}  # drained: 7.7
-                    start_b = {"taxable": taxable, **bal}
-                    for nm in (nm for nm in accts if arrive[nm]):  # an inherited IRA arriving this year (7.4)
-                        end_b[nm] = D(0)  # outside the portfolio until it arrives at year end: no earnings, in every mode
-                    e, te = al.earnings(ages[0], start_b, end_b, kinds, s.parity, r, {"taxable": earn_t, **earn}, keep)
-                    earn_t, earn = (
-                        e["taxable"],
-                        {nm: D(0) if arrive[nm] else e[nm] for nm in accts},
-                    )  # an arriving account earns 0 (R5)
-                income = max(D(0), earn_t)  # a loss lowers the balance but is not income
-                qd = r(s.qualified_share * income)
-                interest = income - qd
-                if al:
-                    te, undist, qd, interest = al.split(income, te, s.qualified_share, r)
-                dist = sum((taxed_rmd[nm] + sched[nm] + take.get(nm, D(0)) for nm, a in accts.items() if a.kind == "ira"), D(0))
-                dist += conv_total + sum(qcd_tax.values())  # IRA distributions and conversions, net of excluded QCDs (8.2)
-                ira = dist - sum((contrib[nm] for nm, a in accts.items() if a.kind == "ira"), D(0))  # IRA contributions are deducted
-                ordinary = ira + interest + hy.ordinary + sp.taxable + agi_adj
-                ltcg = qd + ev.ltcg + gain
-                hy.ss_taxable = h.taxable_ss(hy, ordinary + ltcg + te)  # SPEC 8 step 2: provisional income
-                st = None
-                if state_years:  # on federal AGI, before federal tax: NIIT allocates state tax when itemizing (8 step 5)
-                    streams = {"ira": dist, "ltcg": ltcg, "ss": hy.ss_taxable, "exempt_interest": te, **hy.by_stream}
-                    st = state_tax(
-                        state_years[n], ordinary + hy.ss_taxable + ltcg, streams, s.round_to, count=2 if hy.mfj else 1, itemized=itemized
-                    )
-                tax = federal_tax(
-                    d,
-                    hy.filer_ages[0],
-                    ordinary + hy.ss_taxable,
-                    ltcg,
-                    interest + ltcg + sp.nii,
-                    s.round_to,
-                    mfj=hy.mfj,
-                    ages=hy.filer_ages,
-                    itemized=itemized,
-                    foreign=foreign,
-                    state_tax=st.tax if st else D(0),
-                )
-                if st:  # state tax joins the total, so it is paid and sized like federal (SPEC 8.2)
-                    tax = replace(tax, state=st, total=tax.total + st.tax)
-                early_layers = draw_layers(
-                    clear, layers + ((year, conv_total),), year, sched.get(conv_acct, D(0)) + take.get(conv_acct, D(0))
-                )[2]
-                pen = r(
-                    ew["rate"] * (young_sched + sum((take.get(n, D(0)) * m / 12 for n, m in young.items()), D(0)) + early_layers * mc / 12)
-                )  # SPEC 8.4 and 8.4.1, in the solve (8.3); a trial leaves the layers as they were
-                tax = replace(tax, penalty=pen, total=tax.total + pen)
-                if s.exclude_taxes:  # SPEC 8 item 7: every income tax is 0; the return lines stay
-                    tax = replace(
-                        tax, ordinary_tax=D(0), qd_tax=D(0), niit=D(0), penalty=D(0), total=D(0), state=replace(tax.state, tax=D(0))
-                    )
-                nontaxable_ss = sum(hy.ss, D(0)) - hy.ss_taxable  # ACA MAGI adds it (6.2)
-                aca = (
-                    credit.year(year, ages, hy.alive, 2 if hy.mfj else 1, aca_magi(tax.agi, te, foreign, nontaxable_ss, s.round_to))
-                    if credit
-                    else None
-                )
-                return W - left, take, earn_t, earn, interest, qd, tax, te, undist, aca
-
-            paid = lambda a: a.premium if a and s.aca.in_expenses else D(0)  # the net ACA premium, an expense (6.2)
-
-            def realized(out):
-                """SPEC 4.5 for one trial: (realized gain, year-end basis), from the trial's own tax and premium.
-                Taxed earnings are paid out as cash, and cash pays the outflows first; only the rest is sold."""
-                paid_w, _, earn_t, _, interest, qd, tax, te, _, aca = out
-                payout = interest + qd + te
-                cash_in, need = inflow + paid_w + payout, outflow + tax.total + paid(aca)
-                value, surplus = taxable + earn_t - payout, max(D(0), cash_in - need)  # value: start balance + undistributed (or the loss)
-                if value <= 0:
-                    return D(0), basis + surplus
-                sale = min(max(D(0), need - cash_in), value)
-                return r(max(D(0), sale * (1 - basis / value))), basis * (1 - sale / value) + surplus  # basis above value: no gain
-
-            def settle(W, addback=D(0)):
-                """`trial` plus the 4.5 gain it implies, solved together (8.3). Iterating up from 0 only ever raises the
-                gain (tax and premium rise with it), so it settles on an exact repeat; no basis (parity P18): no gain."""
-                gain = D(0)
-                for _ in range(MAX_ITER):
-                    used = gain
-                    out = trial(W, addback, used)
-                    new = realized(out)[0] if track else D(0)
-                    if new == gain:
-                        break
-                    gain = new
-                else:  # out of passes: return the gain this out's tax was computed with, not the newer one
-                    # ponytail: no warning; each pass shrinks the step by marginal rate x gain ratio, so ~30 passes
-                    # reach $0.01. Add a Warn kind if this ever fires.
-                    gain = used
-                return out + (gain,)
-
-            W, iters, out = D(0), 0, None
-            out = settle(W)
-            if s.auto_withdrawals and s.parity:  # P13: one pass, earnings without W and without IRA contributions
-                z = settle(D(0), sum(contrib.values()))
-                need = s.taxable_minimum - (cash + z[2] - prior_tax - paid(z[9]))
-                W, iters = r(min(max(D(0), need), capacity)), 1
-                out = settle(W)
-            elif s.auto_withdrawals:
-                for iters in range(1, MAX_ITER + 1):  # noqa: B007 (read after the loop)
-                    sizing_tax = prior_tax if s.parity else out[6].total  # parity: P1, prior year's tax, 0 in year 1
-                    need = s.taxable_minimum - (cash + out[2] - sizing_tax - paid(out[9]))  # shortfall before W's own cash
-                    new = r(min(max(D(0), need), capacity))
-                    done = abs(new - W) <= TOL  # rounded steps: equal when Round_To > 1 (SPEC 8.3)
-                    W = new
-                    out = settle(W)
-                    if done:
-                        break
-                else:
-                    text = f"{year}: automatic withdrawal did not converge in {MAX_ITER} iterations"
-                    tw.append(Warn(text, "auto_nonconv", year, dict(iterations=MAX_ITER)))
-            paid_auto, take, earn_t, earn, interest, qd, tax, te, undist, aca, gain = out
-            nontaxable_ss = sum(hy.ss, D(0)) - hy.ss_taxable  # ACA MAGI adds it (6.2)
-            if search:
-                magi = medicare_magi(tax.agi, te, foreign, s.round_to)  # the one MAGI the ACA credit uses too (6.2)
-                ok, measure, limit = fill_check(s, cfg.fill, d, year, hy.mfj, tax, magi, magi + nontaxable_ss)
-                try:
-                    floor = search.send((ok, conv_total, limit - measure))
-                except StopIteration as e:
-                    if e.value == "over":
-                        data = dict(kind=cfg.fill.kind, level=cfg.fill.value, measure=measure, limit=limit)
-                        tw.append(
-                            Warn(f"{year}: fill target already exceeded with no fill ({measure} over {limit})", "fill_over", year, data)
-                        )
-                    elif e.value == "capped" and conv_total:  # nothing to warn about once the IRA is empty
-                        text = f"{year}: fill limited to {conv_total}, all the {cfg.source} can convert; the target has room left"
-                        tw.append(Warn(text, "fill_capped", year, dict(converted=conv_total, source=cfg.source)))
-                else:
-                    continue
+            t = _trial_setup(c, y, floor)
+            iters, out = _auto_solve(c, y, t)
+            if search and (nxt := _fill_feedback(c, y, t, out, search)) is not None:
+                floor = nxt
+                continue
             break
-        last_amount, qcd_offset, living = la, qo, yl
-        warns += tw
-        # SPEC 8.4.1: commit the year's draw to the layers, once
-        cdraw = sched.get(conv_acct, D(0)) + take.get(conv_acct, D(0))
-        clear, layers, _, cearn = draw_layers(clear, layers + ((year, conv_total),), year, cdraw)
-        # SPEC 8.4: Roth draws, and conversion-account draws that reach earnings, by an owner with any of the year before 59 1/2, the
-        # survivor after a death (qown)
-        early = {
-            n: (cdraw if cearn else D(0)) if n == conv_acct else sched[n] + take.get(n, D(0))
-            for n, a in accts.items()
-            if a.kind == "roth" and h.alive(qown[n], year) and early_months(ew, ages[qown[n]], s.people[qown[n]].birth_month)
-        }
-        early = {n: v for n, v in early.items() if v > 0}
-        if early:
-            text = f"{year}: Roth withdrawal from {', '.join(early)} before 59½; tax on Roth earnings is not modeled"
-            warns.append(Warn(text, "roth_early", year, dict(accounts=tuple(early), amount=sum(early.values(), D(0)))))
-
-        # Step 9: tax is paid from the taxable account; end balances.
-        end = {"taxable": r(cash + paid_auto + earn_t - tax.total - paid(aca))}
-        end.update({name: r(avail[name] - take.get(name, D(0)) + earn[name]) for name in accts})
-        basis = max(D(0), realized(out[:10])[1] if track else end["taxable"])
-        if s.auto_withdrawals and end["taxable"] < s.taxable_minimum - max(TOL, s.round_to):
-            text = f"{year}: taxable ends at {end['taxable']}, below its minimum {s.taxable_minimum}"
-            warns.append(Warn(text, "taxable_min", year, dict(end=end["taxable"], minimum=s.taxable_minimum)))
-            idle = [nm for nm in accts if nm not in order and end[nm] > 0]
-            if idle and not unlisted_warned:
-                unlisted_warned = True
-                text = f"{year}: {', '.join(idle)} not in the withdrawal order, never drawn automatically"
-                warns.append(Warn(text, "idle_accounts", year, dict(accounts=tuple(idle))))
-        warns += [Warn(f"{year}: {k} ended negative ({v})", "negative", year, dict(account=k, balance=v)) for k, v in end.items() if v < 0]
-        warns += inh.deadline_warnings(accts, end, year, s.start_year)
-        my = med.end(year, iy, tax.agi, te) if med else None
-        flags = aca_flags(
-            year, ages, hy.alive, 2 if hy.mfj else 1, medicare_magi(tax.agi, te, foreign, s.round_to), nontaxable_ss, s.federal_index
-        )
-
-        rows.append(
-            YearRow(
-                year,
-                ages[0],
-                {"taxable": taxable, **bal},
-                {"taxable": earn_t, **earn},
-                end,
-                sum(rmd.values(), D(0)),
-                sum(sched.values(), D(0)),
-                paid_auto,
-                interest,
-                qd,
-                living + irmaa,
-                temp,
-                tax,
-                iters,
-                hy,
-                conv_total,
-                sum(contrib.values(), D(0)),
-                sum(qcd.values(), D(0)),
-                sum((v for k, v in rmd.items() if accts[k].inherited), D(0)),
-                my,
-                ev if s.live_events else None,
-                sp if spia else None,
-                te,
-                undist,
-                sum(qcd_tax.values(), D(0)),
-                {"taxable": cash + paid_auto - taxable, **{nm: avail[nm] - take.get(nm, D(0)) - bal[nm] for nm in accts}},
-                aca,
-                sum(rmd.values(), D(0)) - sum(taxed_rmd.values(), D(0)),
-                basis,
-                gain,
-                flags,
-                tax.penalty,
-            )
-        )
-        taxable, bal, prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
-
+        rows.append(_close_year(c, y, t, out, iters, warns))
     return Projection(rows, warns)
