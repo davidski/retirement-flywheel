@@ -170,9 +170,7 @@ class Scenario:
     ss_alt: tuple[SSBenefit, ...] = ()  # alternate benefit set (SPEC 11.1); `ss` and `ss_cut` are the primary set
     ss_alt_cut: tuple[Decimal, int] | None = None
     ss_case: SSCase = "primary"  # which set the plan uses; the baseline is always primary
-    taxable_basis: Decimal | None = (
-        None  # opening cost basis of the taxable account (SPEC 4.5); None = the opening taxable balance; parity ignores basis
-    )
+    taxable_basis: Decimal | None = None  # taxable opening cost basis (SPEC 4.5); None = the opening balance
     law_change: LawChange | None = None  # scheduled federal tax-law change, in the plan and the baseline (SPEC 8 step 6)
 
     def __post_init__(self):
