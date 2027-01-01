@@ -27,6 +27,7 @@ from flywheel.engine import (
     Mix,
     Person,
     Scenario,
+    Spia,
     SSBenefit,
     StateRules,
     Withdrawal,
@@ -327,8 +328,37 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     # Medicare: RPM always works out IRMAA; E185 says whether it is a living expense
     medicare = MedicareConfig(prior_magi=(num("E182"), num("F182")), part_d=num("E181") > 0, irmaa_in_expenses=yes("E185"))
 
-    # features with no import yet
-    flag(num("E150"), "not imported", "Setup!E150", "the SPIA is not imported")
+    # the annuity, then the features with no import yet
+    spia = None  # Setup rows 150-152: RPM has one, on only when its price and purchase age are both nonzero
+    if num("E150") and age("G150") is not None:
+        funding = {"t": "taxable", "i": "ira1", "r": "roth1"}.get(str(cell("E151") or "t").strip().lower())
+        if funding is None:
+            flag(True, "changed", "Setup!E151", f"unknown SPIA funding {str(cell('E151'))!r}; used the taxable account")
+            funding = "taxable"
+        buy, first = age("G150"), age("G151") or 0
+        if first < buy:  # the engine pays nothing before the purchase; RPM's income row can start earlier
+            flag(True, "changed", "Setup!G151", f"SPIA payments start at {first}, before the purchase age {buy}; started at {buy}")
+            first = buy
+        flag(
+            True,
+            "changed",
+            "Setup!I150",
+            "RPM pays the SPIA to the end of the plan even after your death; kept by paying all of it to the survivor",
+        )
+        flag(
+            num("I152") and funding != "taxable",
+            "changed",
+            "Setup!I152",
+            "an exclusion ratio applies only to a taxable-funded SPIA; ignored",
+        )
+        end = age("G152")
+        if end is not None and end < first:
+            flags.append(Flag("not imported", "Setup!G152", f"the SPIA ends at {end}, before it starts at {first}; left out"))
+        else:
+            fund = funding == "taxable"
+            spia = Spia(
+                num("E150"), funding, buy, first, num("I150"), end, num("I151"), num("I152") if fund else D(0), annuitant=0, survivor=D(1)
+            )
     qcds = []  # Setup rows 249-254: two streams (E, F); D249 switches both on or off, here each stream's Include box
     for col in "EF":
         src, amount, first, yrs = (str(cell(f"{col}250") or "").strip().lower(), num(f"{col}253"), age(f"{col}251"), age(f"{col}254"))
@@ -374,6 +404,7 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
         living_expenses=num("E173"),
         inflation=num("F173"),
         steps=((age("G173"), num("H173")),) if age("G173") and num("H173") else (),
+        spia=spia,
         events=tuple(events),
         qcds=tuple(qcds),
         temporary_expenses=(Expense(temp, yr(age("F177")) or start, yr(age("G177")) or start + years - 1),) if temp else (),
