@@ -1566,8 +1566,11 @@ primary block's layout 11 rows down: PIA, FRA, start age, and first-year months 
 rows 138-139; COLA E140; started E141; automatic spousal E142; additional benefits
 rows 143-144; cut E145:F145) imports as the alternate benefit set whenever it
 holds a benefit, and E29 `y` selects it as the case (`n` keeps Primary). First-year months map as older
-scenario files do (9): the birth month is 13 − the primary block's months, and the
-alternate block keeps its claiming age. RPM's
+scenario files do (9): the birth month is 13 − the primary block's months (the alternate block's
+when only it holds that person's benefit), and the alternate block keeps its
+claiming age. When a not-yet-started alternate benefit's months differ from the
+primary block's, the import flags it as changed: that set's first-year payment
+now follows the birth month. RPM's
 claiming ages are floored to whole years, as RPM does (V20). The
 engine has one spousal setting and escalates additional benefits at the set's own COLA,
 so a differing E142 in a couple (E142 is followed when E29 is `y` and the set holds a benefit, E131 otherwise), or a differing E140 with an additional benefit, is flagged as
