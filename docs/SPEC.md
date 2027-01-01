@@ -672,7 +672,10 @@ loses the part-year credit. The year's benchmark is the covered people's sum.
 - Entered conversions round to `Round_To` (3.2).
 - Conversion-account withdrawals: entered by year, or calculated (amount,
   change, start and end age; if the balance is short, the balance is taken).
-  They can draw the year's conversion, never its earnings. Tax on conversions
+  A draw is capped at the account's start balance plus the year's conversion:
+  the year's own earnings are not available until the next year. Earnings from
+  earlier years are in the start balance and can be drawn (8.4.1 orders them
+  last). Tax on conversions
   is paid from the taxable account (3.1).
 - Optional **fill-to-target** conversions: 7.6.1. New in Retirement Flywheel;
   a scenario without one is unchanged.
@@ -1056,7 +1059,10 @@ tracked; this is the early-retiree conversion ladder.
   3. earnings: the balance less the other layers, never below 0.
   A layer is the whole conversion: no IRA basis is modeled (8), so all of it
   was taxed when converted. A loss reduces earnings first; a layer is never
-  reduced by a loss.
+  reduced by a loss, even one that leaves the balance below the layers. This is
+  how the rule works: the ordering counts amounts converted, not their current
+  value (Treas. Reg. 1.408A-6, Q&A 8), so a converted amount keeps its clock
+  until it is withdrawn.
 - **Draws.** Every draw from the conversion account (an entered or calculated
   withdrawal, 7.6, or an automatic draw, 7.7) uses up the layers in the order
   above, the oldest first. Draws in a year are taken together, after the
