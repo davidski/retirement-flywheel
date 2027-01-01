@@ -10,6 +10,7 @@ from flywheel.app import form, rpm, store
 from flywheel.app.cli import main
 from flywheel.app.store import load
 from flywheel.engine import Event, Spia, project
+from flywheel.engine.compare import derive_baseline
 from flywheel.engine.conversions import Qcd
 
 # a synthetic couple on the v27 Setup map: method a, calculated conversions, one IRA 1 withdrawal
@@ -129,11 +130,71 @@ def test_flags_get_one_category_each():
     assert [(c, len(g)) for c, g in rpm.grouped(flags)] == [("not imported", 1), ("changed", 2), ("check", 1)]
 
 
-def test_an_inherited_withdrawal_without_its_ira_is_flagged_and_base_adjustments_apart():
+def test_an_inherited_withdrawal_without_its_ira_is_flagged():
     _, _, flags = rpm.scenario({**CELLS, "E216": 1000}.get)
     assert [(f.ref, f.category) for f in flags] == [("Setup!E216:H216", "not imported")]
-    _, _, flags = rpm.scenario({**CELLS, "E221": 1000}.get)
-    assert [(f.ref, f.message) for f in flags] == [("Setup!E221:E224", "base-case withdrawal adjustments are not imported")]
+
+
+ADJ = {
+    **CELLS,
+    "F47": "y",
+    "E206": 3000,
+    "G206": 71,
+    "E208": 4000,
+    "E221": -2500,
+    "G221": 70,
+    "H221": 72,
+    "E222": 500,
+    "G222": 71,
+    "E224": 700,
+}  # schedules match the plan
+
+
+def test_base_adjustments_import_onto_the_plan_withdrawals_and_ignore_their_own_schedule():
+    s, _, flags = rpm.scenario({**ADJ, "F221": 0.03, "G221": 60, "H221": 99}.get)
+    assert sorted(s.base_withdrawal_adjust) == [("IRA 1", 0, D(-2500)), ("IRA 1", 1, D(500)), ("IRA 2", 0, D(700))]
+    assert [(f.ref, f.category) for f in flags] == [("Setup!E221:H221", "changed")]
+    assert "follows the plan withdrawal's growth and ages" in flags[0].message
+
+
+def test_base_adjustment_schedule_equal_to_the_plan_withdrawal_is_not_flagged():
+    _, _, flags = rpm.scenario(ADJ.get)
+    assert flags == []
+
+
+def test_a_blank_adjustment_schedule_differs_from_a_plan_withdrawal_with_growth():
+    for blank in ("F221", "G221", "H221"):  # RPM reads a blank as 0 growth, start age 0, no end age
+        _, _, flags = rpm.scenario({**ADJ, "F205": 0.02, "F221": 0.02, blank: None}.get)
+        assert [(f.ref, f.category) for f in flags] == [("Setup!E221:H221", "changed")], blank
+
+
+def test_a_base_adjustment_without_its_plan_withdrawal_is_flagged_and_left_out():
+    s, _, flags = rpm.scenario({**CELLS, "E222": 500}.get)  # no E206
+    assert s.base_withdrawal_adjust == ()
+    assert [(f.ref, f.category) for f in flags] == [("Setup!E222:H222", "not imported")]
+
+
+def test_a_base_adjustment_indexes_past_an_empty_plan_row():
+    s, _, _ = rpm.scenario({**CELLS, "E205": 0, "E206": 3000, "E222": 500}.get)  # row 206 is the account's first withdrawal
+    assert s.base_withdrawal_adjust == (("IRA 1", 0, D(500)),)
+
+
+def test_automatic_withdrawals_with_a_base_adjustment_get_one_check():
+    _, _, flags = rpm.scenario({**ADJ, "I30": "y"}.get)
+    assert [(f.ref, f.category) for f in flags] == [("Setup!E221:E224", "check")]
+    _, _, flags = rpm.scenario({**CELLS, "I30": "y"}.get)
+    assert flags == []
+
+
+def test_the_baseline_withdrawal_is_the_plan_amount_plus_the_adjustment():
+    plan, _, _ = rpm.scenario(ADJ.get)
+    base = derive_baseline(plan)
+    amounts = {a.name: [w.amount for w in a.withdrawals] for a in base.accounts}
+    assert amounts["IRA 1"] == [D(7500), D(3500)] and amounts["IRA 2"] == [D(4700)]
+    plan_w = {a.name: a.withdrawals for a in plan.accounts}
+    assert [(w.change, w.start_age, w.end_age) for w in base.accounts[0].withdrawals] == [
+        (w.change, w.start_age, w.end_age) for w in plan_w["IRA 1"]
+    ]
 
 
 def test_a_missing_first_year_is_refused():

@@ -1612,7 +1612,11 @@ workbook but the scenario: `flywheel/app/rpm.py`, `flywheel --import WORKBOOK NA
 the library's import form. It uses the v27 cell map (v26 is read with it and
 flagged); the imported scenario has `parity` on, and it round-trips through the
 editor unchanged. Not imported, and flagged when set: future federal rate
-changes and base-case withdrawal adjustments (rows 221-224). Inherited IRA
+changes. Base-case withdrawal adjustments (E221, E222, E224) import as
+`base_withdrawal_adjust` onto plan withdrawals 205, 206 and 208, taking the plan
+withdrawal's growth and ages (differing F:H is flagged as changed); one with no
+plan withdrawal is flagged and left out, and with automatic withdrawals on a check
+flag says the baseline is already sized. Inherited IRA
 scheduled withdrawals (rows 216-217) import onto their inherited IRA, with ages
 kept as entered (your age; a spouse-heir's account is flagged as changed); one
 whose inherited IRA is not in the plan is flagged and left out. The alternative SS block (rows 138-145, the
