@@ -66,8 +66,8 @@ RPM's figures instead. The research behind all of them is in
 ## 3. Household and timeline
 
 - One or two people (married filing jointly or single). Each has a birth year,
-  an optional birth month (it places a Social Security claim, 5.1; the
-  early-withdrawal penalty does not use it yet, 8.4; blank = January), an optional death age, and the plan year in which a survivor switches to
+  an optional birth month (it places a Social Security claim, 5.1, and dates 59½ for the
+  early-withdrawal penalty, 8.4; blank = January), an optional death age, and the plan year in which a survivor switches to
   single filing. Person 1 is the primary person. Ages in schedules follow
   whose the schedule is: an account's withdrawals and contributions use its
   owner's age; the conversion schedule and the fill use the source IRA owner's
@@ -1001,28 +1001,23 @@ reference data (10), not indexed.
   base, so never penalized: RMDs, Roth conversions, QCDs, withdrawals from
   inherited IRAs (7.4), and everything from a Roth or the conversion account.
   RMDs cannot fall under 59½ anyway (the RMD start age is 72 or more, 7.3).
-- **Age.** The engine keeps a birth year, not a birth date, and an age is the
-  age reached in the year (3). A half-year age is met in the first year whose
-  age is above it, as for QCDs at 70½ (7.5): the penalty applies while the
-  owner's age in the plan year is below 59½, that is through age 59, and stops
-  in the year the owner's age is 60. The rule errs both ways, because the law
-  (IRC 72(t)(2)(A)(i)) turns on the day the owner reaches 59½, not on the year: an owner born January to June reaches
-  59½ in the year of their 59th birthday, so that year's draws after that day are
-  penalized here but not by law (too much penalty); an owner born July to
-  December reaches 59½ in January to June of the year their age is 60, so that
-  year's draws before that day escape the penalty here but not by law (too
-  little). There is no part-year proration (3), and a birth-month input would
-  remove both errors. The owner is the person whose age drives the account's
-  RMD (3, 7.3): the account's owner, or the survivor after the owner's death,
-  who takes the IRA over (3). No exception in IRC 72(t)(2) is modeled (death,
-  disability, first home, medical costs, education, substantially equal
-  payments, and so on).
-- **Pending: use the birth month.** An optional per-person birth month now
-  exists (3, used for Social Security claiming in 5.1), and the penalty does not
-  use it yet. It should use it to find the month the owner reaches 59½
-  and penalize only that year's draws before it, which removes both errors above;
-  how to split an annual draw across months is to be decided then (for example
-  pro rata by months). With no birth month given, the year rule above stays.
+- **Age.** The law (IRC 72(t)(2)(A)(i)) turns on the day the owner reaches
+  59½. The engine keeps a birth year and a birth month (3; blank = January) and
+  assumes birth on the 1st of that month *m*, so 59½ is reached on the 1st of
+  month *m* + 6. The penalty falls on the part of the year's base before that
+  date, taking the draws as spread evenly over the year (pro rata by months).
+  With *a* the owner's age in the plan year, the fraction of the base penalized is:
+  1 for *a* under 59; at 59, (*m* + 5)/12 for *m* of 1 to 6 and 1 for *m* of
+  7 to 12; at 60, 0 for *m* of 1 to 7 and (*m* − 7)/12 for *m* of 8 to 12; 0 from
+  61 on. The owner is the person whose age drives the account's RMD (3, 7.3):
+  the account's owner, or the survivor after the owner's death, who takes the IRA
+  over (3); the fraction uses that person's birth month. For example, a
+  $20,000 draw at 59 by an owner born in March (*m* = 3): 59½ is September 1, the
+  first 8 months are before it, and the penalty is 10% × 20,000 × 8/12 = $1,333.33.
+  An owner born in December reaches 59½ on June 1 of the year their age is
+  60, so that year's penalty is 10% × 20,000 × 5/12 = $833.33. No exception in
+  IRC 72(t)(2) is modeled (death, disability, first home, medical costs,
+  education, substantially equal payments, and so on).
 - **Amount.** 10% of the base, rounded (3.2). It is a separate line of the
   return, after NIIT, and not part of the ordinary or capital-gains tax. It is
   inside the year's total tax, the federal tax of 9.2, and the lifetime and
@@ -1031,16 +1026,17 @@ reference data (10), not indexed.
   tab, the CSV, and the Year detail tax lines show it only in a plan in which
   some year has one, so a plan without it reads as before.
 - **Circularity.** The penalty is computed in each trial of an automatic
-  withdrawal, from that trial's draw, so the sizing (8.3) covers it.
+  withdrawal, from that trial's draw and its pro-rata fraction, so the sizing
+  (8.3) covers it.
 - **Excluded taxes.** With income taxes excluded (8, item 7) the penalty is 0
   too.
 - **Parity.** P19: under `parity` there is no penalty, as in RPM.
-- **Roth warning.** A year in which an owner under 59½ (same age rule and same
-  owner, so the survivor after a death) withdraws from a Roth or the conversion
-  account, by a schedule, an entered
+- **Roth warning.** A year in which any part of it is before the owner's 59½
+  date (same rule and same owner, so the survivor after a death) and the owner
+  withdraws from a Roth or the conversion account, by a schedule, an entered
   conversion-account withdrawal, or an automatic draw, gets one warning (9.4)
-  naming the accounts and the amount. Roth earnings and converted amounts
-  taken within five years of the conversion can also bear tax and the 10%
+  naming the accounts and the whole amount drawn. Roth earnings and converted
+  amounts taken within five years of the conversion can also bear tax and the 10%
   penalty, and which dollars come out first (ordering) decides that; neither
   rule is modeled, so the warning is the only sign. It is emitted under parity
   too.
