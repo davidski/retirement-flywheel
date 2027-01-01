@@ -460,7 +460,7 @@
 <details class="sect" id="s-rpm"><summary><span>RPM compatibility</span><span class="sum" id="sum-rpm">{{ sums.rpm }}</span></summary><fieldset><legend class="sr-only">RPM compatibility</legend>
   {{ chk("parity", "Reproduce RPM v27 quirks", "Parity mode, for checking results against RPM.") }}
   {{ fld("heirs_divisor", "Heirs' RMD divisor") }}
-  <p class="note">The divisor is used only by the one-year estimate under RPM parity.</p>
+  <p class="note">With parity on, heirs' tax is one year of tax: the IRA balances at the plan's end divided by this number, times the heirs' tax rate. Without parity, the 10-year projection above is used and this number is ignored.</p>
 </fieldset></details>
 </fieldset></details>
 

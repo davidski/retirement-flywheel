@@ -706,7 +706,7 @@ def test_compare_labels_the_ten_year_heirs_tax(opened):
     edit(opened, parity="1")
     assert "one-year estimate (RPM parity)" in unescape(opened.get(f"/s/{NAME}/compare").text)
     setup = unescape(opened.get(f"/s/{NAME}/setup").text)
-    assert "Heirs' tax rate" in setup and "10 years after the plan" in setup and "used only by the one-year estimate" in setup
+    assert "Heirs' tax rate" in setup and "10 years after the plan" in setup and "heirs' tax is one year of tax" in setup
 
 
 # ---- sweep (SPEC 9.5) ---------------------------------------------------------------------------------------------
@@ -1173,6 +1173,10 @@ def test_results_name_their_assumptions_and_sources(opened):
     assert "setup#s-state" in panel
     assert "2026 to 2027 data files" in panel and "Years after 2027 are projected" in panel
     assert "flat 4% of state AGI" in panel and "parity mode" not in panel.split("RPM v27 quirks</a>:")[1][:40]
+    assert "one-year estimate" not in panel
+    edit(opened, parity="1")
+    panel = re.search(r'id="assumptions".*?</details>', opened.get(f"/s/{NAME}/results").text, re.S).group(0)
+    assert "RPM&#39;s one-year estimate" in panel or "RPM's one-year estimate" in panel
 
 
 def test_per_account_returns_sit_in_the_returns_group(opened):

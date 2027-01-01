@@ -21,7 +21,8 @@
     <dd>Returns and inflation are fixed: the plan is deterministic, with no market variability.</dd>
     <dd>Federal tax figures come from the {{ DATA_YEARS|first }}{% if DATA_YEARS|length > 1 %} to {{ DATA_YEARS|last }}{% endif %} data files, where each value cites its IRS, SSA, or CMS source. {% if s.start_year + cmp.plan.rows|length - 1 > DATA_YEARS|last %}Years after {{ DATA_YEARS|last }} are projected: brackets and deductions grow {{ "%g"|format(s.federal_index * 100) }}% a year; some thresholds, such as those for Social Security and NIIT, are not indexed.{% endif %}</dd>
     <dt>Sources and compatibility</dt>
-    <dd><a href="{{ setup }}#s-rpm">RPM v27 quirks</a>: {{ "reproduced (parity mode is on)" if s.parity else "not reproduced; results follow tax law" }}.</dd>
+    <dd><a href="{{ setup }}#s-rpm">RPM v27 quirks</a>: {{ "reproduced (parity mode is on)" if s.parity else "not reproduced; results follow tax law" }}.</dd>{% if s.parity %}
+    <dd>Heirs' tax is RPM's one-year estimate: the IRAs divided by the heirs' RMD divisor, not the 10-year draw-down, so it understates the tax heirs would pay.</dd>{% endif %}
     <dd>The full rules are in <code>docs/SPEC.md</code>, including how this app differs from RPM (section 13). The tax figures and their sources are in the <code>flywheel/data/</code> folder. Both are on <a href="https://github.com/davidski/retirement-flywheel" target="_blank" rel="noopener noreferrer">GitHub</a>.</dd>
   </dl>
 </details>
