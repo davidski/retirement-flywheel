@@ -23,7 +23,9 @@ financial or tax advice.
 - **Tax-aware projections** - Federal and state income tax, NIIT, taxable
   Social Security, required minimum distributions (RMDs), IRMAA surcharges,
   and the ACA premium tax credit, year by year, including a scheduled
-  change in tax law such as a sunset.
+  change in tax law such as a sunset. The 10% early-withdrawal penalty on
+  traditional IRA draws before 59½, which RPM does not model, is included. See
+  [the penalty](docs/SPEC.md#84-early-withdrawal-penalty).
 - **Taxable-account cost basis** - Enter an opening basis and sales to cover
   spending realize long-term capital gains, which RPM does not model. See
   [cost basis](docs/SPEC.md#45-taxable-account-cost-basis).
