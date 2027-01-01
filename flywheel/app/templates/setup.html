@@ -302,8 +302,8 @@
   <details class="sect" id="s-adjs"><summary><span>One-off adjustments</span><span class="sum" id="sum-adjs">{{ sums.adjs }}</span></summary><fieldset><legend class="sr-only">One-off adjustments</legend>
     <p class="note">An amount for one year, in that year's dollars, one row a year; negative amounts allowed. A row with no year or amount is left out.</p>
     {% for pre, caption, what, note in (("xadj", "Expense adjustments", "expense", "Adds to that year's expenses only; no tax effect."), ("aadj", "AGI adjustments (no cash)", "AGI", "Taxed as that year's ordinary income, but adds no cash to any account; a negative amount is a deduction.")) %}
-    <div class="scroll"><table class="rows">
-      <caption>{{ caption }}<span class="note">{{ note }}</span></caption>
+    <p class="caph" id="cap-{{ pre }}">{{ caption }}</p><p class="note">{{ note }}</p>
+    <div class="scroll"><table class="rows" aria-labelledby="cap-{{ pre }}">
       <thead><tr><th scope="col">Row</th><th scope="col">Year</th><th scope="col">Amount</th><td></td></tr></thead>
       <tbody>{% for i in range(1, ROWS(v, pre) + 1) %}<tr><th scope="row">{{ i }}</th>{{ cell("%s%d_year" % (pre, i), "Year of %s adjustment %d" % (what, i)) }}{{ cell("%s%d_amount" % (pre, i), "Amount of %s adjustment %d" % (what, i), money=True) }}{{ rm(pre, i, what ~ " adjustment") }}</tr>{% endfor %}</tbody>
     </table></div>
