@@ -31,10 +31,10 @@
   <div class="stepbox">
   <h3>2. Then convert more, up to a limit, if it isn't reached yet</h3>
   <p class="note">Unsure which target to use? <a href="/s/{{ name|slug }}/sweep">Test targets</a> without changing your plan.</p>
-  {{ sel("fill_kind", "Limit", (("none", "None (only step 1)"), ("bracket", "Federal tax bracket"), ("irmaa", "Medicare IRMAA tier"), ("aca", "ACA income limit"), ("agi", "AGI amount")), cls="wide") }}
+  {{ sel("fill_kind", "Limit", (("none", "None (only step 1)"), ("bracket", "Federal tax bracket"), ("irmaa", "Medicare IRMAA tier"), ("aca", "ACA income limit"), ("agi", "AGI amount"))) }}
   <div class="when-fill">
   <div class="k-bracket">{{ sel("fill_bracket", "Fill to the top of the bracket taxed at", (("10", "10%"), ("12", "12%"), ("22", "22%"), ("24", "24%"), ("32", "32%"), ("35", "35%"))) }}</div>
-  <div class="k-irmaa">{{ sel("fill_irmaa", "Stay in IRMAA tier", (("0", "0: no surcharge"), ("1", "1: first surcharge tier"), ("2", "2"), ("3", "3"), ("4", "4: the highest surcharge tier"))) }}</div>
+  <div class="k-irmaa">{{ sel("fill_irmaa", "Stay in IRMAA tier", (("0", "0: no surcharge"), ("1", "1: first surcharge"), ("2", "2"), ("3", "3"), ("4", "4: highest surcharge"))) }}</div>
   <div class="k-aca">{{ fld("fill_aca", "Keep ACA income at or under, % of the poverty guideline", "%") }}<p class="note">The age is not tested: set the ages above to the years before 65.</p></div>
   <div class="k-agi">{{ fld("fill_agi", "Keep AGI at or under, in first-year dollars", "$") }}{{ fld("fill_change", "Yearly change of that amount (0: fixed)", "%") }}</div>
   {{ fld("fill_from", "From age (of the person converting)") }}{{ fld("fill_to", "To age (blank for the end of the plan)") }}
