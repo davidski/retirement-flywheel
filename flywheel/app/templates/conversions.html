@@ -5,7 +5,7 @@
 {% if no_results %}
 <p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to see this table.</p>
 {% else %}
-<p class="sub">Each row shows where the year's conversion lands in the federal brackets, how much room is left before the next rate, and what stays in the IRA. The Withdraw column takes money out of the conversion account in any mode, up to what it holds after the year's conversion.</p>
+<p class="sub">Each row shows where the year's conversion lands in the federal brackets, how much room is left before the next rate, and what stays in the IRA. The Withdraw column takes money out of {{ conv_names[1] }}, the account conversions go into, in any mode, up to what it holds after the year's conversion.</p>
 {% for m in ("entered", "schedule", "none") %}<form id="mode-{{ m }}" method="post" action="/s/{{ name|slug }}/conversions/mode"></form>{% endfor %}
 {# forms the comparison and the whole-plan test use through form="": their controls sit inside the edit form, and forms cannot nest #}
 <form id="cmp-act" method="post" action="/s/{{ name|slug }}/conversions/apply"></form>

@@ -2030,3 +2030,10 @@ def test_the_grid_has_a_set_by_column_only_with_a_limit(opened):
     assert '<td class="l">Minimum</td>' in html
     edit(opened, "conversions", fill_kind="none")
     assert "Set by" not in opened.get(f"/s/{NAME}/conversions").text
+
+
+def test_the_conversions_intro_names_the_account_the_withdraw_column_takes_money_from_and_the_key_says_what_the_bars_measure(opened):
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert "takes money out of Roth 1, the account conversions go into, in any mode" in html
+    assert "the conversion account in any mode" not in html
+    assert "Bars show taxable income after the deduction; AGI is before it." in html
