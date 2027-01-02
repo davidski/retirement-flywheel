@@ -1332,3 +1332,56 @@ def test_a_claim_that_falls_before_the_plan_starts_names_the_input_and_the_birth
     early = dict(p1_birth="1960", start_year="2027", ssp1_age="66y 11m")  # January 1960 + 66y 11m: December 2026
     assert "ssp1_age" in form.build(values(**early)).errors
     assert form.build(values(**early, p1_birth_month="2")).errors == {}  # January 2027
+
+
+def _several(**kw):
+    base = dict(
+        conv_mode="none",
+        fill="1",
+        fill_kind="aca",
+        fill_aca="400",
+        fill_from="0",
+        fill_to="",
+        fill2_kind="irmaa",
+        fill2_irmaa="0",
+        fill2_from="0",
+        fill2_to="",
+        fill3_kind="agi",
+        fill3_agi="90000",
+        fill3_change="0",
+        fill3_from="0",
+        fill3_to="",
+    )
+    return form.build(values(**{**base, **kw})).scenario
+
+
+def _over(slot, *years):
+    from flywheel.engine.conversions import Warn
+
+    return [Warn(f"{y}: x", "fill_over", y, dict(kind="aca", level=D(4), measure=D(105700), limit=D("90920.4"), slot=slot)) for y in years]
+
+
+def test_a_target_already_exceeded_names_the_other_targets_that_are_then_not_used():
+    s = _several()  # every target covers the whole plan
+    (line,) = views.conversion_notes(s, _over(0, 2034, 2035, 2036))[0]
+    assert line["text"] == (
+        "2034-2036: ACA income already above target 1 (ACA 400%) before any conversion, so nothing extra is converted (3 years); "
+        "targets 2 and 3 are not used in those years"
+    )
+    (line,) = views.conversion_notes(s, _over(1, 2034))[0]
+    assert "; targets 1 and 3 are not used in that year" in line["text"]
+
+
+def test_only_targets_active_in_a_warned_year_are_named_and_a_partial_overlap_says_which_years():
+    born = _several().people[0].birth_year
+    # target 2 runs in 2036 and 2037 only; target 3 not at all in 2034-2037 (it starts later)
+    s = _several(fill2_from=str(2036 - born), fill2_to=str(2037 - born), fill3_from=str(2040 - born))
+    (line,) = views.conversion_notes(s, _over(0, 2034, 2035, 2036, 2037))[0]
+    assert line["text"].endswith("(4 years); target 2 (2036-2037) is not used")
+    (line,) = views.conversion_notes(s, _over(0, 2034, 2035))[0]
+    assert "not used" not in line["text"]  # nobody else is active in those years: no clause
+    (line,) = views.conversion_notes(s, _over(0, 2036, 2037))[0]
+    assert line["text"].endswith("(2 years); target 2 is not used in those years")
+    # a single target has no others, and the wording without a slot stays as it was
+    one = _several(fill2_kind="none", fill3_kind="none")
+    assert "not used" not in views.conversion_notes(one, _over(0, 2034, 2035))[0][0]["text"]

@@ -790,6 +790,11 @@ bracket top that caps every year while another target binds in some of them.
   each target by slot and level ("target 2 (AGI $90,000)") and the tab's notes do the
   same; with one target the wording is as in 7.6.1. The sweep's warning count
   (9.5) is years with any fill warning, so a year counts once.
+  With several targets, the tab's "already exceeded" line for a run of years also names
+  the other targets active in any of those years, which the year's floor makes unused:
+  "; targets 2 and 3 are not used in those years". A target active in only some of them
+  is named with those years, "target 2 (2034-2036) is not used"; with none active the
+  clause is left out.
 - **Storage**: a scenario file holds `conversions.fills`, a list of up to three
   targets; a file saved before this (`conversions.fill`, one target or `null`)
   loads as a list of one, unchanged. The editor's keys for slot 1 are

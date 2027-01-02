@@ -2,6 +2,7 @@
 note for that row's popover. Built from the structured `Warn`s the engine emits, never by parsing their text. Pure."""
 
 from flywheel.engine import Scenario
+from flywheel.engine.conversions import fill_active
 
 MEASURES = {"bracket": "ordinary taxable income", "irmaa": "MAGI for the IRMAA tier", "aca": "ACA income", "agi": "AGI"}
 CONVERSION_KINDS = ("fill_over", "fill_capped", "conv_cap", "cwd_cap")  # what the Roth conversions tab shows
@@ -41,6 +42,32 @@ def _under(fills, d, cap=False) -> str:
     if not words:
         return "The target" if cap else "the target"
     return _up(" and ".join(words)) if cap else " and ".join(words)
+
+
+def _unused(s: Scenario, slot: int, years: list[int]) -> str:
+    """For a target already exceeded in `years` (a run of consecutive years): the year's amount is then the floor alone, so each other
+    target active in any of those years is not used there. "; targets 2 and 3 are not used in those years", or with a target active in only
+    some of them "; target 2 (2034-2036) is not used". Empty when no other target is active in those years."""
+    c = s.conversions
+    owner = next((a.owner for a in s.accounts if a.name == c.source), None) if c else None
+    if owner is None:
+        return ""
+    born = s.people[owner].birth_year
+    names, partial = [], False
+    for i, f in enumerate(c.fills):
+        on = [y for y in years if fill_active(f, y - born)]
+        if i == slot or not on:
+            continue
+        if len(on) == len(years):
+            names.append(str(i + 1))
+        else:
+            partial = True
+            names.append(f"{i + 1} ({on[0]}" + (f"-{on[-1]})" if len(on) > 1 else ")"))
+    if not names:
+        return ""
+    who = " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+    when = "" if partial else " in those years" if len(years) > 1 else " in that year"
+    return f"; target{'s' if len(names) > 1 else ''} {who} {'are' if len(names) > 1 else 'is'} not used{when}"
 
 
 def _age(x) -> str:
@@ -198,5 +225,8 @@ def notes(s: Scenario, warnings: list, kinds=None) -> tuple[list[dict], dict[int
     for first, k, years, key, d in runs:
         span = str(years[0]) if len(years) == 1 else f"{years[0]}-{years[-1]}"
         n = f" ({len(years)} years)" if len(years) > 1 else ""
-        lines.append((first, k, {"text": f"{span}: {KINDS[key[0]][1](fills, d)}{n}", "year": first}))
+        more = (
+            _unused(s, d["slot"], years) if key[0] == "fill_over" and "slot" in d else ""
+        )  # with several targets (the warning names its slot)
+        lines.append((first, k, {"text": f"{span}: {KINDS[key[0]][1](fills, d)}{n}{more}", "year": first}))
     return [ln for _, _, ln in sorted(lines, key=lambda t: t[:2])], by_year

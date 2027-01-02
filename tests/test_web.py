@@ -2446,3 +2446,13 @@ def test_a_comparison_is_brought_into_view_and_a_same_page_link_opens_its_target
     )  # a click on a link to the current address opens it too
     css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
     assert ".convmain > .cmp { scroll-margin-top:" in css
+
+
+def test_the_tab_names_the_other_targets_not_used_in_the_years_a_target_is_already_exceeded(opened):
+    edit(opened, "conversions", conv_mode="none", fill="1", fill_kind="agi", fill_agi="1000", fill_change="0", fill_from="0", fill_to="")
+    edit(opened, "conversions", fill2_kind="bracket", fill2_bracket="22", fill2_from="0", fill2_to="")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    line = re.search(r"2027-2\d{3}: AGI already above target 1 \(AGI \$1,000\)[^<]*", html)[0]
+    assert "before any conversion, so nothing extra is converted (" in line and line.endswith("; target 2 is not used in those years")
+    edit(opened, "conversions", fill2_kind="none")  # one target: the wording is as it was
+    assert "not used" not in opened.get(f"/s/{NAME}/conversions").text
