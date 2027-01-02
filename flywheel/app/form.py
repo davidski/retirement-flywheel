@@ -340,6 +340,7 @@ CHECKBOXES = (
     *(f"ev{i}_on" for i in range(1, EVENT_SLOTS + 1)),
 )
 FILL_KINDS = ("bracket", "irmaa", "aca", "agi")
+FILL_CHOICES = ("none", *FILL_KINDS)
 FILL_RATES = ("10", "12", "22", "24", "32", "35")  # an ordinary rate with a top (SPEC 7.6.1: the top rate is refused)
 CONV_KEYS = (
     "conv_mode",
@@ -368,7 +369,7 @@ CHOICES = {
     "conv_target": ("p1_roth", "p2_roth", "conv"),
     **{k: ("", *WO_NAMES) for k in WO_KEYS},
     **{f"{slug}_owner": ("1", "2") for slug, _, _ in ACCOUNT_SLOTS},
-    "fill_kind": FILL_KINDS,
+    "fill_kind": FILL_CHOICES,
     "fill_bracket": FILL_RATES,
     "fill_irmaa": ("0", "1", "2", "3", "4"),
     "heirs_pattern": ("even", "rmd"),

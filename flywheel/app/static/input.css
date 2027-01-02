@@ -360,7 +360,7 @@
   .sw-aca { width: 3px; height: 14px; background: var(--color-bad); }
   .copts { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 0 44px; margin-bottom: 14px; max-width: 64rem; }
   .fillbox { border-top: 2px solid var(--color-ink); padding-top: 6px; }
-  .convform:has(#f-fill:not(:checked)) .when-fill,
+  .convform:has(#f-fill_kind option[value=none]:checked) .when-fill,
   .convform:not(:has(#f-fill_kind option[value=bracket]:checked)) .k-bracket,
   .convform:not(:has(#f-fill_kind option[value=irmaa]:checked)) .k-irmaa,
   .convform:not(:has(#f-fill_kind option[value=aca]:checked)) .k-aca,

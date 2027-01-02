@@ -549,13 +549,12 @@ def test_setup_has_the_heirs_settings(opened):
 
 
 def fill_on(c, **kw):
-    return edit(c, "conversions", fill="1", **kw)
+    return edit(c, "conversions", **{"fill_kind": "bracket", **kw})
 
 
 def test_conversions_tab_has_the_fill_controls_and_the_mode_in_use(opened):
     html = opened.get(f"/s/{NAME}/conversions").text
     for key in (
-        "fill",
         "fill_kind",
         "fill_bracket",
         "fill_irmaa",
@@ -568,10 +567,22 @@ def test_conversions_tab_has_the_fill_controls_and_the_mode_in_use(opened):
         "conv_target",
     ):
         assert f'name="{key}"' in html
-    assert 'aria-pressed="true">Enter amounts by year' in html and 'name="conv_amount"' not in html  # schedule inputs only in that mode
+    assert 'name="fill"' not in html and 'aria-label="1. First, convert this much"' in html
+    assert "2. Then convert more, up to a limit, if it isn't reached yet" in html
+    assert 'option value="none" selected>None (only step 1)' in html and ">Federal tax bracket<" in html and ">Enter by year<" in html
+    assert 'aria-pressed="true">Enter by year' in html and 'name="conv_amount"' not in html  # schedule inputs only in that mode
     opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "schedule"})
     html = opened.get(f"/s/{NAME}/conversions").text
     assert 'aria-pressed="true">Calculated schedule' in html and all(f'name="conv_{k}"' in html for k in ("amount", "change", "from", "to"))
+
+
+def test_the_limit_select_switches_the_fill_on_and_off(opened):
+    fill_on(opened, fill_kind="aca")
+    d = opened.app.drafts[EXAMPLE]
+    assert (d.values["fill"], d.values["fill_kind"]) == ("1", "aca") and d.built.scenario.conversions.fill.kind == "aca"
+    edit(opened, "conversions", fill_kind="none")
+    assert d.values["fill"] == "0" and d.built.scenario.conversions.fill is None
+    assert 'option value="none" selected>' in opened.get(f"/s/{NAME}/conversions").text
 
 
 def test_fill_results_are_read_only_and_entered_amounts_become_floors(opened):
@@ -803,7 +814,7 @@ def test_use_this_sets_the_fill_fields_with_no_set_amounts_and_none_turns_the_fi
     assert got == dict(conv_mode="none", fill="1", fill_kind="bracket", fill_bracket="22", fill_from="65", fill_to="74")
     c = d.built.scenario.conversions
     assert c.fill.value == D("0.22") and not c.entered and c.schedule is None  # nothing acts as a floor
-    assert "Nothing else sets the amounts, so the fill alone does." in opened.get(f"/s/{NAME}/conversions").text
+    assert 'option value="bracket" selected>Federal tax bracket' in opened.get(f"/s/{NAME}/conversions").text
     marked = sweep(opened, **{"from": "65", "to": "74"}).text  # the plan is now the 22% fill over these ages: that row is marked
     assert marked.count("current plan") == 1 and "The plan as it stands" not in marked
     opened.post(f"/s/{NAME}/sweep/use", data={"target": "irmaa:2", "from": "66", "to": ""})

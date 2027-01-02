@@ -1465,10 +1465,14 @@ Audience: an open-source successor to RPM for Bogleheads users.
   a month is carried exactly beside it and used while the monthly input still
   shows that amount to the cent).
   The year-by-year conversion amounts are entered
-  conversions (7.6). The Roth conversions tab owns all conversion inputs: the
-  mode (entered, calculated schedule, none), the converting person, the
-  calculated schedule's fields, and the fill-to-target settings (7.6.1: kind, a
-  control fitted to the kind, ages, and for AGI a yearly change). With a fill,
+  conversions (7.6). The Roth conversions tab owns all conversion inputs, in two
+  steps: "1. First, convert this much" (the mode: Enter by year, Calculated
+  schedule, None), the converting person, the calculated schedule's fields, and
+  "2. Then convert more, up to a limit, if it isn't reached yet" (the fill of
+  7.6.1). Step 2's Limit select is the fill's on/off switch: None (only step 1)
+  is off; Federal tax bracket, Medicare IRMAA tier, ACA income limit and AGI amount
+  are the kinds, each with a control fitted to it, the ages, and for AGI a yearly
+  change. With a fill,
   entered or calculated amounts are its floor and the converted amount is shown
   read-only beside them. Setup has no conversion section; its header shows the mode. With the ACA estimate on, the bars mark where
   ACA income reaches 100% and 400% of the poverty guideline. Setup's Health

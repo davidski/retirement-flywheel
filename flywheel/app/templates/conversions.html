@@ -5,9 +5,10 @@
 {% if no_results %}
 <p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to see this table.</p>
 {% else %}
-<p class="sub">{% if mode == "entered" %}Type an amount for any year. Each row updates as you type: where the conversion lands in the federal brackets, how much room is left before the next rate, and what stays in the IRA.{% elif mode == "schedule" %}These amounts come from the calculated schedule below. To type your own for each year, switch to entering amounts by year; the calculated amounts are kept as the starting point.{% else %}No amounts are set by year. Add a calculated schedule or amounts by year, or fill to a target below.{% endif %} The Withdraw column takes money out of the conversion account in any mode, up to what it holds after the year's conversion.</p>
-<div class="modes" role="group" aria-label="How the yearly amounts are set">
-  {% for m, label in (("entered", "Enter amounts by year"), ("schedule", "Calculated schedule"), ("none", "No set amounts")) %}
+<p class="sub">{% if mode == "entered" %}Type an amount for any year. Each row updates as you type: where the conversion lands in the federal brackets, how much room is left before the next rate, and what stays in the IRA.{% elif mode == "schedule" %}These amounts come from the calculated schedule below. To type your own for each year, switch to Enter by year; the calculated amounts are kept as the starting point.{% else %}No amounts are set by year. Add a calculated schedule or amounts by year, or set a limit below.{% endif %} The Withdraw column takes money out of the conversion account in any mode, up to what it holds after the year's conversion.</p>
+<h3>1. First, convert this much</h3>
+<div class="modes" role="group" aria-label="1. First, convert this much">
+  {% for m, label in (("entered", "Enter by year"), ("schedule", "Calculated schedule"), ("none", "None")) %}
   <form method="post" action="/s/{{ name|slug }}/conversions/mode"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="mode" value="{{ m }}"><button{% if m == mode %} aria-pressed="true"{% endif %}>{{ label }}</button></form>
   {% endfor %}
 </div>
@@ -24,16 +25,16 @@
   {% endif %}
   </div>
   <div class="fillbox">
-  {{ chk("fill", "Fill to a target: each year, convert the most that keeps one measure at or under it") }}
+  <h3>2. Then convert more, up to a limit, if it isn't reached yet</h3>
   <p class="note">Unsure which target to use? <a href="/s/{{ name|slug }}/sweep">Test targets</a> without changing your plan.</p>
+  {{ sel("fill_kind", "Limit", (("none", "None (only step 1)"), ("bracket", "Federal tax bracket"), ("irmaa", "Medicare IRMAA tier"), ("aca", "ACA income limit"), ("agi", "AGI amount"))) }}
   <div class="when-fill">
-  {{ sel("fill_kind", "Target", (("bracket", "Bracket top"), ("irmaa", "IRMAA tier"), ("aca", "ACA limit"), ("agi", "AGI amount"))) }}
   <div class="k-bracket">{{ sel("fill_bracket", "Fill to the top of the bracket taxed at", (("10", "10%"), ("12", "12%"), ("22", "22%"), ("24", "24%"), ("32", "32%"), ("35", "35%"))) }}</div>
   <div class="k-irmaa">{{ sel("fill_irmaa", "Stay in IRMAA tier", (("0", "0: no surcharge"), ("1", "1: first surcharge tier"), ("2", "2"), ("3", "3"), ("4", "4: the highest surcharge tier"))) }}</div>
   <div class="k-aca">{{ fld("fill_aca", "Keep ACA income at or under, % of the poverty guideline", "%") }}<p class="note">The age is not tested: set the ages above to the years before 65.</p></div>
   <div class="k-agi">{{ fld("fill_agi", "Keep AGI at or under, in first-year dollars", "$") }}{{ fld("fill_change", "Yearly change of that amount (0: fixed)", "%") }}</div>
   {{ fld("fill_from", "From age (of the person converting)") }}{{ fld("fill_to", "To age (blank for the end of the plan)") }}
-  <p class="note">{% if mode == "none" %}Nothing else sets the amounts, so the fill alone does.{% else %}Amounts above are a floor: each year converts the larger of the amount and the fill.{% endif %} Fill amounts are rounded down to the Round to step in Setup (at least $1 with automatic withdrawals). The IRMAA target needs Model Medicare IRMAA surcharges, in Setup under Health insurance.</p>
+  <p class="note">Fill amounts are rounded down to the Round to step in Setup (at least $1 with automatic withdrawals). The IRMAA target needs Model Medicare IRMAA surcharges, in Setup under Health insurance.</p>
   </div>
   </div>
 </div>
