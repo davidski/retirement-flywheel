@@ -440,8 +440,11 @@ def conv_ctx(ctx):
     # SPEC 7.6.2: one target open with its fields; with several, the ones with a message to show (a target just added or removed
     # opens through the page address, in app.js)
     ctx["fill_open"] = {p: len(shown) < 2 or any(k.startswith(f"{p}_") for k in ctx.get("conv_errors", {})) for p in form.FILL_PRE}
+    # the settings collapse beside narrow tables (SPEC 7.6.2): a message in one of their fields opens them; the grid's cells show theirs in place
+    ctx["settings_open"] = any(not form.CONV_YEAR.fullmatch(k) for k in ctx.get("conv_errors", {}))
     if ctx["sh"]:
         ctx["conv_names"] = form.conv_accounts(ctx["v"])
+        ctx["conv_sum"] = views.conv_sum(ctx["v"], ctx["conv_names"], sums)
         ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, ctx["conv_names"])
         ctx["mode"] = ctx["v"]["conv_mode"]
         ctx["note_lines"], ctx["notes"] = views.conversion_notes(ctx["s"], ctx["cmp"].plan.warnings)
@@ -988,7 +991,9 @@ async def server_error(request, exc):  # Starlette still logs the traceback; the
 
 def create_app(folder=None) -> App:
     templates = Jinja2Templates(directory=HERE / "templates")
-    templates.env.filters.update(money=money, pct=lambda x: f"{x * 100:.0f}%", slug=store.slug)
+    templates.env.filters.update(
+        money=money, pct=lambda x: f"{x * 100:.0f}%", slug=store.slug, ages=lambda a: views.age_span(str(a[0]), str(a[1] or ""))
+    )
     templates.env.globals.update(
         VERSION=app_version(),
         TABS=TABS,

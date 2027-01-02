@@ -3,23 +3,21 @@
 <div class="sweep" data-fp="{{ fp }}">
   <input form="sweep-use" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="fp" value="{{ fp }}">
   <input form="sweep-use" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="from" value="{{ result.start_age }}"><input form="sweep-use" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="to" value="{{ result.end_age if result.end_age is not none else '' }}">
-  <p class="sub">{{ result.baseline }} Conversions ran at ages {{ result.start_age }} to {{ result.end_age if result.end_age is not none else "the end of the plan" }}.</p>
+  <p class="sub">{{ result.baseline }} Conversions covered {{ result.ages }}.</p>
   <fieldset class="seg measure"><legend>Show in the chart</legend>
     {% for k, (what, unit) in result.measures.items() %}<label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="radio" name="measure" id="m-{{ k }}" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ what }}</label>{% endfor %}
   </fieldset>
-  <figure class="fig">
-    {% for k, ch in result.charts.items() %}<div class="mchart m-{{ k }}">{{ ch.svg|safe }}</div>{% endfor %}
-    <ul class="key" aria-label="Key to the chart">{% for cls, text in result.charts.values()|first|attr("key") %}<li><i class="sw {{ cls }}"></i>{{ text }}</li>{% endfor %}<li>Outlined: the best target for the measure shown</li></ul>
-  </figure>
+  <ul class="key" aria-label="Key to the bars"><li><i class="sw sw-good"></i>Better than the baseline</li><li><i class="sw sw-worse"></i>Worse than the baseline</li><li>Outlined: the best target for the measure shown</li></ul>
   <div class="scroll"><table class="sweeptab">
     <caption>Each target against the baseline: present value at {{ pv_rate }} a year, plan minus baseline (years for the counts)</caption>
-    <thead><tr><th scope="col">Target</th>{% for k, (what, unit) in result.measures.items() %}<th scope="col" class="n">{{ what }}</th>{% endfor %}<th scope="col" class="n">Fill warnings</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+    <thead><tr><th scope="col">Target</th>{% for k, (what, unit) in result.measures.items() %}<th scope="col" class="n">{{ what }}</th>{% endfor %}<th scope="col" class="n">Fill warnings</th><th scope="col" class="l">Chart</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
     <tbody>
     {% for r in result.rows %}
     <tr{% if r.current %} class="cur"{% endif %}{% if r.best %} data-best="{{ r.best|join(' ') }}"{% endif %}>
       <th scope="row">{{ r.long }}{% if r.current %} <span class="tag">current plan</span>{% endif %}{% for m in r.best %} <span class="btag m-{{ m }}">best</span>{% endfor %}</th>
-      {% for text, bad in r.cells %}<td class="n{% if bad %} bad{% endif %}">{{ text }}</td>{% endfor %}
+      {% for c in r.cells %}<td class="n{% if c.bad %} bad{% endif %}">{{ c.text }}</td>{% endfor %}
       <td class="n">{{ r.warnings }}</td>
+      <td class="l" aria-hidden="true">{% for k in result.measures %}{% set c = r.cells[loop.index0] %}<svg class="mbar m-{{ k }}" viewBox="0 0 300 14" preserveAspectRatio="none"><rect class="{{ 'worse' if c.bad else 'good' }}" x="{{ (c.left * 3)|round(1) }}" y="0" width="{{ (c.width * 3)|round(1) }}" height="14"/><path d="M{{ (c.zero * 3)|round(1) }} -2V16" class="mzero"/></svg>{% endfor %}</td>
       <td>{% if r.key %}
         {% if can_add and r.key != "none" %}<button form="sweep-use" name="target" value="{{ r.key }}">Add<span class="sr-only"> {{ r.long }} as target 1</span></button>{% endif %}{% endif %}</td>
     </tr>

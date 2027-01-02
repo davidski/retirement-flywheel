@@ -13,11 +13,19 @@
 <form id="sweep-form" method="post" action="/s/{{ name|slug }}/sweep" hx-post="/s/{{ name|slug }}/sweep" hx-target="#sweep-result" hx-swap="innerHTML" hx-sync="#conv-form:queue all" hx-disabled-elt="button[form=sweep-form]"></form>
 <form id="conv-form" class="convform" autocomplete="off" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms, flush" hx-target="#conv-grid" hx-swap="innerHTML" hx-sync="this:queue all">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="conversions">
+<div class="convwrap">
+<div class="convlay">
+{# beside the table when it fits at full width, else collapsed above it (CSS container query); a message in one of its fields opens it #}
+<details class="convset" id="conv-set"{% if settings_open %} open{% endif %}>
+<summary><span>Edit conversion settings</span><span class="sum" id="conv-sum">{{ conv_sum }}</span></summary>
+<div class="convbody">
 <div class="convrow">
   {{ sel("conv_source", "Convert from", (("p1_ira", "IRA 1"), ("p2_ira", "IRA 2"))) }}
   {{ sel("conv_target", "Into", (("p1_roth", "Roth 1"), ("p2_roth", "Roth 2"), ("conv", "Conversion Roth"))) }}
   {% if v.conv_target == "conv" %}{{ fld("conv_balance", "Conversion Roth balance", "$") }}{{ fld("conv_return", "Conversion Roth return", "%") }}{% endif %}
 </div>
+{# view state only: no name, so it is never sent; it sits outside #conv-grid so the grid swaps leave it as it is, and app.js keeps it on while a year has a withdrawal #}
+<p class="viewopt"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="show-wd"{% if any_wd %} checked disabled{% endif %}> <label for="show-wd">Show withdrawals</label><span class="why note"> Shown while any year has a withdrawal, including $0. Clear those to hide the column.</span></p>
 <div class="copts">
   <div class="stepbox">
   <h3>1. First, convert this much</h3>
@@ -58,6 +66,10 @@
   <p class="addlimit"><button type="button" hx-post="/s/{{ name|slug }}/addrow?add=fill" class="btn">Add another target</button></p>
   </div>
 </div>
+</div>
+</details>
+<div id="conv-grid">{% include "_conv_grid.html" %}</div>
+</div>
 <section id="cmp" class="cmp" aria-live="polite"></section>
 <details class="sweepbox" id="sweep-box">
   <summary>Test one target by itself</summary>
@@ -75,9 +87,7 @@
   <span id="sweep-now" data-from="{{ sweep_now[0] }}" data-to="{{ sweep_now[1] if sweep_now[1] is not none else 'end' }}"></span>
   <div id="sweep-result" aria-live="polite"></div>
 </details>
-{# view state only: no name, so it is never sent; it sits outside #conv-grid so the grid swaps leave it as it is, and app.js keeps it on while a year has a withdrawal #}
-<p class="viewopt"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="show-wd"{% if any_wd %} checked disabled{% endif %}> <label for="show-wd">Show withdrawals</label><span class="why note"> Shown while any year has a withdrawal, including $0. Clear those to hide the column.</span></p>
-<div id="conv-grid">{% include "_conv_grid.html" %}</div>
+</div>
 </form>
 {% endif %}
 {% endblock %}

@@ -823,7 +823,31 @@ bracket top that caps every year while another target binds in some of them.
   IRA's cap stopped the conversion below every active target. Blank: nothing
   converted, or no target is active that year. The engine carries it on each year
   (`YearRow.fill_by`) and changes no figure.
-- **Test one target by itself** (9.5, 9.5.1): each run still sweeps one target.
+  A row whose Set by differs from the row before's (read from the rows, so a change
+  to or from blank counts; never the first row) has a heavy top rule and its Set by in bold.
+- **Layout** (Roth conversions tab): the settings (the accounts, Show withdrawals, step 1
+  and step 2, with Compare) and the year table are inside the one form. When the form
+  is wide enough for both at full width (a container query, 104rem, sized for the
+  table at its narrowest: amount and withdrawal inputs showing), the settings are a
+  26rem column beside the table. Below that, including on a phone, they collapse into
+  a details, "Edit conversion settings", with a one-line summary (the accounts, step 1
+  and each target; kept current by an out-of-band swap as the target summaries are),
+  above a full-width table. The details opens when a field of the settings (not a cell
+  of the grid) has an error. Show withdrawals sits under the accounts row, above
+  step 1, outside the grid. The comparison and the test's results stay full width below.
+  Nothing is pinned or sticky.
+- **Year table**: the bar column's header holds the key (Other and Conversion swatches,
+  the ACA swatch when marks show) and the rate of each mark over its place; a visible
+  caption says what the marks and bars are, that figures are in each year's own
+  dollars, and, as they apply, what the heavy rule and the ACA marks mean (this is the
+  text key for screen readers). The two year-end balances are one column, "At year
+  end": the source above the target, each labelled.
+- **Test one target by itself** (9.5, 9.5.1): each run still sweeps one target. Its table has a bar column
+  for the measure picked by "Show in the chart" (no separate chart): a bar from a shared zero rule
+  per row, in the plan's colour where the figure is better than the baseline and the
+  unfavourable colour where it is worse, the best row's bar outlined. The line above
+  the table words the ages tested as the target summaries do, so a From age of 0 reads as no
+  lower bound ("covered up to age 70", "covered the whole plan"), never "ages 0".
   A row has **Add** only when the draft has no conversions (step 1
   None, no targets): it puts the tested target in slot 1 over the tested ages,
   so the plan is exactly the run that was measured and keeps following the
@@ -1627,7 +1651,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   7.6.1). Step 2's Fill to select (Target 1) is the fill's on/off switch: None (only step 1)
   is off; Federal tax bracket, Medicare IRMAA tier, ACA income limit and AGI amount
   are the kinds, each with a control fitted to it, the ages, and for AGI a yearly
-  change. Add another target (7.6.2) adds a second and a third block of the same. With a target, the conversions grid adds a Set by column (7.6.2). With a fill,
+  change. Add another target (7.6.2) adds a second and a third block of the same. With a target, the conversions grid adds a Set by column (7.6.2). The tab's layout: 7.6.1. With a fill,
   entered or calculated amounts are its floor and the converted amount is shown
   read-only beside them. Setup has no conversion section; its header shows the mode. With the ACA estimate on, the bars mark where
   ACA income reaches 100% and 400% of the poverty guideline. Setup's Health

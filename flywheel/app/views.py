@@ -398,7 +398,8 @@ def conversion_rows(s: Scenario, rows: list[YearRow], accounts: tuple[str, str] 
     c = s.conversions
     src, tgt = (c.source, c.target) if c else accounts
     out = []
-    for r in rows:
+    prev = None
+    for i, r in enumerate(rows):
         br = brackets(s, r.year, r.household.mfj)
         ot = r.tax.ordinary_taxable
         k = max((j for j, (lo, _) in enumerate(br) if lo <= ot), default=0)
@@ -413,6 +414,8 @@ def conversion_rows(s: Scenario, rows: list[YearRow], accounts: tuple[str, str] 
                 "age": r.age,
                 "conversion": r.conversion,
                 "set_by": set_by(r.fill_by),
+                "set_by_changed": i > 0
+                and set_by(r.fill_by) != prev,  # a different target takes over (or the first or last one stops): a heavy rule
                 "taxable_conversion": conv,
                 "rate": top_rate,
                 "room": room,
@@ -427,6 +430,7 @@ def conversion_rows(s: Scenario, rows: list[YearRow], accounts: tuple[str, str] 
                 "aca_marks": aca_marks(s, r, ot, dom),
             }
         )
+        prev = set_by(r.fill_by)
     return out
 
 
@@ -897,6 +901,20 @@ def cash_flags(cmp) -> list[dict]:
     return out
 
 
+def age_span(a: str, b: str) -> str:
+    """Ages as typed ("" or 0 for no bound) in words: "ages 50 to 65", "age 70 to the end of the plan", "up to age 64", "the whole plan"."""
+    a, b = a.strip(), b.strip()
+    if not a.lstrip("0"):  # a blank From age is stored as 0: word both as no lower bound
+        a = ""
+    if not (a or b):
+        return "the whole plan"
+    if not b:
+        return f"age {a} to the end of the plan"
+    if not a:
+        return f"up to age {b}"
+    return f"age {a}" if a == b else f"ages {a} to {b}"
+
+
 def fill_sums(v: dict[str, str]) -> dict[str, str]:
     """One line per step 2 target for its collapsed header, from the form's text: the level as Fill.label() words it and the ages
     ("22% bracket · ages 50 to 65"). Empty for a target that is None, or kept behind one that is (7.6.2: a hidden slot is not read)."""
@@ -922,19 +940,23 @@ def fill_sums(v: dict[str, str]) -> dict[str, str]:
                 what += f" ({'+' if change > 0 else '−'}{float(abs(change) * 100):g}% a year)"
         except (InvalidOperation, ValueError):
             what = plain
-        a, b = v[f"{pre}_from"].strip(), v[f"{pre}_to"].strip()
-        if not a.lstrip("0"):  # a blank From age is stored as 0: word both as no lower bound
-            a = ""
-        if not (a or b):
-            span = "the whole plan"
-        elif not b:
-            span = f"age {a} to the end of the plan"
-        elif not a:
-            span = f"up to age {b}"
-        else:
-            span = f"age {a}" if a == b else f"ages {a} to {b}"
-        out[pre] = f"{what} · {span}"
+        out[pre] = f"{what} · {age_span(v[f'{pre}_from'], v[f'{pre}_to'])}"
     return out
+
+
+def conv_sum(v: dict[str, str], names: tuple[str, str], sums: dict[str, str]) -> str:
+    """One line for the collapsed conversion settings, from the form's text: the accounts, step 1, then each target's `fill_sums` line."""
+    step1 = {"entered": "amounts you enter", "none": ""}.get(v["conv_mode"])
+    if step1 is None:
+        amount, change = v["conv_amount"].strip(), v["conv_change"].strip().rstrip("%")
+        step1 = (
+            f"${amount.lstrip('$')}"
+            + (f" ({change}% a year)" if change.strip("0.") else "")
+            + f" · {age_span(v['conv_from'], v['conv_to'])}"
+        )
+    targets = "; ".join(x for x in sums.values() if x)
+    parts = [f"{names[0]} into {names[1]}", step1, f"{'then ' if step1 else ''}{targets}" if targets else ""]
+    return " · ".join(x for x in parts if x) if step1 or targets else f"{parts[0]} · no conversions"
 
 
 def setup_sums(v: dict[str, str]) -> dict[str, str]:
@@ -1095,7 +1117,7 @@ def target_names(t: sweep.Target) -> tuple[str, str]:
 
 
 def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int], own_base: sweep.Outcome | None = None) -> dict:
-    """Rows, charts and the baseline line for the Sweep tab. `current` is the plan as it stands (its outcome and fill warnings), for its own row
+    """Rows (with a bar per measure) and the baseline line for the whole-plan test. `current` is the plan as it stands (its outcome and fill warnings), for its own row
     when no target is the plan (entered amounts, a calculated schedule, a fill over other ages). `own_base` is the draft's own baseline when the test's
     plan has an account the draft lacks (a Conversion Roth with conversions off): then no row is the draft, and its row is measured against that."""
     measures = sweep_measures(s)
@@ -1111,7 +1133,27 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int],
         vals = [getattr(r.diff, m) for r in sw.rows]
         if len(set(vals)) > 1:  # a measure no target moves has no best
             best[m] = sw.best(m).target
-    cells = lambda d: [(signed(getattr(d, m)), worse(getattr(d, m), sweep.HIGHER_IS_BETTER[m])) for m in measures]
+    own = _sub(current[0], own_base or sw.baseline) if mine is None else None  # the plan's own row, when no target is it
+    diffs = [r.diff for r in sw.rows] + ([own] if own else [])
+    # one bar per measure, from the zero rule: its place and length as a share of the widest span over every row
+    span = {m: (min(0, *(getattr(d, m) for d in diffs)), max(0, *(getattr(d, m) for d in diffs))) for m in measures}
+
+    def cells(d):
+        out = []
+        for m in measures:
+            x, (lo, hi) = getattr(d, m), span[m]
+            whole = float(hi - lo) or 1.0
+            out.append(
+                dict(
+                    text=signed(x),
+                    bad=worse(x, sweep.HIGHER_IS_BETTER[m]),
+                    left=float(min(x, 0) - lo) / whole * 100,
+                    width=abs(float(x)) / whole * 100,
+                    zero=float(-lo) / whole * 100,
+                )
+            )
+        return out
+
     rows = [
         dict(
             key=target_key(r.target),
@@ -1131,23 +1173,22 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int],
                 key=None,
                 name="Current plan",
                 long="The plan as it stands",
-                cells=cells(_sub(current[0], own_base or sw.baseline)),
+                cells=cells(own),
                 warnings=current[1],
                 best=[],
                 current=own_base is None,
             ),
         )
-    money_fmt = lambda x: charts.money(x)
-    years_fmt = lambda x: f"{'−' if x < 0 else ''}{abs(x):g}"
-    names = [r["name"] for r in rows if r["key"]]
-    out = {}
-    for m, (what, unit) in measures.items():
-        vals = [float(getattr(r.diff, m)) for r in sw.rows]
-        i = next((i for i, r in enumerate(sw.rows) if best.get(m) == r.target), None)
-        out[m] = charts.sweep(names, vals, money_fmt if unit == "$" else years_fmt, i, sweep.HIGHER_IS_BETTER[m], what)
     b = sw.baseline
     line = f"Baseline: ending portfolio {b.ending:,}, lifetime tax {b.taxes:,}, heirs' tax {b.heirs_tax:,}."
-    return dict(measures=measures, rows=rows, charts=out, baseline=line, start_age=sw.start_age, end_age=sw.end_age)
+    return dict(
+        measures=measures,
+        rows=rows,
+        baseline=line,
+        start_age=sw.start_age,
+        end_age=sw.end_age,
+        ages=age_span(str(sw.start_age), str(sw.end_age or "")),
+    )
 
 
 def limit_compare_view(lc: sweep.LimitCompare, s: Scenario, last_age: int) -> dict:

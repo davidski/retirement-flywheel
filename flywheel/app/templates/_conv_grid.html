@@ -6,32 +6,31 @@
 {% if any_wd %}<div data-wd-forced></div>{% endif %}
 <p class="sub wdintro">Show withdrawals adds a column that takes money out of {{ conv_names[1] }}, the account conversions go into, in any mode, up to what it holds after the year's conversion.</p>
 {{ lines(note_lines, "conv-") }}
-<ul class="key" aria-label="Key to the bars">
-  <li><i class="sw sw-other"></i>Other ordinary taxable income</li>
-  <li><i class="sw sw-conv"></i>Conversion</li>
-  <li>Marks: where the 12%, 22%, and 24% brackets start. The bar ends where the 32% bracket starts. Bars show taxable income after the deduction; AGI is before it.</li>
-  {% if has_aca %}<li><i class="sw sw-aca"></i>ACA: where income reaches 100% or 400% of the poverty guideline (an estimate; income is rounded to the Round to step in Setup, so leave a margin below 400%, where the credit ends)</li>{% endif %}
-</ul>
-<p class="sub">Figures here are in each year's own dollars, as the tax brackets are. {{ "Your amounts are entered the same way." if mode == "entered" }}</p>
 <div class="scroll">
 <table class="convs">
-  <caption class="sr-only">Roth conversion by year, with where it falls in the federal brackets</caption>
+  <caption>
+    Roth conversion by year, with where it falls in the federal brackets. Figures are in each year's own dollars, as the tax brackets are.{{ " Your amounts are entered the same way." if mode == "entered" }}
+    Bars show taxable income after the deduction (AGI is before it): other ordinary income first, then the conversion. Marks show where the 12%, 22%, and 24% brackets start; the bar ends where the 32% bracket starts.
+    {% if fill %}A heavy rule marks a year where a different target, or none, starts to set the amount.{% endif %}
+    {% if has_aca %}A dashed mark shows where ACA income reaches 100% or 400% of the poverty guideline (an estimate; income is rounded to the Round to step in Setup, so leave a margin below 400%, where the credit ends).{% endif %}
+  </caption>
   <thead><tr>
     <th scope="col">Year</th><th scope="col">Age</th>
     {% if floor %}<th scope="col">Amount<br>you enter</th><th scope="col">Converted<span class="sr-only"> from {{ src }} to {{ tgt }}</span></th>{% else %}<th scope="col">Converted<span class="sr-only"> from {{ src }} to {{ tgt }}</span></th>{% endif %}
     {% if fill %}<th scope="col" class="l setby">Set by</th>{% endif %}
     <th scope="col" class="wdcol">Withdraw<br>from {{ tgt }}</th>
-    <th scope="col" class="l barcol">Ordinary taxable income in the brackets
+    <th scope="col" class="l barcol"><span class="barkey">Ordinary taxable income in the brackets
+      <span><i class="sw sw-other"></i>Other</span><span><i class="sw sw-conv"></i>Conversion</span>{% if has_aca %}<span><i class="sw sw-aca"></i>ACA</span>{% endif %}</span>
       {# where the rate marks sit, read from the first row; a mark too close to the one before it is left out #}
       <svg class="ticklab" aria-hidden="true">{% set last = namespace(x=-1) %}{% for x, rate in conv[0].ticks %}{% if x - last.x >= 0.16 %}{% set last.x = x %}<text x="{{ (x * 100)|round(1) }}%" y="12" text-anchor="middle">{{ rate|pct }}</text>{% endif %}{% endfor %}</svg>
     </th>
     <th scope="col">Top rate</th><th scope="col">Room in<br>bracket</th><th scope="col">AGI</th>
-    <th scope="col">{{ src }}<br>at year end</th><th scope="col">{{ tgt }}<br>at year end</th>
+    <th scope="col">At year end</th>
   </tr></thead>
   <tbody>
   {% for r in conv %}
   {% set ns = notes.get(r.year) %}
-  <tr id="conv-{{ r.year }}"{% if ns %} class="warned"{% endif %}>
+  <tr id="conv-{{ r.year }}"{% if ns %} class="warned"{% endif %}{% if r.set_by_changed %} data-setchg{% endif %}>
     <th scope="row">{{ r.year }}{% if ns %} {{ marker(r.year, ns) }}{% endif %}</th><td>{{ r.age }}</td>
     {% if mode == "entered" %}
     <td>
@@ -41,7 +40,7 @@
     </td>
     {% if floor %}<td>{{ r.conversion|money }}</td>{% endif %}
     {% else %}<td>{{ r.conversion|money }}</td>{% endif %}
-    {% if fill %}<td class="l setby">{{ r.set_by }}</td>{% endif %}
+    {% if fill %}<td class="l setby{% if r.set_by_changed %} chg{% endif %}">{{ r.set_by }}</td>{% endif %}
     <td class="wdcol">
       <label class="sr-only" for="f-cwd_{{ r.year }}">Withdrawal from {{ tgt }} in {{ r.year }}</label>
       <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-cwd_{{ r.year }}" name="cwd_{{ r.year }}" value="{{ v.get('cwd_' ~ r.year, '') }}" inputmode="decimal" spellcheck="false" data-money class="amt wd{% if conv_errors.get('cwd_' ~ r.year) %} invalid{% endif %}" aria-describedby="err-cwd_{{ r.year }}"{% if conv_errors.get('cwd_' ~ r.year) %} aria-invalid="true"{% endif %}>
@@ -57,7 +56,7 @@
       </svg>{% if r.over %}<span class="over">past 32%</span>{% endif %}
     </td>
     <td>{{ r.rate|pct }}</td><td>{{ r.room|money if r.room is not none else "none" }}</td><td>{{ r.agi|money }}</td>
-    <td>{{ r.source|money }}</td><td>{{ r.target|money }}</td>
+    <td class="bal"><span>{{ r.source|money }} <small>{{ src }}</small></span><span>{{ r.target|money }} <small>{{ tgt }}</small></span></td>
   </tr>
   {% endfor %}
   </tbody>

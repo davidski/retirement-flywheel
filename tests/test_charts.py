@@ -80,15 +80,6 @@ def test_ticks_always_reach_the_highest_value():
         assert t[0] <= lo and t[-1] >= hi, (lo, hi, t)
 
 
-def test_sweep_best_label_stays_below_the_panel_title():
-    names, vals = ["No fill", "10%", "12%", "35%"], [0.0, 22e3, 46e3, -19e3]  # the screenshot: a $20k step, top tick was $40k
-    ch = charts.sweep(names, vals, charts.money, 2, True, "Ending portfolio")
-    title_y = float(re.search(r'<text x="[^"]*" y="([^"]*)" class="ch-pt">', ch.svg).group(1))
-    label_y = float(re.search(r'<text x="[^"]*" y="([^"]*)"[^>]*class="ch-ml ch-bl">', ch.svg).group(1))
-    rect_top = min(float(y) for y in re.findall(r'<rect x="[^"]*" y="([^"]*)"', ch.svg))
-    assert title_y + 12 < label_y < rect_top
-
-
 def test_stacked_bars_start_at_zero_and_total_in_the_table():
     ch = charts.bars(AGES, YEARS, {"Owners' IRAs": [4e4] * 6, "Inherited IRAs": [0, 0, 1e4, 1e4, 0, 0]}, "RMDs")
     assert "$0" in ytick_labels(ch.svg) and ch.svg.count('class="f0"') == 6 and ch.svg.count('class="f1"') == 2  # a bar per year
@@ -165,11 +156,6 @@ def test_hover_names_both_ages_for_a_household():
     ages = [charts.Age(a, f"{a} and {a - 2}") for a in AGES]
     ch = charts.rate(ages, YEARS, [0.04] * 6)
     assert 'data-tip="2027, ages 65 and 63&#10;Plan: 4.0%"' in ch.svg
-
-
-def test_sweep_bars_carry_hover_tips():
-    ch = charts.sweep(["No fill", "12%"], [0.0, 46e3], charts.money, 1, True, "Ending portfolio")
-    assert 'data-tip="12%\nEnding portfolio: ' in ch.svg and "\nBest target" in ch.svg
 
 
 def test_shared_draws_both_charts_on_the_wider_axis():

@@ -783,7 +783,7 @@ def test_the_test_targets_address_leads_to_the_conversions_tab_which_keeps_the_w
         '<details class="sweepbox" id="sweep-box">' in page and "Test one target by itself" in box and "<svg" not in box
     )  # closed, not run
     body = sweep(opened).text  # what the form posts: the default ages and targets
-    assert "<svg" in body and "Replace all conversion settings" not in body
+    assert 'class="mbar' in body and "Replace all conversion settings" not in body
     assert body.count(">Add<span") == 0 and "To use a target in your plan, add a target or open" in body  # the example has amounts
     edit(opened, tab="conversions", conv_mode="none", fill="0")
     body = sweep(opened).text  # no conversions: each target can be added; "No conversions" is the plan as it stands
@@ -794,7 +794,7 @@ def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened
     r = sweep(opened)
     body = r.text
     # the example has Medicare inputs but no ACA block: four measures (no "years without the ACA credit")
-    assert r.status_code == 200 and body.count('<div class="mchart') == 4 and "Years without the ACA credit" not in body
+    assert r.status_code == 200 and len(set(re.findall(r'class="mbar m-(\w+)"', body))) == 4 and "Years without the ACA credit" not in body
     assert body.count(">Add<span") == 0 and "current plan" in body and ">best<" in body
     assert re.search(r'id="m-net" value="net" checked', body) and 'id="m-ending"' not in body  # net is the default
     assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
@@ -2036,7 +2036,13 @@ def test_the_conversions_intro_names_the_account_the_withdraw_column_takes_money
     html = opened.get(f"/s/{NAME}/conversions").text
     assert "takes money out of Roth 1, the account conversions go into, in any mode" in html
     assert "the conversion account in any mode" not in html
-    assert "Bars show taxable income after the deduction; AGI is before it." in html
+    assert (
+        "Bars show taxable income after the deduction (AGI is before it)" in html and "<caption>" in html
+    )  # the key is the table's visible caption
+
+
+def head_of(page):
+    return re.search(r"<thead>.*?</thead>", page, re.S)[0]
 
 
 def test_the_bar_column_header_labels_the_bracket_marks_at_the_rows_own_tick_positions(opened):
@@ -2050,7 +2056,10 @@ def test_the_bar_column_header_labels_the_bracket_marks_at_the_rows_own_tick_pos
         form.conv_accounts(opened.app.drafts[EXAMPLE].values),
     )[0]["ticks"]
     assert [float(x) for x, _ in labels] == [round(x * 100, 1) for x, _ in ticks]  # same place as the marks on the first row's bar
-    assert "Marks: where the 12%, 22%, and 24% brackets start." in page  # the legend sentence stays
+    assert "Marks show where the 12%, 22%, and 24% brackets start" in page  # the caption says what the marks are
+    assert (
+        '<span class="barkey">' in head_of(page) and "Other</span>" in page and "Conversion</span>" in page
+    )  # the swatches sit in the column header
     css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
     assert ".ticklab" in css and "table.convs td input.amt.wd" in css and 'class="amt wd' in page  # lighter, narrower Withdraw inputs
 
@@ -2182,3 +2191,86 @@ def test_the_whole_plan_compare_button_stays_outside_the_targets_and_compare_aga
     assert 'data-compare="0"' not in _slot(page, 1).split("</details>")[0]
     js = (Path(__file__).parents[1] / "flywheel/app/static/app.js").read_text(encoding="utf-8")
     assert 'querySelector("details").open = true' in js and "button[data-again]" in js  # Compare again opens its target before the button
+
+
+def test_a_row_where_set_by_changes_from_the_row_before_gets_a_heavy_rule_and_bold_text(opened):
+    opened.get(f"/s/{NAME}/conversions")  # opens the draft
+    s, rows = opened.app.drafts[EXAMPLE].built.scenario, opened.app.drafts[EXAMPLE].built.cmp.plan.rows
+    by = [None, None, ("limit", "ACA 400%"), ("limit", "ACA 400%"), ("limit", "IRMAA tier 0"), ("limit", "IRMAA tier 0"), None]
+    rows = [replace(r, fill_by=b) for r, b in zip(rows, by)]
+    got = [r["set_by_changed"] for r in views.conversion_rows(s, rows)]
+    assert got == [
+        False,
+        False,
+        True,
+        False,
+        True,
+        False,
+        True,
+    ]  # blank to a target, target to target, and a target to blank; never the first row
+
+
+def test_the_grid_marks_the_rows_where_set_by_changes(opened):
+    edit(opened, "conversions", conv_mode="none", fill_kind="bracket", fill_bracket="22", fill_from="66", fill_to="67")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    rows = re.findall(r"<tr id=\"conv-(\d{4})\"([^>]*)>.*?<td class=\"l setby([^\"]*)\">([^<]*)</td>", html, re.S)
+    heavy = [y for y, attr, _, _ in rows if "data-setchg" in attr]
+    assert len(heavy) == 2 and all(by == "22% bracket" or by == "" for _, _, _, by in rows)  # in at age 66, out after age 67
+    assert all(" chg" in cls for y, _, cls, _ in rows if y in heavy) and not any(" chg" in cls for y, _, cls, _ in rows if y not in heavy)
+
+
+def test_source_and_target_balances_share_one_at_year_end_column_each_labelled(opened):
+    html = opened.get(f"/s/{NAME}/conversions").text
+    head = head_of(html)
+    assert head.count("at year end") == 0 and head.count("At year end") == 1
+    cell = re.search(r'<td class="bal">(.*?)</td>', html, re.S)[1]
+    assert re.findall(r"<small>([^<]*)</small>", cell) == ["IRA 1", "Roth 1"]  # source above target
+    assert len(re.findall(r'<td class="bal">', html)) == len(re.findall(r'<tr id="conv-', html))
+
+
+def test_the_settings_sit_in_one_details_inside_the_form_and_open_on_a_settings_error(opened):
+    html = opened.get(f"/s/{NAME}/conversions").text
+    form_html = html.split('<form id="conv-form"')[1].split("</form>")[0]
+    assert '<details class="convset" id="conv-set">' in form_html and "Edit conversion settings" in form_html
+    assert (
+        form_html.index('id="conv-set"')
+        < form_html.index('id="show-wd"')
+        < form_html.index('class="stepbox"')
+        < form_html.index('id="conv-grid"')
+    )
+    assert 'id="f-conv_source"' in form_html.split('id="conv-grid"')[0] and "Roth 1" in re.search(r'id="conv-sum">([^<]*)<', form_html)[1]
+    edit(opened, "conversions", conv_mode="schedule", conv_amount="abc")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert '<details class="convset" id="conv-set" open>' in html
+    edit(
+        opened, "conversions", conv_mode="entered", conv_amount="1", conv_2027="abc"
+    )  # a message on a grid cell leaves the settings as they were
+    assert '<details class="convset" id="conv-set">' in opened.get(f"/s/{NAME}/conversions").text
+
+
+def test_the_test_result_intro_words_a_from_age_of_0_as_no_lower_bound(opened):
+    edit(opened, "conversions", conv_mode="none", fill_kind="bracket", fill_bracket="22", fill_from="0", fill_to="70")
+    body = sweep(opened).text
+    assert "Conversions covered up to age 70." in body and "ages 0" not in body and "age 0" not in body
+    assert views.age_span("0", "") == "the whole plan" and views.age_span("65", "") == "age 65 to the end of the plan"
+    assert 'id="sweep-ages">up to age 70<' in opened.get(f"/s/{NAME}/conversions").text  # the blank-ages hint in the test's own note
+
+
+def test_the_test_results_table_has_a_bar_column_for_the_measure_shown_with_the_best_row_flagged(opened):
+    body = sweep(opened).text
+    assert (
+        re.search(r'<th scope="col" class="l">Chart</th>', body) and "<figure" not in body and 'class="ch-' not in body
+    )  # no separate chart
+    rows = re.findall(r"<tr[^>]*>.*?</tr>", body.split("<tbody>")[1], re.S)
+    assert rows and all(r.count('class="mbar m-') == 4 for r in rows)  # a bar per measure in each row, CSS shows the one picked
+    assert 'data-best="' in body and ">best<" in body
+    assert any("bad" in r and 'class="mbar' in r for r in rows)  # worse-than-baseline figures stay marked
+
+
+def test_sweep_bars_are_scaled_from_a_shared_zero(opened):
+    body = sweep(opened).text
+    cells = re.findall(
+        r'<svg class="mbar m-net"[^>]*><rect class="(\w+)" x="([\d.]+)" y="0" width="([\d.]+)" height="14"/><path d="M([\d.]+) -2V16"', body
+    )
+    assert len({zero for *_, zero in cells}) == 1  # one zero rule for the measure
+    assert all(float(x) + float(w) <= 300.1 for _, x, w, _ in cells) and max(float(w) for _, _, w, _ in cells) > 0
