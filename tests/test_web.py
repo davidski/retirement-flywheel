@@ -345,6 +345,30 @@ def test_compare_year_table_deflates_from_the_plans_start_year(opened):
     assert cell != f"{round(sum(row.end.values())):,}"  # not the undeflated nominal figure
 
 
+def test_library_names_link_and_actions_sit_in_a_row_menu(opened):
+    html = opened.get("/").text
+    assert f'<a href="/s/{web.store.slug(EXAMPLE)}/setup">{EXAMPLE}</a>' in html
+    assert ">Open<" not in html
+    menu = re.search(r'<details class="pop menu">.*?</div></details>', html, re.S).group(0)
+    assert all(w in menu for w in ("Duplicate", "Rename", "Delete", "permanently?"))
+
+
+def test_year_detail_note_says_totals_may_differ_by_a_dollar(opened):
+    html = opened.get(f"/s/{NAME}/detail?y=2031").text
+    assert "Totals may differ by $1 from rounding." in html and "engine's own" not in html
+
+
+def test_footer_version_label():
+    assert web.version_label("d81d96d") == "dev | d81d96d"
+    assert web.version_label("v0.7.0") == "v0.7.0" and web.version_label("dev") == "dev"
+
+
+def test_compare_explains_colour_and_cash_flow_key_sits_above_the_chart(opened):
+    assert "Coloured figures are worse for you than the baseline." in opened.get(f"/s/{NAME}/compare").text
+    html = opened.get(f"/s/{NAME}/cashflow").text
+    assert 0 < html.index('aria-label="Key to the chart"') < html.index('class="cf-bar"')
+
+
 def test_library_actions(opened):
     opened.post("/new", data={"name": "Copy me", "from": EXAMPLE})
     assert "Copy me" in store.names(opened.app.folder)
@@ -1515,6 +1539,8 @@ def test_the_conversions_grid_has_a_withdraw_column_in_every_mode(opened):
         html = opened.get(f"/s/{NAME}/conversions").text
         assert "Withdraw<br>from Roth 1" in html and 'name="cwd_2027"' in html, (mode, fill)
         assert 'name="cwd_2027" value="" inputmode="decimal" spellcheck="false" data-money' in html
+    edit(opened, conv_mode="entered", fill="0")
+    assert re.search(r'name="conv_2027"[^>]*data-money', opened.get(f"/s/{NAME}/conversions").text)  # shown with thousands separators
     # no conversions at all (mode none, no fill, no withdrawals): the grid and its owner's balances still show
     edit(opened, conv_mode="none", fill="0")
     assert opened.app.drafts[EXAMPLE].built.scenario.conversions is None

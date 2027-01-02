@@ -119,6 +119,11 @@ def app_version() -> str:
         return "v" + metadata.version("retirement-flywheel")
 
 
+def version_label(v: str) -> str:
+    """The footer's text: a release (v0.7.0) as is, a bare commit sha as `dev | sha`."""
+    return f"dev | {v}" if re.fullmatch(r"[0-9a-f]{7,40}", v) else v
+
+
 def pick(request) -> Path:
     return Path(request.app.folder or store.default_dir())
 
@@ -1006,6 +1011,7 @@ def create_app(folder=None) -> App:
     )
     templates.env.globals.update(
         VERSION=app_version(),
+        VERSION_LABEL=version_label(app_version()),
         TABS=TABS,
         CSS_V=int((HERE / "static" / "app.css").stat().st_mtime),
         JS_V=int((HERE / "static" / "app.js").stat().st_mtime),

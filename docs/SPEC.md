@@ -1736,7 +1736,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
     entered money is never hidden. A note under the box explains the column
     while the box is ticked; it names the selected Into account and follows it as it changes. The conversion
     column's header reads "Converted", with the accounts in text for screen
-    readers. Withdrawals work in every mode (entered, calculated, none, with or without a fill;
+    readers. In entered mode its amount inputs show thousands separators
+    (100,000), like every dollar input; a blank stays blank. Withdrawals work in every mode (entered, calculated, none, with or without a fill;
     with none of those, the account's opening balance is what they draw on). Blank
     is no withdrawal; $0 is kept. A draw above what the account holds after the
     year's conversion is capped, and the engine's warning shows above the grid and
@@ -1792,16 +1793,20 @@ Audience: an open-source successor to RPM for Bogleheads users.
   by script on blur, removed before anything is sent).
 - **First run**: a notice (not financial or tax advice; data stays on this
   computer; where it is stored). Also on the library screen; the footer keeps
-  only the advice disclaimer.
+  only the advice disclaimer, with the build beside it: a release as its
+  version (v0.7.0), any other build as `dev | <short commit>`.
+  On the library screen a scenario's name is the link that opens it; Duplicate,
+  Rename, and Delete (which asks first) sit in a menu at the row's end.
 - **Examples**: one synthetic example scenario ships with the app.
 - **Appearance**: system, light, or dark, remembered in a cookie; the dark palette
   meets the same AA contrast floor.
 - **Quality floor**: semantic tables with headers, full keyboard use, visible
   focus, AA contrast, a data-table alternative for each chart, reduced motion
   respected. Desktop first (1280 px+), usable on tablets; phones view results.
-- **Design**: cool chart-paper palette (paper #F6F8F7, ink #1F2B33, grid
-  #D3DCDF, plan #1D6A86, baseline #767E85 dashed, unfavorable #8A3A68);
-  Atkinson Hyperlegible Next with tabular figures; tabs across the top, each
+- **Design**: cool chart-paper palette (paper #F6F8F7, ink #1F2B33, grid #D3DCDF,
+  plan #1D6A86, baseline #767E85 dashed, unfavorable #8A3A68); Atkinson
+  Hyperlegible Next with tabular figures, chosen for legibility (its slashed
+  zero and distinct 1/l/I are intentional; keep them); tabs across the top, each
   given the full width; the Results tab's full-width horizon chart with an age
   ruler marking SS claiming, first RMD, and deaths, and the Roth conversions
   tab's per-year bracket bars, are the signature elements.

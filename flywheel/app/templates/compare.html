@@ -13,7 +13,7 @@
   <button>Compare</button>
 </form>
 {% if other_error %}<p class="problem" role="alert">{{ other_error }}</p>{% else %}
-<p class="sub">Each difference is {{ name }} minus {{ label|lower if not other else label }}.</p>
+<p class="sub">Each difference is {{ name }} minus {{ label|lower if not other else label }}. Coloured figures are worse for you than {{ label if other else "the baseline" }}.</p>
 {% if cmp.narrowed %}<p class="sub" id="overlap-note">Compared over {{ cmp.first_year }}–{{ cmp.last_year }} only (shared years). Years outside that window are left out of every figure and the year table below.</p>{% endif %}
 <div class="cols">
   <section aria-labelledby="h-sum">

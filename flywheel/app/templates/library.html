@@ -12,12 +12,13 @@
   <li>
     <div class="scen-name"><a href="/s/{{ n|slug }}/setup">{{ n }}</a><span>{{ meta }}</span></div>
     <div class="scen-acts">
-      <a class="btn primary" href="/s/{{ n|slug }}/setup" aria-label="Open {{ n }}">Open</a>
-      <details class="pop"><summary class="btn">Duplicate<span class="sr-only"> {{ n }}</span></summary>
+      <details class="pop menu"><summary class="btn" aria-label="Actions for {{ n }}">⋯</summary><div class="menubody">
+      <details class="pop" name="act-{{ loop.index }}"><summary class="btn">Duplicate<span class="sr-only"> {{ n }}</span></summary>
         <form method="post" action="/s/{{ n|slug }}/duplicate" class="inrow"><label for="dup-{{ loop.index }}">Name for the copy</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="dup-{{ loop.index }}" name="to" required maxlength="64" class="txt" value="{{ n }} copy"><button class="primary">Duplicate</button></form></details>
-      <details class="pop"><summary class="btn">Rename<span class="sr-only"> {{ n }}</span></summary>
+      <details class="pop" name="act-{{ loop.index }}"><summary class="btn">Rename<span class="sr-only"> {{ n }}</span></summary>
         <form method="post" action="/s/{{ n|slug }}/rename" class="inrow"><label for="ren-{{ loop.index }}">New name</label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="ren-{{ loop.index }}" name="to" required maxlength="64" class="txt" value="{{ n }}"><button class="primary">Rename</button></form></details>
-      <details class="pop del"><summary>Delete<span class="sr-only"> {{ n }}</span></summary><form method="post" action="/s/{{ n|slug }}/delete"><p>Delete {{ n }} permanently?</p><button class="danger">Delete {{ n }}</button></form></details>
+      <details class="pop del" name="act-{{ loop.index }}"><summary>Delete<span class="sr-only"> {{ n }}</span></summary><form method="post" action="/s/{{ n|slug }}/delete"><p>Delete {{ n }} permanently?</p><button class="danger">Delete {{ n }}</button></form></details>
+      </div></details>
     </div>
   </li>
   {% endfor %}

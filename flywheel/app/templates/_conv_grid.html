@@ -34,7 +34,7 @@
     {% if mode == "entered" %}
     <td>
       <label class="sr-only" for="f-conv_{{ r.year }}">{{ "Amount" if floor else "Conversion" }} in {{ r.year }}</label>
-      <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-conv_{{ r.year }}" name="conv_{{ r.year }}" value="{{ v.get('conv_' ~ r.year, '') }}" inputmode="decimal" spellcheck="false" class="amt{% if conv_errors.get('conv_' ~ r.year) %} invalid{% endif %}" aria-describedby="err-conv_{{ r.year }}"{% if conv_errors.get('conv_' ~ r.year) %} aria-invalid="true"{% endif %}>
+      <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-conv_{{ r.year }}" name="conv_{{ r.year }}" value="{{ v.get('conv_' ~ r.year, '') }}" inputmode="decimal" spellcheck="false" data-money class="amt{% if conv_errors.get('conv_' ~ r.year) %} invalid{% endif %}" aria-describedby="err-conv_{{ r.year }}"{% if conv_errors.get('conv_' ~ r.year) %} aria-invalid="true"{% endif %}>
       <div id="err-conv_{{ r.year }}" class="err">{% if conv_errors.get('conv_' ~ r.year) %}<span class="sr-only">Problem: </span>{{ conv_errors['conv_' ~ r.year] }}{% endif %}</div>
     </td>
     {% if floor %}<td>{{ r.conversion|money }}</td>{% endif %}
