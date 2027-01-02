@@ -79,15 +79,17 @@ def outcome(s: Scenario, proj: Projection, settings: Settings, data_for=None) ->
 
 
 def fill_warnings(proj: Projection) -> int:
-    """Fill warnings of a projection (SPEC 9.4): target already exceeded with no fill, or limited to what the IRA can convert."""
-    return sum(getattr(w, "kind", None) in ("fill_over", "fill_capped") for w in proj.warnings)
+    """Years with a fill warning (SPEC 9.4): target already exceeded with no fill, or limited to what the IRA can convert. A year counts once
+    however many limits warn (7.6.2)."""
+    return len({w.year for w in proj.warnings if getattr(w, "kind", None) in ("fill_over", "fill_capped")})
 
 
 def default_ages(s: Scenario) -> tuple[int, int | None]:
     """SPEC 9.5: the age range of the plan's own conversions (the source IRA owner's), else the whole plan."""
     c = s.conversions
-    if c.fill:
-        return c.fill.start_age, c.fill.end_age
+    if c.fills:  # from the earliest limit's start to the latest one's end, open if any limit runs to the end (7.6.2)
+        ends = [f.end_age for f in c.fills]
+        return min(f.start_age for f in c.fills), None if None in ends else max(ends)
     if c.schedule:
         return c.schedule.start_age, c.schedule.end_age
     birth = s.people[next(a.owner for a in s.accounts if a.name == c.source)].birth_year
@@ -95,10 +97,15 @@ def default_ages(s: Scenario) -> tuple[int, int | None]:
     return (min(years) - birth, max(years) - birth) if years else (s.start_year - birth, None)
 
 
+def own_agi(plan: Scenario) -> Fill | None:
+    """The plan's AGI limit (the first, with several: 7.6.2), whose amount and yearly change are one more row."""
+    return next((f for f in plan.conversions.fills if f.kind == "agi"), None) if plan.conversions else None
+
+
 def targets_for(plan: Scenario, irmaa: bool = False, aca: bool = False) -> tuple[Target, ...]:
     """SPEC 9.5's list: the defaults, the IRMAA tiers if asked and the plan has Medicare inputs, the ACA limits if asked and
     it has an ACA block, and the plan's own AGI amount when its fill is an AGI target."""
-    f = plan.conversions.fill if plan.conversions else None
+    f = own_agi(plan)
     return (
         DEFAULT_TARGETS
         + (IRMAA_TARGETS if irmaa and plan.medicare else ())
@@ -123,14 +130,14 @@ def sweep(
     base_out = outcome(base, project(base, data_for), settings, data_for)
     rows = []
     for kind, value in targets:
-        own = plan.conversions.fill
+        own = own_agi(plan)
         change = own.change if kind == "agi" and own else D(0)  # an AGI row keeps the plan's own yearly change
         fill = Fill(kind, value, start, end, change) if kind else None
         if (
             plan.law_change and kind == "bracket" and not fill_ok_for(plan, fill)
         ):  # a bracket the law change removes (8 step 6): the rest still run
             continue
-        s = replace(plan, conversions=replace(plan.conversions, entered=(), schedule=None, fill=fill))
+        s = replace(plan, conversions=replace(plan.conversions, entered=(), schedule=None, fills=(fill,) if fill else ()))
         proj = project(s, data_for)
         out = outcome(s, proj, settings, data_for)
         rows.append(SweepRow((kind, value), out, _sub(out, base_out), fill_warnings(proj)))

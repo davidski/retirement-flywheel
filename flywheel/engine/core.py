@@ -19,8 +19,9 @@ from .conversions import (
     entered_withdrawal,
     fill_active,
     fill_check,
-    fill_search,
+    fill_set_by,
     fill_step,
+    fill_year,
     qcd_amounts,
     qcd_taxable,
     rmd_divisor,
@@ -311,6 +312,9 @@ class YearRow:
     realized_gain: Decimal = D(0)  # LTCG realized by selling to cover the year's outflows (SPEC 4.5)
     aca_eligible: tuple[bool, ...] = ()  # per person: RPM's ACA flag (SPEC 6.2), whether or not the Medicare model is on
     penalty: Decimal = D(0)  # 10% early-withdrawal penalty (SPEC 8.4); also `tax.penalty`, and inside `tax.total`
+    fill_by: tuple[str, str] | None = (
+        None  # what set a fill year's conversion (SPEC 7.6.2): ("minimum", ""), ("limit", label) or ("all", source IRA)
+    )
 
 
 @dataclass
@@ -850,21 +854,36 @@ def _auto_solve(c: _Run, y: _Year, t: _Trial) -> tuple[int, _Out]:
     return iters, out
 
 
-def _fill_feedback(c: _Run, y: _Year, t: _Trial, out: _Out, search) -> Decimal | None:
-    """SPEC 7.6.1: tell the fill search how the trial came out. Returns the next conversion floor to try, or None when
-    the trial just run is the answer (after its warnings)."""
+def _fill_feedback(
+    c: _Run, y: _Year, t: _Trial, out: _Out, search, active: list, cur: int | None, done: list
+) -> tuple[int | None, Decimal] | None:
+    """SPEC 7.6.1, 7.6.2: tell the fill search how the trial came out for limit `cur`. Returns the next (limit, conversion floor)
+    to try, or None when the trial just run is the year's answer (after its warnings). `active` is [(slot, Fill)]."""
     s, cfg, year, conv_total = c.s, c.s.conversions, y.year, t.dr.conv_total
     magi = medicare_magi(out.tax.agi, out.te, y.foreign, s.round_to)  # the one MAGI the ACA credit uses too (6.2)
-    ok, measure, limit = fill_check(s, cfg.fill, y.d, year, y.hy.mfj, out.tax, magi, magi + _nontaxable_ss(y.hy))
+    check = lambda f: fill_check(s, f, y.d, year, y.hy.mfj, out.tax, magi, magi + _nontaxable_ss(y.hy))
     try:
+        if cur is None:  # the closing trial at the year's answer: nothing to judge
+            return search.send(None)
+        ok, measure, limit = check(active[cur][1])
         return search.send((ok, conv_total, limit - measure))
     except StopIteration as e:
-        if e.value == "over":
-            data = dict(kind=cfg.fill.kind, level=cfg.fill.value, measure=measure, limit=limit)
-            t.dr.tw.append(Warn(f"{year}: fill target already exceeded with no fill ({measure} over {limit})", "fill_over", year, data))
-        elif e.value == "capped" and conv_total:  # nothing to warn about once the IRA is empty
-            text = f"{year}: fill limited to {conv_total}, all the {cfg.source} can convert; the target has room left"
-            t.dr.tw.append(Warn(text, "fill_capped", year, dict(converted=conv_total, source=cfg.source)))
+        over, capped, _ = e.value
+        done.append(e.value)
+        several = len(cfg.fills) > 1  # the warnings name their limit only when there is a choice
+        for i in over:  # the last trial is the one with no fill: every failing limit is judged on it
+            slot, f = active[i]
+            _, measure, limit = check(f)
+            data = dict(kind=f.kind, level=f.value, measure=measure, limit=limit) | (dict(slot=slot) if several else {})
+            which = f"limit {slot + 1} ({f.label()})" if several else "target"
+            t.dr.tw.append(Warn(f"{year}: fill {which} already exceeded with no fill ({measure} over {limit})", "fill_over", year, data))
+        if capped and conv_total:  # nothing to warn about once the IRA is empty
+            names = " and ".join(f"limit {slot + 1} ({f.label()})" for slot, f in active)
+            text = f"{year}: fill limited to {conv_total}, all the {cfg.source} can convert; " + (
+                f"{names} {'has' if len(active) == 1 else 'have'} room left" if several else "the target has room left"
+            )
+            data = dict(converted=conv_total, source=cfg.source) | (dict(slots=tuple(slot for slot, _ in active)) if several else {})
+            t.dr.tw.append(Warn(text, "fill_capped", year, data))
     return None
 
 
@@ -897,7 +916,7 @@ def _end_warnings(c: _Run, y: _Year, end: dict[str, Decimal], warns: list) -> No
     warns += inh.deadline_warnings(accts, end, year, s.start_year)
 
 
-def _close_year(c: _Run, y: _Year, t: _Trial, out: _Out, iters: int, warns: list) -> YearRow:
+def _close_year(c: _Run, y: _Year, t: _Trial, out: _Out, iters: int, warns: list, fill_by: tuple[str, str] | None = None) -> YearRow:
     """SPEC 3.1 step 9 and the year's warnings: commit the answer trial's state, then hand the end balances to the next year."""
     s, r, accts, dr, year, hy = c.s, c.r, c.accts, t.dr, y.year, y.hy
     paid_auto, take, earn_t, earn, interest, qd, tax, te, undist, aca, gain = out
@@ -958,6 +977,7 @@ def _close_year(c: _Run, y: _Year, t: _Trial, out: _Out, iters: int, warns: list
         gain,
         flags,
         tax.penalty,
+        fill_by,
     )
     c.basis = basis
     c.taxable, c.bal, c.prior_tax = end["taxable"], {k: v for k, v in end.items() if k != "taxable"}, tax.total
@@ -972,18 +992,17 @@ def project(s: Scenario, data_for=None) -> Projection:
         y = _open_year(c, n, warns)
         # SPEC 7.6.1: a fill-to-target year is evaluated in trials of the conversion; undo what a trial changed.
         cfg = s.conversions
-        search = (
-            fill_search(fill_step(s.round_to, s.auto_withdrawals))
-            if cfg and cfg.fill and fill_active(cfg.fill, y.ages[c.accts[cfg.source].owner])
-            else None
-        )
-        floor = next(search) if search else D(0)
+        age = cfg and y.ages[c.accts[cfg.source].owner]
+        active = [(slot, f) for slot, f in enumerate(cfg.fills) if fill_active(f, age)] if cfg else []  # 7.6.2: ranges may overlap
+        search = fill_year(fill_step(s.round_to, s.auto_withdrawals), len(active)) if active else None
+        cur, floor, done = *(next(search) if search else (0, D(0))), []
         while True:
             t = _trial_setup(c, y, floor)
             iters, out = _auto_solve(c, y, t)
-            if search and (nxt := _fill_feedback(c, y, t, out, search)) is not None:
-                floor = nxt
+            if search and (nxt := _fill_feedback(c, y, t, out, search, active, cur, done)) is not None:
+                cur, floor = nxt
                 continue
             break
-        rows.append(_close_year(c, y, t, out, iters, warns))
+        by = fill_set_by(done[0], active, cfg.source, t.dr.conv_total) if done else None
+        rows.append(_close_year(c, y, t, out, iters, warns, by))
     return Projection(rows, warns)

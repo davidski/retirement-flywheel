@@ -23,7 +23,7 @@ def scen(fill=None, ira=600000, born=1960, years=1, conv=None, **kw):
         taxable_balance=D(100000),
         taxable_return=D(0),
         qualified_share=D(0),
-        conversions=Conversions("ira", "conv", fill=fill, **(conv or {})),
+        conversions=Conversions("ira", "conv", fills=(fill,) if fill else (), **(conv or {})),
     )
     return Scenario(**{**base, **kw})
 
@@ -66,7 +66,7 @@ def test_irmaa_uses_the_years_own_joint_thresholds():
 def test_aca_limit_is_a_share_of_the_poverty_guideline():
     s = scen(Fill("aca", D("2.5")), born=1965, medicare=MedicareConfig())  # 61: under 65
     assert conv(s) == [D(39100)]  # 2.5 x 15,650 = 39,125, down to Round_To
-    p = project(dataclasses.replace(s, conversions=Conversions("ira", "conv", fill=Fill("aca", D(4)))))
+    p = project(dataclasses.replace(s, conversions=Conversions("ira", "conv", fills=(Fill("aca", D(4)),))))
     assert p.rows[0].conversion == D(62600) and p.rows[0].aca_eligible == (False,)  # exactly 400% is not "below" it
 
 
@@ -160,7 +160,7 @@ def test_trials_leave_no_state_behind():
     )
     plain = scen(None, years=4)
     plain = dataclasses.replace(plain, accounts=(acct, plain.accounts[1]), conversions=None)
-    filled = dataclasses.replace(plain, conversions=Conversions("ira", "conv", fill=Fill("bracket", D("0.12"))))
+    filled = dataclasses.replace(plain, conversions=Conversions("ira", "conv", fills=(Fill("bracket", D("0.12")),)))
     a, b = project(plain).rows, project(filled).rows
     assert [r.contributions for r in a] == [r.contributions for r in b] and [r.scheduled for r in a] == [r.scheduled for r in b]
     assert [w for w in project(filled).warnings if "capped" in w] == []
@@ -168,11 +168,13 @@ def test_trials_leave_no_state_behind():
 
 def test_no_fill_changes_nothing_and_the_baseline_has_none():
     base = scen(None, conv=dict(entered=((2026, D(5000)),)), years=3)
-    off = dataclasses.replace(base, conversions=dataclasses.replace(base.conversions, fill=Fill("agi", D(1), start_age=99)))  # never active
+    off = dataclasses.replace(
+        base, conversions=dataclasses.replace(base.conversions, fills=(Fill("agi", D(1), start_age=99),))
+    )  # never active
     a, b = project(base), project(off)
     assert a.rows == b.rows and a.warnings == b.warnings
     plan = scen(Fill("bracket", D("0.12")), years=2)
-    assert conv(derive_baseline(plan)) == [0, 0] and derive_baseline(plan).conversions.fill is None
+    assert conv(derive_baseline(plan)) == [0, 0] and derive_baseline(plan).conversions.fills == ()
 
 
 @pytest.mark.parametrize(
@@ -316,4 +318,4 @@ def test_a_fill_year_matches_the_same_plan_with_its_conversions_entered():
     entered = tuple((r.year, r.conversion) for r in filled.rows)
     assert all(c for _, c in entered)  # every year converts, so every year runs trials
     fixed = project(scen(None, accounts=accts, conv=dict(entered=entered), **kw))
-    assert filled.rows == fixed.rows
+    assert [dataclasses.replace(r, fill_by=None) for r in filled.rows] == fixed.rows  # what set each amount is the one difference

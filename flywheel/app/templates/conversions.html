@@ -7,7 +7,7 @@
 {% else %}
 <p class="sub">Each row shows where the year's conversion lands in the federal brackets, how much room is left before the next rate, and what stays in the IRA. The Withdraw column takes money out of the conversion account in any mode, up to what it holds after the year's conversion.</p>
 {% for m in ("entered", "schedule", "none") %}<form id="mode-{{ m }}" method="post" action="/s/{{ name|slug }}/conversions/mode"></form>{% endfor %}
-<form id="conv-form" class="convform" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-target="#conv-grid" hx-swap="innerHTML" hx-sync="this:replace">
+<form id="conv-form" class="convform" autocomplete="off" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-target="#conv-grid" hx-swap="innerHTML" hx-sync="this:replace">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="conversions">
 <div class="convrow">
   {{ sel("conv_source", "Convert from", (("p1_ira", "IRA 1"), ("p2_ira", "IRA 2"))) }}
@@ -18,7 +18,7 @@
   <div class="stepbox">
   <h3>1. First, convert this much</h3>
   <div class="modes" role="group" aria-label="1. First, convert this much">
-    {% for m, label in (("none", "None"), ("schedule", "Calculated schedule"), ("entered", "Amounts you enter")) %}
+    {% for m, label in (("none", "None"), ("entered", "Amounts you enter"), ("schedule", "Calculated schedule")) %}
     <button form="mode-{{ m }}" name="mode" value="{{ m }}"{% if m == mode %} aria-pressed="true"{% endif %}>{{ label }}</button>
     {% endfor %}
   </div>
@@ -31,15 +31,24 @@
   <div class="stepbox">
   <h3>2. Then convert more, up to a limit, if it isn't reached yet</h3>
   <p class="note">Unsure which target to use? <a href="/s/{{ name|slug }}/sweep">Test targets</a> without changing your plan.</p>
-  {{ sel("fill_kind", "Limit", (("none", "None (only step 1)"), ("bracket", "Federal tax bracket"), ("irmaa", "Medicare IRMAA tier"), ("aca", "ACA income limit"), ("agi", "AGI amount"))) }}
+  {% macro slot(pre, n) %}
+  <div class="fslot"{% if n > 1 %} id="fslot-{{ n }}"{% endif %} role="group" aria-label="Limit {{ n }}">
+  <div class="limitrow">{{ sel(pre ~ "_kind", "Limit" if n == 1 else "Limit " ~ n, (("none", "None (only step 1)" if n == 1 else "None"), ("bracket", "Federal tax bracket"), ("irmaa", "Medicare IRMAA tier"), ("aca", "ACA income limit"), ("agi", "AGI amount"))) }}
+  <button type="button" hx-post="/s/{{ name|slug }}/removerow?remove=fill&amp;row={{ n }}" class="btn rm{% if n == 1 %} rm-first{% endif %}" aria-label="Remove limit {{ n }}" title="Remove">×</button></div>
   <div class="when-fill">
-  <div class="k-bracket">{{ sel("fill_bracket", "Fill to the top of the bracket taxed at", (("10", "10%"), ("12", "12%"), ("22", "22%"), ("24", "24%"), ("32", "32%"), ("35", "35%"))) }}</div>
-  <div class="k-irmaa">{{ sel("fill_irmaa", "Stay in IRMAA tier", (("0", "0: no surcharge"), ("1", "1: first surcharge"), ("2", "2"), ("3", "3"), ("4", "4: below the top tier"))) }}</div>
-  <div class="k-aca">{{ fld("fill_aca", "Keep ACA income at or under, % of the poverty guideline", "%") }}<p class="note">The age is not tested: set the ages above to the years before 65.</p></div>
-  <div class="k-agi">{{ fld("fill_agi", "Keep AGI at or under, in first-year dollars", "$") }}{{ fld("fill_change", "Yearly change of that amount (0: fixed)", "%") }}</div>
-  {{ fld("fill_from", "From age (of the person converting)") }}{{ fld("fill_to", "To age (blank for the end of the plan)") }}
-  <p class="note">Fill amounts are rounded down to the Round to step in Setup (at least $1 with automatic withdrawals). The IRMAA target needs Model Medicare IRMAA surcharges, in Setup under Health insurance.</p>
+  <div class="k-bracket">{{ sel(pre ~ "_bracket", "Fill to the top of the bracket taxed at", (("10", "10%"), ("12", "12%"), ("22", "22%"), ("24", "24%"), ("32", "32%"), ("35", "35%"))) }}</div>
+  <div class="k-irmaa">{{ sel(pre ~ "_irmaa", "Stay in IRMAA tier", (("0", "0: no surcharge"), ("1", "1: first surcharge"), ("2", "2"), ("3", "3"), ("4", "4: below the top tier"))) }}</div>
+  <div class="k-aca">{{ fld(pre ~ "_aca", "Keep ACA income at or under, % of the poverty guideline", "%") }}<p class="note">The age is not tested: set the ages above to the years before 65.</p></div>
+  <div class="k-agi">{{ fld(pre ~ "_agi", "Keep AGI at or under, in first-year dollars", "$") }}{{ fld(pre ~ "_change", "Yearly change of that amount (0: fixed)", "%") }}</div>
+  {{ fld(pre ~ "_from", "From age (of the person converting)") }}{{ fld(pre ~ "_to", "To age (blank for the end of the plan)") }}
+  {% if n == 1 %}<p class="note">Fill amounts are rounded down to the Round to step in Setup (at least $1 with automatic withdrawals). The IRMAA target needs Model Medicare IRMAA surcharges, in Setup under Health insurance.</p>{% endif %}
   </div>
+  </div>
+  {% endmacro %}
+  {# several limits (SPEC 7.6.2): nothing here depends on the stored values, because only #conv-grid is swapped on an edit; the CSS hides a limit, its ×
+     and Add another limit from the Limit selects (a slot is in use when its Limit is not None) #}
+  {{ slot("fill", 1) }}{{ slot("fill2", 2) }}{{ slot("fill3", 3) }}
+  <p class="addlimit"><button type="button" hx-post="/s/{{ name|slug }}/addrow?add=fill" class="btn">Add another limit</button></p>
   </div>
 </div>
 <div id="conv-grid">{% include "_conv_grid.html" %}</div>

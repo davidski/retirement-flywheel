@@ -1,7 +1,7 @@
 {% from "_warn.html" import lines, marker %}
 {% if conv %}
 {% set c = s.conversions %}{% set src = c.source if c else conv_names[0] %}{% set tgt = c.target if c else conv_names[1] %}
-{% set fill = c.fill if c else None %}{% set floor = mode == "entered" and fill %}
+{% set fill = c.fills if c else () %}{% set floor = mode == "entered" and fill %}
 {% set has_aca = conv|selectattr("aca_marks")|list|length > 0 %}
 {{ lines(note_lines, "conv-") }}
 <ul class="key" aria-label="Key to the bars">
@@ -17,6 +17,7 @@
   <thead><tr>
     <th scope="col">Year</th><th scope="col">Age</th>
     {% if floor %}<th scope="col">Amount<br>you enter</th><th scope="col">Converted<br>{{ src }} to {{ tgt }}</th>{% else %}<th scope="col">Convert<br>{{ src }} to {{ tgt }}</th>{% endif %}
+    {% if fill %}<th scope="col" class="l">Set by</th>{% endif %}
     <th scope="col">Withdraw<br>from {{ tgt }}</th>
     <th scope="col" class="l">Ordinary taxable income in the brackets</th>
     <th scope="col">Top rate</th><th scope="col">Room in<br>bracket</th><th scope="col">AGI</th>
@@ -35,13 +36,14 @@
     </td>
     {% if floor %}<td>{{ r.conversion|money }}</td>{% endif %}
     {% else %}<td>{{ r.conversion|money }}</td>{% endif %}
+    {% if fill %}<td class="l">{{ r.set_by }}</td>{% endif %}
     <td>
       <label class="sr-only" for="f-cwd_{{ r.year }}">Withdrawal from {{ tgt }} in {{ r.year }}</label>
       <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-cwd_{{ r.year }}" name="cwd_{{ r.year }}" value="{{ v.get('cwd_' ~ r.year, '') }}" inputmode="decimal" spellcheck="false" data-money class="amt{% if conv_errors.get('cwd_' ~ r.year) %} invalid{% endif %}" aria-describedby="err-cwd_{{ r.year }}"{% if conv_errors.get('cwd_' ~ r.year) %} aria-invalid="true"{% endif %}>
       <div id="err-cwd_{{ r.year }}" class="err">{% if conv_errors.get('cwd_' ~ r.year) %}<span class="sr-only">Problem: </span>{{ conv_errors['cwd_' ~ r.year] }}{% endif %}</div>
     </td>
     <td class="l">
-      <svg class="bar" viewBox="0 0 300 16" preserveAspectRatio="none" role="img" aria-label="{{ r.ordinary|money }} other ordinary taxable income and {{ r.taxable_conversion|money }} of the {{ r.conversion|money }} conversion taxable{% if r.over %}, past the 32% bracket{% endif %}{% for x, text in r.aca_marks %}; ACA {{ text }} near {{ (x * 100)|round|int }}% of the bar{% endfor %}">
+      <svg class="bar" viewBox="0 0 300 16" preserveAspectRatio="none" role="img" aria-label="{{ r.ordinary|money }} other ordinary taxable income and {{ r.taxable_conversion|money }} of the {{ r.conversion|money }} conversion taxable{% if r.set_by %}, conversion set by {{ r.set_by }}{% endif %}{% if r.over %}, past the 32% bracket{% endif %}{% for x, text in r.aca_marks %}; ACA {{ text }} near {{ (x * 100)|round|int }}% of the bar{% endfor %}">
         <rect x="0" y="0" width="300" height="16" class="bar-bg"/>
         <rect x="0" y="0" width="{{ (r.bar_other * 300)|round(1) }}" height="16" class="bar-other"/>
         <rect x="{{ (r.bar_other * 300)|round(1) }}" y="0" width="{{ (r.bar_conv * 300)|round(1) }}" height="16" class="bar-conv"/>

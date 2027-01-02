@@ -203,6 +203,12 @@ def _upgrade_v1(sc):
         if moved is not None and sc.get("aca") is not None:
             raise ValueError("scenario: aca is given twice (scenario.aca and scenario.medicare.aca)")
         sc["aca"] = sc.get("aca") if moved is None else moved
+    if isinstance(sc, dict) and isinstance(sc.get("conversions"), dict) and "fill" in sc["conversions"]:  # before several limits (7.6.2)
+        c = sc["conversions"]
+        one = c.pop("fill")
+        if "fills" in c:
+            raise ValueError("scenario.conversions: fill is given twice (fill and fills)")
+        c["fills"] = [] if one is None else [one]
     if isinstance(sc, dict) and "ss_baseline" in sc:
         _migrate_ss_baseline(sc)
     if isinstance(sc, dict):

@@ -36,6 +36,7 @@ class Contribution(Schedule):
 
 
 FILL_KINDS = get_args(FillKind)
+MAX_FILLS = 3
 FILL_CAP = D(10) ** 15  # a trial no account can reach: the conversion is then all the IRA can convert
 
 
@@ -51,6 +52,15 @@ class Fill:
     start_age: int = 0
     end_age: int | None = None  # last age; None = horizon
     change: Decimal = D(0)  # agi only
+
+    def label(self) -> str:
+        """The limit in a few words, level included (7.6.2: warnings name a limit by it when there are several)."""
+        return {
+            "bracket": f"{self.value * 100:.0f}% bracket",
+            "irmaa": f"IRMAA tier {int(self.value)}",
+            "aca": f"ACA {self.value * 100:.0f}%",
+            "agi": f"AGI ${self.value:,.0f}",
+        }[self.kind]
 
     def __post_init__(self):
         ok = (
@@ -79,7 +89,7 @@ class Conversions:
     entered: tuple[tuple[int, Decimal], ...] = ()
     schedule: Schedule | None = None
     withdrawals: tuple[tuple[int, Decimal], ...] = ()
-    fill: Fill | None = None  # plan only; a floor under the entered or calculated amount (SPEC 7.6.1)
+    fills: tuple[Fill, ...] = ()  # plan only, up to MAX_FILLS; a floor under the entered or calculated amount (SPEC 7.6.1, 7.6.2)
 
 
 @dataclass(frozen=True)
@@ -118,7 +128,8 @@ def scenario_ok(s) -> bool:
                 and accts[c.source].owner == accts[c.target].owner
                 and accts[c.target].contribution is None
                 and not (c.entered and c.schedule)
-                and (c.fill is None or fill_ok_for(s, c.fill))
+                and len(c.fills) <= MAX_FILLS
+                and all(fill_ok_for(s, f) for f in c.fills)
                 and pairs(c.entered)
                 and pairs(c.withdrawals)
             )
@@ -223,9 +234,9 @@ def fill_search(step: Decimal):
     value "over" (target exceeded with no fill), "capped" (met at all the IRA can convert) or "ok" (the
     largest multiple of `step` that meets it: the next multiple fails).
 
-    Trials: none; then the slope-1 guess (a conversion adds dollar for dollar, more with Social Security),
-    which usually overshoots a little; then secant steps on the margin, each hit followed by the next
-    multiple up, which ends it on a straight stretch; plain bisection after six secant steps."""
+    Trials: none; then the slope-1 guess (a conversion adds dollar for dollar, more with Social Security), which
+    usually overshoots a little; then secant steps on the margin, each hit followed by the next multiple up, which
+    ends it on a straight stretch; plain bisection after six secant steps."""
     up = lambda x: (x / step).to_integral_value(ROUND_CEILING) * step  # ceiling on the step grid
     ok, lo, m_lo = yield D(0)
     if not ok:
@@ -258,6 +269,45 @@ def fill_search(step: Decimal):
         lo, m_lo, hi, m_hi = (mid, m, hi, m_hi) if ok else (lo, m_lo, mid, m)
     yield lo
     return "ok"
+
+
+def fill_year(step: Decimal, n: int):
+    """SPEC 7.6.2: the 7.6.1 search of each of `n` active limits in slot order, each on its own from the year's opening state (a
+    trial leaves no trace), then the year's trial at the smallest answer unless the last search already ended there. Yields
+    (limit, floor) and is sent what `fill_search` is; the closing trial is yielded as (None, floor) and needs no answer. Ends
+    with (failing limits, stopped at what the IRA can convert, binding limit): the trial just run is the year's answer.
+    Limits are indexes into the active ones."""
+    answers, last = [], None  # (result, conversion at the answer) per limit; the conversion of the last trial run
+    for i in range(n):
+        g = fill_search(step)
+        try:
+            floor = next(g)
+            while True:
+                got = yield i, floor
+                last = got[1]
+                floor = g.send(got)
+        except StopIteration as e:
+            answers.append((e.value, last))
+    best = min(c for _, c in answers)
+    if last != best:
+        yield None, best
+    over = [i for i, (r, _) in enumerate(answers) if r == "over"]
+    binding = next((i for i, (r, c) in enumerate(answers) if r == "ok" and c == best), None)
+    return over, all(r == "capped" for r, _ in answers), binding
+
+
+def fill_set_by(result: tuple, active: list, source: str, converted: Decimal) -> tuple[str, str] | None:
+    """SPEC 7.6.2: what set a fill year's conversion, from `fill_year`'s result and the active [(slot, Fill)]. ("minimum", ""): the
+    step 1 amount was more than the limits allow; ("limit", label): the binding limit; ("all", source): the IRA ran out below every
+    limit. None: nothing converted."""
+    over, capped, binding = result
+    if not converted:
+        return None
+    if over:
+        return "minimum", ""
+    if binding is not None:
+        return "limit", active[binding][1].label()
+    return ("all", source) if capped else None
 
 
 def entered_withdrawal(c: Conversions | None, name: str, year: int, left: Decimal, r, warns) -> Decimal:

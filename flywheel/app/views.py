@@ -385,6 +385,12 @@ def conversion_notes(s: Scenario, warnings: list) -> tuple[list[dict], dict[int,
     return notes.notes(s, warnings, notes.CONVERSION_KINDS)
 
 
+def set_by(by: tuple[str, str] | None) -> str:
+    """SPEC 7.6.2: what set a fill year's conversion, for the grid's Set by column: 'Minimum', the binding limit, or 'All of IRA 1'."""
+    kind, what = by or ("", "")
+    return {"minimum": "Minimum", "limit": what, "all": f"All of {what}"}.get(kind, "")
+
+
 def conversion_rows(s: Scenario, rows: list[YearRow], accounts: tuple[str, str] = ("IRA 1", "Roth 1")) -> list[dict]:
     """Nominal figures per year for the conversions grid: where the conversion sits in the federal brackets.
     `accounts` (source, target) names the accounts when the plan has no conversions (withdrawals alone also need none)."""
@@ -405,6 +411,7 @@ def conversion_rows(s: Scenario, rows: list[YearRow], accounts: tuple[str, str] 
                 "year": r.year,
                 "age": r.age,
                 "conversion": r.conversion,
+                "set_by": set_by(r.fill_by),
                 "taxable_conversion": conv,
                 "rate": top_rate,
                 "room": room,
@@ -1051,11 +1058,11 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int])
     when no target is the plan (entered amounts, a calculated schedule, a fill over other ages)."""
     measures = sweep_measures(s)
     c = s.conversions
-    f = c.fill if c else None
+    f = c.fills[0] if c and len(c.fills) == 1 else None  # several limits (7.6.2) are no single target
     mine = None  # the target the plan already is: the same fill over the same ages, or no conversions at all
     if f and (f.start_age, f.end_age) == (sw.start_age, sw.end_age) and not (c.schedule or any(a for _, a in c.entered)):  # no floor
         mine = (f.kind, f.value)
-    elif c and not (f or c.schedule or any(a for _, a in c.entered)):
+    elif c and not (c.fills or c.schedule or any(a for _, a in c.entered)):
         mine = sweep.NO_FILL
     best = {}
     for m in measures:

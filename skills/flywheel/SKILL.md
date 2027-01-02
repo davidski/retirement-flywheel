@@ -44,7 +44,7 @@ The rules:
   or not at all.
 - `conversions` holds the Roth conversion plan: `entered` lists `[year, amount]`
   pairs; `schedule` is a first amount with a yearly change over an age range;
-  `fill` converts up to a target each year (`bracket`, `irmaa`, `aca`, `agi`).
+  `fills` (up to three limits; the smallest amount each year) convert up to a target each year (`bracket`, `irmaa`, `aca`, `agi`).
   `null` means no conversions.
 - `round_to` (default `"100"`) rounds every computed amount. Use `"0.01"` for
   exact cents when you plan close to an IRMAA or ACA cliff.

@@ -146,7 +146,9 @@ SINK = Scenario(
 )
 SINK2 = dataclasses.replace(  # the other conversion form, a stretch inherited IRA, a taxable-funded SPIA
     SINK,
-    conversions=Conversions("ira1", "conv", schedule=Schedule(D(5000), D("0.1"), 65, 75), fill=Fill("agi", D(90000), 66, 74, D("0.02"))),
+    conversions=Conversions(
+        "ira1", "conv", schedule=Schedule(D(5000), D("0.1"), 65, 75), fills=(Fill("agi", D(90000), 66, 74, D("0.02")),)
+    ),
     accounts=SINK.accounts[:4] + (dataclasses.replace(SINK.accounts[4], inherited=Inherited(2024, "stretch", 65)),) + SINK.accounts[5:],
     spia=Spia(D(20000), "taxable", 70, 71, D(1500), exclusion_ratio=D("0.3")),
 )
@@ -548,6 +550,9 @@ def test_a_frozen_version_1_file_still_loads_with_every_value_kept():
     # The first-year months become the birth month (SPEC 9); every claiming age stays.
     assert [b.pop("first_months") for b in old["scenario"]["ss"] + old["scenario"]["ss_alt"]] == [9, 12, 12]
     old["scenario"]["people"][0]["birth_month"], old["scenario"]["people"][1]["birth_month"] = 4, 1
+    conv = old["scenario"]["conversions"]  # one fill becomes a list of one (SPEC 7.6.2)
+    one = conv.pop("fill")
+    conv["fills"] = [one] if one else []
     _kept(old["scenario"], new["scenario"], "scenario")
     _kept(old["settings"], new["settings"], "settings")
     # The plan uses the alternate set (12 months there, 9 in the primary set). Its first benefit year now pays 9/12 of the
