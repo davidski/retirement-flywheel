@@ -46,9 +46,7 @@ The full rules are in the [specification](https://github.com/davidski/retirement
 
 ### Requirements
 
-Python 3.12 or later, [Git](https://git-scm.com/) (macOS includes it; on
-Debian, Ubuntu or Chromebook Linux run `sudo apt install git`), plus one of
-these installers:
+Python 3.12 or later, plus one of these installers:
 
 - [`pipx`](https://pipx.pypa.io/) (for example, `brew install pipx` or
   `python3 -m pip install --user pipx`).
@@ -60,19 +58,19 @@ these installers:
 Install the `flywheel` command with `pipx`:
 
 ```sh
-pipx install "retirement-flywheel @ git+https://github.com/davidski/retirement-flywheel"
+pipx install retirement-flywheel
 flywheel
 ```
 
 Or with `uv`:
 
 ```sh
-uv tool install "retirement-flywheel @ git+https://github.com/davidski/retirement-flywheel"
+uv tool install retirement-flywheel
 flywheel
 ```
 
 To try the app once without installing it, run
-`uvx --from "retirement-flywheel @ git+https://github.com/davidski/retirement-flywheel" flywheel`.
+`uvx --from retirement-flywheel flywheel`.
 
 If the install prints a "not on PATH" warning, or running `flywheel` says
 `command not found` (or `'flywheel' is not recognized…` on Windows), run
