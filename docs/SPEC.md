@@ -1412,6 +1412,16 @@ with no target (Fill to None), the button is **Compare targets for the whole
 plan**, under the Fill to select. It answers "what would changing this target
 buy me, with the rest of my plan as it is?"
 
+Each target is a collapsible section headed "Target N", as Setup's sections are.
+Its summary, updated as you type, gives the level and the ages ("22% bracket ·
+ages 50 to 65", "IRMAA tier 0 · age 65 to the end of the plan"), and is empty
+for a target with Fill to None. A single target starts open. With several, each
+starts collapsed unless it has a message to show, and Add another target or
+Remove reloads the tab with the target it lands on open. Opening and closing
+survives edits. The target's own Compare button is inside its section, so it
+collapses with it, and **Compare again** opens the target first. The × to remove
+a target and the whole-plan button stay visible when a target is collapsed.
+
 - **Runs**: the draft plan as it stands (step 1 and every other target
   unchanged), with target N's kind and level replaced by each alternative in
   turn, over target N's own ages. With no target, each alternative is added as
@@ -1672,7 +1682,14 @@ Audience: an open-source successor to RPM for Bogleheads users.
     between them. A $0 schedule is kept.
   - Conversion-account withdrawals: a **Withdraw** column in the Roth
     conversions tab's per-year grid, one amount per year beside that year's
-    conversion, in every mode (entered, calculated, none, with or without a fill;
+    conversion, in every mode. The column is hidden until **Show withdrawals**
+    is ticked (view state only: it is not stored in the scenario and never makes
+    the draft unsaved, and a grid update leaves it as it was). While any year has
+    an amount, $0 included, the column shows and the box is on and locked, since
+    entered money is never hidden. The sentence that explains the column names
+    the selected Into account and follows it as it changes. The conversion
+    column's header reads "Converted", with the accounts in text for screen
+    readers. Withdrawals work in every mode (entered, calculated, none, with or without a fill;
     with none of those, the account's opening balance is what they draw on). Blank
     is no withdrawal; $0 is kept. A draw above what the account holds after the
     year's conversion is capped, and the engine's warning shows above the grid and

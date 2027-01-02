@@ -374,6 +374,9 @@
   .fslot:not(:has(option[value=aca]:checked)) .k-aca,
   .fslot:not(:has(option[value=agi]:checked)) .k-agi { display: none; }
   .stepbox:has(.fslot) { padding-right: 2.25rem; }  /* room for each limit's ×, so it stays inside the box and every field keeps one aligned column */
+  .viewopt { margin: 6px 0 2px; } .viewopt .why { display: none; }  /* the note shows only while the box is locked on */
+  .viewopt:has(#show-wd:disabled) .why { display: inline; }
+  .convform:not(:has(#show-wd:checked)) .wdcol { display: none; }  /* read from the box, which the grid swaps never touch */
   .fslot { position: relative; margin-top: 12px; }  /* the × and Compare button sit outside the details, so they stay when a target is collapsed */
   .fslot > details.sect { margin: 0 0 6px; }
   .fslot > details.sect > summary { background: none; font-size: 1rem; }  /* the step's own rule is above; no second one through each target */

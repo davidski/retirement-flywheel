@@ -258,14 +258,23 @@ document.addEventListener("click", (e) => {
     document.querySelector(`button[data-compare="${n}"]`)?.focus();
   }
   const again = e.target.closest?.("button[data-again]");
-  if (again) { // that target's own button if it still shows; else the first compare button that does (its Fill to may now be None)
-    const slot = document.querySelectorAll(".fslot")[Math.max(0, again.dataset.again - 1)];
-    const shown = (b) => b.offsetParent;
-    [...slot?.querySelectorAll("button[data-compare]") ?? []].find(shown)?.click() ?? [...document.querySelectorAll("button[data-compare]")].find(shown)?.click();
+  if (again) { // that target's own button (its target is opened first: a collapsed one holds it); else the first that shows (its Fill to may now be None)
+    const open = (s) => { if (s?.offsetParent) s.querySelector("details").open = true; return [...s?.querySelectorAll("button[data-compare]") ?? []].find((b) => b.offsetParent); };
+    let b = open(document.querySelectorAll(".fslot")[Math.max(0, again.dataset.again - 1)]);
+    for (const s of document.querySelectorAll(".fslot")) b ??= open(s);
+    (b ?? [...document.querySelectorAll("button[data-compare]")].find((x) => x.offsetParent))?.click();
   }
 });
 // The whole-plan test sits inside the edit form: typing in it is not an edit of the plan. Its blank-age placeholders follow the edits.
 document.getElementById("sweep-box")?.addEventListener("input", (e) => e.stopPropagation());
+// Show withdrawals is view state, not an edit: it sends nothing. The box is locked on while any year has a withdrawal (the grid says so with
+// data-wd-forced) and returns to what was chosen once they are cleared.
+document.querySelector(".viewopt")?.addEventListener("input", (e) => e.stopPropagation());
+const wdBox = document.getElementById("show-wd");
+let wdChosen = false;
+wdBox?.addEventListener("change", () => { if (!wdBox.disabled) wdChosen = wdBox.checked; });
+const syncWd = () => { const forced = !!document.querySelector("#conv-grid [data-wd-forced]"); wdBox.disabled = forced; wdBox.checked = forced || wdChosen; };
+document.addEventListener("htmx:afterSettle", () => { if (wdBox) syncWd(); });
 document.addEventListener("htmx:afterSettle", () => {
   const n = document.getElementById("sweep-now");
   if (!n) return;

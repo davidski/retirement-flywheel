@@ -433,6 +433,8 @@ def conv_ctx(ctx):
     """What the Roth conversions tab and its grid need."""
     if ctx["v"]["fill"] != "1":  # the Limit select shows None whenever the fill is off, whatever kind was last chosen
         ctx["v"] = {**ctx["v"], "fill_kind": "none"}
+    # the Withdraw column stays on while any year has an amount, $0 included: hiding entered money is not allowed
+    ctx["any_wd"] = any(v.strip() for k, v in ctx["v"].items() if k.startswith("cwd_"))
     ctx["fill_sums"] = sums = views.fill_sums(ctx["v"])
     shown = [p for p in form.FILL_PRE if sums[p]]
     # SPEC 7.6.2: one target open with its fields; with several, the ones with a message to show (a target just added or removed

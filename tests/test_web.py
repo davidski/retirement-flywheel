@@ -627,7 +627,7 @@ def test_the_mode_buttons_sit_in_step_1_and_post_through_forms_outside_the_conve
 
 def test_fill_results_are_read_only_and_entered_amounts_become_floors(opened):
     r = fill_on(opened, conv_mode="none", fill_from="65", fill_to="66")
-    assert 'name="conv_2027"' not in r.text and "Converted" not in r.text  # read-only, one column
+    assert 'name="conv_2027"' not in r.text and "Amount<br>you enter" not in r.text  # read-only, one column
     html = opened.get(f"/s/{NAME}/conversions").text
     assert "Fill to target" in opened.get(f"/s/{NAME}/results").text and 'name="conv_2027"' not in html
     r = fill_on(opened, conv_mode="entered")
@@ -2100,9 +2100,8 @@ def test_each_target_is_a_collapsible_section_whose_summary_reads_like_its_fill_
         assert '<details class="sect">' in block  # three targets: each starts collapsed
         head = block.split("</summary>")[0]
         assert "Remove target" not in head and "data-compare" not in head  # the × and Compare are not inside the toggle
-        assert (
-            f'aria-label="Remove target {n}"' in block and f'data-compare="{n}"' in block.split("</details>")[1]
-        )  # and stay when collapsed
+        assert f'aria-label="Remove target {n}"' in block.split("</details>")[1]  # the × stays when collapsed
+        assert f'data-compare="{n}"' in block.split("</details>")[0]  # the target's Compare button collapses with it
     assert "22% bracket · age 65 to the end of the plan" in page
     r = edit(opened, tab="conversions", fill_bracket="24")  # the edit response carries the new summaries out of band
     assert '<span hx-swap-oob="innerHTML:#sum-fill">24% bracket · age 65 to the end of the plan</span>' in r.text
@@ -2127,3 +2126,57 @@ def test_the_page_address_of_an_added_target_opens_it(opened):
     assert (
         'closest("details")' in js and "openHash()" in js
     )  # #f-fill2_kind opens the details holding that select (Add and Remove reload there)
+
+
+def test_show_withdrawals_is_a_view_option_off_by_default_that_only_an_entered_amount_forces_on(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    box = re.search(r'<input[^>]*id="show-wd"[^>]*>', page)[0]
+    assert (
+        'type="checkbox"' in box and " checked" not in box and " disabled" not in box and "name=" not in box
+    )  # a real box, off, never sent
+    assert '<label for="show-wd">Show withdrawals</label>' in page and "data-wd-forced" not in page
+    assert page.count('class="wdcol"') == 1 + len(re.findall(r'name="cwd_\d+"', page))  # the header and every year's cell are one column
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ".convform:not(:has(#show-wd:checked)) .wdcol { display: none; }" in css  # read from the box, which the grid swaps never touch
+    r = edit(opened, tab="conversions", cwd_2028="0")  # $0 is an amount too
+    assert "data-wd-forced" in r.text
+    page = opened.get(f"/s/{NAME}/conversions").text
+    box = re.search(r'<input[^>]*id="show-wd"[^>]*>', page)[0]
+    assert " checked" in box and " disabled" in box and "Shown while any year has a withdrawal" in page
+    r = edit(opened, tab="conversions", cwd_2028="")
+    assert "data-wd-forced" not in r.text
+    assert " disabled" not in re.search(r'<input[^>]*id="show-wd"[^>]*>', opened.get(f"/s/{NAME}/conversions").text)[0]
+
+
+def test_toggling_show_withdrawals_is_not_an_edit(opened):
+    opened.get(f"/s/{NAME}/conversions")
+    d = opened.app.drafts[EXAMPLE]
+    before, dirty = dict(d.values), d.dirty
+    js = (Path(__file__).parents[1] / "flywheel/app/static/app.js").read_text(encoding="utf-8")
+    assert '.viewopt")?.addEventListener("input", (e) => e.stopPropagation())' in js  # the box's input event never reaches the edit form
+    assert "show-wd" not in "".join(d.values) and d.values == before and d.dirty == dirty  # nothing of it is in the scenario
+
+
+def test_the_intro_names_the_into_account_and_follows_it_in_the_edit_response(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    assert "Show withdrawals adds a column that takes money out of Roth 1, the account conversions go into, in any mode" in page
+    assert "The Withdraw column takes money out" not in page
+    r = edit(opened, tab="conversions", conv_target="conv", conv_balance="50000", conv_return="4")
+    assert "Show withdrawals adds a column that takes money out of Conversion Roth, the account conversions go into" in r.text
+    assert "takes money out of Roth 1," not in r.text
+
+
+def test_the_converted_column_header_is_one_word_with_the_accounts_for_screen_readers(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    assert '<th scope="col">Converted<span class="sr-only"> from IRA 1 to Roth 1</span></th>' in page
+    assert "Convert<br>" not in page
+
+
+def test_the_whole_plan_compare_button_stays_outside_the_targets_and_compare_again_opens_a_collapsed_one(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    assert page.count('data-compare="0"') == 1 and page.index('data-compare="0"') > page.index(
+        "</details>"
+    )  # after target 1's section, not in it
+    assert 'data-compare="0"' not in _slot(page, 1).split("</details>")[0]
+    js = (Path(__file__).parents[1] / "flywheel/app/static/app.js").read_text(encoding="utf-8")
+    assert 'querySelector("details").open = true' in js and "button[data-again]" in js  # Compare again opens its target before the button
