@@ -1187,7 +1187,7 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int],
         baseline=line,
         start_age=sw.start_age,
         end_age=sw.end_age,
-        ages=age_span(str(sw.start_age), str(sw.end_age or "")),
+        ages=age_span(str(sw.start_age), "" if sw.end_age is None else str(sw.end_age)),
     )
 
 

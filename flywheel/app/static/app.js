@@ -19,7 +19,7 @@ document.addEventListener("click", (e) => {
   const d = e.target.closest?.(".sindex a") && document.querySelector(e.target.closest("a").getAttribute("href"));
   if (d?.matches("details")) d.open = true;
 });
-const openBad = () => document.querySelectorAll("details.sect:not([open])").forEach((d) => { if (d.querySelector(".err:not(:empty)")) d.open = true; });
+const openBad = () => document.querySelectorAll("details.sect:not([open]), details.convset:not([open])").forEach((d) => { if (d.querySelector(".err:not(:empty)")) d.open = true; });
 openBad();
 
 // A table cell's message goes in a full-width row under its row, so it never squeezes the columns. The message keeps its id,
@@ -205,6 +205,7 @@ const cmp = () => document.getElementById("cmp");
 const sweepBox = () => document.getElementById("sweep-result");
 const cmpOpen = (limit) => document.querySelectorAll("button[data-compare]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.compare === limit)));
 const convForm = () => document.getElementById("conv-form");
+const openSettings = () => { const d = document.getElementById("conv-set"); if (d) d.open = true; };
 let pending = false, inflight = 0; // an edit typed and not yet sent; edits sent and not yet answered
 let waiting = null; // a row's button clicked while an edit was not yet saved
 const isEdit = (e) => e.detail.pathInfo?.requestPath.endsWith("/edit");
@@ -255,10 +256,12 @@ document.addEventListener("click", (e) => {
   if (e.target.closest?.(".cmp-hide")) {
     const n = cmp().querySelector("[data-limit]")?.dataset.limit;
     cmp().innerHTML = ""; cmpOpen(null);
-    document.querySelector(`button[data-compare="${n}"]`)?.focus();
+    const b = document.querySelector(`button[data-compare="${n}"]`);
+    if (b) { openSettings(); b.closest("details")?.setAttribute("open", ""); b.focus(); } // a collapsed settings box or target holds it
   }
   const again = e.target.closest?.("button[data-again]");
   if (again) { // that target's own button (its target is opened first: a collapsed one holds it); else the first that shows (its Fill to may now be None)
+    openSettings(); // narrow screens: the settings are collapsed and nothing inside shows
     const open = (s) => { if (s?.offsetParent) s.querySelector("details").open = true; return [...s?.querySelectorAll("button[data-compare]") ?? []].find((b) => b.offsetParent); };
     let b = open(document.querySelectorAll(".fslot")[Math.max(0, again.dataset.again - 1)]);
     for (const s of document.querySelectorAll(".fslot")) b ??= open(s);

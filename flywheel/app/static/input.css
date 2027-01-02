@@ -378,7 +378,7 @@
   .stepbox { border-top: 2px solid var(--color-ink); padding-top: 6px; }
   /* Roth conversions layout: the settings sit beside the table when it fits at full width, else they collapse into a details above it (no JS sizing) */
   .convwrap { container-type: inline-size; }
-  .convset { border: 1px solid var(--color-rule); background: var(--color-surface); border-radius: 3px; padding: 10px 14px; margin: 6px 0 18px; }
+  .convset { border: 1px solid var(--color-rule); background: var(--color-paper);  /* paper, not surface: error text reaches 4.5:1 on it in both themes */ border-radius: 3px; padding: 10px 14px; margin: 6px 0 18px; }
   .convset > summary { display: flex; gap: 10px; cursor: pointer; font-weight: 700; white-space: nowrap; }
   .convset > summary > span:first-child { flex: none; }
   .convset > summary > .sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--color-mute); font-size: .9375rem; }
@@ -388,8 +388,10 @@
   @container (min-width: 104rem) {
     .convlay { display: grid; grid-template-columns: 26rem minmax(0, 1fr); column-gap: 2.5rem; align-items: start; }
     .convset { border: 0; background: none; padding: 0; margin: 0; }
-    .convset > summary { display: none; }
-    .convset::details-content { content-visibility: visible; display: block; }  /* open whatever its state: there is nothing to collapse */
+    @supports selector(::details-content) {  /* without it the summary stays, and opens the settings */
+      .convset > summary { display: none; }
+      .convset::details-content { content-visibility: visible; display: block; }  /* open whatever its state: there is nothing to collapse */
+    }
     .convbody { padding-top: 0; }
   }
   .fslot:has(option[value=none]:checked) .when-fill,
@@ -501,6 +503,7 @@
   .sweep:has(#m-aca_years:checked) .mbar.m-aca_years { display: block; }
   .mbar { width: 12rem; height: 14px; overflow: visible; }  /* a bar from the zero rule, as wide as the measure's span over every row; the figure beside it is the text */
   .mbar .good, .sw-good { fill: var(--color-plan); background: var(--color-plan); } .mbar .worse, .sw-worse { fill: var(--color-bad); background: var(--color-bad); }
+  .mbar .nil { fill: transparent; }  /* a figure of exactly 0: no bar, but a box at the rule that the best row's outline can show */
   .mzero { stroke: var(--color-ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
   .sweep:has(#m-taxes:checked) tr[data-best~=taxes] .mbar rect,
   .sweep:has(#m-heirs_tax:checked) tr[data-best~=heirs_tax] .mbar rect,

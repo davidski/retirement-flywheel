@@ -992,7 +992,10 @@ async def server_error(request, exc):  # Starlette still logs the traceback; the
 def create_app(folder=None) -> App:
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.filters.update(
-        money=money, pct=lambda x: f"{x * 100:.0f}%", slug=store.slug, ages=lambda a: views.age_span(str(a[0]), str(a[1] or ""))
+        money=money,
+        pct=lambda x: f"{x * 100:.0f}%",
+        slug=store.slug,
+        ages=lambda a: views.age_span(str(a[0]), "" if a[1] is None else str(a[1])),
     )
     templates.env.globals.update(
         VERSION=app_version(),

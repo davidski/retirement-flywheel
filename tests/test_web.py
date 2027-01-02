@@ -2274,3 +2274,29 @@ def test_sweep_bars_are_scaled_from_a_shared_zero(opened):
     )
     assert len({zero for *_, zero in cells}) == 1  # one zero rule for the measure
     assert all(float(x) + float(w) <= 300.1 for _, x, w, _ in cells) and max(float(w) for _, _, w, _ in cells) > 0
+
+
+def test_an_upper_age_of_0_is_an_age_and_only_a_missing_one_runs_to_the_end(opened):
+    body = sweep(opened, **{"from": "0", "to": "0"}).text
+    assert "Conversions covered up to age 0." in body and "whole plan" not in body.split("Conversions covered")[1].split(".")[0]
+    assert "ages 0" not in body
+    edit(opened, "conversions", conv_mode="none", fill_kind="bracket", fill_bracket="22", fill_from="0", fill_to="0")
+    assert 'id="sweep-ages">up to age 0<' in opened.get(f"/s/{NAME}/conversions").text
+
+
+def test_a_figure_of_exactly_zero_keeps_an_outlinable_box_at_the_zero_rule(opened):
+    body = sweep(opened).text
+    row = next(r for r in re.findall(r"<tr[^>]*>.*?</tr>", body, re.S) if "No conversions" in r)
+    assert row.count('class="nil"') == 4 and 'class="good"' not in row and 'class="worse"' not in row
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ".mbar .nil" in css and "tr[data-best~=net] .mbar rect" in css
+
+
+def test_the_settings_details_opens_from_scripts_and_the_wide_layout_needs_details_content():
+    root = Path(__file__).parents[1] / "flywheel/app/static"
+    js, css = (root / "app.js").read_text(encoding="utf-8"), (root / "input.css").read_text(encoding="utf-8")
+    assert "details.convset:not([open])" in js  # a message arriving by an htmx swap opens it
+    assert js.count("openSettings()") >= 2  # Compare again and Hide's focus return open the collapsed settings first
+    wide = css.split("@container (min-width: 104rem)")[1].split("\n  }\n")[0]
+    assert "@supports selector(::details-content)" in wide and wide.index("@supports") < wide.index("summary { display: none; }")
+    assert ".convset { border: 1px solid var(--color-rule); background: var(--color-paper);" in css  # error text is 4.5:1 on paper in dark

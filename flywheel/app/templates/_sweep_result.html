@@ -17,7 +17,7 @@
       <th scope="row">{{ r.long }}{% if r.current %} <span class="tag">current plan</span>{% endif %}{% for m in r.best %} <span class="btag m-{{ m }}">best</span>{% endfor %}</th>
       {% for c in r.cells %}<td class="n{% if c.bad %} bad{% endif %}">{{ c.text }}</td>{% endfor %}
       <td class="n">{{ r.warnings }}</td>
-      <td class="l" aria-hidden="true">{% for k in result.measures %}{% set c = r.cells[loop.index0] %}<svg class="mbar m-{{ k }}" viewBox="0 0 300 14" preserveAspectRatio="none"><rect class="{{ 'worse' if c.bad else 'good' }}" x="{{ (c.left * 3)|round(1) }}" y="0" width="{{ (c.width * 3)|round(1) }}" height="14"/><path d="M{{ (c.zero * 3)|round(1) }} -2V16" class="mzero"/></svg>{% endfor %}</td>
+      <td class="l" aria-hidden="true">{% for k in result.measures %}{% set c = r.cells[loop.index0] %}<svg class="mbar m-{{ k }}" viewBox="0 0 300 14" preserveAspectRatio="none">{% if (c.width * 3)|round(1) %}<rect class="{{ 'worse' if c.bad else 'good' }}" x="{{ (c.left * 3)|round(1) }}" y="0" width="{{ (c.width * 3)|round(1) }}" height="14"/>{% else %}<rect class="nil" x="{{ (c.zero * 3 - 4)|round(1) }}" y="0" width="8" height="14"/>{% endif %}<path d="M{{ (c.zero * 3)|round(1) }} -2V16" class="mzero"/></svg>{% endfor %}</td>
       <td>{% if r.key %}
         {% if can_add and r.key != "none" %}<button form="sweep-use" name="target" value="{{ r.key }}">Add<span class="sr-only"> {{ r.long }} as target 1</span></button>{% endif %}{% endif %}</td>
     </tr>
