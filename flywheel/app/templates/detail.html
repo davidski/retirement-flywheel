@@ -35,6 +35,7 @@
         <tr class="tot"><th scope="row">Added to (taken from) the taxable account</th><td>{{ det.net|money }}</td></tr>
       </tbody>
     </table>
+    {% if det.undistributed %}<p class="sub">Of the interest and dividends, {{ det.undistributed|money }} is growth not taxed this year.</p>{% endif %}
     <p class="sub">Withdrawals and RMDs count as money in because they move into the taxable account. Roth conversions stay inside the IRA and Roth accounts and are not shown here.</p>
     {% if det.aca %}
     <table class="second">

@@ -1772,11 +1772,17 @@ Audience: an open-source successor to RPM for Bogleheads users.
   - Where they show: Year detail lists the annuity payments, cash events, the
     RMDs paid as QCDs, and the annuity purchase from the taxable account in the
     money lines, and the QCDs, annuity income, and capital gains in the tax
-    return. The tax return also splits the taxable account's earnings as a
-    1099-DIV/1099-INT would (4.4), each line only when it is not zero:
-    ordinary dividends and interest (non-qualified plus qualified dividends),
-    of which qualified dividends, tax-exempt interest, and earnings not taxed
-    this year; Money in's "Interest and dividends" line is unchanged; Year by year's Income set gains QCD, annuity, and cash-event
+    return. The tax return lines before AGI follow Form 1040's line order
+    (tax-exempt interest 2a, interest and dividends 2b/3a/3b, IRA distributions
+    and conversions 4, annuities 5, Social Security 6a/6b, capital gains 7);
+    amounts never taxed in the year are not on the return. Each optional line
+    shows only when it is not zero. Ordinary dividends and interest is the
+    non-qualified part plus the qualified dividends, as on a 1099-DIV and
+    1099-INT, with the qualified dividends shown as included in it. Money in's
+    "Interest and dividends" line is unchanged; when some of those earnings are
+    never taxed (4.4 undistributed), a note under Money in says how much is
+    growth not taxed this year and does not count in Total in.
+    Year by year's Income set gains QCD, annuity, and cash-event
     columns, and the income chart the annuity payments, when the plan has
     them.
 - **Behavior**: any input change recalculates and swaps in the results

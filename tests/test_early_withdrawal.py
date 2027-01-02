@@ -348,19 +348,29 @@ def test_tax_return_splits_taxable_earnings_as_on_a_1099():
     def lines(s, i=0, dol=None):
         dol, rows = dol or _nominal(s), project(s).rows
         det = views.detail(s, rows, views.figs(s, rows, dol), i, dol)
-        return dict(det["tax_lines"]), dict(det["in"]), rows[i], [a for a, _ in det["tax_lines"]]
+        return dict(det["tax_lines"]), dict(det["in"]), rows[i], [a for a, _ in det["tax_lines"]], det
 
     s = scen((ira(),), years=2, taxable_balance=D(1000000), taxable_return=D("0.05"), qualified_share=D("0.5"))
     s = dataclasses.replace(s, allocation=Allocation("a", tax_exempt_share=D("0.1"), undistributed_share=D("0.2")))
-    tax, inn, r, names = lines(s)
+    tax, inn, r, names, det = lines(s)
     assert r.interest > 0 and r.qualified_dividends > 0 and r.tax_exempt > 0 and r.undistributed > 0
     assert tax["Ordinary dividends and interest"] == r.interest + r.qualified_dividends
     assert tax["Qualified dividends (included above)"] == r.qualified_dividends
-    assert (tax["Tax-exempt interest"], tax["Earnings not taxed this year"]) == (r.tax_exempt, r.undistributed)
-    assert names.index("Earnings not taxed this year") < names.index("Adjusted gross income")
+    assert tax["Tax-exempt interest"] == r.tax_exempt and "Earnings not taxed this year" not in tax  # the undistributed share is a note
+    assert names[: names.index("Adjusted gross income")] == [  # Form 1040 order
+        "Tax-exempt interest",
+        "Ordinary dividends and interest",
+        "Qualified dividends (included above)",
+        "Roth conversion",
+        "Social Security received",
+        "Taxable part of Social Security",
+    ]
+    assert det["undistributed"] == r.undistributed
+    assert det["total_in"] == sum(inn.values())  # the note is not a line of Money in
     # other shares: the tax lines move (and zero ones vanish), the Money in line does not
     other = dataclasses.replace(s, qualified_share=D("0.2"), allocation=Allocation("a", tax_exempt_share=D(0), undistributed_share=D(0)))
-    tax2, inn2, _, _ = lines(other)
+    tax2, inn2, _, _, det2 = lines(other)
+    assert det2["undistributed"] == 0
     assert tax2["Qualified dividends (included above)"] != tax["Qualified dividends (included above)"]
     assert "Tax-exempt interest" not in tax2 and "Earnings not taxed this year" not in tax2
     money = "Interest and dividends (taxable account earnings)"
