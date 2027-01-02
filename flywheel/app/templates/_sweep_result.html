@@ -20,7 +20,7 @@
       {% for text, bad in r.cells %}<td class="n{% if bad %} bad{% endif %}">{{ text }}</td>{% endfor %}
       <td class="n">{{ r.warnings }}</td>
       <td>{% if r.key %}
-        {% if can_add and r.key != "none" %}<button form="sweep-use" name="target" value="{{ r.key }}">Add as target 1<span class="sr-only">: {{ r.long }}</span></button>{% endif %}{% endif %}</td>
+        {% if can_add and r.key != "none" %}<button form="sweep-use" name="target" value="{{ r.key }}">Add<span class="sr-only"> {{ r.long }} as target 1</span></button>{% endif %}{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -28,7 +28,7 @@
   <p class="note"><strong>Best</strong> is chosen for each measure on its own; the test doesn't weigh one measure against another.</p>
   <p class="note"><strong>Value of conversions</strong> subtracts the tax heirs would pay on the traditional IRAs under the 10-year rule, as set in Setup.</p>
   <p class="note"><strong>Fill warnings</strong> count the years when income was already above the target before any conversion, or the IRA had nothing left to convert. After you add a target, the Roth conversions tab lists those years.</p>
-  {% if can_add %}<p class="note"><strong>Add as target 1</strong> makes that row your plan's only conversion setting, over the ages tested. Nothing changes until you select <strong>Save</strong>.</p>
+  {% if can_add %}<p class="note"><strong>Add</strong> makes that row your plan's first target, over the ages tested. Nothing changes until you select <strong>Save</strong>.</p>
   {% else %}<p class="note">To use a target in your plan, add a target or open <strong>Compare other targets</strong> for one. That shows its effect alongside your other settings.</p>{% endif %}
 </div>
 {% endif %}

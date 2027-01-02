@@ -12,15 +12,15 @@
       <th scope="row">{{ r.name }}</th>
       {% for text, bad in r.cells %}<td class="n{% if bad %} bad{% endif %}">{% if loop.first and r.top %}<strong>{{ text }}</strong> <span class="hi" aria-hidden="true">highest</span><span class="sr-only"> highest projected value</span>{% else %}{{ text }}{% endif %}</td>{% endfor %}
       <td class="n">{{ r.warnings }}</td>
-      <td>{% if r.act == "use" %}<button form="cmp-act" name="target" value="{{ r.key }}">{{ "Use for target %d"|format(limit) if limit else "Add as target 1" }}<span class="sr-only">: {{ r.name }}</span></button>
-      {% elif r.act == "remove" %}<button form="cmp-act" name="remove" value="1">Remove target {{ limit }}</button>{% endif %}</td>
+      <td>{% if r.act == "use" %}<button form="cmp-act" name="target" value="{{ r.key }}">{% if limit %}Use<span class="sr-only"> {{ r.name }} for target {{ limit }}</span>{% else %}Add<span class="sr-only"> {{ r.name }} as target 1</span>{% endif %}</button>
+      {% elif r.act == "remove" %}<button form="cmp-act" name="remove" value="1">Remove<span class="sr-only"> target {{ limit }}</span></button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table></div>
   {% if c.skipped.aca %}<p class="note">ACA income limits aren't compared because the plan has no ACA inputs. Add them in <a href="/s/{{ name|slug }}/setup#f-aca">Setup</a> under Health insurance.</p>{% endif %}
   {% if c.skipped.medicare %}<p class="note">IRMAA tiers aren't compared because the plan has no Medicare inputs. Add them in <a href="/s/{{ name|slug }}/setup#f-medicare">Setup</a> under Health insurance.</p>{% endif %}
-  <p class="note">{% if limit %}Use for target {{ limit }} changes only what it fills to; its ages, the other targets and step 1 stay.{% else %}Add as target 1 makes it the plan's first target over these ages, and also clears targets 2 and 3 kept behind a None.{% endif %} Nothing is saved until you select <strong>Save</strong>.</p>
+  <p class="note">{% if limit %}Use changes only what target {{ limit }} fills to; its ages, the other targets and step 1 stay.{% else %}Add makes it the plan's first target over these ages, and also clears targets 2 and 3 kept behind a None.{% endif %} Nothing is saved until you select <strong>Save</strong>.</p>
   <template data-stale><p class="cmpstale">Your plan changed since this comparison. <button type="button" data-again="{{ limit }}">Compare again</button></p></template>
 </div>
 {% else %}

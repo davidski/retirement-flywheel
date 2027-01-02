@@ -481,7 +481,7 @@
   th.nw { white-space: nowrap; }  /* "Amount per year $" stays on one line */
   table.sweeptab thead th { white-space: normal; max-width: 11rem; }
   table.sweeptab td form { margin: 0; }
-  table.sweeptab td button { padding: 2px 10px; font-weight: 400; }  /* the best row is bold; keep every button the same size */
+  table.sweeptab td button { padding: 2px 10px; font-weight: 400; min-width: 5.5rem; text-align: center; }  /* Use, Remove and Add are one width */  /* the best row is bold; keep every button the same size */
   table.sweeptab td button:disabled { opacity: .5; cursor: default; }
   /* compare targets for one limit (SPEC 9.5.1) and the whole-plan test, both under step 2 of the Roth conversions tab */
   .cmpbtn { margin: 6px 0 0; }

@@ -778,12 +778,10 @@ def test_the_test_targets_address_leads_to_the_conversions_tab_which_keeps_the_w
     )  # closed, not run
     body = sweep(opened).text  # what the form posts: the default ages and targets
     assert "<svg" in body and "Replace all conversion settings" not in body
-    assert (
-        body.count("Add as target 1<span") == 0 and "To use a target in your plan, add a target or open" in body
-    )  # the example has amounts
+    assert body.count(">Add<span") == 0 and "To use a target in your plan, add a target or open" in body  # the example has amounts
     edit(opened, tab="conversions", conv_mode="none", fill="0")
     body = sweep(opened).text  # no conversions: each target can be added; "No conversions" is the plan as it stands
-    assert body.count("Add as target 1<span") == 6 and "To use a target in your plan" not in body
+    assert body.count(">Add<span") == 6 and "To use a target in your plan" not in body
 
 
 def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened):
@@ -791,7 +789,7 @@ def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened
     body = r.text
     # the example has Medicare inputs but no ACA block: four measures (no "years without the ACA credit")
     assert r.status_code == 200 and body.count('<div class="mchart') == 4 and "Years without the ACA credit" not in body
-    assert body.count("Add as target 1<span") == 0 and "current plan" in body and ">best<" in body
+    assert body.count(">Add<span") == 0 and "current plan" in body and ">best<" in body
     assert re.search(r'id="m-net" value="net" checked', body) and 'id="m-ending"' not in body  # net is the default
     assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
     assert body.count("<tr") == 1 + 1 + 7  # header, the plan as it stands (entered amounts), 7 targets
@@ -842,7 +840,7 @@ def test_add_as_target_1_sets_the_aca_and_agi_fill_fields(opened):
     )
     body = sweep(opened, **{"from": "62", "to": "66"}).text
     assert "AGI at $90,000 (the plan&#39;s own amount)" in body or "AGI at $90,000 (the plan's own amount)" in body
-    assert body.count("Add as target 1<span") == 0
+    assert body.count(">Add<span") == 0
     edit(opened, tab="conversions", fill="0")
     assert "AGI at $90,000" not in sweep(opened, **{"from": "62", "to": "66"}).text  # no target, no AGI row
     opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
@@ -876,7 +874,7 @@ def test_add_as_target_1_makes_the_draft_the_tested_plan_and_only_from_a_draft_w
     assert c.fills[0].value == D("0.22") and not c.entered and c.schedule is None  # nothing acts as a floor
     assert 'option value="bracket" selected>Federal tax bracket' in opened.get(f"/s/{NAME}/conversions").text
     marked = sweep(opened, **{"from": "65", "to": "74"}).text  # the plan is now the 22% fill over these ages: that row is marked
-    assert marked.count("current plan") == 1 and "The plan as it stands" not in marked and "Add as target 1<span" not in marked
+    assert marked.count("current plan") == 1 and "The plan as it stands" not in marked and ">Add<span" not in marked
     before = dict(d.values)
     opened.post(f"/s/{NAME}/sweep/use", data={"target": "irmaa:2", "from": "66", "to": ""})  # it has a target now: refused
     assert d.values == before
@@ -917,7 +915,7 @@ def test_compare_with_no_limit_lists_each_target_against_the_draft_and_offers_to
     edit(opened, tab="conversions", conv_mode="none", fill="0")
     r = compare(opened, 0)
     assert r.status_code == 200 and "Your draft · Step 1 only" in r.text and "Without target" not in r.text
-    assert r.text.count("Add as target 1<span") == 6 + 5  # the six brackets and, with the example's Medicare inputs, the five IRMAA tiers
+    assert r.text.count(">Add<span") == 6 + 5  # the six brackets and, with the example's Medicare inputs, the five IRMAA tiers
     assert all(
         h in r.text for h in ("Change in value", "Change in tax incl. Medicare surcharges", "Change in heirs' tax", "Years with warnings")
     )
@@ -929,10 +927,8 @@ def test_compare_for_a_limit_keeps_the_rest_of_the_plan_and_folds_the_drafts_own
     r = compare(opened, 1)
     body = re.sub(r"\s+", " ", r.text)
     assert "Target 1 · age 65 to 74" in body and "Your draft · 22% bracket" in body
-    assert (
-        '<th scope="row">22% bracket' not in body and body.count("Use for target 1<span") == 5 + 5
-    )  # the 5 other brackets, the 5 IRMAA tiers
-    assert "Without target 1" in body and body.count("Remove target 1") == 1
+    assert '<th scope="row">22% bracket' not in body and body.count(">Use<span") == 5 + 5  # the 5 other brackets, the 5 IRMAA tiers
+    assert "Without target 1" in body and body.count(">Remove<span") == 1 and body.count('<span class="sr-only"> target 1</span>') == 1
     assert body.count("highest projected value") <= 1
     draft_row = re.search(r'<tr class="cur">(.*?)</tr>', body)[1]
     assert re.findall(r'<td class="n">([^<]*)</td>', draft_row)[:3] == ["0", "0", "0"]  # the draft is the reference
@@ -1211,6 +1207,25 @@ def test_the_aca_kind_says_it_only_caps_income_when_the_plan_has_no_aca_inputs(o
     assert ".fslot:not(:has(option[value=aca]:checked)) .k-aca" in css  # shown only while the ACA kind is chosen
     aca_on(opened)
     assert "Without ACA inputs" not in opened.get(f"/s/{NAME}/conversions").text
+
+
+def test_row_buttons_read_use_remove_and_add_with_row_specific_accessible_names_and_one_width(opened):
+    one_limit(opened)
+    edit(opened, tab="conversions", fill_bracket="24")
+    r = compare(opened, 1).text
+    assert '>Use<span class="sr-only"> 22% bracket for target 1</span></button>' in r
+    assert '>Remove<span class="sr-only"> target 1</span></button>' in r
+    assert "Use changes only what target 1 fills to; its ages, the other targets and step 1 stay." in r
+    edit(opened, tab="conversions", conv_mode="none", fill="0")
+    r = compare(opened, 0).text
+    assert '>Add<span class="sr-only"> 12% bracket as target 1</span></button>' in r
+    assert "Add makes it the plan's first target over these ages" in r and "Use for" not in r and "Add as" not in r
+    s = sweep(opened).text
+    assert (
+        '>Add<span class="sr-only"> Top of the 12% bracket as target 1</span></button>' in s and "<strong>Add</strong> makes that row" in s
+    )
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert "min-width: 5.5rem; text-align: center" in css.split("table.sweeptab td button {")[1].split("}")[0]  # both tables' row buttons
 
 
 def test_brand_links_home_and_the_outside_links_are_in_the_footer(opened):

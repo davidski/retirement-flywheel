@@ -161,7 +161,7 @@ For the example, filling the **22% bracket** scores highest on **Value of
 conversions**: about $225,000 against the baseline, compared with about $170,000
 for the fixed $100,000. To use a target, add it in step 2 (set step 1 to
 **None** first to replace the fixed amounts). When the plan has no conversions,
-each row also has an **Add as target 1** button. Select **Save** to keep it.
+each row also has an **Add** button. Select **Save** to keep it.
 
 The test ranks one measure at a time. A target that wins on ending
 portfolio can lose on years with a Medicare surcharge (IRMAA). Choose the
@@ -172,7 +172,7 @@ Once your plan has a target in step 2, select **Compare other targets for
 target 1** (or **Compare targets for the whole plan** with no target) to try
 other targets in its place. Your step 1 amounts and any other targets stay as
 they are. Each row shows the change from your draft in value, tax, and heirs'
-tax. **Use for target 1** swaps in that target, and **Without target 1** removes
+tax. **Use** swaps in that target, and **Remove** on the **Without target 1** row removes
 it. Nothing is saved until you select **Save**. See
 [Comparing other targets for one target](SPEC.md#951-comparing-other-targets-for-one-target).
 

@@ -824,7 +824,7 @@ bracket top that caps every year while another target binds in some of them.
   converted, or no target is active that year. The engine carries it on each year
   (`YearRow.fill_by`) and changes no figure.
 - **Test one target by itself** (9.5, 9.5.1): each run still sweeps one target.
-  A row has **Add as target 1** only when the draft has no conversions (step 1
+  A row has **Add** only when the draft has no conversions (step 1
   None, no targets): it puts the tested target in slot 1 over the tested ages,
   so the plan is exactly the run that was measured and keeps following the
   target when other inputs change. Otherwise no row has a button, and a line
@@ -1440,12 +1440,13 @@ buy me, with the rest of my plan as it is?"
   in heirs' tax (3), and Years with warnings (fill warnings, 9.4; a count,
   not a change). A caption states the discount rate and that a positive tax
   change means paying more. The row with the highest value, the draft
-  included, is tagged "highest projected value"; none on an all-way tie.
-- **Use for target N** sets target N's kind and level (and an AGI row's
-  yearly change) to the row's; its ages, step 1 and the other targets are
-  untouched. With no target, **Add as target 1** makes target 1 that
+  included, has its value in bold with a small "highest" beside it (read
+  as "highest projected value"); none on an all-way tie.
+- **Use** (row buttons read just Use, Remove and Add, each with screen-reader text
+  naming the row and the target) sets target N's kind and level to the row's; its ages, step 1 and the other targets are
+  untouched. With no target, **Add** makes target 1 that
   alternative over the displayed span and clears targets 2 and 3 kept behind
-  a None. **Remove target N** on the Without row removes it. Each returns to
+  a None. **Remove** on the Without row removes target N. Each returns to
   the tab with the draft unsaved; nothing is saved until Save.
 - **When it runs**: only on the button, with the form's pending edits
   applied first; not while a field has an error (the button points to it).
@@ -1456,7 +1457,7 @@ buy me, with the rest of my plan as it is?"
   notice, so a result never applies to a plan it was not measured on.
 - **Test one target by itself**, collapsed below step 2, is 9.5's whole-plan
   sweep with its own ages and its baseline columns. A row's button,
-  **Add as target 1**, shows only when the draft has no conversions (step 1
+  **Add**, shows only when the draft has no conversions (step 1
   None and no targets): it makes the draft exactly the tested plan, the tested
   target as target 1 over the tested ages, and the server refuses it for any
   other draft. Otherwise there is no button, and a line under the table reads
@@ -1623,7 +1624,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   blank, from the 6.2 flags, with or without the IRMAA surcharge model or an ACA estimate), and
   the Compare tab's lifetime figures add each person's ACA-eligible years for plan and
   baseline. The whole-plan test's checkboxes (Roth conversions tab, 9.5.1) add the IRMAA tiers (with the
-  IRMAA surcharge model) and the ACA limits (with an ACA estimate). "Add as target 1" sets the
+  IRMAA surcharge model) and the ACA limits (with an ACA estimate). "Add" sets the
   fill fields of target 1 (on, kind, level, the swept ages) and clears targets 2 and 3 kept behind a None; step 1 is already None, so no set amounts act as a floor.
 - **Editor scope**: the demo's inputs plus income streams, inherited IRAs, both
   Social Security cases, returns and allocation (4.2 to 4.4: asset-class
