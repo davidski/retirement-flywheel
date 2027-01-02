@@ -431,16 +431,15 @@
   .fslot:not(:has(option[value=irmaa]:checked)) .k-irmaa,
   .fslot:not(:has(option[value=aca]:checked)) .k-aca,
   .fslot:not(:has(option[value=agi]:checked)) .k-agi { display: none; }
-  .stepbox:has(.fslot) { padding-right: 2.25rem; }  /* room for each limit's ×, so it stays inside the box and every field keeps one aligned column */
   .viewopt { margin: 6px 0 2px; } .viewopt .why { display: none; }  /* the note shows only while the box is locked on */
   .viewopt:has(#show-wd:disabled) .why { display: inline; }
   .convform:not(:has(#show-wd:checked)) :is(.wdcol, .wdnote) { display: none; }  /* read from the box, which the grid swaps never touch */
   .fslot { position: relative; margin-top: 12px; }  /* the × and Compare button sit outside the details, so they stay when a target is collapsed */
   .fslot > details.sect { margin: 0 0 6px; }
-  .fslot > details.sect > summary { background: none; font-size: 1rem; }  /* the step's own rule is above; no second one through each target */
+  .fslot > details.sect > summary { background: none; font-size: 1rem; padding-right: 2.5rem; }  /* the step's own rule is above; no second one through each target; room for the × */
   .fslot > details.sect > summary > span { background: none; }
   .limitrow { position: relative; }
-  .fslot > .rm { position: absolute; left: 100%; top: -3px; margin-left: 6px; padding: 0 8px; }  /* in that room, just right of the control column */
+  .fslot > .rm { position: absolute; right: 0; top: -3px; padding: 0 8px; }  /* on the target's header line, inside the column, so step 2's fields share step 1's control edge */
   .stepbox:has(#f-fill_kind option[value=none]:checked) :is(#fslot-2, #fslot-3, .addlimit, .rm-first),  /* a limit shows once the one before it has one */
   .stepbox:has(#f-fill2_kind option[value=none]:checked) :is(#fslot-2, #fslot-3, .rm-first),
   .stepbox:has(#f-fill3_kind option[value=none]:checked) #fslot-3,
