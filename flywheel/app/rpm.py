@@ -326,12 +326,15 @@ def scenario(cell, version: str = "27", federal_index=None, schedule=None) -> tu
     # Roth conversions
     conversions = None
     if convert:
-        withdrawals = tuple((start + k, num(f"D{r}")) for k, r in enumerate(ENTERED) if num(f"D{r}"))
+        cents = lambda ref: num(ref).quantize(
+            D("0.01"), ROUND_HALF_UP
+        )  # RPM's entered amounts are often formula results with fractions of a cent, kept to the cent
+        withdrawals = tuple((start + k, cents(f"D{r}")) for k, r in enumerate(ENTERED) if cents(f"D{r}"))
         if str(cell("E329") or "e").strip().lower() == "c":
             sc = Schedule(num("E332"), num("E333"), age("E334") or 0, age("E335"))
             conversions = Conversions("ira1", "conv", schedule=sc, withdrawals=withdrawals)
         else:
-            entered = tuple((start + k, num(f"C{r}")) for k, r in enumerate(ENTERED) if num(f"C{r}"))
+            entered = tuple((start + k, cents(f"C{r}")) for k, r in enumerate(ENTERED) if cents(f"C{r}"))
             conversions = Conversions("ira1", "conv", entered=entered, withdrawals=withdrawals)
         flag(num("F332"), "not imported", "Setup!F332:F335", "calculated conversion-account withdrawals are not imported")
 
