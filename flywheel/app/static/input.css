@@ -52,6 +52,7 @@
 
 @layer base {
   html { font-size: 100%; }  /* the browser default, 16px unless the reader chose more */
+  html { scrollbar-gutter: stable; }  /* short and long views keep the same width, so switching tabs does not jitter */
   body { display: flex; flex-direction: column; min-height: 100dvh; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); line-height: 1.5; font-variant-numeric: tabular-nums; }
   h2 { font-size: 1.3rem; font-weight: 700; margin: 0 0 .25rem; line-height: 1.25; }
   h3 { font-size: 1.1rem; font-weight: 700; margin: 0 0 .4rem; }
