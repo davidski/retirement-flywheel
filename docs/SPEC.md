@@ -696,7 +696,7 @@ gives exactly the same results as before.
 - **Setting** (`Conversions.fills`, up to three, 7.6.2): a target kind and a level (below), and the
   source IRA owner's first and last age (as a calculated series, 7.6; blank end
   age = to the horizon, start default = the first plan year). The rest of this
-  section describes one limit.
+  section describes one target.
 - **With entered or calculated conversions**: they are a floor. The year's
   conversion is the larger of the entered or calculated amount and the fill
   amount; a fill never lowers one. A calculated series keeps growing from its own
@@ -758,77 +758,85 @@ gives exactly the same results as before.
   fails, but a larger one might also meet it.
 - Not modeled: per-year targets, and a fill from more than one source IRA.
 
-#### 7.6.2 Several limits
+#### 7.6.2 Several targets
 
 Use: an ACA limit in the years before Medicare, then an IRMAA tier; or a
-bracket top that caps every year while another limit binds in some of them.
+bracket top that caps every year while another target binds in some of them.
 
-- **Setting**: up to three limits (`Conversions.fills`), each a 7.6.1 fill with
+- **Setting**: up to three targets (`Conversions.fills`), each a 7.6.1 fill with
   its own kind, level, age range and, for `agi`, yearly change. Kinds may repeat
   (12% to 64, then 22% from 65). Empty slots are left out; with none, the plan
-  has no fill. A plan with one limit is exactly the 7.6.1 fill.
-- **Active limits**: a limit is active in a year when the source IRA owner's
-  age is in its range. Ranges may overlap; where they do, the limit that allows
+  has no fill. A plan with one target is exactly the 7.6.1 fill.
+- **Active targets**: a target is active in a year when the source IRA owner's
+  age is in its range. Ranges may overlap; where they do, the target that allows
   the smallest conversion that year sets the amount. This is intended: IRMAA looks back
   two years (6.1), so the income at 63 sets the surcharge at 65 and an IRMAA
-  limit from 63 can run alongside an ACA limit to 64.
+  target from 63 can run alongside an ACA limit to 64.
 - **Amount**: the largest conversion on the 7.6.1 grid for which every active
-  limit holds. Under the 7.6.1 assumption that each measure does not fall as the
-  conversion rises, that is the smallest of the amounts each active limit
-  allows alone. A year with no active limit has no fill. The floor (entered or
+  target holds. Under the 7.6.1 assumption that each measure does not fall as the
+  conversion rises, that is the smallest of the amounts each active target
+  allows alone. A year with no active target has no fill. The floor (entered or
   calculated amounts) and the cap are unchanged.
-- **Solving**: solve each active limit on its own as in 7.6.1, in slot order,
+- **Solving**: solve each active target on its own as in 7.6.1, in slot order,
   each from the year's opening state (a trial leaves no trace). The year's
   amount is the smallest answer; one more trial at it closes the year, unless
   the last search already ended there. No search is bounded by another, so the
-  answer of each limit is its 7.6.1 answer even where a measure does not rise
+  answer of each target is its 7.6.1 answer even where a measure does not rise
   with the conversion (7.6.1 Limits). The year's trials stay within about 40 per
-  active limit, plus one.
-- **Warnings** (9.4): "already exceeded with no fill" is given for each limit
+  active target, plus one.
+- **Warnings** (9.4): "already exceeded with no fill" is given for each target
   that fails. "Stops at what the IRA can convert" applies when the cap is below
-  every active limit's answer. With more than one limit in the plan, both name
-  each limit by slot and level ("limit 2 (AGI $90,000)") and the tab's notes do the
-  same; with one limit the wording is as in 7.6.1. The sweep's warning count
+  every active target's answer. With more than one target in the plan, both name
+  each target by slot and level ("target 2 (AGI $90,000)") and the tab's notes do the
+  same; with one target the wording is as in 7.6.1. The sweep's warning count
   (9.5) is years with any fill warning, so a year counts once.
 - **Storage**: a scenario file holds `conversions.fills`, a list of up to three
-  limits; a file saved before this (`conversions.fill`, one limit or `null`)
+  targets; a file saved before this (`conversions.fill`, one target or `null`)
   loads as a list of one, unchanged. The editor's keys for slot 1 are
   `fill` (on or off), `fill_kind`, `fill_bracket`, `fill_irmaa`, `fill_aca`,
   `fill_agi`, `fill_change`, `fill_from`, `fill_to`; slots 2 and 3 repeat them as
   `fill2_*` and `fill3_*`, as scheduled withdrawals number their slots (7.2).
   Slot 2 and 3's `_kind` includes `none` (the default), which leaves the slot
-  out; slot 1's Limit of None sets `fill` off and keeps its kind. A slot counts
-  only when the slot before it does: a limit kept behind a None is not read.
-- **Tab** (Roth conversions, step 2): one block per slot: Limit, its level,
-  From age and To age. Slots 2 and 3 show once the slot before has a limit,
-  behind an "Add another limit" button, which turns the next slot into a
-  limit (a 22% bracket to start with) and reloads the tab, as Setup's Add row
+  out; slot 1's Fill to of None sets `fill` off and keeps its kind. A slot counts
+  only when the slot before it does: a target kept behind a None is not read.
+- **Tab** (Roth conversions, step 2): one block per slot, headed Target N: Fill to (the kind), its level,
+  From age and To age. Slots 2 and 3 show once the slot before has a target,
+  behind an "Add another target" button, which turns the next slot into a
+  target (a 22% bracket to start with) and reloads the tab, as Setup's Add row
   does.
-  Each block has a × beside its Limit select, as Setup's rows do (slots 2 and 3
-  always; slot 1 while a second limit shows). Removing limit N moves the later limits up, so no gap is left;
-  the last slot becomes None, and removing the only limit is the same as a
-  Limit of None. The move is made by the server from the posted form, so the
+  Each block has a × beside its Fill to select, as Setup's rows do (slots 2 and 3
+  always; slot 1 while a second target shows). Removing target N moves the later targets up, so no gap is left;
+  the last slot becomes None, and removing the only target is the same as a
+  Fill to of None. The move is made by the server from the posted form, so the
   draft, Save and Discard changes treat it as any other edit.
-- **Set by** (Roth conversions grid): with at least one limit in the plan, a
+- **ACA without inputs**: with the ACA income limit chosen and no ACA block in the
+  plan, the target's block says "Without ACA inputs this only caps income.
+  Premium credits aren't modeled. Add them in Setup under Health insurance."
+  (Setup links to the ACA switch, `#f-aca`). The option stays listed. The line
+  shows and hides with the Fill to select, as the other kind-dependent fields do.
+- **Set by** (Roth conversions grid): with at least one target in the plan, a
   column beside the converted amount says what set each year's conversion, and
   the row's screen-reader text repeats it. "Minimum": the step 1 amount was
-  more than the limits allow, so it stands as the floor. The binding limit's
-  label ("ACA 400%", "IRMAA tier 0", "22% bracket", "AGI $90,000"): a limit set
-  the amount (the first such limit when two allow the same). "All of IRA 1": the
-  IRA's cap stopped the conversion below every active limit. Blank: nothing
-  converted, or no limit is active that year. The engine carries it on each year
+  more than the targets allow, so it stands as the floor. The binding target's
+  label ("ACA 400%", "IRMAA tier 0", "22% bracket", "AGI $90,000"): a target set
+  the amount (the first such target when two allow the same). "All of IRA 1": the
+  IRA's cap stopped the conversion below every active target. Blank: nothing
+  converted, or no target is active that year. The engine carries it on each year
   (`YearRow.fill_by`) and changes no figure.
-- **Test targets** (9.5): each run still sweeps one limit. "Use in plan" sets
-  step 1 to None, puts the tested limit in slot 1 and clears slots 2 and 3, so
-  the plan is exactly the run that was measured and keeps following the limit
-  when other inputs change. Copying a plan's converted amounts into amounts you
-  enter is a possible separate action, not part of this. With several limits the
+- **Test one target by itself** (9.5, 9.5.1): each run still sweeps one target.
+  A row has **Add** only when the draft has no conversions (step 1
+  None, no targets): it puts the tested target in slot 1 over the tested ages,
+  so the plan is exactly the run that was measured and keeps following the
+  target when other inputs change. Otherwise no row has a button, and a line
+  under the table says to add a target or open Compare other targets for one.
+  Copying a plan's converted amounts into amounts you
+  enter is a possible separate action, not part of this. With several targets the
   plan is no single target: no row is marked "current plan", the default ages
-  span all the limits (earliest start to latest end), and an AGI row carries the first AGI limit's amount and
-  yearly change; Use in plan on an AGI row sets that same yearly change.
+  span all the targets (earliest start to latest end), and an AGI row carries the first AGI target's amount and
+  yearly change (such a plan has no row to add).
 - **Compare** and the baseline: unchanged (the baseline has no fill).
-- **Not covered**: a limit on a measure other than the four kinds, a
-  per-limit source IRA, and more than three slots.
+- **Not covered**: a target on a measure other than the four kinds, a
+  per-target source IRA, and more than three slots.
 
 ### 7.7 Automatic withdrawals
 
@@ -1252,7 +1260,7 @@ portfolio ends above and below the baseline's. Each is shown for both cases and
 as plan minus baseline. Lifetime figures are plain sums of the yearly figures.
 
 **Unfavourable differences.** Wherever a plan-minus-baseline difference is
-shown (summary strip, Compare, Year by year, Test targets), it is coloured as
+shown (summary strip, Compare, Year by year, the conversion comparisons), it is coloured as
 bad when it is worse for the household: lower for the portfolio, after-tax
 income, and the ACA credit; higher for taxes, IRMAA, heirs' tax, and the ACA net
 premium. RMDs and ACA-eligible years are neutral and never coloured. The sign
@@ -1347,9 +1355,12 @@ claiming age with a dedicated tool such as Open Social Security
 
 ### 9.5 Conversion sweep
 
-Beyond RPM. The **Test targets** tab (next to Roth conversions) runs the plan once per fill target (7.6.1) and sets each
-run against the baseline (9.1), to see which target does best on a chosen
-measure. A sweep changes nothing in the scenario.
+Beyond RPM. A sweep runs the plan once per fill target (7.6.1) and sets each
+run against a reference, to see which target does best on a chosen measure.
+A sweep changes nothing in the scenario. There are two, both on the Roth
+conversions tab, under step 2 (the Test targets tab is gone; its address
+redirects there): a **comparison of other targets** (9.5.1), and **Test one target by
+itself**, the whole-plan sweep this section describes.
 
 - **Targets**: "no fill" (the plan with no conversions at all), and a list of
   fill targets. Default: the top of each federal bracket with a top, 10, 12, 22,
@@ -1393,6 +1404,80 @@ measure. A sweep changes nothing in the scenario.
   bracket a scheduled law change leaves without a top) is left out of the run;
   the other targets still run. Runs are independent: the cost is
   one projection with fill trials (7.6.1) per target.
+
+#### 9.5.1 Comparing other targets for one target
+
+Each target in step 2 has a **Compare other targets for target N** button;
+with no target (Fill to None), the button is **Compare targets for the whole
+plan**, under the Fill to select. It answers "what would changing this target
+buy me, with the rest of my plan as it is?"
+
+Each target is a collapsible section headed "Target N", as Setup's sections are.
+Its summary, updated as you type, gives the level and the ages ("22% bracket ·
+ages 50 to 65", "IRMAA tier 0 · age 65 to the end of the plan"), and is empty
+for a target with Fill to None. A single target starts open. With several, each
+starts collapsed unless it has a message to show, and Add another target or
+Remove reloads the tab with the target it lands on open. Opening and closing
+survives edits. The target's own Compare button is inside its section, so it
+collapses with it, and **Compare again** opens the target first. The × to remove
+a target and the whole-plan button stay visible when a target is collapsed.
+
+- **Runs**: the draft plan as it stands (step 1 and every other target
+  unchanged), with target N's kind and level replaced by each alternative in
+  turn, over target N's own ages. With no target, each alternative is added as
+  target 1 over the plan's whole span: from the converting owner's age in the
+  first plan year to the end of the plan. Each run is the draft changed
+  exactly as the row's button changes it (below), so a row measures the plan
+  its button leaves; an account selection the plan cannot use is reported,
+  never replaced by other accounts. The alternatives are 9.5's list (IRMAA and
+  ACA rows when the plan has those inputs; the plan's AGI amount when target
+  N is an AGI target), plus a **Without target N** row: the plan with target N
+  removed (later targets move up, 7.6.2), or with no target, no row. Targets
+  overlapping target N's ages still apply: where targets overlap, the lowest
+  one sets the amount (7.6.2).
+- **Rows the plan has no inputs for**: when the compared span includes an
+  age before 65 and the plan has no ACA block, a line under the table says
+  "ACA income limits aren't compared because the plan has no ACA inputs. Add
+  them in Setup under Health insurance."; when the span includes 65 or later
+  and the plan has no Medicare inputs, the same for the IRMAA tiers. "Setup"
+  links to that section's switch (the `#f-aca` or `#f-medicare` anchor).
+- **Reference**: the draft itself, shown first as "Your draft · <target
+  label>" (or "Your draft · Step 1 only") with every change 0 and no
+  button. An alternative identical to the draft's target is that row, not a
+  second one.
+- **Columns**, each the run minus the draft in 9.5's present value: Change in
+  value (measure 4), Change in tax including Medicare surcharges (2), Change
+  in heirs' tax (3), and Years with warnings (fill warnings, 9.4; a count,
+  not a change). A caption states the discount rate and that a positive tax
+  change means paying more. The row with the highest value, the draft
+  included, has its value in bold with a small "highest" beside it (read
+  as "highest projected value"); none on an all-way tie.
+- **Use** (row buttons read just Use, Remove and Add, each with screen-reader text
+  naming the row and the target) sets target N's kind and level to the row's; its ages, step 1 and the other targets are
+  untouched. With no target, **Add** makes target 1 that
+  alternative over the displayed span and clears targets 2 and 3 kept behind
+  a None. **Remove** on the Without row removes target N. Each returns to
+  the tab with the draft unsaved; nothing is saved until Save.
+- **When it runs**: only on the button, with the form's pending edits
+  applied first; not while a field has an error (the button points to it).
+  One comparison is open at a time: opening another replaces it. Any later
+  edit to the draft replaces the table with "Your plan changed since this
+  comparison" and a **Compare again** button; a Use, Add or Remove sent
+  from a table whose draft has since changed is refused with that same
+  notice, so a result never applies to a plan it was not measured on.
+- **Test one target by itself**, collapsed below step 2, is 9.5's whole-plan
+  sweep with its own ages and its baseline columns. A row's button,
+  **Add**, shows only when the draft has no conversions (step 1
+  None and no targets): it makes the draft exactly the tested plan, the tested
+  target as target 1 over the tested ages, and the server refuses it for any
+  other draft. The test needs a valid current draft (it never runs on the
+  last valid build), builds its plan from the selected accounts with every
+  target kept behind a None left out, and like the comparison it waits for a
+  pending edit, goes stale when the draft changes, and Add is refused from a
+  result measured on another draft. With conversions off and a Conversion
+  Roth balance, no row is marked as the current plan. Otherwise there is no button, and a line under the table reads
+  "To use a target in your plan, add a target or open Compare other targets for
+  one. That shows its effect alongside your other settings."
 
 ## 10. Reference data
 
@@ -1488,9 +1573,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   chosen dollars (negatives drawn below the rule, never clamped), with the age ruler's
   marks and a labelled "Break-even" mark at the break-even year, none for "never" or
   "not applicable");
-  **Test targets** (the sweep, 9.5: one fill target per row against the baseline, a
-  chart of one measure, run with the default ages and targets when the tab opens and again by the Test targets button; "Use in plan" sets the plan's conversions
-  to that target); **Cash flow** (RPM's portfolio cash-flow diagram for the plan,
+  **Cash flow** (RPM's portfolio cash-flow diagram for the plan,
   not the baseline, for the whole plan or one year (`?year=2031`). A server-rendered
   SVG of scaled arrows: columns for the portfolio (start and end boxes), taxable,
   IRAs, and Roth IRAs; arrow thickness is proportional to the amount on one scale
@@ -1540,11 +1623,11 @@ Audience: an open-source successor to RPM for Bogleheads users.
   conversions (7.6). The Roth conversions tab owns all conversion inputs, in two
   steps: "1. First, convert this much" (the mode: None, Amounts you
   enter, Calculated schedule), the converting person, the calculated schedule's fields, and
-  "2. Then convert more, up to a limit, if it isn't reached yet" (the fill of
-  7.6.1). Step 2's Limit select is the fill's on/off switch: None (only step 1)
+  "2. Then convert more, up to a target, if it isn't reached yet" (the fill of
+  7.6.1). Step 2's Fill to select (Target 1) is the fill's on/off switch: None (only step 1)
   is off; Federal tax bracket, Medicare IRMAA tier, ACA income limit and AGI amount
   are the kinds, each with a control fitted to it, the ages, and for AGI a yearly
-  change. Add another limit (7.6.2) adds a second and a third block of the same. With a limit, the conversions grid adds a Set by column (7.6.2). With a fill,
+  change. Add another target (7.6.2) adds a second and a third block of the same. With a target, the conversions grid adds a Set by column (7.6.2). With a fill,
   entered or calculated amounts are its floor and the converted amount is shown
   read-only beside them. Setup has no conversion section; its header shows the mode. With the ACA estimate on, the bars mark where
   ACA income reaches 100% and 400% of the poverty guideline. Setup's Health
@@ -1555,10 +1638,9 @@ Audience: an open-source successor to RPM for Bogleheads users.
   under in a plan year. It then adds an "ACA eligible" column per person (Yes or
   blank, from the 6.2 flags, with or without the IRMAA surcharge model or an ACA estimate), and
   the Compare tab's lifetime figures add each person's ACA-eligible years for plan and
-  baseline. The Test targets tab's checkboxes add the IRMAA tiers (with the
-  IRMAA surcharge model) and the ACA limits (with an ACA estimate). "Use in plan" sets the
-  fill fields of limit 1 (on, kind, level, the swept ages; an AGI row keeps the plan's
-  yearly change), clears limits 2 and 3, and sets the amounts mode to none, so no set amounts act as a floor.
+  baseline. The whole-plan test's checkboxes (Roth conversions tab, 9.5.1) add the IRMAA tiers (with the
+  IRMAA surcharge model) and the ACA limits (with an ACA estimate). "Add" sets the
+  fill fields of target 1 (on, kind, level, the swept ages) and clears targets 2 and 3 kept behind a None; step 1 is already None, so no set amounts act as a floor.
 - **Editor scope**: the demo's inputs plus income streams, inherited IRAs, both
   Social Security cases, returns and allocation (4.2 to 4.4: asset-class
   returns, a mix per account, rebalancing, the glide path, and the
@@ -1586,7 +1668,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   taxable account, the IRAs and Roths, then Automatic withdrawals under their own
   headings; Minimum taxable balance shows only while automatic withdrawals are on.
   A scenario the editor cannot show exactly opens read-only: Results, Detail,
-  and Compare work; Setup, Roth conversions, and Test targets show why it
+  and Compare work; Setup and Roth conversions show why it
   cannot be edited, and every edit is refused. It is never half shown.
   - Inherited IRAs: each slot has an **Include** box, ticked by default. Cleared,
     the slot keeps every input (balance included) through edits, saving and
@@ -1600,7 +1682,14 @@ Audience: an open-source successor to RPM for Bogleheads users.
     between them. A $0 schedule is kept.
   - Conversion-account withdrawals: a **Withdraw** column in the Roth
     conversions tab's per-year grid, one amount per year beside that year's
-    conversion, in every mode (entered, calculated, none, with or without a fill;
+    conversion, in every mode. The column is hidden until **Show withdrawals**
+    is ticked (view state only: it is not stored in the scenario and never makes
+    the draft unsaved, and a grid update leaves it as it was). While any year has
+    an amount, $0 included, the column shows and the box is on and locked, since
+    entered money is never hidden. The sentence that explains the column names
+    the selected Into account and follows it as it changes. The conversion
+    column's header reads "Converted", with the accounts in text for screen
+    readers. Withdrawals work in every mode (entered, calculated, none, with or without a fill;
     with none of those, the account's opening balance is what they draw on). Blank
     is no withdrawal; $0 is kept. A draw above what the account holds after the
     year's conversion is capped, and the engine's warning shows above the grid and
@@ -1615,8 +1704,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
     set); Year detail has a panel for the year shown; the Roth conversions tab
     shows its own kinds (fill target exceeded or limited, conversion capped,
     conversion-account withdrawal capped) above and in its grid. One macro
-    renders all of them. The Test targets tab keeps its count of fill
-    warnings.
+    renders all of them. The whole-plan test and the comparison of other targets keep their
+    count of fill warnings.
   - QCDs: four stream rows (Include, IRA, start age, amount, years) and each
     person's offset carried in. Include is ticked by default. Cleared, the row
     keeps its inputs through edits, saving and reopening, but the stream is off

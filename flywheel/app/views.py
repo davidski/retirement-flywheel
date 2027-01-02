@@ -17,6 +17,7 @@ from html import escape
 from flywheel.app import charts, form, notes
 from flywheel.engine import Scenario, YearRow, rnd, sweep
 from flywheel.engine.compare import _sub
+from flywheel.engine.conversions import Fill
 from flywheel.engine.income import first_benefit
 from flywheel.engine.inherited import arrives
 from flywheel.engine.medicare import ACA_HIGH, ACA_LOW, aca_eligible_years, poverty_guideline
@@ -896,6 +897,46 @@ def cash_flags(cmp) -> list[dict]:
     return out
 
 
+def fill_sums(v: dict[str, str]) -> dict[str, str]:
+    """One line per step 2 target for its collapsed header, from the form's text: the level as Fill.label() words it and the ages
+    ("22% bracket · ages 50 to 65"). Empty for a target that is None, or kept behind one that is (7.6.2: a hidden slot is not read)."""
+    num = lambda k: D(re.sub(r"[,$\s]", "", v[k]))
+    out, live = {}, v["fill"] == "1"
+    for pre in form.FILL_PRE:
+        kind = v[f"{pre}_kind"]
+        live = live and kind != "none"
+        if not live:
+            out[pre] = ""
+            continue
+        plain = {"bracket": "Federal tax bracket", "irmaa": "IRMAA tier", "aca": "ACA income limit", "agi": "AGI amount"}[kind]
+        try:  # the level as typed, worded by the engine's own label; a half-typed number leaves the kind's name
+            value = {
+                "bracket": lambda: num(f"{pre}_bracket") / 100,
+                "irmaa": lambda: num(f"{pre}_irmaa"),
+                "aca": lambda: num(f"{pre}_aca") / 100,
+                "agi": lambda: num(f"{pre}_agi"),
+            }[kind]()
+            change = num(f"{pre}_change") / 100 if kind == "agi" and v[f"{pre}_change"].strip() else D(0)
+            what = Fill(kind, value, 0, None, change).label()
+            if change:
+                what += f" ({'+' if change > 0 else '−'}{float(abs(change) * 100):g}% a year)"
+        except (InvalidOperation, ValueError):
+            what = plain
+        a, b = v[f"{pre}_from"].strip(), v[f"{pre}_to"].strip()
+        if not a.lstrip("0"):  # a blank From age is stored as 0: word both as no lower bound
+            a = ""
+        if not (a or b):
+            span = "the whole plan"
+        elif not b:
+            span = f"age {a} to the end of the plan"
+        elif not a:
+            span = f"up to age {b}"
+        else:
+            span = f"age {a}" if a == b else f"ages {a} to {b}"
+        out[pre] = f"{what} · {span}"
+    return out
+
+
 def setup_sums(v: dict[str, str]) -> dict[str, str]:
     """One line per collapsed Setup section: its current values, from the form's text."""
 
@@ -1053,16 +1094,17 @@ def target_names(t: sweep.Target) -> tuple[str, str]:
     return f"Tier {v}", f"IRMAA tier {v}" + (" (no surcharge)" if v == 0 else "")
 
 
-def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int]) -> dict:
+def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int], own_base: sweep.Outcome | None = None) -> dict:
     """Rows, charts and the baseline line for the Sweep tab. `current` is the plan as it stands (its outcome and fill warnings), for its own row
-    when no target is the plan (entered amounts, a calculated schedule, a fill over other ages)."""
+    when no target is the plan (entered amounts, a calculated schedule, a fill over other ages). `own_base` is the draft's own baseline when the test's
+    plan has an account the draft lacks (a Conversion Roth with conversions off): then no row is the draft, and its row is measured against that."""
     measures = sweep_measures(s)
     c = s.conversions
     f = c.fills[0] if c and len(c.fills) == 1 else None  # several limits (7.6.2) are no single target
     mine = None  # the target the plan already is: the same fill over the same ages, or no conversions at all
     if f and (f.start_age, f.end_age) == (sw.start_age, sw.end_age) and not (c.schedule or any(a for _, a in c.entered)):  # no floor
         mine = (f.kind, f.value)
-    elif c and not (c.fills or c.schedule or any(a for _, a in c.entered)):
+    elif c and not (c.fills or c.schedule or any(a for _, a in c.entered)) and own_base is None:
         mine = sweep.NO_FILL
     best = {}
     for m in measures:
@@ -1089,10 +1131,10 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int])
                 key=None,
                 name="Current plan",
                 long="The plan as it stands",
-                cells=cells(_sub(current[0], sw.baseline)),
+                cells=cells(_sub(current[0], own_base or sw.baseline)),
                 warnings=current[1],
                 best=[],
-                current=True,
+                current=own_base is None,
             ),
         )
     money_fmt = lambda x: charts.money(x)
@@ -1106,3 +1148,44 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int])
     b = sw.baseline
     line = f"Baseline: ending portfolio {b.ending:,}, lifetime tax {b.taxes:,}, heirs' tax {b.heirs_tax:,}."
     return dict(measures=measures, rows=rows, charts=out, baseline=line, start_age=sw.start_age, end_age=sw.end_age)
+
+
+def limit_compare_view(lc: sweep.LimitCompare, s: Scenario, last_age: int) -> dict:
+    """SPEC 9.5.1: the rows of a limit comparison. `act` is "use" (set limit n to the row's target; add it as limit 1 when the plan has none),
+    "remove" (the Without row), or None (the draft)."""
+    n = lc.n
+    best = lc.best()
+    old = s.conversions.fills[n - 1] if n else None
+
+    def name(r: sweep.SweepRow) -> str:
+        return f"Without target {n}" if r.target == sweep.NO_FILL else sweep.Fill(*r.target).label()
+
+    def cells(r: sweep.SweepRow) -> list[tuple[str, bool]]:
+        return [(signed(getattr(r.diff, m)), worse(getattr(r.diff, m), sweep.HIGHER_IS_BETTER[m])) for m in ("net", "taxes", "heirs_tax")]
+
+    rows = [
+        dict(
+            name=f"Your draft · {old.label() if old else 'Step 1 only'}",
+            cells=cells(lc.draft),
+            warnings=lc.draft.warnings,
+            act=None,
+            top=best is lc.draft,
+            key="",
+        )
+    ]
+    for r in lc.rows:
+        rows.append(
+            dict(
+                name=name(r),
+                cells=cells(r),
+                warnings=r.warnings,
+                act="remove" if r.target == sweep.NO_FILL else "use",
+                top=best is r,
+                key=target_key(r.target),
+            )
+        )
+    span = f"age {lc.start_age} to " + ("the end of the plan" if lc.end_age is None else str(lc.end_age))
+    # rows the plan has no inputs for are not compared: say so when the span reaches the years they matter (SPEC 9.5.1)
+    end = last_age if lc.end_age is None else min(lc.end_age, last_age)  # a blank To age runs to the owner's age in the plan's final year
+    skipped = dict(aca=s.aca is None and lc.start_age < 65, medicare=s.medicare is None and end >= 65)
+    return dict(n=n, rows=rows, heading=f"Target {n} · {span}" if n else f"Whole plan · {span}", span=span, skipped=skipped)

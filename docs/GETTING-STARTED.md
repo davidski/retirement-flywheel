@@ -152,19 +152,29 @@ What this shows:
 
 ## 5. Find the best conversion amount
 
-The example converts a fixed $100,000 a year. Open **Test targets** to
-see the alternatives. The tab reruns the plan once for each target, such
-as "fill the 12% bracket each year", and compares each run with the baseline.
+The example converts a fixed $100,000 a year. On the **Roth conversions** tab,
+open **Test one target by itself** under step 2 to see the alternatives.
+**Test targets** reruns the plan once for each target, such as "fill the 12%
+bracket each year", and compares each run with the baseline.
 
 For the example, filling the **22% bracket** scores highest on **Value of
 conversions**: about $225,000 against the baseline, compared with about $170,000
-for the fixed $100,000. Click **Use in plan** on a row to
-make that target the plan's conversions. Select **Save** to keep it.
+for the fixed $100,000. To use a target, add it in step 2 (set step 1 to
+**None** first to replace the fixed amounts). When the plan has no conversions,
+each row also has an **Add** button. Select **Save** to keep it.
 
 The test ranks one measure at a time. A target that wins on ending
 portfolio can lose on years with a Medicare surcharge (IRMAA). Choose the
 measure that matches your goal. See
-[Test targets](SPEC.md#95-conversion-sweep).
+[Conversion sweep](SPEC.md#95-conversion-sweep).
+
+Once your plan has a target in step 2, select **Compare other targets for
+target 1** (or **Compare targets for the whole plan** with no target) to try
+other targets in its place. Your step 1 amounts and any other targets stay as
+they are. Each row shows the change from your draft in value, tax, and heirs'
+tax. **Use** swaps in that target, and **Remove** on the **Without target 1** row removes
+it. Nothing is saved until you select **Save**. See
+[Comparing other targets for one target](SPEC.md#951-comparing-other-targets-for-one-target).
 
 Amounts are rounded to $100 by default. If you plan just under an ACA or
 IRMAA cliff, leave a margin or pick a smaller **Round to**. See
@@ -185,10 +195,10 @@ the tax it adds, and the account the tax was paid from.
    Security claim and date the early-withdrawal penalty's 59½), balances,
    spending, Social Security benefits, and state tax.
 3. In **Roth conversions**, set step 1 (none, a calculated
-   schedule, or amounts you enter), then optionally a step 2 limit to convert more up to. **Add another limit** adds a second
-   and a third, each with its own ages; where ages overlap, the smallest conversion any limit allows is made.
+   schedule, or amounts you enter), then optionally a step 2 target to convert more up to. **Add another target** adds a second
+   and a third, each with its own ages; where ages overlap, the smallest conversion any target allows is made.
    The grid's **Set by** column then says, for each year, whether the amount is the
-   minimum you entered, a limit, or all the IRA holds.
+   minimum you entered, a target, or all the IRA holds.
 4. Click **Save** to keep your changes. Results recalculate as you type, but
    nothing is stored until you save.
 5. Test the targets, then check a few years in **Year detail**.

@@ -875,10 +875,10 @@ def _fill_feedback(
             slot, f = active[i]
             _, measure, limit = check(f)
             data = dict(kind=f.kind, level=f.value, measure=measure, limit=limit) | (dict(slot=slot) if several else {})
-            which = f"limit {slot + 1} ({f.label()})" if several else "target"
+            which = f"target {slot + 1} ({f.label()})" if several else "target"
             t.dr.tw.append(Warn(f"{year}: fill {which} already exceeded with no fill ({measure} over {limit})", "fill_over", year, data))
         if capped and conv_total:  # nothing to warn about once the IRA is empty
-            names = " and ".join(f"limit {slot + 1} ({f.label()})" for slot, f in active)
+            names = " and ".join(f"target {slot + 1} ({f.label()})" for slot, f in active)
             text = f"{year}: fill limited to {conv_total}, all the {cfg.source} can convert; " + (
                 f"{names} {'has' if len(active) == 1 else 'have'} room left" if several else "the target has room left"
             )

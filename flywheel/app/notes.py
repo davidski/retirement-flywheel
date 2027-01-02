@@ -19,9 +19,9 @@ def _limit_words(fills, slot=0) -> str:
     """The limit of fill `slot` in words (the dollars are in each year's note). A warning that names no slot is the first's."""
     f = fills[slot] if slot < len(fills) else None
     if f is None:
-        return "its limit"
+        return "its target"
     if len(fills) > 1:  # several limits (7.6.2): named by slot and level
-        return f"limit {slot + 1} ({f.label()})"
+        return f"target {slot + 1} ({f.label()})"
     if f.kind == "bracket":
         return f"the top of the {f.value * 100:.0f}% bracket"
     if f.kind == "irmaa":
@@ -30,7 +30,7 @@ def _limit_words(fills, slot=0) -> str:
 
 
 def _cap(fills, d) -> str:
-    """The dollar limit's source: its words in brackets for the one limit, 'ceiling set by limit 2 (AGI $90,000)' with several."""
+    """The dollar limit's source: its words in brackets for the one limit, 'ceiling set by target 2 (AGI $90,000)' with several."""
     words = _limit_words(fills, d.get("slot", 0))
     return f"ceiling set by {words}" if len(fills) > 1 else f"limit ({words})"
 

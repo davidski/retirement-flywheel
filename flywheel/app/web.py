@@ -5,6 +5,7 @@ never loses an edit. Everything is bound to 127.0.0.1 by `app.cli`; the middlewa
 (DNS rebinding) and a cross-site POST, because any web page can aim a form at localhost.
 """
 
+import hashlib
 import io
 import json
 import os
@@ -31,8 +32,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
 from flywheel.app import form, notes, rpm, store, views
-from flywheel.engine import compare, project, sweep
-from flywheel.engine.conversions import Conversions
+from flywheel.engine import compare, derive_baseline, project, sweep
 from flywheel.engine.serialize import results_doc
 from flywheel.engine.tax import DATA_YEARS
 
@@ -42,7 +42,6 @@ MAX_BOOK = 32 << 20  # an RPM workbook is about 3 MB
 TABS = (
     ("setup", "Setup"),
     ("conversions", "Roth conversions"),
-    ("sweep", "Test targets"),
     ("detail", "Year detail"),
     ("results", "Results"),
     ("cashflow", "Cash flow"),
@@ -434,11 +433,19 @@ def conv_ctx(ctx):
     """What the Roth conversions tab and its grid need."""
     if ctx["v"]["fill"] != "1":  # the Limit select shows None whenever the fill is off, whatever kind was last chosen
         ctx["v"] = {**ctx["v"], "fill_kind": "none"}
+    # the Withdraw column stays on while any year has an amount, $0 included: hiding entered money is not allowed
+    ctx["any_wd"] = any(v.strip() for k, v in ctx["v"].items() if k.startswith("cwd_"))
+    ctx["fill_sums"] = sums = views.fill_sums(ctx["v"])
+    shown = [p for p in form.FILL_PRE if sums[p]]
+    # SPEC 7.6.2: one target open with its fields; with several, the ones with a message to show (a target just added or removed
+    # opens through the page address, in app.js)
+    ctx["fill_open"] = {p: len(shown) < 2 or any(k.startswith(f"{p}_") for k in ctx.get("conv_errors", {})) for p in form.FILL_PRE}
     if ctx["sh"]:
         ctx["conv_names"] = form.conv_accounts(ctx["v"])
         ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, ctx["conv_names"])
         ctx["mode"] = ctx["v"]["conv_mode"]
         ctx["note_lines"], ctx["notes"] = views.conversion_notes(ctx["s"], ctx["cmp"].plan.warnings)
+        ctx["sweep_now"] = sweep_now(ctx["v"], ctx["s"])  # the whole-plan test's ages when left blank
     return ctx
 
 
@@ -448,7 +455,7 @@ async def conversions(request):
 
 
 def sweep_ages(f):
-    """The age range typed on the Sweep tab: (from, to), each None while blank. ValueError names a bad one."""
+    """The age range typed in the whole-plan test: (from, to), each None while blank. ValueError names a bad one."""
     out = []
     for k, label in (("from", "From age"), ("to", "To age")):
         text = f.get(k, "").strip()
@@ -460,67 +467,201 @@ def sweep_ages(f):
     return tuple(out)
 
 
-@editor("sweep")
-async def sweep_tab(request):
-    """Show the sweep (SPEC 9.5): GET renders the page with a placeholder that POSTs on load; POST runs it with the form's ages and targets (blank: the defaults); nothing is kept, so each run is a fresh projection."""
-    ctx = scenario_ctx(request, name_of(request), "sweep")
-    ctx.update(result=None, sweep_error=None, f={}, now=None)
-    if not ctx["sh"]:
-        return page(request, "sweep.html", **ctx)
-    s, settings = ctx["s"], ctx["sh"].settings
-    c = s.conversions
-    if c is None:  # conversions are off: sweep between the accounts the conversions tab names
-        src, tgt = form.conv_accounts(ctx["v"])
-        names = {a.name: a for a in s.accounts}
-        if tgt == "Conversion Roth" or src not in names or tgt not in names or names[src].owner != names[tgt].owner:
-            src, tgt = "IRA 1", next((a.name for a in s.accounts if a.kind == "roth" and a.owner == names["IRA 1"].owner), "Roth 1")
-        c = Conversions(src, tgt)
-        s = replace(s, conversions=c)
-    ctx["now"] = sweep.default_ages(s)
-    if request.method == "GET":  # the page first; its placeholder posts back for the sweep, so the tab opens at once
-        ctx["pending"] = True
-        return page(request, "sweep.html", **ctx)
-    f = ctx["f"] = await body(request)
+def first_age(v, s) -> int:
+    """The converting owner's age in the plan's first year: a new limit 1 over the whole plan starts there (SPEC 9.5.1). 0 when the source
+    account is not in the plan; building the plan then says so."""
+    a = next((a for a in s.accounts if a.name == form.conv_accounts(v)[0]), None)
+    return s.start_year - s.people[a.owner].birth_year if a else 0
+
+
+def last_age(v, s) -> int:
+    """The converting owner's age in the plan's final year: where a blank To age ends (SPEC 9.5.1)."""
+    return first_age(v, s) + s.years - 1
+
+
+def sweep_now(v, s) -> tuple[int, int | None]:
+    """The ages the whole-plan test runs over when left blank (SPEC 9.5): the plan's conversions', else the whole plan."""
+    return sweep.default_ages(s) if s.conversions else (first_age(v, s), None)
+
+
+def sweep_plan(v, s):
+    """The plan for the whole-plan test, which needs a Conversions block even with conversions off: the plan built with a fill on, so the accounts
+    are the ones selected on the tab, then with no target. Only that selection is validated: the fill is a placeholder (the test replaces fills),
+    and targets kept behind a None are not read. ValueError names a selection the plan cannot use (nothing is substituted)."""
+    if s.conversions:
+        return s
+    holder = dict(fill="1", fill_kind="bracket", fill_bracket="22", fill_from="0", fill_to="", fill2_kind="none", fill3_kind="none")
+    b = form.build({**v, **holder})
+    if not b.cmp:
+        raise ValueError(next(iter(b.errors.values()), b.problem or "The engine rejected this combination of inputs."))
+    return replace(b.scenario, conversions=replace(b.scenario.conversions, fills=()))
+
+
+def fingerprint(d: Draft) -> str:
+    """Names the draft as it stands: a comparison applies only to the plan it was measured on (SPEC 9.5.1)."""
+    return hashlib.sha256(json.dumps(d.values, sort_keys=True).encode()).hexdigest()[:16]
+
+
+STALE = "Your plan changed since this comparison. Compare again."
+STALE_TEST = "Your plan changed since this test. Test targets again."
+
+
+async def sweep_redirect(request):
+    """The Test targets tab is gone (SPEC 9.5): its address leads to the Roth conversions tab."""
+    return back(name_of(request), "conversions")
+
+
+async def sweep_run(request):
+    """Run the whole-plan sweep (SPEC 9.5) with the form's ages and targets (blank: the defaults) and return its result; nothing is kept. Only
+    for a draft that builds: the result carries the draft's fingerprint, and Add is refused for any other draft."""
+    name = name_of(request)
+    d = editable(request, name)
+    ctx = scenario_ctx(request, name, "conversions")
+    ctx.update(result=None, sweep_error=None, sweep_link=None, f=await body(request), can_add=no_conversions(d.values))
+    if not d.built.cmp:  # the tabs keep showing the last good plan, but a test of it would not be of this draft
+        ctx.update(sweep_error="Fix the highlighted input before testing", can_add=False)
+        ctx["sweep_link"] = error_link(name, d.built.errors) if d.built.errors else None
+        return request.app.templates.TemplateResponse(request, "_sweep_result.html", ctx)
+    draft, settings, f = d.built.scenario, d.built.settings, ctx["f"]
     try:
+        s = sweep_plan(d.values, draft)
+        now = sweep.default_ages(s)
         lo, hi = sweep_ages(f)
-        ages = (ctx["now"][0] if lo is None else lo, ctx["now"][1] if hi is None and lo is None else hi)
-        targets = sweep.targets_for(s, f.get("irmaa") == "1", f.get("aca") == "1")
-        sw = sweep.sweep(s, settings, targets, ages)
-        proj = project(s)
-        ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(s, proj, settings), sweep.fill_warnings(proj)))
+        ages = (now[0] if lo is None else lo, now[1] if hi is None and lo is None else hi)
+        sw = sweep.sweep(s, settings, sweep.targets_for(s, f.get("irmaa") == "1", f.get("aca") == "1"), ages)
+        proj = project(draft)
+        # the test's plan has an account the draft lacks (a Conversion Roth with conversions off): no row of it is the draft
+        own_base = None
+        if {a.name for a in s.accounts} != {a.name for a in draft.accounts}:
+            base = derive_baseline(draft)
+            own_base = sweep.outcome(base, project(base), settings)
+        ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(draft, proj, settings), sweep.fill_warnings(proj)), own_base)
+        ctx["fp"] = fingerprint(d)
     except (ValueError, ArithmeticError, KeyError, IndexError) as e:
         ctx["sweep_error"] = str(e) or "The engine rejected this sweep."
-    return page(request, "sweep.html", **ctx)
+    return request.app.templates.TemplateResponse(request, "_sweep_result.html", ctx)
+
+
+def no_conversions(v) -> bool:
+    """Step 1 None and no targets: the only draft a whole-plan test row can be added to (SPEC 9.5.1)."""
+    return v["conv_mode"] == "none" and v["fill"] != "1"
 
 
 async def sweep_use(request):
-    """Set the plan's conversions to one swept target, over the ages the sweep ran; then show them."""
+    """Add a tested target of the whole-plan test as target 1 over the ages it ran (SPEC 9.5.1), only to a draft with no conversions: step 1
+    None and no targets. The draft is then the plan that was measured."""
     name, f = name_of(request), await body(request)
     d = editable(request, name)
     key = f.get("target", "")
+    if f.get("fp") != fingerprint(d):
+        return back(name, "conversions", error=STALE_TEST)
+    if not d.built.cmp:
+        return back(name, "conversions", error="Fix the highlighted inputs before adding a target.")
+    if not no_conversions(d.values):
+        return back(
+            name, "conversions", error="Your plan now has conversions set. To use a target, add a target or compare other targets for one."
+        )
+    target = views.target_of(key)
+    if not target:
+        raise HTTPException(404)
     try:
         lo, hi = sweep_ages(f)
     except ValueError as e:
-        return back(name, "sweep", error=str(e))
-    off = dict(fill2_kind="none", fill3_kind="none")  # one limit per run: slots 2 and 3 are cleared (SPEC 7.6.2)
-    if key == "none":
-        d.values.update(fill="0", conv_mode="none", **off)
-    elif target := views.target_of(key):  # a fill with no set amounts: nothing acts as a floor (SPEC 9.5)
-        kind, level = target
-        field = {"bracket": "fill_bracket", "irmaa": "fill_irmaa", "aca": "fill_aca", "agi": "fill_agi"}[kind]
-        own = sweep.own_agi(d.shown.scenario) if d.shown else None  # the run's yearly change: the plan's own AGI limit's (any slot), else 0
-        d.values.update(  # an AGI row is the plan's own
-            conv_mode="none",
-            fill="1",
-            fill_kind=kind,
-            fill_from=str(lo or 0),
-            fill_to="" if hi is None else str(hi),
-            **off,
-            **({"fill_change": form.txt(own.change * 100) if own else "0"} if kind == "agi" else {}),
-            **{field: form.txt(level if kind in ("irmaa", "agi") else level * 100)},
-        )
+        return back(name, "conversions", error=str(e))
+    kind, level = target
+    d.values.update(fill="1", fill_from=str(lo or 0), fill_to="" if hi is None else str(hi), fill2_kind="none", fill3_kind="none")
+    d.values.update(fill_target_values("fill", kind, level))
+    d.rebuild()
+    return back(name, "conversions")
+
+
+def fill_target_values(pre, kind, level):
+    """The editor's keys that make slot `pre` the limit of `kind` at `level`."""
+    return {f"{pre}_kind": kind, f"{pre}_{kind}": form.txt(level if kind in ("irmaa", "agi") else level * 100)}
+
+
+def error_link(name, errors):
+    """(address, text) of the first field with a problem, for a message that points to it."""
+    key = next(iter(errors))
+    tab = "conversions" if form.is_conv_key(key) else "setup"
+    return f"/s/{store.slug(name)}/{tab}#f-{key}", errors[key]
+
+
+def changed_values(v, s, n, target):
+    """A copy of the draft's values with limit `n` changed as the comparison's row does (SPEC 9.5.1): set to `target` (kind, level), or removed when
+    target is None. With no limit (n = 0) the target becomes limit 1 over the whole plan, and limits kept behind a None are cleared, so the plan is
+    the one measured. The comparison builds these and Use, Add and Remove apply them: one function, so what is measured is what is applied."""
+    v = dict(v)
+    if target is None:
+        form.remove_limit(v, n)
+    elif n:
+        v.update(fill_target_values(form.FILL_PRE[n - 1], *target))
     else:
+        v.update(fill="1", fill_from=str(first_age(v, s)), fill_to="", fill2_kind="none", fill3_kind="none")
+        v.update(fill_target_values("fill", *target))
+    return v
+
+
+def limit_count(s) -> int:
+    return len(s.conversions.fills) if s.conversions else 0
+
+
+async def compare_run(request):
+    """Compare targets for one limit (SPEC 9.5.1) on the draft with the form's pending edits applied; returns the table, which carries the draft's
+    fingerprint. `limit` is the slot (1 to 3), or 0 when the plan has no limit. Every row is the draft built as its button would leave it."""
+    name = name_of(request)
+    d, f = editable(request, name), await body(request)
+    n = request.query_params.get("limit", "")
+    if n not in ("0", "1", "2", "3"):
+        raise HTTPException(422)
+    n = int(n)
+    apply(d, f)
+    d.rebuild()
+    ctx = scenario_ctx(request, name, "conversions", limit=n, err=None, err_text=None, cmp_view=None)
+    if not d.built.cmp:
+        ctx["err"] = error_link(name, d.built.errors) if d.built.errors else None
+        ctx["err_text"] = d.built.problem
+        return request.app.templates.TemplateResponse(request, "_compare.html", ctx)
+    s = d.built.scenario
+    if (n == 0) != (limit_count(s) == 0) or n > limit_count(s):
+        raise HTTPException(422)
+    candidates, bad = [], None
+    for t in (*sweep.limit_targets(s, n), *([None] if n else [])):
+        b = form.build(changed_values(d.values, s, n, t))
+        if not b.cmp:
+            bad = b
+            break
+        candidates.append((sweep.NO_FILL if t is None else t, b.scenario))
+    if bad:  # e.g. an account selection the plan cannot use: said, never replaced by other accounts
+        ctx["err"] = error_link(name, bad.errors) if bad.errors else None
+        ctx["err_text"] = bad.problem
+    else:
+        try:
+            old = s.conversions.fills[n - 1] if n else None
+            ages = (old.start_age, old.end_age) if old else (first_age(d.values, s), None)
+            lc = sweep.compare_limit(s, tuple(candidates), n, ages, d.built.settings)
+            ctx.update(cmp_view=views.limit_compare_view(lc, s, last_age(d.values, s)), fp=fingerprint(d))
+        except (ValueError, ArithmeticError, KeyError, IndexError) as e:
+            ctx["err_text"] = str(e) or "The engine rejected this comparison."
+    return request.app.templates.TemplateResponse(request, "_compare.html", ctx)
+
+
+async def compare_apply(request):
+    """Use a target for limit N, add it as limit 1, or remove limit N (SPEC 9.5.1), refused when the draft is not the one compared."""
+    name, f = name_of(request), await body(request)
+    d = editable(request, name)
+    n, remove = f.get("limit", ""), "target" not in f  # a row's button sends its target (use or add) or remove=1
+    if f.get("fp") != fingerprint(d):
+        return back(name, "conversions", error=STALE)
+    if not d.built.cmp or n not in ("0", "1", "2", "3") or (remove and f.get("remove") != "1"):
+        raise HTTPException(422)
+    n, s = int(n), d.built.scenario
+    if (n == 0) != (limit_count(s) == 0) or n > limit_count(s) or (remove and not n):
+        raise HTTPException(422)
+    target = None if remove else views.target_of(f.get("target", ""))
+    if not remove and (not target or target[0] in (None, "agi")):
         raise HTTPException(404)
+    d.values = changed_values(d.values, s, n, target)
     d.rebuild()
     return back(name, "conversions")
 
@@ -668,7 +809,9 @@ async def edit(request):
         and not form.CONV_YEAR.fullmatch(k)
         and form.is_conv_key(k) == (tab == "conversions")
     ]
-    return request.app.templates.TemplateResponse(request, "_edit.html", {**ctx, "keys": keys})
+    r = request.app.templates.TemplateResponse(request, "_edit.html", {**ctx, "keys": keys})
+    r.headers["X-Draft"] = fingerprint(d)  # a comparison on show whose draft differs goes stale (SPEC 9.5.1)
+    return r
 
 
 async def addrow(request):
@@ -718,7 +861,7 @@ async def removerow(request):
 async def save(request):
     name = name_of(request)
     d = editable(request, name)
-    if not d.dirty:  # nothing to save: leave the page as it is, so results shown in place (Test targets) stay
+    if not d.dirty:  # nothing to save: leave the page as it is, so results shown in place (a comparison or test) stay
         return Response(status_code=204)
     if not d.built.cmp:
         return back(name, "setup", error="Fix the highlighted inputs before saving.")
@@ -890,8 +1033,11 @@ def create_app(folder=None) -> App:
         Route("/s/{name}/results.json", json_),
         Route("/s/{name}/setup", setup),
         Route("/s/{name}/conversions", conversions),
-        Route("/s/{name}/sweep", sweep_tab, methods=["GET", "POST"]),
+        Route("/s/{name}/sweep", sweep_redirect),
+        Route("/s/{name}/sweep", sweep_run, methods=["POST"]),
         Route("/s/{name}/sweep/use", sweep_use, methods=["POST"]),
+        Route("/s/{name}/conversions/compare", compare_run, methods=["POST"]),
+        Route("/s/{name}/conversions/apply", compare_apply, methods=["POST"]),
         Route("/s/{name}/detail", detail),
         Route("/s/{name}/results", results),
         Route("/s/{name}/cashflow", cashflow),
