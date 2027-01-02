@@ -142,9 +142,9 @@
       <p class="note when-glide">From that year each account uses the second mix. Class returns do not change.</p>
     </div>
     <h4>Taxable account earnings</h4>
-    {{ fld("te_share", "Tax-exempt share", "%", "when-acct") }}
-    {{ fld("qualified_share", "Qualified share", "%") }}{{ fld("undist_share", "Undistributed share", "%") }}
-    <p class="note">The tax-exempt share applies to one return per account only. The qualified share of taxable earnings is taxed each year as qualified dividends. The undistributed share is growth the account keeps instead of paying out, such as a fund's price rising. It is not taxed as it is earned, and it adds no cost basis, so it is taxed as a long-term capital gain when sold. All three stay fixed for the whole plan.</p>
+    {{ fld("te_share", "Tax-exempt share (of all earnings)", "%", "when-acct") }}
+    {{ fld("qualified_share", "Qualified share (of the rest)", "%") }}{{ fld("undist_share", "Undistributed share (of the rest)", "%") }}
+    <p class="note">What is left after these is taxed as ordinary interest, so they need not add up to 100%. All three stay fixed for the whole plan.</p>
   </div>
   <div class="when-class">
     {{ mixtable("mx", "Mix of each account") }}
