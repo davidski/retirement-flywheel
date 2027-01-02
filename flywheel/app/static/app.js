@@ -196,3 +196,38 @@ document.addEventListener("keydown", (e) => {
 // Roth conversions, step 2 (SPEC 7.6.2): Add or Remove limit reloads the tab at a limit's Limit select (#f-fill2_kind...); it takes focus.
 const focusLimit = () => { const e = /^#f-fill\d?_kind$/.test(location.hash) && document.getElementById(location.hash.slice(1)); if (e) e.focus(); };
 focusLimit();
+
+// Roth conversions: compare targets for one limit (SPEC 9.5.1). One comparison shows in #cmp; its button says it is expanded.
+const cmp = () => document.getElementById("cmp");
+const cmpOpen = (limit) => document.querySelectorAll("button[data-compare]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.compare === limit)));
+document.addEventListener("htmx:beforeRequest", (e) => {
+  const b = e.detail.elt;
+  if (!b.matches?.("button[data-compare]")) return;
+  cmp().innerHTML = "";
+  const p = cmp().appendChild(document.createElement("p"));
+  p.textContent = b.textContent.replace(/^Compare/, "Comparing") + "…";
+  cmpOpen(b.dataset.compare);
+});
+document.addEventListener("htmx:afterSwap", (e) => {
+  if (e.target === cmp()) cmpOpen(cmp().querySelector("[data-limit]")?.dataset.limit);
+});
+document.addEventListener("click", (e) => {
+  if (e.target.closest?.(".cmp-hide")) {
+    const n = cmp().querySelector("[data-limit]")?.dataset.limit;
+    cmp().innerHTML = ""; cmpOpen(null);
+    document.querySelector(`button[data-compare="${n}"]`)?.focus();
+  }
+  const again = e.target.closest?.("button[data-again]");
+  if (again) document.querySelector(`button[data-compare="${again.dataset.again}"]`)?.click();
+});
+// Any edit that leaves the draft different from the one compared replaces the table with a notice (the server refuses its buttons too).
+document.addEventListener("htmx:afterRequest", (e) => {
+  const body = cmp()?.querySelector("[data-fp]");
+  if (!body || !e.detail.pathInfo?.requestPath.endsWith("/edit")) return;
+  const fp = e.detail.xhr?.getResponseHeader("X-Draft");
+  if (!fp || fp === body.dataset.fp) return;
+  body.replaceChildren(body.querySelector("template[data-stale]").content.cloneNode(true));
+  delete body.dataset.fp; // stale once: a later edit leaves the notice as it is
+});
+// The whole-plan test sits inside the edit form: typing in it is not an edit of the plan.
+document.getElementById("sweep-box")?.addEventListener("input", (e) => e.stopPropagation());

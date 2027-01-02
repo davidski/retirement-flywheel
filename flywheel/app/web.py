@@ -5,6 +5,7 @@ never loses an edit. Everything is bound to 127.0.0.1 by `app.cli`; the middlewa
 (DNS rebinding) and a cross-site POST, because any web page can aim a form at localhost.
 """
 
+import hashlib
 import io
 import json
 import os
@@ -42,7 +43,6 @@ MAX_BOOK = 32 << 20  # an RPM workbook is about 3 MB
 TABS = (
     ("setup", "Setup"),
     ("conversions", "Roth conversions"),
-    ("sweep", "Test targets"),
     ("detail", "Year detail"),
     ("results", "Results"),
     ("cashflow", "Cash flow"),
@@ -439,6 +439,7 @@ def conv_ctx(ctx):
         ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, ctx["conv_names"])
         ctx["mode"] = ctx["v"]["conv_mode"]
         ctx["note_lines"], ctx["notes"] = views.conversion_notes(ctx["s"], ctx["cmp"].plan.warnings)
+        ctx["sweep_now"] = sweep.default_ages(with_conversions(ctx["v"], ctx["s"]))  # the whole-plan test's ages when left blank
     return ctx
 
 
@@ -448,7 +449,7 @@ async def conversions(request):
 
 
 def sweep_ages(f):
-    """The age range typed on the Sweep tab: (from, to), each None while blank. ValueError names a bad one."""
+    """The age range typed in the whole-plan test: (from, to), each None while blank. ValueError names a bad one."""
     out = []
     for k, label in (("from", "From age"), ("to", "To age")):
         text = f.get(k, "").strip()
@@ -460,67 +461,138 @@ def sweep_ages(f):
     return tuple(out)
 
 
-@editor("sweep")
-async def sweep_tab(request):
-    """Show the sweep (SPEC 9.5): GET renders the page with a placeholder that POSTs on load; POST runs it with the form's ages and targets (blank: the defaults); nothing is kept, so each run is a fresh projection."""
-    ctx = scenario_ctx(request, name_of(request), "sweep")
-    ctx.update(result=None, sweep_error=None, f={}, now=None)
-    if not ctx["sh"]:
-        return page(request, "sweep.html", **ctx)
-    s, settings = ctx["s"], ctx["sh"].settings
-    c = s.conversions
-    if c is None:  # conversions are off: sweep between the accounts the conversions tab names
-        src, tgt = form.conv_accounts(ctx["v"])
-        names = {a.name: a for a in s.accounts}
-        if tgt == "Conversion Roth" or src not in names or tgt not in names or names[src].owner != names[tgt].owner:
-            src, tgt = "IRA 1", next((a.name for a in s.accounts if a.kind == "roth" and a.owner == names["IRA 1"].owner), "Roth 1")
-        c = Conversions(src, tgt)
-        s = replace(s, conversions=c)
-    ctx["now"] = sweep.default_ages(s)
-    if request.method == "GET":  # the page first; its placeholder posts back for the sweep, so the tab opens at once
-        ctx["pending"] = True
-        return page(request, "sweep.html", **ctx)
-    f = ctx["f"] = await body(request)
-    try:
-        lo, hi = sweep_ages(f)
-        ages = (ctx["now"][0] if lo is None else lo, ctx["now"][1] if hi is None and lo is None else hi)
-        targets = sweep.targets_for(s, f.get("irmaa") == "1", f.get("aca") == "1")
-        sw = sweep.sweep(s, settings, targets, ages)
-        proj = project(s)
-        ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(s, proj, settings), sweep.fill_warnings(proj)))
-    except (ValueError, ArithmeticError, KeyError, IndexError) as e:
-        ctx["sweep_error"] = str(e) or "The engine rejected this sweep."
-    return page(request, "sweep.html", **ctx)
+def with_conversions(v, s):
+    """The plan with a Conversions block even when conversions are off: between the accounts the Roth conversions tab names (9.5)."""
+    if s.conversions is not None:
+        return s
+    src, tgt = form.conv_accounts(v)
+    names = {a.name: a for a in s.accounts}
+    if tgt == "Conversion Roth" or src not in names or tgt not in names or names[src].owner != names[tgt].owner:
+        src, tgt = "IRA 1", next((a.name for a in s.accounts if a.kind == "roth" and a.owner == names["IRA 1"].owner), "Roth 1")
+    return replace(s, conversions=Conversions(src, tgt))
+
+
+def fingerprint(d: Draft) -> str:
+    """Names the draft as it stands: a comparison applies only to the plan it was measured on (SPEC 9.5.1)."""
+    return hashlib.sha256(json.dumps(d.values, sort_keys=True).encode()).hexdigest()[:16]
+
+
+STALE = "Your plan changed since this comparison. Compare again."
+
+
+async def sweep_redirect(request):
+    """The Test targets tab is gone (SPEC 9.5): its address leads to the Roth conversions tab."""
+    return back(name_of(request), "conversions")
+
+
+async def sweep_run(request):
+    """Run the whole-plan sweep (SPEC 9.5) with the form's ages and targets (blank: the defaults) and return its result; nothing is kept."""
+    ctx = scenario_ctx(request, name_of(request), "conversions")
+    editable(request, ctx["name"])
+    ctx.update(result=None, sweep_error=None, f=await body(request))
+    if ctx["sh"]:
+        s, settings, f = with_conversions(ctx["v"], ctx["s"]), ctx["sh"].settings, ctx["f"]
+        try:
+            now = sweep.default_ages(s)
+            lo, hi = sweep_ages(f)
+            ages = (now[0] if lo is None else lo, now[1] if hi is None and lo is None else hi)
+            sw = sweep.sweep(s, settings, sweep.targets_for(s, f.get("irmaa") == "1", f.get("aca") == "1"), ages)
+            proj = project(s)
+            ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(s, proj, settings), sweep.fill_warnings(proj)))
+        except (ValueError, ArithmeticError, KeyError, IndexError) as e:
+            ctx["sweep_error"] = str(e) or "The engine rejected this sweep."
+    return request.app.templates.TemplateResponse(request, "_sweep_result.html", ctx)
 
 
 async def sweep_use(request):
-    """Set the plan's conversions to one swept target, over the ages the sweep ran; then show them."""
+    """Replace all conversion settings with one swept target, over the ages the sweep ran (SPEC 9.5.1); then show them."""
     name, f = name_of(request), await body(request)
     d = editable(request, name)
     key = f.get("target", "")
     try:
         lo, hi = sweep_ages(f)
     except ValueError as e:
-        return back(name, "sweep", error=str(e))
+        return back(name, "conversions", error=str(e))
     off = dict(fill2_kind="none", fill3_kind="none")  # one limit per run: slots 2 and 3 are cleared (SPEC 7.6.2)
     if key == "none":
         d.values.update(fill="0", conv_mode="none", **off)
     elif target := views.target_of(key):  # a fill with no set amounts: nothing acts as a floor (SPEC 9.5)
         kind, level = target
-        field = {"bracket": "fill_bracket", "irmaa": "fill_irmaa", "aca": "fill_aca", "agi": "fill_agi"}[kind]
         own = sweep.own_agi(d.shown.scenario) if d.shown else None  # the run's yearly change: the plan's own AGI limit's (any slot), else 0
-        d.values.update(  # an AGI row is the plan's own
-            conv_mode="none",
-            fill="1",
-            fill_kind=kind,
-            fill_from=str(lo or 0),
-            fill_to="" if hi is None else str(hi),
-            **off,
+        d.values.update(conv_mode="none", fill="1", fill_from=str(lo or 0), fill_to="" if hi is None else str(hi), **off)
+        d.values.update(
+            fill_target_values("fill", kind, level),
             **({"fill_change": form.txt(own.change * 100) if own else "0"} if kind == "agi" else {}),
-            **{field: form.txt(level if kind in ("irmaa", "agi") else level * 100)},
         )
     else:
         raise HTTPException(404)
+    d.rebuild()
+    return back(name, "conversions")
+
+
+def fill_target_values(pre, kind, level):
+    """The editor's keys that make slot `pre` the limit of `kind` at `level`."""
+    return {f"{pre}_kind": kind, f"{pre}_{kind}": form.txt(level if kind in ("irmaa", "agi") else level * 100)}
+
+
+def error_link(name, errors):
+    """(address, text) of the first field with a problem, for a message that points to it."""
+    key = next(iter(errors))
+    tab = "conversions" if form.is_conv_key(key) else "setup"
+    return f"/s/{store.slug(name)}/{tab}#f-{key}", errors[key]
+
+
+async def compare_run(request):
+    """Compare targets for one limit (SPEC 9.5.1) on the draft with the form's pending edits applied; returns the table, which
+    carries the draft's fingerprint. `limit` is the slot (1 to 3), or 0 when the plan has no limit."""
+    name = name_of(request)
+    d, f = editable(request, name), await body(request)
+    n = request.query_params.get("limit", "")
+    if n not in ("0", "1", "2", "3"):
+        raise HTTPException(422)
+    apply(d, f)
+    d.rebuild()
+    ctx = scenario_ctx(request, name, "conversions", limit=int(n), err=None, cmp_view=None)
+    if not d.built.cmp:
+        ctx["err"] = error_link(name, d.built.errors) if d.built.errors else None
+        ctx["err_text"] = d.built.problem
+    else:
+        s, settings = with_conversions(d.values, d.built.scenario), d.built.settings
+        try:
+            lc = sweep.compare_limit(s, settings, int(n))
+            ctx.update(cmp_view=views.limit_compare_view(lc, s), fp=fingerprint(d))
+        except (ValueError, ArithmeticError, KeyError, IndexError) as e:
+            ctx["err_text"] = str(e) or "The engine rejected this comparison."
+    return request.app.templates.TemplateResponse(request, "_compare.html", ctx)
+
+
+async def compare_apply(request):
+    """Use a target for limit N, add it as limit 1, or remove limit N (SPEC 9.5.1), refused when the draft is not the one compared."""
+    name, f = name_of(request), await body(request)
+    d = editable(request, name)
+    n, remove = f.get("limit", ""), "target" not in f  # a row's button sends its target (use or add) or remove=1
+    if f.get("fp") != fingerprint(d):
+        return back(name, "conversions", error=STALE)
+    if not d.built.cmp or n not in ("0", "1", "2", "3") or (remove and f.get("remove") != "1"):
+        raise HTTPException(422)
+    n = int(n)
+    live = len(with_conversions(d.values, d.built.scenario).conversions.fills)
+    if n > live or (n == 0) != (live == 0):
+        raise HTTPException(422)
+    if remove:
+        if not n or not form.remove_limit(d.values, n):
+            raise HTTPException(422)
+    else:
+        target = views.target_of(f.get("target", ""))
+        if not target or target[0] in (None, "agi"):
+            raise HTTPException(404)
+        kind, level = target
+        if n:
+            d.values.update(fill_target_values(form.FILL_PRE[n - 1], kind, level))
+        else:  # limit 1 over the span the comparison showed; slots kept behind a None are not part of what was measured
+            start, end = sweep.default_ages(with_conversions(d.values, d.built.scenario))
+            d.values.update(fill="1", fill_from=str(start), fill_to="" if end is None else str(end), fill2_kind="none", fill3_kind="none")
+            d.values.update(fill_target_values("fill", kind, level))
     d.rebuild()
     return back(name, "conversions")
 
@@ -668,7 +740,9 @@ async def edit(request):
         and not form.CONV_YEAR.fullmatch(k)
         and form.is_conv_key(k) == (tab == "conversions")
     ]
-    return request.app.templates.TemplateResponse(request, "_edit.html", {**ctx, "keys": keys})
+    r = request.app.templates.TemplateResponse(request, "_edit.html", {**ctx, "keys": keys})
+    r.headers["X-Draft"] = fingerprint(d)  # a comparison on show whose draft differs goes stale (SPEC 9.5.1)
+    return r
 
 
 async def addrow(request):
@@ -718,7 +792,7 @@ async def removerow(request):
 async def save(request):
     name = name_of(request)
     d = editable(request, name)
-    if not d.dirty:  # nothing to save: leave the page as it is, so results shown in place (Test targets) stay
+    if not d.dirty:  # nothing to save: leave the page as it is, so results shown in place (a comparison or test) stay
         return Response(status_code=204)
     if not d.built.cmp:
         return back(name, "setup", error="Fix the highlighted inputs before saving.")
@@ -890,8 +964,11 @@ def create_app(folder=None) -> App:
         Route("/s/{name}/results.json", json_),
         Route("/s/{name}/setup", setup),
         Route("/s/{name}/conversions", conversions),
-        Route("/s/{name}/sweep", sweep_tab, methods=["GET", "POST"]),
+        Route("/s/{name}/sweep", sweep_redirect),
+        Route("/s/{name}/sweep", sweep_run, methods=["POST"]),
         Route("/s/{name}/sweep/use", sweep_use, methods=["POST"]),
+        Route("/s/{name}/conversions/compare", compare_run, methods=["POST"]),
+        Route("/s/{name}/conversions/apply", compare_apply, methods=["POST"]),
         Route("/s/{name}/detail", detail),
         Route("/s/{name}/results", results),
         Route("/s/{name}/cashflow", cashflow),

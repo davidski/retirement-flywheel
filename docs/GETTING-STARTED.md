@@ -152,19 +152,28 @@ What this shows:
 
 ## 5. Find the best conversion amount
 
-The example converts a fixed $100,000 a year. Open **Test targets** to
-see the alternatives. The tab reruns the plan once for each target, such
-as "fill the 12% bracket each year", and compares each run with the baseline.
+The example converts a fixed $100,000 a year. On the **Roth conversions** tab,
+open **Test one target by itself** under step 2 to see the alternatives.
+**Test targets** reruns the plan once for each target, such as "fill the 12%
+bracket each year", and compares each run with the baseline.
 
 For the example, filling the **22% bracket** scores highest on **Value of
 conversions**: about $225,000 against the baseline, compared with about $170,000
-for the fixed $100,000. Click **Use in plan** on a row to
-make that target the plan's conversions. Select **Save** to keep it.
+for the fixed $100,000. Click **Replace all conversion settings** on a row to
+make that target the plan's only conversion setting. Select **Save** to keep it.
 
 The test ranks one measure at a time. A target that wins on ending
 portfolio can lose on years with a Medicare surcharge (IRMAA). Choose the
 measure that matches your goal. See
-[Test targets](SPEC.md#95-conversion-sweep).
+[Conversion sweep](SPEC.md#95-conversion-sweep).
+
+Once your plan has a limit in step 2, select **Compare targets for limit 1**
+(or **Compare targets for the whole plan** with no limit) to try other targets
+for that limit alone. Your step 1 amounts and any other limits stay as they are.
+Each row shows the change from your draft in value, tax, and heirs' tax.
+**Use for limit 1** swaps in that target, and **Without limit 1** removes the
+limit. Nothing is saved until you select **Save**. See
+[Comparing targets for one limit](SPEC.md#951-comparing-targets-for-one-limit).
 
 Amounts are rounded to $100 by default. If you plan just under an ACA or
 IRMAA cliff, leave a margin or pick a smaller **Round to**. See

@@ -155,10 +155,10 @@ def test_edit_recalculates_but_does_not_save(opened):
 
 
 def test_save_with_nothing_changed_leaves_the_page_and_file_alone(opened):
-    opened.get(f"/s/{NAME}/sweep")
+    opened.get(f"/s/{NAME}/conversions")
     path = store._path(EXAMPLE, opened.app.folder)
     before = path.stat().st_mtime_ns
-    assert opened.post(f"/s/{NAME}/save", data={"next": f"/s/{NAME}/sweep"}, follow_redirects=False).status_code == 204
+    assert opened.post(f"/s/{NAME}/save", data={"next": f"/s/{NAME}/conversions"}, follow_redirects=False).status_code == 204
     assert path.stat().st_mtime_ns == before
 
 
@@ -768,20 +768,24 @@ def sweep(c, **kw):
     return c.post(f"/s/{NAME}/sweep", data=kw)
 
 
-def test_sweep_tab_opens_first_then_runs_the_default_targets_on_load(opened):
-    r = opened.get(f"/s/{NAME}/sweep")
-    body = r.text.split('id="sweep-result"')[1]
-    assert r.status_code == 200 and "<svg" not in body and 'hx-trigger="load"' in body.split(">")[0]
-    body = sweep(opened).text.split('id="sweep-result"')[1]  # what the placeholder posts: an empty form
-    assert "<svg" in body and body.count(">Use in plan</button>") == 7 and 'hx-trigger="load"' not in body
+def test_the_test_targets_address_leads_to_the_conversions_tab_which_keeps_the_whole_plan_test_collapsed(opened):
+    r = opened.get(f"/s/{NAME}/sweep", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/s/{NAME}/conversions"
+    page = opened.get(f"/s/{NAME}/conversions").text
+    box = page.split('id="sweep-box"')[1].split("</details>")[0]
+    assert (
+        '<details class="sweepbox" id="sweep-box">' in page and "Test one target by itself" in box and "<svg" not in box
+    )  # closed, not run
+    body = sweep(opened).text  # what the form posts: the default ages and targets
+    assert "<svg" in body and body.count("Replace all conversion settings<span") == 7
 
 
 def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened):
     r = sweep(opened)
-    body = r.text.split('id="sweep-result"')[1]
+    body = r.text
     # the example has Medicare inputs but no ACA block: four measures (no "years without the ACA credit")
     assert r.status_code == 200 and body.count('<div class="mchart') == 4 and "Years without the ACA credit" not in body
-    assert body.count(">Use in plan</button>") == 7 and "current plan" in body and ">best<" in body
+    assert body.count("Replace all conversion settings<span") == 7 and "current plan" in body and ">best<" in body
     assert re.search(r'id="m-net" value="net" checked', body) and 'id="m-ending"' not in body  # net is the default
     assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
     assert body.count("<tr") == 1 + 1 + 7  # header, the plan as it stands (entered amounts), 7 targets
@@ -789,18 +793,18 @@ def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened
 
 
 def test_sweep_offers_the_aca_limits_only_with_an_aca_block(opened):
-    body = lambda **kw: sweep(opened, **kw).text.split('id="sweep-result"')[1]
-    assert 'name="aca"' not in opened.get(f"/s/{NAME}/sweep").text and "ACA income at" not in body(aca="1")
+    body = lambda **kw: sweep(opened, **kw).text
+    assert 'name="aca"' not in opened.get(f"/s/{NAME}/conversions").text and "ACA income at" not in body(aca="1")
     aca_on(opened)
-    assert "Also try the ACA limits" in opened.get(f"/s/{NAME}/sweep").text
+    assert "Also try the ACA limits" in opened.get(f"/s/{NAME}/conversions").text
     plain, aca = body(), body(aca="1")
     assert "ACA income at" not in plain and "Years without the ACA credit" in plain  # unchecked: the default targets only
     for pct in (150, 200, 250, 300, 400):
         assert f"ACA income at {pct}% of the poverty guideline" in aca
     edit(opened, medicare="0")  # the ACA estimate does not need the Medicare model
     assert (
-        "Also try the ACA limits" in opened.get(f"/s/{NAME}/sweep").text
-        and "Also try the IRMAA tiers" not in opened.get(f"/s/{NAME}/sweep").text
+        "Also try the ACA limits" in opened.get(f"/s/{NAME}/conversions").text
+        and "Also try the IRMAA tiers" not in opened.get(f"/s/{NAME}/conversions").text
     )
     assert "ACA income at 250%" in body(aca="1")
 
@@ -831,7 +835,7 @@ def test_use_this_sets_the_aca_and_agi_fill_fields(opened):
     )
     body = sweep(opened, **{"from": "62", "to": "66"}).text
     assert "AGI at $90,000 (the plan&#39;s own amount)" in body or "AGI at $90,000 (the plan's own amount)" in body
-    assert body.count(">Use in plan</button>") == 7 + 1
+    assert body.count("Replace all conversion settings<span") == 7 + 1
     opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
     f = d.built.scenario.conversions.fills[0]
     assert (f.kind, f.value, f.change, f.start_age, f.end_age) == ("agi", D(90000), D("0.02"), 62, 66)
@@ -865,10 +869,133 @@ def test_use_this_sets_the_fill_fields_with_no_set_amounts_and_none_turns_the_fi
 
 
 def test_sweep_table_has_a_fill_warnings_column(opened):
-    body = sweep(opened).text.split('id="sweep-result"')[1]
+    body = sweep(opened).text
     assert "Fill warnings" in body
     rows = re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S)
     assert all('<td class="n">' in r for r in rows[1:])
+
+
+# ---- comparing targets for one limit (SPEC 9.5.1) ----------------------------------------------------------------
+
+
+def compare(c, limit, **kw):
+    return c.post(f"/s/{NAME}/conversions/compare?limit={limit}", data=kw)
+
+
+def fp_of(r):
+    return re.search(r'data-fp="(\w+)"', r.text)[1]
+
+
+def apply_(c, r, limit, **kw):
+    return c.post(f"/s/{NAME}/conversions/apply", data={"fp": fp_of(r), "limit": str(limit), **kw}, follow_redirects=False)
+
+
+def one_limit(c, **kw):
+    edit(c, tab="conversions", conv_mode="none", fill="1", fill_kind="bracket", fill_bracket="22", fill_from="65", fill_to="74", **kw)
+
+
+def test_compare_with_no_limit_lists_each_target_against_the_draft_and_offers_to_add_it(opened):
+    edit(opened, tab="conversions", conv_mode="none", fill="0")
+    r = compare(opened, 0)
+    assert r.status_code == 200 and "Your draft · Step 1 only" in r.text and "Without limit" not in r.text
+    assert r.text.count("Add as limit 1<span") == 6 + 5  # the six brackets and, with the example's Medicare inputs, the five IRMAA tiers
+    assert all(
+        h in r.text for h in ("Change in value", "Change in tax incl. Medicare surcharges", "Change in heirs' tax", "Years with warnings")
+    )
+    assert "positive tax change means you pay more" in r.text
+
+
+def test_compare_for_a_limit_keeps_the_rest_of_the_plan_and_folds_the_drafts_own_target_into_its_row(opened):
+    one_limit(opened)
+    r = compare(opened, 1)
+    body = re.sub(r"\s+", " ", r.text)
+    assert "Limit 1 · age 65 to 74" in body and "Your draft · 22% bracket" in body
+    assert (
+        '<th scope="row">22% bracket' not in body and body.count("Use for limit 1<span") == 5 + 5
+    )  # the 5 other brackets, the 5 IRMAA tiers
+    assert "Without limit 1" in body and body.count("Remove limit 1") == 1
+    assert body.count("highest projected value") <= 1
+    draft_row = re.search(r'<tr class="cur">(.*?)</tr>', body)[1]
+    assert re.findall(r'<td class="n">([^<]*)</td>', draft_row)[:3] == ["0", "0", "0"]  # the draft is the reference
+    assert 'aria-controls="cmp"' in opened.get(f"/s/{NAME}/conversions").text
+
+
+def test_use_for_a_limit_changes_only_that_limits_target_and_remove_moves_the_later_ones_up(opened):
+    one_limit(opened, fill2_kind="irmaa", fill2_irmaa="1", fill2_from="70", fill2_to="80")
+    d = opened.app.drafts[EXAMPLE]
+    before = dict(d.values)
+    r = compare(opened, 2)
+    assert "Limit 2 · age 70 to 80" in r.text and "Your draft · IRMAA tier 1" in r.text
+    out = apply_(opened, r, 2, target="bracket:0.32")
+    assert out.status_code == 303 and out.headers["location"].endswith("/conversions")
+    changed = {k for k in d.values if d.values[k] != before[k]}
+    assert changed == {"fill2_kind", "fill2_bracket"} and (d.values["fill2_kind"], d.values["fill2_bracket"]) == ("bracket", "32")
+    assert d.dirty and [(f.kind, f.value, f.start_age, f.end_age) for f in d.built.scenario.conversions.fills][1] == (
+        "bracket",
+        D("0.32"),
+        70,
+        80,
+    )
+    r = compare(opened, 1)  # remove limit 1: limit 2 becomes the first
+    apply_(opened, r, 1, remove="1")
+    assert [(f.kind, f.start_age) for f in d.built.scenario.conversions.fills] == [("bracket", 70)] and d.values["fill2_kind"] == "none"
+
+
+def test_add_as_limit_1_uses_the_span_shown_and_clears_limits_kept_behind_a_none(opened):
+    edit(opened, tab="conversions", conv_mode="none", fill="0", fill2_kind="aca", fill_from="60", fill_to="")
+    r = compare(opened, 0)
+    apply_(opened, r, 0, target="bracket:0.24")
+    d = opened.app.drafts[EXAMPLE]
+    fills = d.built.scenario.conversions.fills
+    assert [(f.kind, f.value) for f in fills] == [("bracket", D("0.24"))] and d.values["fill2_kind"] == "none"
+
+
+def test_a_comparison_is_refused_once_the_draft_has_changed_and_nothing_is_applied(opened):
+    one_limit(opened)
+    r = compare(opened, 1)
+    edit(opened, tab="conversions", fill_to="75")
+    d = opened.app.drafts[EXAMPLE]
+    before = dict(d.values)
+    out = apply_(opened, r, 1, target="bracket:0.32")
+    assert out.status_code == 303 and "changed%20since%20this%20comparison" in out.headers["set-cookie"] and d.values == before
+    assert apply_(opened, r, 1, remove="1").status_code == 303 and d.values == before
+
+
+def test_an_edit_reports_the_drafts_fingerprint_so_a_shown_comparison_can_go_stale(opened):
+    one_limit(opened)
+    fp = fp_of(compare(opened, 1))
+    same = edit(opened, tab="conversions", fill_to="74")
+    assert same.headers["X-Draft"] == fp  # an edit that changes nothing leaves the comparison as it is
+    assert edit(opened, tab="conversions", fill_to="75").headers["X-Draft"] != fp
+    assert (
+        "Your plan changed since this comparison" in compare(opened, 1).text.replace("\n", " ") and "data-stale" in compare(opened, 1).text
+    )
+
+
+def test_compare_applies_pending_form_edits_first_and_points_to_a_field_with_a_problem(opened):
+    one_limit(opened)
+    r = compare(opened, 1, _tab="conversions", fill_to="70")
+    assert "Limit 1 · age 65 to 70" in r.text and opened.app.drafts[EXAMPLE].values["fill_to"] == "70"
+    bad = compare(opened, 1, fill_from="x")
+    assert (
+        "Fix the highlighted input before comparing" in bad.text
+        and 'href="/s/example_couple/conversions#f-fill_from"' in bad.text
+        and "data-fp" not in bad.text
+    )
+    assert compare(opened, 4).status_code == 422
+    assert (
+        opened.post(f"/s/{NAME}/conversions/apply", data={"limit": "1"}, follow_redirects=False).status_code == 303
+    )  # no fingerprint: refused
+
+
+def test_each_limit_has_its_own_compare_button_and_the_whole_plan_test_is_a_collapsed_details(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    for n in (1, 2, 3):
+        assert (
+            f'data-compare="{n}" aria-expanded="false" aria-controls="cmp"' in page and f">Compare targets for limit {n}</button>" in page
+        )
+    assert ">Compare targets for the whole plan</button>" in page and '<section id="cmp" class="cmp" aria-live="polite"></section>' in page
+    assert re.search(r"<details class=\"sweepbox\" id=\"sweep-box\">\s*<summary>Test one target by itself</summary>", page)
 
 
 def test_brand_links_home_and_the_outside_links_are_in_the_footer(opened):
@@ -1331,20 +1458,19 @@ def test_a_switched_off_event_saves_and_reopens_editable(opened):
         assert (" checked" in re.search(rf'<input[^>]*type="checkbox" id="f-{key}"[^>]*>', page)[0]) is checked, key
 
 
-def test_test_targets_tab_sits_after_roth_conversions_and_is_linked_whatever_the_fill_mode(opened):
+def test_there_is_no_test_targets_tab_and_the_conversions_tab_points_to_the_comparison(opened):
     import re
 
-    r = opened.get(f"/s/{NAME}/sweep")
+    r = opened.get(f"/s/{NAME}/conversions")
     labels = re.findall(
         r"<a href=\"/s/[^/]+/\w+\" data-label=\"[^\"]+\"(?: aria-current=\"page\")?>([^<]+)</a>",
         r.text.split('class="tabs"')[1].split("</nav>")[0],
     )
-    assert labels == ["Setup", "Roth conversions", "Test targets", "Year detail", "Results", "Cash flow", "Compare"]
-    assert "Test targets for Roth conversions" in r.text and "Run sweep" not in r.text
+    assert labels == ["Setup", "Roth conversions", "Year detail", "Results", "Cash flow", "Compare"]
     for fill in ("0", "1"):
         opened.post(f"/s/{NAME}/edit", data={"fill": fill, "_tab": "conversions"})
         page = opened.get(f"/s/{NAME}/conversions").text
-        assert f'<a href="/s/{NAME}/sweep">Test targets</a> without changing your plan' in page
+        assert "Compare targets for a limit without changing your plan" in page and "Test targets</a>" not in page
 
 
 def test_unexpected_error_renders_the_error_page(opened, monkeypatch):

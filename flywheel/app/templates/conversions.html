@@ -7,6 +7,10 @@
 {% else %}
 <p class="sub">Each row shows where the year's conversion lands in the federal brackets, how much room is left before the next rate, and what stays in the IRA. The Withdraw column takes money out of the conversion account in any mode, up to what it holds after the year's conversion.</p>
 {% for m in ("entered", "schedule", "none") %}<form id="mode-{{ m }}" method="post" action="/s/{{ name|slug }}/conversions/mode"></form>{% endfor %}
+{# forms the comparison and the whole-plan test use through form="": their controls sit inside the edit form, and forms cannot nest #}
+<form id="cmp-act" method="post" action="/s/{{ name|slug }}/conversions/apply"></form>
+<form id="sweep-use" method="post" action="/s/{{ name|slug }}/sweep/use"></form>
+<form id="sweep-form" method="post" action="/s/{{ name|slug }}/sweep" hx-post="/s/{{ name|slug }}/sweep" hx-target="#sweep-result" hx-swap="innerHTML" hx-disabled-elt="button[form=sweep-form]"></form>
 <form id="conv-form" class="convform" autocomplete="off" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-target="#conv-grid" hx-swap="innerHTML" hx-sync="this:replace">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="conversions">
 <div class="convrow">
@@ -30,7 +34,7 @@
   </div>
   <div class="stepbox">
   <h3>2. Then convert more, up to a limit, if it isn't reached yet</h3>
-  <p class="note">Unsure which target to use? <a href="/s/{{ name|slug }}/sweep">Test targets</a> without changing your plan.</p>
+  <p class="note">Unsure which target to use? Compare targets for a limit without changing your plan.</p>
   {% macro slot(pre, n) %}
   <div class="fslot"{% if n > 1 %} id="fslot-{{ n }}"{% endif %} role="group" aria-label="Limit {{ n }}">
   <div class="limitrow">{{ sel(pre ~ "_kind", "Limit" if n == 1 else "Limit " ~ n, (("none", "None (only step 1)" if n == 1 else "None"), ("bracket", "Federal tax bracket"), ("irmaa", "Medicare IRMAA tier"), ("aca", "ACA income limit"), ("agi", "AGI amount"))) }}
@@ -43,6 +47,7 @@
   {{ fld(pre ~ "_from", "From age (of the person converting)") }}{{ fld(pre ~ "_to", "To age (blank for the end of the plan)") }}
   {% if n == 1 %}<p class="note">Fill amounts are rounded down to the Round to step in Setup (at least $1 with automatic withdrawals). The IRMAA target needs Model Medicare IRMAA surcharges, in Setup under Health insurance.</p>{% endif %}
   </div>
+  <p class="cmpbtn">{% if n == 1 %}<button type="button" class="btn cmp-none" data-compare="0" aria-expanded="false" aria-controls="cmp" hx-post="/s/{{ name|slug }}/conversions/compare?limit=0" hx-target="#cmp" hx-swap="innerHTML" hx-sync="closest form:queue last">Compare targets for the whole plan</button>{% endif %}<button type="button" class="btn cmp-lim" data-compare="{{ n }}" aria-expanded="false" aria-controls="cmp" hx-post="/s/{{ name|slug }}/conversions/compare?limit={{ n }}" hx-target="#cmp" hx-swap="innerHTML" hx-sync="closest form:queue last">Compare targets for limit {{ n }}</button></p>
   </div>
   {% endmacro %}
   {# several limits (SPEC 7.6.2): nothing here depends on the stored values, because only #conv-grid is swapped on an edit; the CSS hides a limit, its ×
@@ -51,6 +56,22 @@
   <p class="addlimit"><button type="button" hx-post="/s/{{ name|slug }}/addrow?add=fill" class="btn">Add another limit</button></p>
   </div>
 </div>
+<section id="cmp" class="cmp" aria-live="polite"></section>
+<details class="sweepbox" id="sweep-box">
+  <summary>Test one target by itself</summary>
+  <p class="note">Tries each target alone for the ages you give, without step 1 or any limit, against no conversions. Every figure is present value at {{ pv_rate }} a year, plan minus baseline. Useful for a starting point; <strong>Replace all conversion settings</strong> on a row sets step 1 to None, makes that target limit 1 and removes limits 2 and 3.</p>
+  <div class="sweepform">
+    <label for="sw-from">From age</label>
+    <input form="sweep-form" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="sw-from" name="from" placeholder="{{ sweep_now[0] }}" inputmode="numeric" spellcheck="false" class="age2">
+    <label for="sw-to">To age</label>
+    <input form="sweep-form" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="sw-to" name="to" placeholder="{{ sweep_now[1] if sweep_now[1] is not none else 'end' }}" inputmode="numeric" spellcheck="false" class="age2">
+    {% if s.medicare %}<label class="chkl"><input form="sweep-form" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" name="irmaa" value="1"> Also try the IRMAA tiers 0 to 4</label>{% endif %}
+    {% if s.aca %}<label class="chkl"><input form="sweep-form" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" name="aca" value="1"> Also try the ACA limits</label>{% endif %}
+    <button type="submit" form="sweep-form" class="primary">Test targets</button>
+  </div>
+  <p class="note">Ages are the converting person's. Blank uses the ages of your current conversions ({{ sweep_now[0] }} to {{ sweep_now[1] if sweep_now[1] is not none else "the end of the plan" }}); a blank To age with a From age runs to the end of the plan.</p>
+  <div id="sweep-result" aria-live="polite"></div>
+</details>
 <div id="conv-grid">{% include "_conv_grid.html" %}</div>
 </form>
 {% endif %}

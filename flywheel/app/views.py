@@ -1106,3 +1106,41 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int])
     b = sw.baseline
     line = f"Baseline: ending portfolio {b.ending:,}, lifetime tax {b.taxes:,}, heirs' tax {b.heirs_tax:,}."
     return dict(measures=measures, rows=rows, charts=out, baseline=line, start_age=sw.start_age, end_age=sw.end_age)
+
+
+def limit_compare_view(lc: sweep.LimitCompare, s: Scenario) -> dict:
+    """SPEC 9.5.1: the rows of a limit comparison. `act` is "use" (set limit n to the row's target; add it as limit 1 when the plan has none),
+    "remove" (the Without row), or None (the draft)."""
+    n = lc.n
+    best = lc.best()
+    old = s.conversions.fills[n - 1] if n else None
+
+    def name(r: sweep.SweepRow) -> str:
+        return f"Without limit {n}" if r.target == sweep.NO_FILL else sweep.Fill(*r.target).label()
+
+    def cells(r: sweep.SweepRow) -> list[tuple[str, bool]]:
+        return [(signed(getattr(r.diff, m)), worse(getattr(r.diff, m), sweep.HIGHER_IS_BETTER[m])) for m in ("net", "taxes", "heirs_tax")]
+
+    rows = [
+        dict(
+            name=f"Your draft · {old.label() if old else 'Step 1 only'}",
+            cells=cells(lc.draft),
+            warnings=lc.draft.warnings,
+            act=None,
+            top=best is lc.draft,
+            key="",
+        )
+    ]
+    for r in lc.rows:
+        rows.append(
+            dict(
+                name=name(r),
+                cells=cells(r),
+                warnings=r.warnings,
+                act="remove" if r.target == sweep.NO_FILL else "use",
+                top=best is r,
+                key=target_key(r.target),
+            )
+        )
+    span = f"age {lc.start_age} to " + ("the end of the plan" if lc.end_age is None else str(lc.end_age))
+    return dict(n=n, rows=rows, heading=f"Limit {n} · {span}" if n else f"Whole plan · {span}", span=span)

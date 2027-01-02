@@ -482,6 +482,18 @@
   table.sweeptab td form { margin: 0; }
   table.sweeptab td button { padding: 2px 10px; font-weight: 400; }  /* the best row is bold; keep every button the same size */
   table.sweeptab td button:disabled { opacity: .5; cursor: default; }
+  /* compare targets for one limit (SPEC 9.5.1) and the whole-plan test, both under step 2 of the Roth conversions tab */
+  .cmpbtn { margin: 6px 0 0; }
+  .fslot:has(option[value=none]:checked) .cmp-lim, .fslot:not(:has(option[value=none]:checked)) .cmp-none { display: none; }
+  .cmp:not(:empty) { background: var(--color-hover); border: 1px solid var(--color-rule); border-radius: 6px; padding: 12px 16px; margin: 16px 0; }
+  .cmphead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  .cmphead h4 { margin: 0; font-size: 1rem; }
+  .cmp .problem { margin-bottom: 0; }
+  .cmpstale { margin: 0; padding: 8px 12px; border: 1px solid var(--color-rule); border-left: 4px solid var(--color-bad); background: var(--color-surface); }
+  tr.cur th, tr.cur td { background: var(--color-surface); }
+  .tag.top { color: var(--color-ink); border-color: var(--color-ink); font-weight: 700; }
+  .sweepbox { margin: 16px 0; border-top: 1px solid var(--color-rule); padding-top: 8px; }
+  .sweepbox > summary { cursor: pointer; font-weight: 700; }
   .ch-good { fill: var(--color-plan); }
   .ch-worse { fill: var(--color-bad); }
   .ch-best { stroke: var(--color-ink); stroke-width: 3; }

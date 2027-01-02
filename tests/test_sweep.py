@@ -15,9 +15,11 @@ from flywheel.engine.sweep import (
     DEFAULT_TARGETS,
     IRMAA_TARGETS,
     NO_FILL,
+    LimitCompare,
     Outcome,
     Sweep,
     SweepRow,
+    compare_limit,
     default_ages,
     outcome,
     sweep,
@@ -201,3 +203,66 @@ def test_a_law_change_that_removes_a_bracket_drops_that_target_and_the_sweep_sti
     assert [r.target for r in got.rows] == kept and ("bracket", D("0.10")) in kept
     assert all(("bracket", D(r)) not in kept for r in ("0.12", "0.22", "0.24", "0.32", "0.37"))
     assert len(kept) < len(DEFAULT_TARGETS)
+
+
+# ---- comparing targets for one limit (SPEC 9.5.1) ------------------------------------------------------------------
+
+
+def limits(*fills, **kw):
+    return scen(conv=dict(fills=fills), **kw)
+
+
+def test_limit_compare_rows_match_the_whole_plan_sweep_for_a_single_limit():
+    plan = limits(Fill("bracket", D("0.12"), 66, None))
+    lc = compare_limit(plan, n=1)
+    assert lc.draft.target == ("bracket", D("0.12")) and (lc.start_age, lc.end_age) == (66, None)
+    assert lc.draft.diff == Outcome(*([D(0)] * 4), 0, 0)  # the draft is the reference: every change is 0
+    assert [r.target for r in lc.rows] == [t for t in BRACKET_TARGETS if t[1] != D("0.12")] + [
+        NO_FILL
+    ]  # the draft's own target is not a second row
+    for r in lc.rows:  # the same run the whole-plan test makes for that target over these ages
+        assert r.plan == sweep(plan, targets=(r.target,), ages=(66, None)).rows[0].plan
+        assert r.diff.net == r.plan.net - lc.draft.plan.net
+
+
+def test_limit_compare_replaces_only_that_limit_and_removing_moves_the_later_ones_up():
+    f1, f2 = Fill("bracket", D("0.12"), 66, None), Fill("irmaa", D("1"), 66, 66)
+    plan = limits(f1, f2, medicare=MedicareConfig(prior_magi=(D(0), D(0))))
+    lc = compare_limit(plan, n=1)
+    assert lc.draft.target == ("bracket", D("0.12"))
+    by = {r.target: r for r in lc.rows}
+    want = dataclasses.replace(plan, conversions=dataclasses.replace(plan.conversions, fills=(Fill("bracket", D("0.35"), 66, None), f2)))
+    assert by[("bracket", D("0.35"))].plan == outcome(want, project(want), Settings())
+    alone = dataclasses.replace(
+        plan, conversions=dataclasses.replace(plan.conversions, fills=(f2,))
+    )  # without limit 1: limit 2 is then the only one
+    assert by[NO_FILL].plan == outcome(alone, project(alone), Settings())
+    assert compare_limit(plan, n=2).draft.target == ("irmaa", D("1"))
+
+
+def test_limit_compare_with_no_limit_adds_each_target_as_limit_1_and_has_no_without_row():
+    plan = limits()
+    lc = compare_limit(plan, n=0)
+    assert (
+        lc.draft.target == NO_FILL
+        and [r.target for r in lc.rows] == list(BRACKET_TARGETS)
+        and (lc.start_age, lc.end_age) == default_ages(plan)
+    )
+    assert lc.rows[0].plan == sweep(plan, targets=(BRACKET_TARGETS[0],)).rows[0].plan
+
+
+def test_limit_compare_tags_the_highest_value_or_nothing_on_a_tie_and_refuses_a_missing_limit():
+    lc = compare_limit(limits(Fill("bracket", D("0.12"), 66, None)), n=1)
+    top = lc.best()
+    assert top is None or all(top.diff.net >= r.diff.net for r in (lc.draft, *lc.rows))
+    flat = LimitCompare(1, lc.draft, (lc.draft,), 66, None)  # every row ties
+    assert flat.best() is None
+    with pytest.raises(ValueError):
+        compare_limit(limits(), n=1)
+    with pytest.raises(ValueError):
+        compare_limit(dataclasses.replace(scen(), conversions=None), n=0)
+
+
+def test_limit_compare_adds_irmaa_and_aca_rows_only_with_those_inputs():
+    plan = limits(medicare=MedicareConfig(prior_magi=(D(0), D(0))))
+    assert [t for t in (r.target for r in compare_limit(plan, n=0).rows)][6:] == list(IRMAA_TARGETS)

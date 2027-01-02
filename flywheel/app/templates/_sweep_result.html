@@ -1,0 +1,33 @@
+{% if sweep_error %}<p class="problem" role="alert">{{ sweep_error }}</p>{% endif %}
+{% if result %}
+<div class="sweep">
+  <input form="sweep-use" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="from" value="{{ result.start_age }}"><input form="sweep-use" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="to" value="{{ result.end_age if result.end_age is not none else '' }}">
+  <p class="sub">{{ result.baseline }} Conversions ran at ages {{ result.start_age }} to {{ result.end_age if result.end_age is not none else "the end of the plan" }}.</p>
+  <fieldset class="seg measure"><legend>Show in the chart</legend>
+    {% for k, (what, unit) in result.measures.items() %}<label><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="radio" name="measure" id="m-{{ k }}" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ what }}</label>{% endfor %}
+  </fieldset>
+  <figure class="fig">
+    {% for k, ch in result.charts.items() %}<div class="mchart m-{{ k }}">{{ ch.svg|safe }}</div>{% endfor %}
+    <ul class="key" aria-label="Key to the chart">{% for cls, text in result.charts.values()|first|attr("key") %}<li><i class="sw {{ cls }}"></i>{{ text }}</li>{% endfor %}<li>Outlined: the best target for the measure shown</li></ul>
+  </figure>
+  <div class="scroll"><table class="sweeptab">
+    <caption>Each target against the baseline: present value at {{ pv_rate }} a year, plan minus baseline (years for the counts)</caption>
+    <thead><tr><th scope="col">Target</th>{% for k, (what, unit) in result.measures.items() %}<th scope="col" class="n">{{ what }}</th>{% endfor %}<th scope="col" class="n">Fill warnings</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+    <tbody>
+    {% for r in result.rows %}
+    <tr{% if r.current %} class="cur"{% endif %}{% if r.best %} data-best="{{ r.best|join(' ') }}"{% endif %}>
+      <th scope="row">{{ r.long }}{% if r.current %} <span class="tag">current plan</span>{% endif %}{% for m in r.best %} <span class="btag m-{{ m }}">best</span>{% endfor %}</th>
+      {% for text, bad in r.cells %}<td class="n{% if bad %} bad{% endif %}">{{ text }}</td>{% endfor %}
+      <td class="n">{{ r.warnings }}</td>
+      <td>{% if r.key %}
+        <button form="sweep-use" name="target" value="{{ r.key }}"{% if r.current %} disabled{% endif %}>Replace all conversion settings<span class="sr-only"> with {{ r.long }}</span></button>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="note"><strong>Best</strong> is chosen for each measure on its own; the test doesn't weigh one measure against another.</p>
+  <p class="note"><strong>Value of conversions</strong> subtracts the tax heirs would pay on the traditional IRAs under the 10-year rule, as set in Setup.</p>
+  <p class="note"><strong>Fill warnings</strong> count the years when income was already above the target before any conversion, or the IRA had nothing left to convert. After you replace the settings, the Roth conversions tab lists those years.</p>
+  <p class="note"><strong>Replace all conversion settings</strong> sets step 1 to None, makes this target limit 1 over the ages tested, and removes limits 2 and 3. Nothing changes until you select <strong>Save</strong>.</p>
+</div>
+{% endif %}

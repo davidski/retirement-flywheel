@@ -818,14 +818,14 @@ bracket top that caps every year while another limit binds in some of them.
   IRA's cap stopped the conversion below every active limit. Blank: nothing
   converted, or no limit is active that year. The engine carries it on each year
   (`YearRow.fill_by`) and changes no figure.
-- **Test targets** (9.5): each run still sweeps one limit. "Use in plan" sets
-  step 1 to None, puts the tested limit in slot 1 and clears slots 2 and 3, so
+- **Test one target by itself** (9.5, 9.5.1): each run still sweeps one limit.
+  "Replace all conversion settings" sets step 1 to None, puts the tested limit in slot 1 and clears slots 2 and 3, so
   the plan is exactly the run that was measured and keeps following the limit
   when other inputs change. Copying a plan's converted amounts into amounts you
   enter is a possible separate action, not part of this. With several limits the
   plan is no single target: no row is marked "current plan", the default ages
   span all the limits (earliest start to latest end), and an AGI row carries the first AGI limit's amount and
-  yearly change; Use in plan on an AGI row sets that same yearly change.
+  yearly change; Replace all conversion settings on an AGI row sets that same yearly change.
 - **Compare** and the baseline: unchanged (the baseline has no fill).
 - **Not covered**: a limit on a measure other than the four kinds, a
   per-limit source IRA, and more than three slots.
@@ -1252,7 +1252,7 @@ portfolio ends above and below the baseline's. Each is shown for both cases and
 as plan minus baseline. Lifetime figures are plain sums of the yearly figures.
 
 **Unfavourable differences.** Wherever a plan-minus-baseline difference is
-shown (summary strip, Compare, Year by year, Test targets), it is coloured as
+shown (summary strip, Compare, Year by year, the conversion comparisons), it is coloured as
 bad when it is worse for the household: lower for the portfolio, after-tax
 income, and the ACA credit; higher for taxes, IRMAA, heirs' tax, and the ACA net
 premium. RMDs and ACA-eligible years are neutral and never coloured. The sign
@@ -1535,9 +1535,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   chosen dollars (negatives drawn below the rule, never clamped), with the age ruler's
   marks and a labelled "Break-even" mark at the break-even year, none for "never" or
   "not applicable");
-  **Test targets** (the sweep, 9.5: one fill target per row against the baseline, a
-  chart of one measure, run with the default ages and targets when the tab opens and again by the Test targets button; "Use in plan" sets the plan's conversions
-  to that target); **Cash flow** (RPM's portfolio cash-flow diagram for the plan,
+  **Cash flow** (RPM's portfolio cash-flow diagram for the plan,
   not the baseline, for the whole plan or one year (`?year=2031`). A server-rendered
   SVG of scaled arrows: columns for the portfolio (start and end boxes), taxable,
   IRAs, and Roth IRAs; arrow thickness is proportional to the amount on one scale
@@ -1602,8 +1600,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
   under in a plan year. It then adds an "ACA eligible" column per person (Yes or
   blank, from the 6.2 flags, with or without the IRMAA surcharge model or an ACA estimate), and
   the Compare tab's lifetime figures add each person's ACA-eligible years for plan and
-  baseline. The Test targets tab's checkboxes add the IRMAA tiers (with the
-  IRMAA surcharge model) and the ACA limits (with an ACA estimate). "Use in plan" sets the
+  baseline. The whole-plan test's checkboxes (Roth conversions tab, 9.5.1) add the IRMAA tiers (with the
+  IRMAA surcharge model) and the ACA limits (with an ACA estimate). "Replace all conversion settings" sets the
   fill fields of limit 1 (on, kind, level, the swept ages; an AGI row keeps the plan's
   yearly change), clears limits 2 and 3, and sets the amounts mode to none, so no set amounts act as a floor.
 - **Editor scope**: the demo's inputs plus income streams, inherited IRAs, both
@@ -1633,7 +1631,7 @@ Audience: an open-source successor to RPM for Bogleheads users.
   taxable account, the IRAs and Roths, then Automatic withdrawals under their own
   headings; Minimum taxable balance shows only while automatic withdrawals are on.
   A scenario the editor cannot show exactly opens read-only: Results, Detail,
-  and Compare work; Setup, Roth conversions, and Test targets show why it
+  and Compare work; Setup and Roth conversions show why it
   cannot be edited, and every edit is refused. It is never half shown.
   - Inherited IRAs: each slot has an **Include** box, ticked by default. Cleared,
     the slot keeps every input (balance included) through edits, saving and
@@ -1662,8 +1660,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
     set); Year detail has a panel for the year shown; the Roth conversions tab
     shows its own kinds (fill target exceeded or limited, conversion capped,
     conversion-account withdrawal capped) above and in its grid. One macro
-    renders all of them. The Test targets tab keeps its count of fill
-    warnings.
+    renders all of them. The whole-plan test and the limit comparison keep their
+    count of fill warnings.
   - QCDs: four stream rows (Include, IRA, start age, amount, years) and each
     person's offset carried in. Include is ticked by default. Cleared, the row
     keeps its inputs through edits, saving and reopening, but the stream is off

@@ -142,3 +142,54 @@ def sweep(
         out = outcome(s, proj, settings, data_for)
         rows.append(SweepRow((kind, value), out, _sub(out, base_out), fill_warnings(proj)))
     return Sweep(base_out, tuple(rows), start, end)
+
+
+@dataclass(frozen=True)
+class LimitCompare:
+    """SPEC 9.5.1: the draft and each target for limit `n`, every row's `diff` being the run minus the draft."""
+
+    n: int  # the limit's slot, 1 to 3; 0 = the plan has none, and each target is added as limit 1
+    draft: SweepRow  # the plan as it stands, every difference 0; its target is the limit's, or NO_FILL with none
+    rows: tuple[SweepRow, ...]  # the targets, then "without the limit" (target NO_FILL) when there is a limit
+    start_age: int
+    end_age: int | None
+
+    def best(self) -> SweepRow | None:
+        """The row with the highest change in value, the draft included (the first on a tie); None when every row ties."""
+        rows = (self.draft, *self.rows)
+        top = max(rows, key=lambda r: r.diff.net)
+        return None if all(r.diff.net == top.diff.net for r in rows) else top
+
+
+def compare_limit(plan: Scenario, settings: Settings | None = None, n: int = 0, data_for=None) -> LimitCompare:
+    """SPEC 9.5.1: project the plan with limit `n`'s kind and level replaced by each target in turn (its ages, step 1 and the other
+    limits kept), and once without it. With n = 0 each target is added as limit 1 over the plan's default ages."""
+    c = plan.conversions
+    if c is None or not 0 <= n <= len(c.fills):
+        raise ValueError("the plan has no such limit")
+    settings = settings or Settings()
+    old = c.fills[n - 1] if n else None
+    start, end = (old.start_age, old.end_age) if old else default_ages(plan)
+
+    def run(target: Target, fills: tuple[Fill, ...]) -> SweepRow:
+        s = replace(plan, conversions=replace(c, fills=fills))
+        proj = project(s, data_for)
+        out = outcome(s, proj, settings, data_for)
+        return SweepRow(target, out, out, fill_warnings(proj))
+
+    def put(f: Fill | None) -> tuple[Fill, ...]:  # the fills with limit n replaced by f, or removed (later ones move up), or f as limit 1
+        return (*c.fills[: n - 1], *([f] if f else []), *c.fills[n:]) if n else ((f,) if f else ())
+
+    draft = run((old.kind, old.value) if old else NO_FILL, c.fills)
+    rows = []
+    for kind, value in BRACKET_TARGETS + (IRMAA_TARGETS if plan.medicare else ()) + (ACA_TARGETS if plan.aca else ()):
+        fill = Fill(kind, value, start, end)
+        if (old and (old.kind, old.value) == (kind, value)) or not fill_ok_for(
+            plan, fill
+        ):  # the draft's own row; a bracket a law change removes
+            continue
+        rows.append(run((kind, value), put(fill)))
+    if n:
+        rows.append(run(NO_FILL, put(None)))
+    sub = lambda r: SweepRow(r.target, r.plan, _sub(r.plan, draft.plan), r.warnings)  # noqa: E731
+    return LimitCompare(n, sub(draft), tuple(sub(r) for r in rows), start, end)
