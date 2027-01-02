@@ -837,7 +837,14 @@ bracket top that caps every year while another target binds in some of them.
   above a full-width table. The details opens when a field of the settings (not a cell
   of the grid) has an error. The accounts row (Convert from, Into and, for a Conversion Roth, its balance and return)
   uses the step fields' label and control columns. Show withdrawals sits under it, above
-  step 1, outside the grid. The comparison and the test's results stay full width below.
+  step 1, outside the grid. A comparison of other targets shows above the year table (at
+  the top of the table's column when side by side, between the settings and the table
+  otherwise), still inside the form, and scrolls into view while it loads and when it
+  arrives (without smooth scrolling under reduced motion); Hide returns focus to its
+  Compare button. The test's results stay full width below.
+  Step 2's note ("Unsure which target to use?") points to each target's Compare button and
+  links to Test one target by itself, which the link opens and scrolls to, also when the
+  address is already that link's.
   Nothing is pinned or sticky. A step 1 mode switch (it reloads the page) returns to
   the settings, and ticking Show withdrawals opens them, so a change that narrows the
   layout never hides the settings that were in use. The bracket bar and its header

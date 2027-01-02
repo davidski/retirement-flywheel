@@ -387,6 +387,9 @@
   .convset > summary > .sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--color-mute); font-size: .9375rem; }
   .convset[open] > summary > .sum { display: none; }
   .convbody { padding-top: 14px; }
+  .convmain { min-width: 0; }  /* the table's column: a comparison above the table, then the table */
+  .convmain > .cmp { scroll-margin-top: calc(var(--tabs-h) + 1rem); }
+  .convmain > .cmp:not(:empty) { margin-top: 0; }
   /* Side by side needs the settings (26rem and a 2.5rem gap) plus the table at its narrowest, the bar at its 12rem minimum. Measured in a
      browser, the widest table in each state (1rem = 16px): neither withdrawals nor entered amounts 56.2rem, withdrawals only 64.5rem, amount
      inputs (with or without withdrawals) 73.7rem. Each tier adds the 28.5rem and about 2rem for warning markers. */

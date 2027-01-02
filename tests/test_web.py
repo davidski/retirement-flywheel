@@ -1775,7 +1775,11 @@ def test_there_is_no_test_targets_tab_and_the_conversions_tab_points_to_the_comp
     for fill in ("0", "1"):
         opened.post(f"/s/{NAME}/edit", data={"fill": fill, "_tab": "conversions"})
         page = opened.get(f"/s/{NAME}/conversions").text
-        assert "Compare other targets for any target below without changing your plan" in page and "Test targets</a>" not in page
+        assert (
+            "Each target's Compare button tries others in its place, keeping the rest of your plan." in page
+            and "Test targets</a>" not in page
+        )
+        assert '<a href="#sweep-box">test each target by itself</a>.' in page
 
 
 def test_unexpected_error_renders_the_error_page(opened, monkeypatch):
@@ -2416,3 +2420,29 @@ def test_a_conversion_roths_fields_and_their_messages_sit_in_the_accounts_row(op
     assert all(f'id="f-{k}"' in row for k in ("conv_source", "conv_target", "conv_balance", "conv_return"))
     assert '<div id="err-conv_balance" class="err"><span class="sr-only">Problem: </span>' in row
     assert '<details class="convset" id="conv-set" open>' in page  # and the message opens the settings
+
+
+def test_the_comparison_sits_above_the_year_table_in_the_tables_column_inside_the_form(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    form_html = page.split('<form id="conv-form"')[1].split("</form>")[0]
+    assert (
+        form_html.index('id="conv-set"')
+        < form_html.index('<section id="cmp"')
+        < form_html.index('id="conv-grid"')
+        < form_html.index('id="sweep-box"')
+    )
+    main = form_html.split('<div class="convmain">')[1]
+    assert (
+        main.index('id="cmp"') < main.index('id="conv-grid"') and 'form="cmp-act"' not in main.split('id="conv-grid"')[0]
+    )  # empty until a comparison loads
+
+
+def test_a_comparison_is_brought_into_view_and_a_same_page_link_opens_its_target_details():
+    js = (Path(__file__).parents[1] / "flywheel/app/static/app.js").read_text(encoding="utf-8")
+    assert 'matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"' in js
+    assert js.count("reveal()") >= 3  # while it loads, when it arrives, and when it fails
+    assert (
+        "const openHash = (id = location.hash.slice(1))" in js and "a[href^='#']" in js
+    )  # a click on a link to the current address opens it too
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ".convmain > .cmp { scroll-margin-top:" in css

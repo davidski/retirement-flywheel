@@ -42,7 +42,7 @@
   </div>
   <div class="stepbox">
   <h3>2. Top up to a target</h3>
-  <p class="note">Unsure which target to use? Compare other targets for any target below without changing your plan.</p>
+  <p class="note">Unsure which target to use? Each target's Compare button tries others in its place, keeping the rest of your plan. To start from scratch, <a href="#sweep-box">test each target by itself</a>.</p>
   {% macro slot(pre, n) %}
   <div class="fslot"{% if n > 1 %} id="fslot-{{ n }}"{% endif %}>
   <details class="sect"{% if fill_open[pre] %} open{% endif %}><summary><span>Target {{ n }}</span><span class="sum" id="sum-{{ pre }}">{{ fill_sums[pre] }}</span></summary><fieldset><legend class="sr-only">Target {{ n }}</legend>
@@ -68,9 +68,12 @@
 </div>
 </div>
 </details>
+<div class="convmain">
+{# a comparison shows here, above the table, where the Compare buttons' eyes already are; it is in the form so form= buttons in it keep working #}
+<section id="cmp" class="cmp" aria-live="polite"></section>
 <div id="conv-grid">{% include "_conv_grid.html" %}</div>
 </div>
-<section id="cmp" class="cmp" aria-live="polite"></section>
+</div>
 <details class="sweepbox" id="sweep-box">
   <summary>Test one target by itself</summary>
   <p class="note">Tries each target alone for the ages you give, without step 1 or any target, against no conversions. Every figure is present value at {{ pv_rate }} a year, plan minus baseline. Useful for a starting point: with no conversions set, each row can be added as target 1.</p>
