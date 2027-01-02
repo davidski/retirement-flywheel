@@ -19,7 +19,10 @@
     {% if floor %}<th scope="col">Amount<br>you enter</th><th scope="col">Converted<br>{{ src }} to {{ tgt }}</th>{% else %}<th scope="col">Convert<br>{{ src }} to {{ tgt }}</th>{% endif %}
     {% if fill %}<th scope="col" class="l">Set by</th>{% endif %}
     <th scope="col">Withdraw<br>from {{ tgt }}</th>
-    <th scope="col" class="l">Ordinary taxable income in the brackets</th>
+    <th scope="col" class="l barcol">Ordinary taxable income in the brackets
+      {# where the rate marks sit, read from the first row; a mark too close to the one before it is left out #}
+      <svg class="ticklab" aria-hidden="true">{% set last = namespace(x=-1) %}{% for x, rate in conv[0].ticks %}{% if x - last.x >= 0.16 %}{% set last.x = x %}<text x="{{ (x * 100)|round(1) }}%" y="12" text-anchor="middle">{{ rate|pct }}</text>{% endif %}{% endfor %}</svg>
+    </th>
     <th scope="col">Top rate</th><th scope="col">Room in<br>bracket</th><th scope="col">AGI</th>
     <th scope="col">{{ src }}<br>at year end</th><th scope="col">{{ tgt }}<br>at year end</th>
   </tr></thead>
@@ -39,7 +42,7 @@
     {% if fill %}<td class="l">{{ r.set_by }}</td>{% endif %}
     <td>
       <label class="sr-only" for="f-cwd_{{ r.year }}">Withdrawal from {{ tgt }} in {{ r.year }}</label>
-      <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-cwd_{{ r.year }}" name="cwd_{{ r.year }}" value="{{ v.get('cwd_' ~ r.year, '') }}" inputmode="decimal" spellcheck="false" data-money class="amt{% if conv_errors.get('cwd_' ~ r.year) %} invalid{% endif %}" aria-describedby="err-cwd_{{ r.year }}"{% if conv_errors.get('cwd_' ~ r.year) %} aria-invalid="true"{% endif %}>
+      <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-cwd_{{ r.year }}" name="cwd_{{ r.year }}" value="{{ v.get('cwd_' ~ r.year, '') }}" inputmode="decimal" spellcheck="false" data-money class="amt wd{% if conv_errors.get('cwd_' ~ r.year) %} invalid{% endif %}" aria-describedby="err-cwd_{{ r.year }}"{% if conv_errors.get('cwd_' ~ r.year) %} aria-invalid="true"{% endif %}>
       <div id="err-cwd_{{ r.year }}" class="err">{% if conv_errors.get('cwd_' ~ r.year) %}<span class="sr-only">Problem: </span>{{ conv_errors['cwd_' ~ r.year] }}{% endif %}</div>
     </td>
     <td class="l">

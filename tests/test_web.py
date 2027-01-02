@@ -2037,3 +2037,34 @@ def test_the_conversions_intro_names_the_account_the_withdraw_column_takes_money
     assert "takes money out of Roth 1, the account conversions go into, in any mode" in html
     assert "the conversion account in any mode" not in html
     assert "Bars show taxable income after the deduction; AGI is before it." in html
+
+
+def test_the_bar_column_header_labels_the_bracket_marks_at_the_rows_own_tick_positions(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    head = re.search(r'<svg class="ticklab" aria-hidden="true">(.*?)</svg>', page, re.S)[1]
+    labels = re.findall(r'<text x="([\d.]+)%"[^>]*>([^<]*)</text>', head)
+    assert [t for _, t in labels] == ["12%", "22%", "24%"]  # the three marks, none dropped for room
+    ticks = views.conversion_rows(
+        opened.app.drafts[EXAMPLE].built.scenario,
+        opened.app.drafts[EXAMPLE].built.cmp.plan.rows,
+        form.conv_accounts(opened.app.drafts[EXAMPLE].values),
+    )[0]["ticks"]
+    assert [float(x) for x, _ in labels] == [round(x * 100, 1) for x, _ in ticks]  # same place as the marks on the first row's bar
+    assert "Marks: where the 12%, 22%, and 24% brackets start." in page  # the legend sentence stays
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ".ticklab" in css and "table.convs td input.amt.wd" in css and 'class="amt wd' in page  # lighter, narrower Withdraw inputs
+
+
+def test_the_irmaa_note_shows_only_without_medicare_inputs_and_only_in_the_irmaa_block(opened):
+    page = unescape(opened.get(f"/s/{NAME}/conversions").text)
+    note = "The IRMAA target needs Model Medicare IRMAA surcharges, in"
+    assert note not in page  # the example has Medicare inputs
+    edit(opened, medicare="0")
+    page = unescape(opened.get(f"/s/{NAME}/conversions").text)
+    assert page.count(note) == 3  # one per target block, each inside its own IRMAA fields
+    assert f'<a href="/s/{NAME}/setup#f-medicare">Setup</a> under Health insurance.' in page
+    assert len(re.findall(rf'<div class="k-irmaa">.*?{re.escape(note)}.*?<div class="k-aca">', page, re.S)) == 3
+    assert "Fill amounts are rounded down to the Round to step in Setup (at least $1 with automatic withdrawals)." in page
+    assert "withdrawals). The IRMAA target" not in page  # the rounding sentence no longer carries it
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ".fslot:not(:has(option[value=irmaa]:checked)) .k-irmaa" in css  # live with the select
