@@ -1509,8 +1509,26 @@ def test_the_effects_show_in_year_detail_and_year_by_year(opened):
     assert (
         "Cash events, cash out" in page and "Long-term capital gain from cash events" in page and "Taxable part of annuity payments" in page
     )
+    ret = page.split('id="h-tax"', 1)[1]  # Form 1040 order before the AGI
+    order = [
+        ret.index(x)
+        for x in (
+            "Taxable part of annuity",
+            "Social Security received",
+            "Long-term capital gain from cash",
+            "Adjusted gross income",
+        )
+    ]
+    assert order == sorted(order)
     page = opened.get(f"/s/{NAME}/detail?y=2033").text
     assert "QCDs paid to charity" in page and "RMDs paid to charity as QCDs" not in page  # no RMD yet at 71
+    ret = page.split('id="h-tax"', 1)[1]
+    assert (
+        ret.index("Roth conversion")
+        < ret.index("QCDs paid to charity")
+        < ret.index("Social Security received")
+        < ret.index("Adjusted gross income")
+    )
     edit(opened, qcd1_start="75")
     assert "RMDs paid to charity as QCDs" in opened.get(f"/s/{NAME}/detail?y=2037").text
     table = opened.get(f"/s/{NAME}/results?cols=income").text

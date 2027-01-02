@@ -306,28 +306,42 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         "End of year": f["acct_end"],
     }
     t = r.tax
-    ret = [
-        ("Social Security received", f["ss"]),
-        ("Taxable part of Social Security", d(h.ss_taxable)),
-        ("Roth conversion", f["conversion"]),
-        ("Adjusted gross income", f["agi"]),
-        ("Deduction", d(t.deduction)),
-        ("Taxable income", f["taxable_income"]),
-        ("Tax on ordinary income", d(t.ordinary_tax)),
-        ("Tax on qualified dividends", d(t.qd_tax)),
-        ("Net investment income tax", f["niit"]),
-        ("Federal tax", f["federal"]),
-        ("State tax", f["state"]),
-        ("Marginal federal rate", f["marginal"]),
-    ]
-    extra = [  # the lines of the return that exist only with these inputs
-        ("QCDs paid to charity", d(r.qcd)),
-        ("QCD not excluded (IRA contribution offset)", d(r.qcd_taxable)),
-        ("Taxable part of annuity payments (SPIA)", d(r.spia.taxable if r.spia else ZERO)),
-        ("Long-term capital gain from cash events", d(r.events.ltcg if r.events else ZERO)),
-        ("Long-term capital gain from taxable-account sales", d(r.realized_gain)),
-    ]
-    ret[3:3] = [(a, x) for a, x in extra if x != 0]  # before the AGI they feed
+    opt = lambda lines: [(a, x) for a, x in lines if x != 0]  # noqa: E731  the lines that exist only with these inputs
+    ret = (  # Form 1040 order up to the AGI they feed: 2a, 2b+3b, 3a, 4, 5, 6a/6b, 7
+        opt(
+            [
+                ("Tax-exempt interest", d(r.tax_exempt)),
+                ("Ordinary dividends and interest", d(r.interest + r.qualified_dividends)),  # 1099-DIV box 1a includes the qualified part
+                ("Qualified dividends (included above)", d(r.qualified_dividends)),
+            ]
+        )
+        + [("Roth conversion", f["conversion"])]
+        + opt(
+            [
+                ("QCDs paid to charity", d(r.qcd)),
+                ("QCD not excluded (IRA contribution offset)", d(r.qcd_taxable)),
+                ("Taxable part of annuity payments (SPIA)", d(r.spia.taxable if r.spia else ZERO)),
+            ]
+        )
+        + [("Social Security received", f["ss"]), ("Taxable part of Social Security", d(h.ss_taxable))]
+        + opt(
+            [
+                ("Long-term capital gain from cash events", d(r.events.ltcg if r.events else ZERO)),
+                ("Long-term capital gain from taxable-account sales", d(r.realized_gain)),
+            ]
+        )
+        + [
+            ("Adjusted gross income", f["agi"]),
+            ("Deduction", d(t.deduction)),
+            ("Taxable income", f["taxable_income"]),
+            ("Tax on ordinary income", d(t.ordinary_tax)),
+            ("Tax on qualified dividends and long-term gains", d(t.qd_tax)),
+            ("Net investment income tax", f["niit"]),
+            ("Federal tax", f["federal"]),
+            ("State tax", f["state"]),
+            ("Marginal federal rate", f["marginal"]),
+        ]
+    )
     if f["penalty"]:  # SPEC 8.4: only a year with a penalty gets the line
         ret.insert(next(i for i, (a, _) in enumerate(ret) if a == "Federal tax"), ("Early-withdrawal penalty (10%)", f["penalty"]))
     return {
@@ -338,6 +352,7 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         "total_in": sum((x for _, x in inn), ZERO),
         "total_out": sum((x for _, x in out), ZERO),
         "net": f["net_taxable"],
+        "undistributed": d(r.undistributed),  # a note under Money in, not part of its total
         "names": names,
         "walk": walk,
         "tax_lines": ret,
