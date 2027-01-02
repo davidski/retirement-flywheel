@@ -292,7 +292,6 @@
     grid-template-columns: minmax(0, 30rem) minmax(0, max-content); grid-template-areas: "a b" "a c"; }
   .ycols > .ya { grid-area: a; } .ycols > .yb { grid-area: b; } .ycols > .yc { grid-area: c; }
   .ycols table { width: 100%; }
-  .ycols > .yb { overflow-x: auto; }  /* many accounts scroll inside their column instead of running into the next */
   @media (min-width: 1840px) { .ycols { grid-template-columns: minmax(0, 30rem) minmax(0, max-content) minmax(0, 29rem); grid-template-areas: "a b c"; } }
   @media (max-width: 1100px) { .ycols { grid-template-columns: minmax(0, max-content); grid-template-areas: "a" "b" "c"; } }
   table.convs td input.amt, td input.amt { width: 7.5rem; }

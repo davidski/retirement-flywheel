@@ -48,7 +48,7 @@
   </section>
   <section class="yb" aria-labelledby="h-acc">
     <h3 id="h-acc">Each account, start to end</h3>
-    <table>
+    <div class="scroll"><table>
       <caption class="sr-only">Each account's balance walk in {{ yr }}; each column adds up</caption>
       <thead><tr><th scope="col">Line</th>{% for n in det.names %}<th scope="col">{{ "Taxable" if n == "taxable" else n }}</th>{% endfor %}</tr></thead>
       <tbody>
@@ -56,7 +56,7 @@
         <tr{% if label in ("Start of year", "End of year") %} class="tot"{% endif %}><th scope="row">{{ label }}</th>{% for n in det.names %}<td>{{ vals[n]|money }}</td>{% endfor %}</tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
     {% if det.basis %}
     <table class="second">
       <caption>Taxable account cost basis</caption>
