@@ -4,7 +4,6 @@
 {% set fill = c.fills if c else () %}{% set floor = mode == "entered" and fill %}
 {% set has_aca = conv|selectattr("aca_marks")|list|length > 0 %}
 {% if any_wd %}<div data-wd-forced></div>{% endif %}
-<p class="sub wdintro">Show withdrawals adds a column that takes money out of {{ conv_names[1] }}, the account conversions go into, in any mode, up to what it holds after the year's conversion.</p>
 {{ lines(note_lines, "conv-") }}
 <div class="scroll">
 <table class="convs">
@@ -40,7 +39,7 @@
     </td>
     {% if floor %}<td>{{ r.conversion|money }}</td>{% endif %}
     {% else %}<td>{{ r.conversion|money }}</td>{% endif %}
-    {% if fill %}<td class="l setby{% if r.set_by_changed %} chg{% endif %}">{{ r.set_by }}</td>{% endif %}
+    {% if fill %}<td class="l setby">{{ r.set_by }}</td>{% endif %}
     <td class="wdcol">
       <label class="sr-only" for="f-cwd_{{ r.year }}">Withdrawal from {{ tgt }} in {{ r.year }}</label>
       <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="f-cwd_{{ r.year }}" name="cwd_{{ r.year }}" value="{{ v.get('cwd_' ~ r.year, '') }}" inputmode="decimal" spellcheck="false" data-money class="amt wd{% if conv_errors.get('cwd_' ~ r.year) %} invalid{% endif %}" aria-describedby="err-cwd_{{ r.year }}"{% if conv_errors.get('cwd_' ~ r.year) %} aria-invalid="true"{% endif %}>

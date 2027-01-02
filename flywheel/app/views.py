@@ -948,12 +948,12 @@ def conv_sum(v: dict[str, str], names: tuple[str, str], sums: dict[str, str]) ->
     """One line for the collapsed conversion settings, from the form's text: the accounts, step 1, then each target's `fill_sums` line."""
     step1 = {"entered": "amounts you enter", "none": ""}.get(v["conv_mode"])
     if step1 is None:
-        amount, change = v["conv_amount"].strip(), v["conv_change"].strip().rstrip("%")
-        step1 = (
-            f"${amount.lstrip('$')}"
-            + (f" ({change}% a year)" if change.strip("0.") else "")
-            + f" · {age_span(v['conv_from'], v['conv_to'])}"
-        )
+        amount, change = v["conv_amount"].strip().lstrip("$"), v["conv_change"].strip().rstrip("%")
+        try:  # with thousands separators unless it is not a plain number yet
+            amount = f"{D(re.sub(r'[,\s]', '', amount)):,.0f}"
+        except InvalidOperation:
+            pass
+        step1 = f"${amount}" + (f" ({change}% a year)" if change.strip("0.") else "") + f" · {age_span(v['conv_from'], v['conv_to'])}"
     targets = "; ".join(x for x in sums.values() if x)
     parts = [f"{names[0]} into {names[1]}", step1, f"{'then ' if step1 else ''}{targets}" if targets else ""]
     return " · ".join(x for x in parts if x) if step1 or targets else f"{parts[0]} · no conversions"

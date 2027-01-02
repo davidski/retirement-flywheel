@@ -824,7 +824,7 @@ bracket top that caps every year while another target binds in some of them.
   converted, or no target is active that year. The engine carries it on each year
   (`YearRow.fill_by`) and changes no figure.
   A row whose Set by differs from the row before's (read from the rows, so a change
-  to or from blank counts; never the first row) has a heavy top rule and its Set by in bold.
+  to or from blank counts; never the first row) has a heavy top rule.
 - **Layout** (Roth conversions tab): the settings (the accounts, Show withdrawals, step 1
   and step 2, with Compare) and the year table are inside the one form. When the form
   is wide enough for both at full width (a container query, 104rem, sized for the

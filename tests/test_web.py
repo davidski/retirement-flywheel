@@ -2034,8 +2034,8 @@ def test_the_grid_has_a_set_by_column_only_with_a_limit(opened):
 
 def test_the_conversions_intro_names_the_account_the_withdraw_column_takes_money_from_and_the_key_says_what_the_bars_measure(opened):
     html = opened.get(f"/s/{NAME}/conversions").text
-    assert "takes money out of Roth 1, the account conversions go into, in any mode" in html
-    assert "the conversion account in any mode" not in html
+    assert '<span id="wd-into">Roth 1</span>, the account conversions go into, in any mode' in html
+    assert "the conversion account in any mode" not in html and "Each row shows where the year" not in html
     assert (
         "Bars show taxable income after the deduction (AGI is before it)" in html and "<caption>" in html
     )  # the key is the table's visible caption
@@ -2148,7 +2148,9 @@ def test_show_withdrawals_is_a_view_option_off_by_default_that_only_an_entered_a
     assert '<label for="show-wd">Show withdrawals</label>' in page and "data-wd-forced" not in page
     assert page.count('class="wdcol"') == 1 + len(re.findall(r'name="cwd_\d+"', page))  # the header and every year's cell are one column
     css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
-    assert ".convform:not(:has(#show-wd:checked)) .wdcol { display: none; }" in css  # read from the box, which the grid swaps never touch
+    assert (
+        ".convform:not(:has(#show-wd:checked)) :is(.wdcol, .wdnote) { display: none; }" in css
+    )  # read from the box, which the grid swaps never touch
     r = edit(opened, tab="conversions", cwd_2028="0")  # $0 is an amount too
     assert "data-wd-forced" in r.text
     page = opened.get(f"/s/{NAME}/conversions").text
@@ -2170,11 +2172,15 @@ def test_toggling_show_withdrawals_is_not_an_edit(opened):
 
 def test_the_intro_names_the_into_account_and_follows_it_in_the_edit_response(opened):
     page = opened.get(f"/s/{NAME}/conversions").text
-    assert "Show withdrawals adds a column that takes money out of Roth 1, the account conversions go into, in any mode" in page
-    assert "The Withdraw column takes money out" not in page
+    assert '<span id="wd-into">Roth 1</span>, the account conversions go into, in any mode' in page
+    assert "The Withdraw column takes money out" not in page and "wdintro" not in page
+    assert page.index('id="show-wd"') < page.index('class="note wdnote"') < page.index('id="conv-grid"')  # the box's note, in the settings
     r = edit(opened, tab="conversions", conv_target="conv", conv_balance="50000", conv_return="4")
-    assert "Show withdrawals adds a column that takes money out of Conversion Roth, the account conversions go into" in r.text
-    assert "takes money out of Roth 1," not in r.text
+    assert (
+        'hx-swap-oob="innerHTML:#wd-into">Conversion Roth<' in r.text
+    )  # only the grid is swapped, so the name follows by an out-of-band swap
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ":not(:has(#show-wd:checked)) :is(.wdcol, .wdnote) { display: none; }" in css  # shown only while the box is checked
 
 
 def test_the_converted_column_header_is_one_word_with_the_accounts_for_screen_readers(opened):
@@ -2193,7 +2199,7 @@ def test_the_whole_plan_compare_button_stays_outside_the_targets_and_compare_aga
     assert 'querySelector("details").open = true' in js and "button[data-again]" in js  # Compare again opens its target before the button
 
 
-def test_a_row_where_set_by_changes_from_the_row_before_gets_a_heavy_rule_and_bold_text(opened):
+def test_a_row_where_set_by_changes_from_the_row_before_gets_a_heavy_rule(opened):
     opened.get(f"/s/{NAME}/conversions")  # opens the draft
     s, rows = opened.app.drafts[EXAMPLE].built.scenario, opened.app.drafts[EXAMPLE].built.cmp.plan.rows
     by = [None, None, ("limit", "ACA 400%"), ("limit", "ACA 400%"), ("limit", "IRMAA tier 0"), ("limit", "IRMAA tier 0"), None]
@@ -2216,7 +2222,7 @@ def test_the_grid_marks_the_rows_where_set_by_changes(opened):
     rows = re.findall(r"<tr id=\"conv-(\d{4})\"([^>]*)>.*?<td class=\"l setby([^\"]*)\">([^<]*)</td>", html, re.S)
     heavy = [y for y, attr, _, _ in rows if "data-setchg" in attr]
     assert len(heavy) == 2 and all(by == "22% bracket" or by == "" for _, _, _, by in rows)  # in at age 66, out after age 67
-    assert all(" chg" in cls for y, _, cls, _ in rows if y in heavy) and not any(" chg" in cls for y, _, cls, _ in rows if y not in heavy)
+    assert "chg" not in html.replace("data-setchg", "")  # the rule alone marks it: no bold class
 
 
 def test_source_and_target_balances_share_one_at_year_end_column_each_labelled(opened):
@@ -2253,7 +2259,7 @@ def test_the_test_result_intro_words_a_from_age_of_0_as_no_lower_bound(opened):
     body = sweep(opened).text
     assert "Conversions covered up to age 70." in body and "ages 0" not in body and "age 0" not in body
     assert views.age_span("0", "") == "the whole plan" and views.age_span("65", "") == "age 65 to the end of the plan"
-    assert 'id="sweep-ages">up to age 70<' in opened.get(f"/s/{NAME}/conversions").text  # the blank-ages hint in the test's own note
+    assert 'id="sweep-ages">ages 65 to 70<' in opened.get(f"/s/{NAME}/conversions").text  # the blank-ages hint in the test's own note
 
 
 def test_the_test_results_table_has_a_bar_column_for_the_measure_shown_with_the_best_row_flagged(opened):
@@ -2300,3 +2306,31 @@ def test_the_settings_details_opens_from_scripts_and_the_wide_layout_needs_detai
     wide = css.split("@container (min-width: 104rem)")[1].split("\n  }\n")[0]
     assert "@supports selector(::details-content)" in wide and wide.index("@supports") < wide.index("summary { display: none; }")
     assert ".convset { border: 1px solid var(--color-rule); background: var(--color-paper);" in css  # error text is 4.5:1 on paper in dark
+
+
+def test_the_settings_summary_writes_the_first_amount_with_thousands_separators(opened):
+    edit(opened, "conversions", conv_mode="schedule", conv_amount="40000", conv_change="0", conv_from="65", conv_to="74")
+    assert "$40,000 · ages 65 to 74" in opened.get(f"/s/{NAME}/conversions").text
+    assert "$40,000 · ages 65 to 74" in edit(opened, "conversions", conv_amount="40000").text  # and in the edit response
+    assert (
+        views.conv_sum({**opened.app.drafts[EXAMPLE].values, "conv_amount": "$1,250.4x"}, ("IRA 1", "Roth 1"), {}).count("$1,250.4x") == 1
+    )  # half-typed: as typed
+
+
+def test_the_settings_summary_has_the_disclosure_marker_and_the_hover_of_the_target_sections():
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert (
+        '.convset > summary > span:first-child::before { content: "▶";' in css
+        and '.convset[open] > summary > span:first-child::before { content: "▼"; }' in css
+    )
+    assert ".convset > summary:hover { background: var(--color-hover); }" in css
+
+
+def test_the_test_from_age_placeholder_and_hint_show_the_first_age_not_0(opened):
+    edit(opened, "conversions", conv_mode="none", fill_kind="bracket", fill_bracket="22", fill_from="0", fill_to="")
+    page = opened.get(f"/s/{NAME}/conversions").text
+    assert 'id="sw-from" name="from" placeholder="65"' in page and 'id="sweep-now" data-from="65"' in page
+    assert 'id="sweep-ages">age 65 to the end of the plan<' in page
+    assert 'hx-swap-oob="true" data-from' not in page and 'placeholder="0"' not in page
+    r = edit(opened, "conversions", fill_from="0", fill_to="70")  # and after an edit, by the out-of-band swap
+    assert 'id="sweep-now" data-from="65" data-to="70"' in r.text and ">ages 65 to 70<" in r.text

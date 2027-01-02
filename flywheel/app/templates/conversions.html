@@ -5,7 +5,6 @@
 {% if no_results %}
 <p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to see this table.</p>
 {% else %}
-<p class="sub">Each row shows where the year's conversion lands in the federal brackets, how much room is left before the next rate, and what stays in the IRA.</p>
 {% for m in ("entered", "schedule", "none") %}<form id="mode-{{ m }}" method="post" action="/s/{{ name|slug }}/conversions/mode"></form>{% endfor %}
 {# forms the comparison and the whole-plan test use through form="": their controls sit inside the edit form, and forms cannot nest #}
 <form id="cmp-act" method="post" action="/s/{{ name|slug }}/conversions/apply"></form>
@@ -26,6 +25,7 @@
 </div>
 {# view state only: no name, so it is never sent; it sits outside #conv-grid so the grid swaps leave it as it is, and app.js keeps it on while a year has a withdrawal #}
 <p class="viewopt"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="show-wd"{% if any_wd %} checked disabled{% endif %}> <label for="show-wd">Show withdrawals</label><span class="why note"> Shown while any year has a withdrawal, including $0. Clear those to hide the column.</span></p>
+<p class="note wdnote">Adds a column that takes money out of <span id="wd-into">{{ conv_names[1] }}</span>, the account conversions go into, in any mode, up to what it holds after the year's conversion.</p>
 <div class="copts">
   <div class="stepbox">
   <h3>1. First, convert this much</h3>

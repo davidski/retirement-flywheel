@@ -484,7 +484,12 @@ def last_age(v, s) -> int:
 
 def sweep_now(v, s) -> tuple[int, int | None]:
     """The ages the whole-plan test runs over when left blank (SPEC 9.5): the plan's conversions', else the whole plan."""
-    return sweep.default_ages(s) if s.conversions else (first_age(v, s), None)
+    if not s.conversions:
+        return first_age(v, s), None
+    lo, hi = sweep.default_ages(s)  # a target's blank From age is 0: show the converting person's first age instead (the run is the same)
+    if lo == 0:
+        lo = first_age(v, s) if hi is None else min(first_age(v, s), hi)
+    return lo, hi
 
 
 def sweep_plan(v, s):
