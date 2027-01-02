@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 
-from .tax import DATA_DIR, load_year, rnd
+from .tax import DATA_DIR, _parse_year, load_year, rnd
 
 D = Decimal
 TENTH, ONE, TEN = D("0.1"), D(1), D(10)
@@ -134,7 +134,7 @@ def aca_flags(year, ages, alive, size, magi, nontaxable_ss, index_rate) -> tuple
 def applicable_percentage(year: int, pct_of_poverty: Decimal) -> Decimal | None:
     """SPEC 6.2: the year's IRC 36B(b)(3)(A)(i) table, rising in a straight line from a tier's initial to its final
     percentage (a fraction); None below 100% or above the cliff. After the last data year: the last table."""
-    a = load_year(min(year, _last_year()))["aca"]
+    a = _parse_year(min(year, _last_year()))["aca"]  # read only: no deep copy (cached on the exact percentage, so hot)
     lo = a["aca_tier_from"]
     if not 100 <= pct_of_poverty <= a["aca_cliff"]:
         return None
