@@ -632,7 +632,11 @@ def apply(d, f):
     kind = d.values["fill_kind"]
     for k, v in f.items():
         if form.accepts(k):
-            d.values[k] = form.clean(k, v)
+            # a blank per-year cell is "not set": its key is absent, as in a stored scenario
+            if form.CONV_YEAR.fullmatch(k) and not v.strip():
+                d.values.pop(k, None)
+            else:
+                d.values[k] = form.clean(k, v)
     if "fill_kind" in f:  # the Limit select is the fill's on/off switch; "none" is never stored, the last kind stays
         off = d.values["fill_kind"] == "none"
         if "fill" not in f:  # a page opened before the select existed posts its own fill: that wins
