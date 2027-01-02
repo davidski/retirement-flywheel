@@ -18,7 +18,7 @@
     {% endfor %}
     </tbody>
   </table></div>
-  <p class="note">{% if limit %}Use for limit {{ limit }} changes only its target; its ages, the other limits and step 1 stay.{% else %}Add as limit 1 makes it the plan's first limit over these ages.{% endif %} Nothing is saved until you select <strong>Save</strong>.</p>
+  <p class="note">{% if limit %}Use for limit {{ limit }} changes only its target; its ages, the other limits and step 1 stay.{% else %}Add as limit 1 makes it the plan's first limit over these ages, and also clears limits 2 and 3 kept behind a None.{% endif %} Nothing is saved until you select <strong>Save</strong>.</p>
   <template data-stale><p class="cmpstale">Your plan changed since this comparison. <button type="button" data-again="{{ limit }}">Compare again</button></p></template>
 </div>
 {% else %}

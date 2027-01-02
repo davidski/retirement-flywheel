@@ -161,35 +161,37 @@ class LimitCompare:
         return None if all(r.diff.net == top.diff.net for r in rows) else top
 
 
-def compare_limit(plan: Scenario, settings: Settings | None = None, n: int = 0, data_for=None) -> LimitCompare:
-    """SPEC 9.5.1: project the plan with limit `n`'s kind and level replaced by each target in turn (its ages, step 1 and the other
-    limits kept), and once without it. With n = 0 each target is added as limit 1 over the plan's default ages."""
+def limit_targets(plan: Scenario, n: int) -> tuple[Target, ...]:
+    """SPEC 9.5.1's targets for limit `n` of `plan` (0: none): the brackets, the IRMAA tiers with Medicare inputs and the ACA limits with an ACA block,
+    without the limit's own target (that is the draft's row) and without a bracket a law change removes."""
     c = plan.conversions
-    if c is None or not 0 <= n <= len(c.fills):
+    old = c.fills[n - 1] if c and n else None
+    every = BRACKET_TARGETS + (IRMAA_TARGETS if plan.medicare else ()) + (ACA_TARGETS if plan.aca else ())
+    return tuple(t for t in every if not (old and (old.kind, old.value) == t) and fill_ok_for(plan, Fill(*t)))
+
+
+def compare_limit(
+    draft: Scenario,
+    candidates: tuple[tuple[Target, Scenario], ...],
+    n: int,
+    ages: tuple[int, int | None],
+    settings: Settings | None = None,
+    data_for=None,
+) -> LimitCompare:
+    """SPEC 9.5.1: project the draft as it stands and each candidate, every row's difference being the run minus the draft. The caller builds the
+    candidates (the draft with limit `n` set to a target, or removed: NO_FILL) the way the plan is changed when a row is used, so a row measures
+    exactly the plan its button leaves. `ages` are the limit's, or the span a new limit 1 would cover."""
+    c = draft.conversions
+    if n and (c is None or n > len(c.fills)):
         raise ValueError("the plan has no such limit")
     settings = settings or Settings()
-    old = c.fills[n - 1] if n else None
-    start, end = (old.start_age, old.end_age) if old else default_ages(plan)
 
-    def run(target: Target, fills: tuple[Fill, ...]) -> SweepRow:
-        s = replace(plan, conversions=replace(c, fills=fills))
+    def run(target: Target, s: Scenario) -> SweepRow:
         proj = project(s, data_for)
         out = outcome(s, proj, settings, data_for)
         return SweepRow(target, out, out, fill_warnings(proj))
 
-    def put(f: Fill | None) -> tuple[Fill, ...]:  # the fills with limit n replaced by f, or removed (later ones move up), or f as limit 1
-        return (*c.fills[: n - 1], *([f] if f else []), *c.fills[n:]) if n else ((f,) if f else ())
-
-    draft = run((old.kind, old.value) if old else NO_FILL, c.fills)
-    rows = []
-    for kind, value in BRACKET_TARGETS + (IRMAA_TARGETS if plan.medicare else ()) + (ACA_TARGETS if plan.aca else ()):
-        fill = Fill(kind, value, start, end)
-        if (old and (old.kind, old.value) == (kind, value)) or not fill_ok_for(
-            plan, fill
-        ):  # the draft's own row; a bracket a law change removes
-            continue
-        rows.append(run((kind, value), put(fill)))
-    if n:
-        rows.append(run(NO_FILL, put(None)))
-    sub = lambda r: SweepRow(r.target, r.plan, _sub(r.plan, draft.plan), r.warnings)  # noqa: E731
-    return LimitCompare(n, sub(draft), tuple(sub(r) for r in rows), start, end)
+    old = c.fills[n - 1] if n else None
+    base = run((old.kind, old.value) if old else NO_FILL, draft)
+    sub = lambda r: SweepRow(r.target, r.plan, _sub(r.plan, base.plan), r.warnings)  # noqa: E731
+    return LimitCompare(n, sub(base), tuple(sub(run(t, s)) for t, s in candidates), *ages)

@@ -836,7 +836,9 @@ def test_use_this_sets_the_aca_and_agi_fill_fields(opened):
     body = sweep(opened, **{"from": "62", "to": "66"}).text
     assert "AGI at $90,000 (the plan&#39;s own amount)" in body or "AGI at $90,000 (the plan's own amount)" in body
     assert body.count("Replace all conversion settings<span") == 7 + 1
-    opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
+    key = re.search(r'name="target" value="(agi:[^"]+)"', body)[1]
+    assert key == "agi:90000:0.02"  # the row carries the rate it was tested at
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": key, "from": "62", "to": "66"})
     f = d.built.scenario.conversions.fills[0]
     assert (f.kind, f.value, f.change, f.start_age, f.end_age) == ("agi", D(90000), D("0.02"), 62, 66)
     assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:abc"}).status_code == 404
@@ -996,6 +998,139 @@ def test_each_limit_has_its_own_compare_button_and_the_whole_plan_test_is_a_coll
         )
     assert ">Compare targets for the whole plan</button>" in page and '<section id="cmp" class="cmp" aria-live="polite"></section>' in page
     assert re.search(r"<details class=\"sweepbox\" id=\"sweep-box\">\s*<summary>Test one target by itself</summary>", page)
+
+
+# ---- review round 1 ---------------------------------------------------------------------------------------------
+
+
+def cells_of(html, name):
+    """The three difference cells of the comparison row headed `name`."""
+    m = re.search(rf'<th scope="row">{re.escape(name)}(?: <span[^>]*>[^<]*</span>)?</th>(.*?)</tr>', unescape(html), re.S)
+    return re.findall(r'<td class="n[^"]*">([^<]*)</td>', m[1])[:3]
+
+
+def built_outcome(b):
+    from flywheel.engine import project
+    from flywheel.engine import sweep as engine_sweep
+
+    return engine_sweep.outcome(b.scenario, project(b.scenario), b.settings)
+
+
+def applied_cells(c, r, limit, before, **kw):
+    """What the row's button produces: the three differences of the plan it leaves in the draft against the plan before."""
+    from flywheel.app import views
+
+    o0 = built_outcome(before)
+    apply_(c, r, limit, **kw)
+    o1 = built_outcome(c.app.drafts[EXAMPLE].built)
+    return [views.signed(o1.net - o0.net), views.signed(o1.taxes - o0.taxes), views.signed(o1.heirs_tax - o0.heirs_tax)]
+
+
+def test_a_rows_figures_are_those_of_the_plan_its_button_leaves_with_conversions_off_and_a_conversion_roth(opened):
+    edit(opened, tab="conversions", conv_mode="none", fill="0", conv_target="conv", conv_balance="50000", conv_return="4")
+    r = compare(opened, 0)
+    before = opened.app.drafts[EXAMPLE].built
+    assert "Your draft · Step 1 only" in r.text
+    for name, key in (("12% bracket", "bracket:0.12"), ("IRMAA tier 2", "irmaa:2")):
+        got = cells_of(r.text, name)
+        edit(opened, tab="conversions", conv_mode="none", fill="0", conv_target="conv", conv_balance="50000", conv_return="4")
+        r = compare(opened, 0)
+        assert got == applied_cells(opened, r, 0, before, target=key), name
+
+
+def test_without_limit_is_the_plan_remove_leaves_including_the_conversion_roth(opened):
+    edit(
+        opened,
+        tab="conversions",
+        conv_mode="none",
+        conv_target="conv",
+        conv_balance="50000",
+        conv_return="4",
+        fill="1",
+        fill_kind="bracket",
+        fill_bracket="22",
+        fill_from="65",
+        fill_to="74",
+    )
+    r = compare(opened, 1)
+    before = opened.app.drafts[EXAMPLE].built
+    assert cells_of(r.text, "Without limit 1") == applied_cells(opened, r, 1, before, remove="1")
+    assert opened.app.drafts[EXAMPLE].built.scenario.conversions is None
+
+
+def test_a_use_row_leaves_exactly_the_plan_it_measured_with_two_limits(opened):
+    one_limit(opened, fill2_kind="irmaa", fill2_irmaa="1", fill2_from="70", fill2_to="80")
+    r = compare(opened, 2)
+    before = opened.app.drafts[EXAMPLE].built
+    assert cells_of(r.text, "32% bracket") == applied_cells(opened, r, 2, before, target="bracket:0.32")
+
+
+def test_an_invalid_account_selection_is_reported_not_replaced_by_other_accounts(opened):
+    edit(opened, tab="conversions", conv_mode="none", fill="0", people="1", conv_source="p2_ira")
+    r = compare(opened, 0)
+    assert "Fix the highlighted input before comparing" in r.text and "IRA 2 is not in the plan" in r.text and "data-fp" not in r.text
+
+
+def test_compare_refuses_a_limit_the_plan_does_not_have(opened):
+    one_limit(opened)
+    assert compare(opened, 0).status_code == 422  # a limit exists: no "add as limit 1"
+    assert compare(opened, 2).status_code == 422
+    edit(opened, tab="conversions", conv_mode="none", fill="0")
+    assert compare(opened, 1).status_code == 422 and compare(opened, 0).status_code == 200
+
+
+def test_with_no_limit_the_span_is_the_owners_first_plan_age_to_the_end_for_the_run_and_for_add(opened):
+    edit(opened, tab="conversions", conv_mode="schedule", conv_amount="50000", conv_from="68", conv_to="70", fill="0")
+    d = opened.app.drafts[EXAMPLE]
+    s = d.built.scenario
+    first = s.start_year - s.people[0].birth_year
+    r = compare(opened, 0)
+    assert f"Whole plan · age {first} to the end of the plan" in r.text
+    apply_(opened, r, 0, target="bracket:0.24")
+    assert (d.values["fill_from"], d.values["fill_to"]) == (str(first), "")
+
+
+def test_the_note_says_add_also_clears_limits_two_and_three_kept_behind_a_none(opened):
+    edit(opened, tab="conversions", conv_mode="none", fill="0")
+    assert "also clears limits 2 and 3 kept behind a None" in compare(opened, 0).text
+
+
+def test_the_edit_form_queues_edits_and_comparisons_and_can_flush_a_pending_edit(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    form_tag = re.search(r'<form id="conv-form"[^>]*>', page)[0]
+    assert 'hx-trigger="input delay:300ms, flush"' in form_tag and 'hx-sync="this:queue all"' in form_tag
+    assert page.count('hx-sync="closest form:queue all"') == 4 and "queue last" not in page
+
+
+def test_opening_the_tab_with_conversions_off_and_a_contribution_to_roth_1_still_works(opened):
+    edit(opened, tab="conversions", conv_mode="none", fill="0", ctb_p1_roth_amount="5000")
+    assert opened.app.drafts[EXAMPLE].built.cmp
+    r = opened.get(f"/s/{NAME}/conversions")
+    assert r.status_code == 200 and 'id="sweep-box"' in r.text
+    assert sweep(opened).status_code == 200  # reports or runs, never a server error
+
+
+def test_an_agi_row_applies_the_tested_yearly_change_and_the_placeholders_follow_edits(opened):
+    edit(
+        opened,
+        tab="conversions",
+        conv_mode="none",
+        fill="1",
+        fill_kind="agi",
+        fill_agi="90000",
+        fill_change="2",
+        fill_from="60",
+        fill_to="64",
+    )
+    key = re.search(r'name="target" value="(agi:[^"]+)"', sweep(opened, **{"from": "62", "to": "66"}).text)[1]
+    edit(opened, tab="conversions", fill_change="5")  # the draft's rate moves on after the test ran
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": key, "from": "62", "to": "66"})
+    f = opened.app.drafts[EXAMPLE].built.scenario.conversions.fills[0]
+    assert (f.kind, f.value, f.change) == ("agi", D(90000), D("0.02"))
+    out = edit(opened, tab="conversions", fill_from="61", fill_to="63").text
+    assert re.search(r'id="sweep-now"[^>]*data-from="61"[^>]*data-to="63"', out) or re.search(
+        r'data-from="61"[^>]*data-to="63"[^>]*id="sweep-now"', out
+    )
 
 
 def test_brand_links_home_and_the_outside_links_are_in_the_footer(opened):
@@ -1708,16 +1843,16 @@ def test_removing_a_limit_leaves_a_clean_draft_clean_only_when_nothing_changes(o
     assert not d.dirty
 
 
-def test_use_in_plan_for_an_agi_row_takes_the_yearly_change_of_the_plans_agi_limit_in_any_slot(opened):
+def test_replacing_with_an_agi_row_takes_the_yearly_change_the_row_was_tested_at_from_its_key(opened):
     edit(
         opened, "conversions", conv_mode="none", fill_kind="bracket", fill_change="7", fill2_kind="agi", fill2_agi="90000", fill2_change="2"
     )
     d = opened.app.drafts[EXAMPLE]
-    opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000:0.02", "from": "62", "to": "66"})
     assert (d.values["fill_kind"], d.values["fill_agi"], d.values["fill_change"], d.values["fill2_kind"]) == ("agi", "90000", "2", "none")
     f = d.built.scenario.conversions.fills
     assert [(x.kind, x.change) for x in f] == [("agi", D("0.02"))]  # the run that was measured
-    edit(opened, "conversions", fill_kind="bracket", fill_change="7")  # no AGI limit left in the plan: the sweep used no yearly change
+    edit(opened, "conversions", fill_kind="bracket", fill_change="7")  # the draft's own rate is not read: a key without one means 0
     opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
     assert d.values["fill_change"] == "0"
 

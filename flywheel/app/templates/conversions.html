@@ -11,7 +11,7 @@
 <form id="cmp-act" method="post" action="/s/{{ name|slug }}/conversions/apply"></form>
 <form id="sweep-use" method="post" action="/s/{{ name|slug }}/sweep/use"></form>
 <form id="sweep-form" method="post" action="/s/{{ name|slug }}/sweep" hx-post="/s/{{ name|slug }}/sweep" hx-target="#sweep-result" hx-swap="innerHTML" hx-disabled-elt="button[form=sweep-form]"></form>
-<form id="conv-form" class="convform" autocomplete="off" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-target="#conv-grid" hx-swap="innerHTML" hx-sync="this:replace">
+<form id="conv-form" class="convform" autocomplete="off" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms, flush" hx-target="#conv-grid" hx-swap="innerHTML" hx-sync="this:queue all">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="conversions">
 <div class="convrow">
   {{ sel("conv_source", "Convert from", (("p1_ira", "IRA 1"), ("p2_ira", "IRA 2"))) }}
@@ -47,7 +47,7 @@
   {{ fld(pre ~ "_from", "From age (of the person converting)") }}{{ fld(pre ~ "_to", "To age (blank for the end of the plan)") }}
   {% if n == 1 %}<p class="note">Fill amounts are rounded down to the Round to step in Setup (at least $1 with automatic withdrawals). The IRMAA target needs Model Medicare IRMAA surcharges, in Setup under Health insurance.</p>{% endif %}
   </div>
-  <p class="cmpbtn">{% if n == 1 %}<button type="button" class="btn cmp-none" data-compare="0" aria-expanded="false" aria-controls="cmp" hx-post="/s/{{ name|slug }}/conversions/compare?limit=0" hx-target="#cmp" hx-swap="innerHTML" hx-sync="closest form:queue last">Compare targets for the whole plan</button>{% endif %}<button type="button" class="btn cmp-lim" data-compare="{{ n }}" aria-expanded="false" aria-controls="cmp" hx-post="/s/{{ name|slug }}/conversions/compare?limit={{ n }}" hx-target="#cmp" hx-swap="innerHTML" hx-sync="closest form:queue last">Compare targets for limit {{ n }}</button></p>
+  <p class="cmpbtn">{% if n == 1 %}<button type="button" class="btn cmp-none" data-compare="0" aria-expanded="false" aria-controls="cmp" hx-post="/s/{{ name|slug }}/conversions/compare?limit=0" hx-target="#cmp" hx-swap="innerHTML" hx-sync="closest form:queue all">Compare targets for the whole plan</button>{% endif %}<button type="button" class="btn cmp-lim" data-compare="{{ n }}" aria-expanded="false" aria-controls="cmp" hx-post="/s/{{ name|slug }}/conversions/compare?limit={{ n }}" hx-target="#cmp" hx-swap="innerHTML" hx-sync="closest form:queue all">Compare targets for limit {{ n }}</button></p>
   </div>
   {% endmacro %}
   {# several limits (SPEC 7.6.2): nothing here depends on the stored values, because only #conv-grid is swapped on an edit; the CSS hides a limit, its ×
@@ -69,7 +69,8 @@
     {% if s.aca %}<label class="chkl"><input form="sweep-form" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" name="aca" value="1"> Also try the ACA limits</label>{% endif %}
     <button type="submit" form="sweep-form" class="primary">Test targets</button>
   </div>
-  <p class="note">Ages are the converting person's. Blank uses the ages of your current conversions ({{ sweep_now[0] }} to {{ sweep_now[1] if sweep_now[1] is not none else "the end of the plan" }}); a blank To age with a From age runs to the end of the plan.</p>
+  <p class="note">Ages are the converting person's. Blank uses the ages of your current conversions (<span id="sweep-ages">{% include "_sweep_ages.html" %}</span>); a blank To age with a From age runs to the end of the plan.</p>
+  <span id="sweep-now" data-from="{{ sweep_now[0] }}" data-to="{{ sweep_now[1] if sweep_now[1] is not none else 'end' }}"></span>
   <div id="sweep-result" aria-live="polite"></div>
 </details>
 <div id="conv-grid">{% include "_conv_grid.html" %}</div>

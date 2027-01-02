@@ -33,7 +33,6 @@ from starlette.templating import Jinja2Templates
 
 from flywheel.app import form, notes, rpm, store, views
 from flywheel.engine import compare, project, sweep
-from flywheel.engine.conversions import Conversions
 from flywheel.engine.serialize import results_doc
 from flywheel.engine.tax import DATA_YEARS
 
@@ -439,7 +438,7 @@ def conv_ctx(ctx):
         ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, ctx["conv_names"])
         ctx["mode"] = ctx["v"]["conv_mode"]
         ctx["note_lines"], ctx["notes"] = views.conversion_notes(ctx["s"], ctx["cmp"].plan.warnings)
-        ctx["sweep_now"] = sweep.default_ages(with_conversions(ctx["v"], ctx["s"]))  # the whole-plan test's ages when left blank
+        ctx["sweep_now"] = sweep_now(ctx["v"], ctx["s"])  # the whole-plan test's ages when left blank
     return ctx
 
 
@@ -461,15 +460,27 @@ def sweep_ages(f):
     return tuple(out)
 
 
-def with_conversions(v, s):
-    """The plan with a Conversions block even when conversions are off: between the accounts the Roth conversions tab names (9.5)."""
-    if s.conversions is not None:
+def first_age(v, s) -> int:
+    """The converting owner's age in the plan's first year: a new limit 1 over the whole plan starts there (SPEC 9.5.1). 0 when the source
+    account is not in the plan; building the plan then says so."""
+    a = next((a for a in s.accounts if a.name == form.conv_accounts(v)[0]), None)
+    return s.start_year - s.people[a.owner].birth_year if a else 0
+
+
+def sweep_now(v, s) -> tuple[int, int | None]:
+    """The ages the whole-plan test runs over when left blank (SPEC 9.5): the plan's conversions', else the whole plan."""
+    return sweep.default_ages(s) if s.conversions else (first_age(v, s), None)
+
+
+def sweep_plan(v, s):
+    """The plan for the whole-plan test, which needs a Conversions block even with conversions off: the plan built with the fill on, so the accounts
+    are the ones selected on the tab, with no limit. ValueError names a selection the plan cannot use (nothing is substituted)."""
+    if s.conversions:
         return s
-    src, tgt = form.conv_accounts(v)
-    names = {a.name: a for a in s.accounts}
-    if tgt == "Conversion Roth" or src not in names or tgt not in names or names[src].owner != names[tgt].owner:
-        src, tgt = "IRA 1", next((a.name for a in s.accounts if a.kind == "roth" and a.owner == names["IRA 1"].owner), "Roth 1")
-    return replace(s, conversions=Conversions(src, tgt))
+    b = form.build({**v, "fill": "1"})
+    if not b.cmp:
+        raise ValueError(next(iter(b.errors.values()), b.problem or "The engine rejected this combination of inputs."))
+    return replace(b.scenario, conversions=replace(b.scenario.conversions, fills=()))
 
 
 def fingerprint(d: Draft) -> str:
@@ -491,14 +502,15 @@ async def sweep_run(request):
     editable(request, ctx["name"])
     ctx.update(result=None, sweep_error=None, f=await body(request))
     if ctx["sh"]:
-        s, settings, f = with_conversions(ctx["v"], ctx["s"]), ctx["sh"].settings, ctx["f"]
+        draft, settings, f = ctx["s"], ctx["sh"].settings, ctx["f"]
         try:
+            s = sweep_plan(ctx["v"], draft)
             now = sweep.default_ages(s)
             lo, hi = sweep_ages(f)
             ages = (now[0] if lo is None else lo, now[1] if hi is None and lo is None else hi)
             sw = sweep.sweep(s, settings, sweep.targets_for(s, f.get("irmaa") == "1", f.get("aca") == "1"), ages)
-            proj = project(s)
-            ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(s, proj, settings), sweep.fill_warnings(proj)))
+            proj = project(draft)
+            ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(draft, proj, settings), sweep.fill_warnings(proj)))
         except (ValueError, ArithmeticError, KeyError, IndexError) as e:
             ctx["sweep_error"] = str(e) or "The engine rejected this sweep."
     return request.app.templates.TemplateResponse(request, "_sweep_result.html", ctx)
@@ -518,11 +530,10 @@ async def sweep_use(request):
         d.values.update(fill="0", conv_mode="none", **off)
     elif target := views.target_of(key):  # a fill with no set amounts: nothing acts as a floor (SPEC 9.5)
         kind, level = target
-        own = sweep.own_agi(d.shown.scenario) if d.shown else None  # the run's yearly change: the plan's own AGI limit's (any slot), else 0
         d.values.update(conv_mode="none", fill="1", fill_from=str(lo or 0), fill_to="" if hi is None else str(hi), **off)
         d.values.update(
             fill_target_values("fill", kind, level),
-            **({"fill_change": form.txt(own.change * 100) if own else "0"} if kind == "agi" else {}),
+            **({"fill_change": form.txt(views.key_change(key) * 100)} if kind == "agi" else {}),  # the rate the row was tested at
         )
     else:
         raise HTTPException(404)
@@ -542,24 +553,59 @@ def error_link(name, errors):
     return f"/s/{store.slug(name)}/{tab}#f-{key}", errors[key]
 
 
+def changed_values(v, s, n, target):
+    """A copy of the draft's values with limit `n` changed as the comparison's row does (SPEC 9.5.1): set to `target` (kind, level), or removed when
+    target is None. With no limit (n = 0) the target becomes limit 1 over the whole plan, and limits kept behind a None are cleared, so the plan is
+    the one measured. The comparison builds these and Use, Add and Remove apply them: one function, so what is measured is what is applied."""
+    v = dict(v)
+    if target is None:
+        form.remove_limit(v, n)
+    elif n:
+        v.update(fill_target_values(form.FILL_PRE[n - 1], *target))
+    else:
+        v.update(fill="1", fill_from=str(first_age(v, s)), fill_to="", fill2_kind="none", fill3_kind="none")
+        v.update(fill_target_values("fill", *target))
+    return v
+
+
+def limit_count(s) -> int:
+    return len(s.conversions.fills) if s.conversions else 0
+
+
 async def compare_run(request):
-    """Compare targets for one limit (SPEC 9.5.1) on the draft with the form's pending edits applied; returns the table, which
-    carries the draft's fingerprint. `limit` is the slot (1 to 3), or 0 when the plan has no limit."""
+    """Compare targets for one limit (SPEC 9.5.1) on the draft with the form's pending edits applied; returns the table, which carries the draft's
+    fingerprint. `limit` is the slot (1 to 3), or 0 when the plan has no limit. Every row is the draft built as its button would leave it."""
     name = name_of(request)
     d, f = editable(request, name), await body(request)
     n = request.query_params.get("limit", "")
     if n not in ("0", "1", "2", "3"):
         raise HTTPException(422)
+    n = int(n)
     apply(d, f)
     d.rebuild()
-    ctx = scenario_ctx(request, name, "conversions", limit=int(n), err=None, cmp_view=None)
+    ctx = scenario_ctx(request, name, "conversions", limit=n, err=None, err_text=None, cmp_view=None)
     if not d.built.cmp:
         ctx["err"] = error_link(name, d.built.errors) if d.built.errors else None
         ctx["err_text"] = d.built.problem
+        return request.app.templates.TemplateResponse(request, "_compare.html", ctx)
+    s = d.built.scenario
+    if (n == 0) != (limit_count(s) == 0) or n > limit_count(s):
+        raise HTTPException(422)
+    candidates, bad = [], None
+    for t in (*sweep.limit_targets(s, n), *([None] if n else [])):
+        b = form.build(changed_values(d.values, s, n, t))
+        if not b.cmp:
+            bad = b
+            break
+        candidates.append((sweep.NO_FILL if t is None else t, b.scenario))
+    if bad:  # e.g. an account selection the plan cannot use: said, never replaced by other accounts
+        ctx["err"] = error_link(name, bad.errors) if bad.errors else None
+        ctx["err_text"] = bad.problem
     else:
-        s, settings = with_conversions(d.values, d.built.scenario), d.built.settings
         try:
-            lc = sweep.compare_limit(s, settings, int(n))
+            old = s.conversions.fills[n - 1] if n else None
+            ages = (old.start_age, old.end_age) if old else (first_age(d.values, s), None)
+            lc = sweep.compare_limit(s, tuple(candidates), n, ages, d.built.settings)
             ctx.update(cmp_view=views.limit_compare_view(lc, s), fp=fingerprint(d))
         except (ValueError, ArithmeticError, KeyError, IndexError) as e:
             ctx["err_text"] = str(e) or "The engine rejected this comparison."
@@ -575,24 +621,13 @@ async def compare_apply(request):
         return back(name, "conversions", error=STALE)
     if not d.built.cmp or n not in ("0", "1", "2", "3") or (remove and f.get("remove") != "1"):
         raise HTTPException(422)
-    n = int(n)
-    live = len(with_conversions(d.values, d.built.scenario).conversions.fills)
-    if n > live or (n == 0) != (live == 0):
+    n, s = int(n), d.built.scenario
+    if (n == 0) != (limit_count(s) == 0) or n > limit_count(s) or (remove and not n):
         raise HTTPException(422)
-    if remove:
-        if not n or not form.remove_limit(d.values, n):
-            raise HTTPException(422)
-    else:
-        target = views.target_of(f.get("target", ""))
-        if not target or target[0] in (None, "agi"):
-            raise HTTPException(404)
-        kind, level = target
-        if n:
-            d.values.update(fill_target_values(form.FILL_PRE[n - 1], kind, level))
-        else:  # limit 1 over the span the comparison showed; slots kept behind a None are not part of what was measured
-            start, end = sweep.default_ages(with_conversions(d.values, d.built.scenario))
-            d.values.update(fill="1", fill_from=str(start), fill_to="" if end is None else str(end), fill2_kind="none", fill3_kind="none")
-            d.values.update(fill_target_values("fill", kind, level))
+    target = None if remove else views.target_of(f.get("target", ""))
+    if not remove and (not target or target[0] in (None, "agi")):
+        raise HTTPException(404)
+    d.values = changed_values(d.values, s, n, target)
     d.rebuild()
     return back(name, "conversions")
 

@@ -1407,7 +1407,11 @@ with the rest of my plan as it is?"
 - **Runs**: the draft plan as it stands (step 1 and every other limit
   unchanged), with limit N's kind and level replaced by each target in
   turn, over limit N's own ages. With no limit, each target is added as
-  limit 1 over the plan's whole span. The targets are 9.5's list (IRMAA and
+  limit 1 over the plan's whole span: from the converting owner's age in the
+  first plan year to the end of the plan. Each run is the draft changed
+  exactly as the row's button changes it (below), so a row measures the plan
+  its button leaves; an account selection the plan cannot use is reported,
+  never replaced by other accounts. The targets are 9.5's list (IRMAA and
   ACA rows when the plan has those inputs; the plan's AGI amount when limit
   N is an AGI limit), plus a **Without limit N** row: the plan with limit N
   removed (later limits move up, 7.6.2), or with no limit, no row. Limits
@@ -1426,7 +1430,7 @@ with the rest of my plan as it is?"
 - **Use for limit N** sets limit N's kind and level (and an AGI row's
   yearly change) to the row's; its ages, step 1 and the other limits are
   untouched. With no limit, **Add as limit 1** makes limit 1 that target
-  over the displayed span. **Remove limit N** on the Without row removes
+  over the displayed span and clears limits 2 and 3 kept behind a None. **Remove limit N** on the Without row removes
   it. Each returns to the tab with the draft unsaved; nothing is saved
   until Save.
 - **When it runs**: only on the button, with the form's pending edits
