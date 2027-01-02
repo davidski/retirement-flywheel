@@ -1347,9 +1347,12 @@ claiming age with a dedicated tool such as Open Social Security
 
 ### 9.5 Conversion sweep
 
-Beyond RPM. The **Test targets** tab (next to Roth conversions) runs the plan once per fill target (7.6.1) and sets each
-run against the baseline (9.1), to see which target does best on a chosen
-measure. A sweep changes nothing in the scenario.
+Beyond RPM. A sweep runs the plan once per fill target (7.6.1) and sets each
+run against a reference, to see which target does best on a chosen measure.
+A sweep changes nothing in the scenario. There are two, both on the Roth
+conversions tab, under step 2 (the Test targets tab is gone; its address
+redirects there): a **limit comparison** (9.5.1), and **Test one target by
+itself**, the whole-plan sweep this section describes.
 
 - **Targets**: "no fill" (the plan with no conversions at all), and a list of
   fill targets. Default: the top of each federal bracket with a top, 10, 12, 22,
@@ -1393,6 +1396,50 @@ measure. A sweep changes nothing in the scenario.
   bracket a scheduled law change leaves without a top) is left out of the run;
   the other targets still run. Runs are independent: the cost is
   one projection with fill trials (7.6.1) per target.
+
+#### 9.5.1 Comparing targets for one limit
+
+Each limit in step 2 has a **Compare targets for limit N** button; with no
+limit (Limit None), the button is **Compare targets for the whole plan**,
+under the Limit select. It answers "what would changing this limit buy me,
+with the rest of my plan as it is?"
+
+- **Runs**: the draft plan as it stands (step 1 and every other limit
+  unchanged), with limit N's kind and level replaced by each target in
+  turn, over limit N's own ages. With no limit, each target is added as
+  limit 1 over the plan's whole span. The targets are 9.5's list (IRMAA and
+  ACA rows when the plan has those inputs; the plan's AGI amount when limit
+  N is an AGI limit), plus a **Without limit N** row: the plan with limit N
+  removed (later limits move up, 7.6.2), or with no limit, no row. Limits
+  overlapping limit N's ages still apply: the year takes the smallest
+  (7.6.2).
+- **Reference**: the draft itself, shown first as "Your draft · <limit
+  label>" (or "Your draft · Step 1 only") with every change 0 and no
+  button. A target identical to the draft's limit is that row, not a
+  second one.
+- **Columns**, each the run minus the draft in 9.5's present value: Change in
+  value (measure 4), Change in tax including Medicare surcharges (2), Change
+  in heirs' tax (3), and Years with warnings (fill warnings, 9.4; a count,
+  not a change). A caption states the discount rate and that a positive tax
+  change means paying more. The row with the highest value, the draft
+  included, is tagged "highest projected value"; none on an all-way tie.
+- **Use for limit N** sets limit N's kind and level (and an AGI row's
+  yearly change) to the row's; its ages, step 1 and the other limits are
+  untouched. With no limit, **Add as limit 1** makes limit 1 that target
+  over the displayed span. **Remove limit N** on the Without row removes
+  it. Each returns to the tab with the draft unsaved; nothing is saved
+  until Save.
+- **When it runs**: only on the button, with the form's pending edits
+  applied first; not while a field has an error (the button points to it).
+  One comparison is open at a time: opening another replaces it. Any later
+  edit to the draft replaces the table with "Your plan changed since this
+  comparison" and a **Compare again** button; a Use, Add or Remove sent
+  from a table whose draft has since changed is refused with that same
+  notice, so a result never applies to a plan it was not measured on.
+- **Test one target by itself**, collapsed below step 2, is 9.5's whole-plan
+  sweep with its own ages and its baseline columns. Its button on each row
+  is **Replace all conversion settings**: step 1 None, the target as
+  limit 1 over the tested ages, limits 2 and 3 removed (7.6.2).
 
 ## 10. Reference data
 
