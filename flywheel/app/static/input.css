@@ -360,9 +360,9 @@
   .bar-aca { stroke: var(--color-bad); stroke-width: 2; stroke-dasharray: 3 2; }
   .sw-aca { width: 3px; height: 14px; background: var(--color-bad); }
   .copts { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 28px 44px; margin-bottom: 14px; max-width: 64rem; }
-  .convrow { display: flex; flex-wrap: wrap; gap: 0 32px; max-width: 64rem; margin-bottom: 16px; }  /* shared by both steps: source and destination read as one sentence */
+  .convrow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 32px; max-width: 64rem; margin-bottom: 16px; }  /* shared by both steps: source and destination read as one sentence */
   .convrow .fld { grid-template-columns: auto 10.5rem; }
-  .convrow .err { contain: inline-size; }  /* a long message wraps under its field instead of widening the label column and moving the select */
+  .convrow .err { contain: inline-size; width: max-content; max-width: min(40rem, calc(100vw - 3rem)); text-align: left; }  /* a message runs left-aligned under its field without widening the label column and moving the select */
   .stepbox { border-top: 2px solid var(--color-ink); padding-top: 6px; }
   .convform:has(#f-fill_kind option[value=none]:checked) .when-fill,
   .convform:not(:has(#f-fill_kind option[value=bracket]:checked)) .k-bracket,
