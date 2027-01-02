@@ -484,6 +484,7 @@
   table.sweeptab td button:disabled { opacity: .5; cursor: default; }
   /* compare targets for one limit (SPEC 9.5.1) and the whole-plan test, both under step 2 of the Roth conversions tab */
   .cmpbtn { margin: 6px 0 0; }
+  .addlimit { margin-top: 16px; }  /* clear of the last limit's Compare button */
   .fslot:has(option[value=none]:checked) .cmp-lim, .fslot:not(:has(option[value=none]:checked)) .cmp-none { display: none; }
   .cmp:not(:empty) { background: var(--color-hover); border: 1px solid var(--color-rule); border-radius: 6px; padding: 12px 16px; margin: 16px 0; }
   .cmphead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
