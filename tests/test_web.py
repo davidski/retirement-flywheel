@@ -2091,6 +2091,8 @@ def test_each_target_is_a_collapsible_section_whose_summary_reads_like_its_fill_
         "fill2": "IRMAA tier 0 · the whole plan",
         "fill3": "ACA 400% · ages 50 to 64",
     }
+    edit(opened, tab="conversions", fill3_from="0")  # a blank From age reloads as 0
+    assert views.fill_sums(opened.app.drafts[EXAMPLE].values)["fill3"] == "ACA 400% · up to age 64"
     edit(opened, tab="conversions", fill3_kind="agi", fill3_agi="90,000", fill3_change="2", fill3_from="70", fill3_to="")
     assert views.fill_sums(opened.app.drafts[EXAMPLE].values)["fill3"] == "AGI $90,000 (+2% a year) · age 70 to the end of the plan"
     page = opened.get(f"/s/{NAME}/conversions").text

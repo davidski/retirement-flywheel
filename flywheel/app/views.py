@@ -923,6 +923,8 @@ def fill_sums(v: dict[str, str]) -> dict[str, str]:
         except (InvalidOperation, ValueError):
             what = plain
         a, b = v[f"{pre}_from"].strip(), v[f"{pre}_to"].strip()
+        if not a.lstrip("0"):  # a blank From age is stored as 0: word both as no lower bound
+            a = ""
         if not (a or b):
             span = "the whole plan"
         elif not b:
