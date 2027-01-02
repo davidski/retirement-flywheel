@@ -358,7 +358,7 @@
   .modes button[aria-pressed=true] { background: var(--color-ink); color: var(--color-paper); }
   .bar-aca { stroke: var(--color-bad); stroke-width: 2; stroke-dasharray: 3 2; }
   .sw-aca { width: 3px; height: 14px; background: var(--color-bad); }
-  .copts { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 0 44px; margin-bottom: 14px; max-width: 64rem; }
+  .copts { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 28px 44px; margin-bottom: 14px; max-width: 64rem; }
   .stepbox { border-top: 2px solid var(--color-ink); padding-top: 6px; }
   .convform:has(#f-fill_kind option[value=none]:checked) .when-fill,
   .convform:not(:has(#f-fill_kind option[value=bracket]:checked)) .k-bracket,
