@@ -567,8 +567,8 @@ def test_conversions_tab_has_the_fill_controls_and_the_mode_in_use(opened):
         "conv_target",
     ):
         assert f'name="{key}"' in html
-    assert 'name="fill"' not in html and 'aria-label="1. First, convert this much"' in html
-    assert "2. Then convert more, up to a target, if it isn't reached yet" in html
+    assert 'name="fill"' not in html and 'aria-label="1. Minimum to convert each year"' in html
+    assert "2. Top up to a target" in html
     assert 'option value="none" selected>None (only step 1)' in html and ">Federal tax bracket<" in html and ">Amounts you enter<" in html
     assert 'aria-pressed="true">Amounts you enter' in html and 'name="conv_amount"' not in html  # schedule inputs only in that mode
     opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "schedule"})
@@ -783,7 +783,7 @@ def test_the_test_targets_address_leads_to_the_conversions_tab_which_keeps_the_w
         '<details class="sweepbox" id="sweep-box">' in page and "Test one target by itself" in box and "<svg" not in box
     )  # closed, not run
     body = sweep(opened).text  # what the form posts: the default ages and targets
-    assert "<svg" in body and "Replace all conversion settings" not in body
+    assert 'class="mbar' in body and "Replace all conversion settings" not in body
     assert body.count(">Add<span") == 0 and "To use a target in your plan, add a target or open" in body  # the example has amounts
     edit(opened, tab="conversions", conv_mode="none", fill="0")
     body = sweep(opened).text  # no conversions: each target can be added; "No conversions" is the plan as it stands
@@ -794,7 +794,7 @@ def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened
     r = sweep(opened)
     body = r.text
     # the example has Medicare inputs but no ACA block: four measures (no "years without the ACA credit")
-    assert r.status_code == 200 and body.count('<div class="mchart') == 4 and "Years without the ACA credit" not in body
+    assert r.status_code == 200 and len(set(re.findall(r'class="mbar m-(\w+)"', body))) == 4 and "Years without the ACA credit" not in body
     assert body.count(">Add<span") == 0 and "current plan" in body and ">best<" in body
     assert re.search(r'id="m-net" value="net" checked', body) and 'id="m-ending"' not in body  # net is the default
     assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
@@ -1152,7 +1152,7 @@ def test_the_whole_plan_tests_blank_age_placeholders_follow_edits(opened):
 def test_step_2_calls_each_block_a_target_and_its_kind_select_fill_to(opened):
     page = opened.get(f"/s/{NAME}/conversions").text
     step2 = page.split("<h3>2.")[1].split('id="sweep-box"')[0]
-    assert "up to a target, if it isn't reached yet" in page
+    assert "<h3>2. Top up to a target</h3>" in page and "<h3>1. Minimum to convert each year</h3>" in page
     assert "limit" not in re.sub(r"<[^>]*>", " ", step2).replace("ACA income limit", "")  # the word is gone from what is shown
     for n in (1, 2, 3):
         assert (
@@ -1775,7 +1775,11 @@ def test_there_is_no_test_targets_tab_and_the_conversions_tab_points_to_the_comp
     for fill in ("0", "1"):
         opened.post(f"/s/{NAME}/edit", data={"fill": fill, "_tab": "conversions"})
         page = opened.get(f"/s/{NAME}/conversions").text
-        assert "Compare other targets for any target below without changing your plan" in page and "Test targets</a>" not in page
+        assert (
+            "Each target's Compare button tries others in its place, keeping the rest of your plan." in page
+            and "Test targets</a>" not in page
+        )
+        assert '<a href="#sweep-box">test each target by itself</a>.' in page
 
 
 def test_unexpected_error_renders_the_error_page(opened, monkeypatch):
@@ -2034,9 +2038,17 @@ def test_the_grid_has_a_set_by_column_only_with_a_limit(opened):
 
 def test_the_conversions_intro_names_the_account_the_withdraw_column_takes_money_from_and_the_key_says_what_the_bars_measure(opened):
     html = opened.get(f"/s/{NAME}/conversions").text
-    assert "takes money out of Roth 1, the account conversions go into, in any mode" in html
-    assert "the conversion account in any mode" not in html
-    assert "Bars show taxable income after the deduction; AGI is before it." in html
+    assert '<span id="wd-into">Roth 1</span>, the account conversions go into, in any mode' in html
+    assert "the conversion account in any mode" not in html and "Each row shows where the year" not in html
+    assert (
+        "Bars show taxable income after the deduction (AGI is before it)" in html
+        and "<caption>" in html
+        and "Figures and tax brackets are in each year's own dollars." in html
+    )  # the key is the table's visible caption
+
+
+def head_of(page):
+    return re.search(r"<thead>.*?</thead>", page, re.S)[0]
 
 
 def test_the_bar_column_header_labels_the_bracket_marks_at_the_rows_own_tick_positions(opened):
@@ -2050,7 +2062,10 @@ def test_the_bar_column_header_labels_the_bracket_marks_at_the_rows_own_tick_pos
         form.conv_accounts(opened.app.drafts[EXAMPLE].values),
     )[0]["ticks"]
     assert [float(x) for x, _ in labels] == [round(x * 100, 1) for x, _ in ticks]  # same place as the marks on the first row's bar
-    assert "Marks: where the 12%, 22%, and 24% brackets start." in page  # the legend sentence stays
+    assert "Marks show where the 12%, 22%, and 24% brackets start" in page  # the caption says what the marks are
+    assert (
+        '<span class="barkey">' in head_of(page) and "Other</span>" in page and "Conversion</span>" in page
+    )  # the swatches sit in the column header
     css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
     assert ".ticklab" in css and "table.convs td input.amt.wd" in css and 'class="amt wd' in page  # lighter, narrower Withdraw inputs
 
@@ -2139,7 +2154,9 @@ def test_show_withdrawals_is_a_view_option_off_by_default_that_only_an_entered_a
     assert '<label for="show-wd">Show withdrawals</label>' in page and "data-wd-forced" not in page
     assert page.count('class="wdcol"') == 1 + len(re.findall(r'name="cwd_\d+"', page))  # the header and every year's cell are one column
     css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
-    assert ".convform:not(:has(#show-wd:checked)) .wdcol { display: none; }" in css  # read from the box, which the grid swaps never touch
+    assert (
+        ".convform:not(:has(#show-wd:checked)) :is(.wdcol, .wdnote) { display: none; }" in css
+    )  # read from the box, which the grid swaps never touch
     r = edit(opened, tab="conversions", cwd_2028="0")  # $0 is an amount too
     assert "data-wd-forced" in r.text
     page = opened.get(f"/s/{NAME}/conversions").text
@@ -2161,11 +2178,15 @@ def test_toggling_show_withdrawals_is_not_an_edit(opened):
 
 def test_the_intro_names_the_into_account_and_follows_it_in_the_edit_response(opened):
     page = opened.get(f"/s/{NAME}/conversions").text
-    assert "Show withdrawals adds a column that takes money out of Roth 1, the account conversions go into, in any mode" in page
-    assert "The Withdraw column takes money out" not in page
+    assert '<span id="wd-into">Roth 1</span>, the account conversions go into, in any mode' in page
+    assert "The Withdraw column takes money out" not in page and "wdintro" not in page
+    assert page.index('id="show-wd"') < page.index('class="note wdnote"') < page.index('id="conv-grid"')  # the box's note, in the settings
     r = edit(opened, tab="conversions", conv_target="conv", conv_balance="50000", conv_return="4")
-    assert "Show withdrawals adds a column that takes money out of Conversion Roth, the account conversions go into" in r.text
-    assert "takes money out of Roth 1," not in r.text
+    assert (
+        'hx-swap-oob="innerHTML:#wd-into">Conversion Roth<' in r.text
+    )  # only the grid is swapped, so the name follows by an out-of-band swap
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ":not(:has(#show-wd:checked)) :is(.wdcol, .wdnote) { display: none; }" in css  # shown only while the box is checked
 
 
 def test_the_converted_column_header_is_one_word_with_the_accounts_for_screen_readers(opened):
@@ -2182,3 +2203,256 @@ def test_the_whole_plan_compare_button_stays_outside_the_targets_and_compare_aga
     assert 'data-compare="0"' not in _slot(page, 1).split("</details>")[0]
     js = (Path(__file__).parents[1] / "flywheel/app/static/app.js").read_text(encoding="utf-8")
     assert 'querySelector("details").open = true' in js and "button[data-again]" in js  # Compare again opens its target before the button
+
+
+def test_a_row_where_set_by_changes_from_the_row_before_gets_a_heavy_rule(opened):
+    opened.get(f"/s/{NAME}/conversions")  # opens the draft
+    s, rows = opened.app.drafts[EXAMPLE].built.scenario, opened.app.drafts[EXAMPLE].built.cmp.plan.rows
+    by = [None, None, ("limit", "ACA 400%"), ("limit", "ACA 400%"), ("limit", "IRMAA tier 0"), ("limit", "IRMAA tier 0"), None]
+    rows = [replace(r, fill_by=b) for r, b in zip(rows, by)]
+    got = [r["set_by_changed"] for r in views.conversion_rows(s, rows)]
+    assert got == [
+        False,
+        False,
+        True,
+        False,
+        True,
+        False,
+        True,
+    ]  # blank to a target, target to target, and a target to blank; never the first row
+
+
+def test_the_grid_marks_the_rows_where_set_by_changes(opened):
+    edit(opened, "conversions", conv_mode="none", fill_kind="bracket", fill_bracket="22", fill_from="66", fill_to="67")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    rows = re.findall(r"<tr id=\"conv-(\d{4})\"([^>]*)>.*?<td class=\"l setby([^\"]*)\">([^<]*)</td>", html, re.S)
+    heavy = [y for y, attr, _, _ in rows if "data-setchg" in attr]
+    assert len(heavy) == 2 and all(by == "22% bracket" or by == "" for _, _, _, by in rows)  # in at age 66, out after age 67
+    assert "chg" not in html.replace("data-setchg", "")  # the rule alone marks it: no bold class
+
+
+def test_source_and_target_balances_share_one_at_year_end_column_each_labelled(opened):
+    html = opened.get(f"/s/{NAME}/conversions").text
+    head = head_of(html)
+    assert head.count("at year end") == 0 and head.count("At year end") == 1
+    cell = re.search(r'<td class="bal">(.*?)</td>', html, re.S)[1]
+    assert re.findall(r"<small>([^<]*)</small>", cell) == ["IRA 1", "Roth 1"]  # source above target
+    assert len(re.findall(r'<td class="bal">', html)) == len(re.findall(r'<tr id="conv-', html))
+
+
+def test_the_settings_sit_in_one_details_inside_the_form_and_open_on_a_settings_error(opened):
+    html = opened.get(f"/s/{NAME}/conversions").text
+    form_html = html.split('<form id="conv-form"')[1].split("</form>")[0]
+    assert '<details class="convset" id="conv-set">' in form_html and "Edit conversion settings" in form_html
+    assert (
+        form_html.index('id="conv-set"')
+        < form_html.index('id="show-wd"')
+        < form_html.index('class="stepbox"')
+        < form_html.index('id="conv-grid"')
+    )
+    assert 'id="f-conv_source"' in form_html.split('id="conv-grid"')[0] and "Roth 1" in re.search(r'id="conv-sum">([^<]*)<', form_html)[1]
+    edit(opened, "conversions", conv_mode="schedule", conv_amount="abc")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert '<details class="convset" id="conv-set" open>' in html
+    edit(
+        opened, "conversions", conv_mode="entered", conv_amount="1", conv_2027="abc"
+    )  # a message on a grid cell leaves the settings as they were
+    assert '<details class="convset" id="conv-set">' in opened.get(f"/s/{NAME}/conversions").text
+
+
+def test_the_test_result_intro_words_a_from_age_of_0_as_no_lower_bound(opened):
+    edit(opened, "conversions", conv_mode="none", fill_kind="bracket", fill_bracket="22", fill_from="0", fill_to="70")
+    body = sweep(opened).text
+    assert "Conversions covered up to age 70." in body and "ages 0" not in body and "age 0" not in body
+    assert views.age_span("0", "") == "the whole plan" and views.age_span("65", "") == "age 65 to the end of the plan"
+    assert 'id="sweep-ages">ages 65 to 70<' in opened.get(f"/s/{NAME}/conversions").text  # the blank-ages hint in the test's own note
+
+
+def test_the_test_results_table_has_a_bar_column_for_the_measure_shown_with_the_best_row_flagged(opened):
+    body = sweep(opened).text
+    assert (
+        re.search(r'<th scope="col" class="l">Chart</th>', body) and "<figure" not in body and 'class="ch-' not in body
+    )  # no separate chart
+    rows = re.findall(r"<tr[^>]*>.*?</tr>", body.split("<tbody>")[1], re.S)
+    assert rows and all(r.count('class="mbar m-') == 4 for r in rows)  # a bar per measure in each row, CSS shows the one picked
+    assert 'data-best="' in body and ">best<" in body
+    assert any("bad" in r and 'class="mbar' in r for r in rows)  # worse-than-baseline figures stay marked
+
+
+def test_sweep_bars_are_scaled_from_a_shared_zero(opened):
+    body = sweep(opened).text
+    cells = re.findall(
+        r'<svg class="mbar m-net"[^>]*><rect class="(\w+)" x="([\d.]+)" y="0" width="([\d.]+)" height="14"/><path d="M([\d.]+) -2V16"', body
+    )
+    assert len({zero for *_, zero in cells}) == 1  # one zero rule for the measure
+    assert all(float(x) + float(w) <= 300.1 for _, x, w, _ in cells) and max(float(w) for _, _, w, _ in cells) > 0
+
+
+def test_an_upper_age_of_0_is_an_age_and_only_a_missing_one_runs_to_the_end(opened):
+    body = sweep(opened, **{"from": "0", "to": "0"}).text
+    assert "Conversions covered up to age 0." in body and "whole plan" not in body.split("Conversions covered")[1].split(".")[0]
+    assert "ages 0" not in body
+    edit(opened, "conversions", conv_mode="none", fill_kind="bracket", fill_bracket="22", fill_from="0", fill_to="0")
+    assert 'id="sweep-ages">up to age 0<' in opened.get(f"/s/{NAME}/conversions").text
+
+
+def test_a_figure_of_exactly_zero_keeps_an_outlinable_box_at_the_zero_rule(opened):
+    body = sweep(opened).text
+    row = next(r for r in re.findall(r"<tr[^>]*>.*?</tr>", body, re.S) if "No conversions" in r)
+    assert row.count('class="nil"') == 4 and 'class="good"' not in row and 'class="worse"' not in row
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ".mbar .nil" in css and "tr[data-best~=net] .mbar rect" in css
+
+
+def test_the_settings_details_opens_from_scripts_and_the_wide_layout_needs_details_content():
+    root = Path(__file__).parents[1] / "flywheel/app/static"
+    js, css = (root / "app.js").read_text(encoding="utf-8"), (root / "input.css").read_text(encoding="utf-8")
+    assert "details.convset:not([open])" in js  # a message arriving by an htmx swap opens it
+    assert js.count("openSettings()") >= 2  # Compare again and Hide's focus return open the collapsed settings first
+    wide = css.split("@container (min-width: 105rem)")[1].split("\n  }\n")[0]
+    assert "@supports selector(::details-content)" in wide and wide.index("@supports") < wide.index("summary { display: none; }")
+    assert ".convset { border: 1px solid var(--color-rule); background: var(--color-paper);" in css  # error text is 4.5:1 on paper in dark
+
+
+def test_the_settings_summary_writes_the_first_amount_with_thousands_separators(opened):
+    edit(opened, "conversions", conv_mode="schedule", conv_amount="40000", conv_change="0", conv_from="65", conv_to="74")
+    assert "$40,000 · ages 65 to 74" in opened.get(f"/s/{NAME}/conversions").text
+    assert "$40,000 · ages 65 to 74" in edit(opened, "conversions", conv_amount="40000").text  # and in the edit response
+    assert (
+        views.conv_sum({**opened.app.drafts[EXAMPLE].values, "conv_amount": "$1,250.4x"}, ("IRA 1", "Roth 1"), {}).count("$1,250.4x") == 1
+    )  # half-typed: as typed
+
+
+def test_the_settings_summary_has_the_disclosure_marker_and_the_hover_of_the_target_sections():
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert (
+        '.convset > summary > span:first-child::before { content: "▶";' in css
+        and '.convset[open] > summary > span:first-child::before { content: "▼"; }' in css
+    )
+    assert ".convset > summary:hover { background: var(--color-hover); }" in css
+
+
+def test_the_test_from_age_placeholder_and_hint_show_the_first_age_not_0(opened):
+    edit(opened, "conversions", conv_mode="none", fill_kind="bracket", fill_bracket="22", fill_from="0", fill_to="")
+    page = opened.get(f"/s/{NAME}/conversions").text
+    assert 'id="sw-from" name="from" placeholder="65"' in page and 'id="sweep-now" data-from="65"' in page
+    assert 'id="sweep-ages">age 65 to the end of the plan<' in page
+    assert 'hx-swap-oob="true" data-from' not in page and 'placeholder="0"' not in page
+    r = edit(opened, "conversions", fill_from="0", fill_to="70")  # and after an edit, by the out-of-band swap
+    assert 'id="sweep-now" data-from="65" data-to="70"' in r.text and ">ages 65 to 70<" in r.text
+
+
+def test_a_mode_switch_returns_to_the_settings_so_a_narrow_window_keeps_them_open(opened):
+    for mode in ("entered", "schedule", "none"):
+        r = opened.post(f"/s/{NAME}/conversions/mode", data={"mode": mode}, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == f"/s/{NAME}/conversions#conv-set"  # app.js opens the address's details
+    js = (Path(__file__).parents[1] / "flywheel/app/static/app.js").read_text(encoding="utf-8")
+    assert "openHash" in js and "openSettings(); })" in js  # the address opens #conv-set; ticking Show withdrawals keeps it open too
+
+
+def test_the_side_by_side_layout_has_a_tier_for_each_width_of_table():
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    tiers = re.findall(r"@container \(min-width: (\d+)rem\) \{\n  (\.convwrap[^{]*) \{\n(.*?)\n  \}\n  \}", css, re.S)
+    assert [(w, sel) for w, sel, _ in tiers] == [
+        ("87", ".convwrap:not(:has(#show-wd:checked, #conv-grid input.amt:not(.wd)))"),  # withdrawals hidden, no amount inputs
+        ("95", ".convwrap:not(:has(#conv-grid input.amt:not(.wd)))"),  # withdrawals showing, no amount inputs
+        ("105", ".convwrap"),  # amount inputs, with or without withdrawals
+    ]
+    for _, _, body in tiers:
+        assert "26rem minmax(0, 1fr)" in body and "@supports selector(::details-content)" in body
+
+
+def test_the_bracket_bar_and_its_header_labels_fill_the_column_together():
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    for sel in (".bar {", ".ticklab {"):
+        rule = css.split(sel)[1].split("}")[0]
+        assert "width: 100%" in rule and "min-width: 12rem" in rule and "max-width" not in rule
+
+
+def test_step_1_is_headed_minimum_to_convert_each_year_with_its_modes_in_order_amounts_last(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    group = page.split('role="group" aria-label="1. Minimum to convert each year"')[1].split("</div>")[0]
+    assert re.findall(r">([^<]+)</button>", group) == ["None", "Calculated schedule", "Amounts you enter"]  # the widening one last
+    assert "First, convert this much" not in page and "Then convert more" not in page
+
+
+def test_past_32_sits_beside_the_bar_in_the_room_the_bar_leaves_it():
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert (
+        "table.convs:has(.over) .bar { display: inline-block; }" in css
+        and "white-space: nowrap; }" in css.split(".over {")[1].split("}")[0] + "}"
+    )
+    assert "table.convs:has(.over) :is(.bar, .ticklab) { width: calc(100% - 5.5rem); }" in css
+
+
+def test_the_bar_header_key_is_one_group_on_its_own_line_under_the_title(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    key = re.search(r'<span class="barkey">(.*?)<svg class="ticklab"', page, re.S)[1]
+    assert key.strip().startswith("Ordinary taxable income in the brackets") and key.index("Ordinary") < key.index('class="keys"')
+    assert re.findall(r"</i>([^<]+)</span>", key.split('class="keys"')[1]) == [
+        "Other",
+        "Conversion",
+    ]  # one group: ACA joins it only with marks
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ".barkey { display: block;" in css and ".barkey .keys > span { white-space: nowrap; }" in css
+
+
+def test_the_settings_column_does_not_widen_for_a_collapsed_targets_one_line_summary():
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert (
+        ".copts { display: grid; grid-template-columns: minmax(0, 1fr);" in css
+    )  # the track may be narrower than the summary, which ellipsises
+
+
+def test_the_accounts_row_uses_the_step_fields_label_and_control_columns():
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert (
+        ".stepbox .fld { grid-template-columns: minmax(0, 1fr) 13rem; }" in css
+        and ".convrow .fld { grid-template-columns: minmax(0, 1fr) 13rem; }" in css
+    )
+    assert ".convrow .err" not in css  # a message flows under its field, as the step fields' do
+
+
+def test_a_conversion_roths_fields_and_their_messages_sit_in_the_accounts_row(opened):
+    edit(opened, "conversions", conv_target="conv", conv_balance="abc", conv_return="4")
+    page = opened.get(f"/s/{NAME}/conversions").text
+    row = page.split('<div class="convrow">')[1].split('<p class="viewopt">')[0]
+    assert all(f'id="f-{k}"' in row for k in ("conv_source", "conv_target", "conv_balance", "conv_return"))
+    assert '<div id="err-conv_balance" class="err"><span class="sr-only">Problem: </span>' in row
+    assert '<details class="convset" id="conv-set" open>' in page  # and the message opens the settings
+
+
+def test_the_comparison_sits_above_the_year_table_in_the_tables_column_inside_the_form(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    form_html = page.split('<form id="conv-form"')[1].split("</form>")[0]
+    assert (
+        form_html.index('id="conv-set"')
+        < form_html.index('<section id="cmp"')
+        < form_html.index('id="conv-grid"')
+        < form_html.index('id="sweep-box"')
+    )
+    main = form_html.split('<div class="convmain">')[1]
+    assert (
+        main.index('id="cmp"') < main.index('id="conv-grid"') and 'form="cmp-act"' not in main.split('id="conv-grid"')[0]
+    )  # empty until a comparison loads
+
+
+def test_a_comparison_is_brought_into_view_and_a_same_page_link_opens_its_target_details():
+    js = (Path(__file__).parents[1] / "flywheel/app/static/app.js").read_text(encoding="utf-8")
+    assert 'matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"' in js
+    assert js.count("reveal()") >= 3  # while it loads, when it arrives, and when it fails
+    assert (
+        "const openHash = (id = location.hash.slice(1))" in js and "a[href^='#']" in js
+    )  # a click on a link to the current address opens it too
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ".convmain > .cmp { scroll-margin-top:" in css
+
+
+def test_the_tab_names_the_other_targets_not_used_in_the_years_a_target_is_already_exceeded(opened):
+    edit(opened, "conversions", conv_mode="none", fill="1", fill_kind="agi", fill_agi="1000", fill_change="0", fill_from="0", fill_to="")
+    edit(opened, "conversions", fill2_kind="bracket", fill2_bracket="22", fill2_from="0", fill2_to="")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    line = re.search(r"2027-2\d{3}: AGI already above target 1 \(AGI \$1,000\)[^<]*", html)[0]
+    assert "before any conversion, so nothing extra is converted (" in line and line.endswith("; target 2 is not used in those years")
+    edit(opened, "conversions", fill2_kind="none")  # one target: the wording is as it was
+    assert "not used" not in opened.get(f"/s/{NAME}/conversions").text

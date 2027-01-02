@@ -283,9 +283,9 @@ async def body(request) -> dict[str, str]:
     return {k: v[-1] for k, v in parse_qs(raw.decode("utf-8", "replace"), keep_blank_values=True).items()}
 
 
-def back(name, tab="setup", error=None, note=None, **q):
+def back(name, tab="setup", error=None, note=None, frag="", **q):
     qs = "&".join(f"{k}={quote(str(v))}" for k, v in q.items())
-    r = RedirectResponse(f"/s/{store.slug(name)}/{tab}" + (f"?{qs}" if qs else ""), 303)
+    r = RedirectResponse(f"/s/{store.slug(name)}/{tab}" + (f"?{qs}" if qs else "") + (f"#{frag}" if frag else ""), 303)
     if note:  # a success message, shown once like an error
         r.set_cookie("flywheel_note", quote(note), max_age=60, samesite="strict")
     return flash(r, error) if error else r
@@ -440,8 +440,11 @@ def conv_ctx(ctx):
     # SPEC 7.6.2: one target open with its fields; with several, the ones with a message to show (a target just added or removed
     # opens through the page address, in app.js)
     ctx["fill_open"] = {p: len(shown) < 2 or any(k.startswith(f"{p}_") for k in ctx.get("conv_errors", {})) for p in form.FILL_PRE}
+    # the settings collapse beside narrow tables (SPEC 7.6.2): a message in one of their fields opens them; the grid's cells show theirs in place
+    ctx["settings_open"] = any(not form.CONV_YEAR.fullmatch(k) for k in ctx.get("conv_errors", {}))
     if ctx["sh"]:
         ctx["conv_names"] = form.conv_accounts(ctx["v"])
+        ctx["conv_sum"] = views.conv_sum(ctx["v"], ctx["conv_names"], sums)
         ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, ctx["conv_names"])
         ctx["mode"] = ctx["v"]["conv_mode"]
         ctx["note_lines"], ctx["notes"] = views.conversion_notes(ctx["s"], ctx["cmp"].plan.warnings)
@@ -481,7 +484,12 @@ def last_age(v, s) -> int:
 
 def sweep_now(v, s) -> tuple[int, int | None]:
     """The ages the whole-plan test runs over when left blank (SPEC 9.5): the plan's conversions', else the whole plan."""
-    return sweep.default_ages(s) if s.conversions else (first_age(v, s), None)
+    if not s.conversions:
+        return first_age(v, s), None
+    lo, hi = sweep.default_ages(s)  # a target's blank From age is 0: show the converting person's first age instead (the run is the same)
+    if lo == 0:
+        lo = first_age(v, s) if hi is None else min(first_age(v, s), hi)
+    return lo, hi
 
 
 def sweep_plan(v, s):
@@ -936,7 +944,9 @@ async def conv_mode(request):
             d.values.update({f"conv_{r.year}": form.txt(r.conversion) for r in (alone.plan.rows if alone else ()) if r.conversion})
         d.values["conv_mode"] = mode
         d.rebuild()
-    return back(name, "conversions")
+    return back(
+        name, "conversions", frag="conv-set"
+    )  # the click was inside the settings: they stay open on a narrow window (app.js opens the address's details)
 
 
 async def csv_(request):
@@ -988,7 +998,12 @@ async def server_error(request, exc):  # Starlette still logs the traceback; the
 
 def create_app(folder=None) -> App:
     templates = Jinja2Templates(directory=HERE / "templates")
-    templates.env.filters.update(money=money, pct=lambda x: f"{x * 100:.0f}%", slug=store.slug)
+    templates.env.filters.update(
+        money=money,
+        pct=lambda x: f"{x * 100:.0f}%",
+        slug=store.slug,
+        ages=lambda a: views.age_span(str(a[0]), "" if a[1] is None else str(a[1])),
+    )
     templates.env.globals.update(
         VERSION=app_version(),
         TABS=TABS,

@@ -2,6 +2,7 @@
 note for that row's popover. Built from the structured `Warn`s the engine emits, never by parsing their text. Pure."""
 
 from flywheel.engine import Scenario
+from flywheel.engine.conversions import fill_active
 
 MEASURES = {"bracket": "ordinary taxable income", "irmaa": "MAGI for the IRMAA tier", "aca": "ACA income", "agi": "AGI"}
 CONVERSION_KINDS = ("fill_over", "fill_capped", "conv_cap", "cwd_cap")  # what the Roth conversions tab shows
@@ -43,6 +44,44 @@ def _under(fills, d, cap=False) -> str:
     return _up(" and ".join(words)) if cap else " and ".join(words)
 
 
+def _year_runs(ys: list[int]) -> str:
+    """Sorted years as runs: "2036-2037, 2040"."""
+    runs = []
+    for y in ys:
+        if runs and runs[-1][1] == y - 1:
+            runs[-1][1] = y
+        else:
+            runs.append([y, y])
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in runs)
+
+
+def _unused(s: Scenario, slot: int, years: list[int], exceeded: set[tuple[int, int]]) -> str:
+    """For a target already exceeded in `years` (a run of consecutive years): the year's amount is then the floor alone, so each other
+    target active in any of those years is not used there. "; targets 2 and 3 are not used in those years", or with a target active in only
+    some of them "; target 2 (2034-2036) is not used". A target with its own already-exceeded warning (`exceeded`: (slot, year)) in a year is left
+    out for that year, or two lines would each call the other's target unused. Empty when no other target is active in those years."""
+    c = s.conversions
+    owner = next((a.owner for a in s.accounts if a.name == c.source), None) if c else None
+    if owner is None:
+        return ""
+    born = s.people[owner].birth_year
+    names, partial = [], False
+    for i, f in enumerate(c.fills):
+        on = [y for y in years if fill_active(f, y - born) and (i, y) not in exceeded]
+        if i == slot or not on:
+            continue
+        if len(on) == len(years):
+            names.append(str(i + 1))
+        else:
+            partial = True
+            names.append(f"{i + 1} ({_year_runs(on)})")
+    if not names:
+        return ""
+    who = " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+    when = "" if partial else " in those years" if len(years) > 1 else " in that year"
+    return f"; target{'s' if len(names) > 1 else ''} {who} {'are' if len(names) > 1 else 'is'} not used{when}"
+
+
 def _age(x) -> str:
     return f"{int(x)}½" if x % 1 else str(int(x))
 
@@ -74,21 +113,27 @@ KINDS = {
         lambda d: d["account"],
         lambda f, d: f"the conversion is cut to what the {d['account']} holds",
         lambda f, d: (
-            f"{usd(d['want'])} was set to convert from the {d['account']}, but only {usd(d['take'])} is available, so that is converted."
+            f"{usd(d['want'])} was set to convert from the {d['account']}, but it is empty, so nothing is converted."
+            if not d["take"]
+            else f"{usd(d['want'])} was set to convert from the {d['account']}, but only {usd(d['take'])} is available, so that is converted."
         ),
     ),
     "cwd_cap": (
         lambda d: d["account"],
         lambda f, d: f"the withdrawal from {d['account']} is cut to what it holds after the conversion",
         lambda f, d: (
-            f"{usd(d['want'])} was set to withdraw from the {d['account']}, but it holds {usd(d['take'])} after this year's conversion, so that is withdrawn."
+            f"{usd(d['want'])} was set to withdraw from the {d['account']}, but it is empty after this year's conversion, so nothing is withdrawn."
+            if not d["take"]
+            else f"{usd(d['want'])} was set to withdraw from the {d['account']}, but it holds {usd(d['take'])} after this year's conversion, so that is withdrawn."
         ),
     ),
     "wd_cap": (
         lambda d: d["account"],
         lambda f, d: f"the scheduled withdrawal from the {d['account']} is cut to what it holds",
         lambda f, d: (
-            f"{usd(d['want'])} was scheduled to withdraw from the {d['account']}, but only {usd(d['take'])} is available at that point in the year, so that is withdrawn."
+            f"{usd(d['want'])} was scheduled to withdraw from the {d['account']}, but it is empty at that point in the year, so nothing is withdrawn."
+            if not d["take"]
+            else f"{usd(d['want'])} was scheduled to withdraw from the {d['account']}, but only {usd(d['take'])} is available at that point in the year, so that is withdrawn."
         ),
     ),
     "qcd_early": (
@@ -102,10 +147,12 @@ KINDS = {
         lambda d: d["source"],
         lambda f, d: f"the QCD from the {d['source']} is cut to what is allowed",
         lambda f, d: (
-            f"{usd(d['want'])} was set as a QCD from the {d['source']}, but only {usd(d['take'])} can be paid: "
+            f"{usd(d['want'])} was set as a QCD from the {d['source']}, but {'none' if not d['take'] else 'only ' + usd(d['take'])} can be paid: "
             + (
                 f"the owner's annual QCD limit is {usd(d['limit'])}, less any QCDs already paid this year."
                 if d["bound"] == "limit"
+                else f"the {d['source']} is empty."
+                if not d["take"]
                 else f"the {d['source']} holds only {usd(d['take'])} for it."
             )
         ),
@@ -168,6 +215,7 @@ def notes(s: Scenario, warnings: list, kinds=None) -> tuple[list[dict], dict[int
     year None and no row. `by_year`: the plain-language notes with figures for that year's popover or panel, in the
     year's own dollars. `kinds` limits it to some kinds (and drops the rest, plan-wide ones included)."""
     fills = s.conversions.fills if s.conversions else ()
+    exceeded = {(w.data["slot"], w.year) for w in warnings if getattr(w, "kind", None) == "fill_over" and "slot" in w.data}
     by_year: dict[int, list[str]] = {}
     runs = []  # (first year, kind order, years, key, the first figures)
     plain = []  # (year or None, text)
@@ -198,5 +246,8 @@ def notes(s: Scenario, warnings: list, kinds=None) -> tuple[list[dict], dict[int
     for first, k, years, key, d in runs:
         span = str(years[0]) if len(years) == 1 else f"{years[0]}-{years[-1]}"
         n = f" ({len(years)} years)" if len(years) > 1 else ""
-        lines.append((first, k, {"text": f"{span}: {KINDS[key[0]][1](fills, d)}{n}", "year": first}))
+        more = (
+            _unused(s, d["slot"], years, exceeded) if key[0] == "fill_over" and "slot" in d else ""
+        )  # with several targets (the warning names its slot)
+        lines.append((first, k, {"text": f"{span}: {KINDS[key[0]][1](fills, d)}{n}{more}", "year": first}))
     return [ln for _, _, ln in sorted(lines, key=lambda t: t[:2])], by_year

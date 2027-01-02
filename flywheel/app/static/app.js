@@ -19,7 +19,7 @@ document.addEventListener("click", (e) => {
   const d = e.target.closest?.(".sindex a") && document.querySelector(e.target.closest("a").getAttribute("href"));
   if (d?.matches("details")) d.open = true;
 });
-const openBad = () => document.querySelectorAll("details.sect:not([open])").forEach((d) => { if (d.querySelector(".err:not(:empty)")) d.open = true; });
+const openBad = () => document.querySelectorAll("details.sect:not([open]), details.convset:not([open])").forEach((d) => { if (d.querySelector(".err:not(:empty)")) d.open = true; });
 openBad();
 
 // A table cell's message goes in a full-width row under its row, so it never squeezes the columns. The message keeps its id,
@@ -53,8 +53,10 @@ document.addEventListener("click", (e) => {
 
 // Add row sends the page to the new row's field (#f-...): reload when the field is not there yet, then open the sections around it.
 addEventListener("hashchange", () => { if (location.hash.startsWith("#f-") && !document.getElementById(location.hash.slice(1))) location.reload(); });
-const openHash = () => { for (let d = document.getElementById(location.hash.slice(1))?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true; };
-openHash(); addEventListener("hashchange", openHash);  /* a link to a collapsed section opens it */
+const openHash = (id = location.hash.slice(1)) => { for (let d = document.getElementById(id)?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true; };
+openHash(); addEventListener("hashchange", () => openHash());  /* a link to a collapsed section opens it */
+// and so does a click on a link to the address the page is already at (no hashchange then), before the browser scrolls to it
+document.addEventListener("click", (e) => { const a = e.target.closest?.("a[href^='#']"); if (a && a.getAttribute("href").length > 1) openHash(a.getAttribute("href").slice(1)); });
 
 // Setup: owner choices say "Person 2 (out)" with one person; the label follows the People choice without a reload.
 document.addEventListener("change", (e) => {
@@ -203,8 +205,10 @@ focusLimit();
 // first ("flush"); a row's button then goes ahead only once that edit succeeded and the table is still for the draft.
 const cmp = () => document.getElementById("cmp");
 const sweepBox = () => document.getElementById("sweep-result");
+const reveal = () => cmp().scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); // the comparison sits above the table: bring it to the reader; focus stays on the button
 const cmpOpen = (limit) => document.querySelectorAll("button[data-compare]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.compare === limit)));
 const convForm = () => document.getElementById("conv-form");
+const openSettings = () => { const d = document.getElementById("conv-set"); if (d) d.open = true; };
 let pending = false, inflight = 0; // an edit typed and not yet sent; edits sent and not yet answered
 let waiting = null; // a row's button clicked while an edit was not yet saved
 const isEdit = (e) => e.detail.pathInfo?.requestPath.endsWith("/edit");
@@ -218,11 +222,13 @@ document.addEventListener("htmx:beforeRequest", (e) => {
   const p = cmp().appendChild(document.createElement("p"));
   p.textContent = b.textContent.replace(/^Compare other targets for/, "Comparing other targets for").replace(/^Compare/, "Comparing") + "…";
   cmpOpen(b.dataset.compare);
+  reveal();
 });
 const failed = (e) => { // a comparison that did not finish must not stay "Comparing…"
   if (e.detail.elt?.matches?.("button[data-compare]")) {
     cmp().replaceChildren(Object.assign(document.createElement("p"), { className: "problem", textContent: "The comparison did not finish. Select the button to try again." }));
     cmpOpen(null);
+    reveal();
   }
 };
 ["htmx:sendError", "htmx:responseError", "htmx:sendAbort", "htmx:timeout"].forEach((n) => document.addEventListener(n, failed));
@@ -244,7 +250,7 @@ document.addEventListener("htmx:afterRequest", (e) => {
   if (fp && fp === box?.querySelector("[data-fp]")?.dataset.fp) act.form.requestSubmit(act);
 });
 document.addEventListener("htmx:afterSwap", (e) => {
-  if (e.target === cmp()) cmpOpen(cmp().querySelector("[data-limit]")?.dataset.limit);
+  if (e.target === cmp()) { cmpOpen(cmp().querySelector("[data-limit]")?.dataset.limit); reveal(); } // the result is taller than "Comparing…": show its top
 });
 const flush = () => { if (pending) convForm().dispatchEvent(new Event("flush")); };
 document.addEventListener("click", (e) => { if (e.target.closest?.(`button[data-compare], ${rowAction}`)) flush(); }, true); // before the button's own handler
@@ -255,10 +261,12 @@ document.addEventListener("click", (e) => {
   if (e.target.closest?.(".cmp-hide")) {
     const n = cmp().querySelector("[data-limit]")?.dataset.limit;
     cmp().innerHTML = ""; cmpOpen(null);
-    document.querySelector(`button[data-compare="${n}"]`)?.focus();
+    const b = document.querySelector(`button[data-compare="${n}"]`);
+    if (b) { openSettings(); b.closest("details")?.setAttribute("open", ""); b.focus(); } // a collapsed settings box or target holds it
   }
   const again = e.target.closest?.("button[data-again]");
   if (again) { // that target's own button (its target is opened first: a collapsed one holds it); else the first that shows (its Fill to may now be None)
+    openSettings(); // narrow screens: the settings are collapsed and nothing inside shows
     const open = (s) => { if (s?.offsetParent) s.querySelector("details").open = true; return [...s?.querySelectorAll("button[data-compare]") ?? []].find((b) => b.offsetParent); };
     let b = open(document.querySelectorAll(".fslot")[Math.max(0, again.dataset.again - 1)]);
     for (const s of document.querySelectorAll(".fslot")) b ??= open(s);
@@ -272,7 +280,7 @@ document.getElementById("sweep-box")?.addEventListener("input", (e) => e.stopPro
 document.querySelector(".viewopt")?.addEventListener("input", (e) => e.stopPropagation());
 const wdBox = document.getElementById("show-wd");
 let wdChosen = false;
-wdBox?.addEventListener("change", () => { if (!wdBox.disabled) wdChosen = wdBox.checked; });
+wdBox?.addEventListener("change", () => { if (!wdBox.disabled) wdChosen = wdBox.checked; openSettings(); }); // ticking it can narrow the layout to the collapsed one: keep the settings open
 const syncWd = () => { const forced = !!document.querySelector("#conv-grid [data-wd-forced]"); wdBox.disabled = forced; wdBox.checked = forced || wdChosen; };
 document.addEventListener("htmx:afterSettle", () => { if (wdBox) syncWd(); });
 document.addEventListener("htmx:afterSettle", () => {

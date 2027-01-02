@@ -5,7 +5,6 @@
 {% if no_results %}
 <p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to see this table.</p>
 {% else %}
-<p class="sub">Each row shows where the year's conversion lands in the federal brackets, how much room is left before the next rate, and what stays in the IRA.</p>
 {% for m in ("entered", "schedule", "none") %}<form id="mode-{{ m }}" method="post" action="/s/{{ name|slug }}/conversions/mode"></form>{% endfor %}
 {# forms the comparison and the whole-plan test use through form="": their controls sit inside the edit form, and forms cannot nest #}
 <form id="cmp-act" method="post" action="/s/{{ name|slug }}/conversions/apply"></form>
@@ -13,16 +12,25 @@
 <form id="sweep-form" method="post" action="/s/{{ name|slug }}/sweep" hx-post="/s/{{ name|slug }}/sweep" hx-target="#sweep-result" hx-swap="innerHTML" hx-sync="#conv-form:queue all" hx-disabled-elt="button[form=sweep-form]"></form>
 <form id="conv-form" class="convform" autocomplete="off" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms, flush" hx-target="#conv-grid" hx-swap="innerHTML" hx-sync="this:queue all">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="conversions">
+<div class="convwrap">
+<div class="convlay">
+{# beside the table when it fits at full width, else collapsed above it (CSS container query); a message in one of its fields opens it #}
+<details class="convset" id="conv-set"{% if settings_open %} open{% endif %}>
+<summary><span>Edit conversion settings</span><span class="sum" id="conv-sum">{{ conv_sum }}</span></summary>
+<div class="convbody">
 <div class="convrow">
   {{ sel("conv_source", "Convert from", (("p1_ira", "IRA 1"), ("p2_ira", "IRA 2"))) }}
   {{ sel("conv_target", "Into", (("p1_roth", "Roth 1"), ("p2_roth", "Roth 2"), ("conv", "Conversion Roth"))) }}
   {% if v.conv_target == "conv" %}{{ fld("conv_balance", "Conversion Roth balance", "$") }}{{ fld("conv_return", "Conversion Roth return", "%") }}{% endif %}
 </div>
+{# view state only: no name, so it is never sent; it sits outside #conv-grid so the grid swaps leave it as it is, and app.js keeps it on while a year has a withdrawal #}
+<p class="viewopt"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="show-wd"{% if any_wd %} checked disabled{% endif %}> <label for="show-wd">Show withdrawals</label><span class="why note"> Shown while any year has a withdrawal, including $0. Clear those to hide the column.</span></p>
+<p class="note wdnote">Adds a column that takes money out of <span id="wd-into">{{ conv_names[1] }}</span>, the account conversions go into, in any mode, up to what it holds after the year's conversion.</p>
 <div class="copts">
   <div class="stepbox">
-  <h3>1. First, convert this much</h3>
-  <div class="modes" role="group" aria-label="1. First, convert this much">
-    {% for m, label in (("none", "None"), ("entered", "Amounts you enter"), ("schedule", "Calculated schedule")) %}
+  <h3>1. Minimum to convert each year</h3>
+  <div class="modes" role="group" aria-label="1. Minimum to convert each year">
+    {% for m, label in (("none", "None"), ("schedule", "Calculated schedule"), ("entered", "Amounts you enter")) %}
     <button form="mode-{{ m }}" name="mode" value="{{ m }}"{% if m == mode %} aria-pressed="true"{% endif %}>{{ label }}</button>
     {% endfor %}
   </div>
@@ -33,8 +41,8 @@
   {% endif %}
   </div>
   <div class="stepbox">
-  <h3>2. Then convert more, up to a target, if it isn't reached yet</h3>
-  <p class="note">Unsure which target to use? Compare other targets for any target below without changing your plan.</p>
+  <h3>2. Top up to a target</h3>
+  <p class="note">Unsure which target to use? Each target's Compare button tries others in its place, keeping the rest of your plan. To start from scratch, <a href="#sweep-box">test each target by itself</a>.</p>
   {% macro slot(pre, n) %}
   <div class="fslot"{% if n > 1 %} id="fslot-{{ n }}"{% endif %}>
   <details class="sect"{% if fill_open[pre] %} open{% endif %}><summary><span>Target {{ n }}</span><span class="sum" id="sum-{{ pre }}">{{ fill_sums[pre] }}</span></summary><fieldset><legend class="sr-only">Target {{ n }}</legend>
@@ -58,7 +66,14 @@
   <p class="addlimit"><button type="button" hx-post="/s/{{ name|slug }}/addrow?add=fill" class="btn">Add another target</button></p>
   </div>
 </div>
+</div>
+</details>
+<div class="convmain">
+{# a comparison shows here, above the table, where the Compare buttons' eyes already are; it is in the form so form= buttons in it keep working #}
 <section id="cmp" class="cmp" aria-live="polite"></section>
+<div id="conv-grid">{% include "_conv_grid.html" %}</div>
+</div>
+</div>
 <details class="sweepbox" id="sweep-box">
   <summary>Test one target by itself</summary>
   <p class="note">Tries each target alone for the ages you give, without step 1 or any target, against no conversions. Every figure is present value at {{ pv_rate }} a year, plan minus baseline. Useful for a starting point: with no conversions set, each row can be added as target 1.</p>
@@ -75,9 +90,7 @@
   <span id="sweep-now" data-from="{{ sweep_now[0] }}" data-to="{{ sweep_now[1] if sweep_now[1] is not none else 'end' }}"></span>
   <div id="sweep-result" aria-live="polite"></div>
 </details>
-{# view state only: no name, so it is never sent; it sits outside #conv-grid so the grid swaps leave it as it is, and app.js keeps it on while a year has a withdrawal #}
-<p class="viewopt"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="checkbox" id="show-wd"{% if any_wd %} checked disabled{% endif %}> <label for="show-wd">Show withdrawals</label><span class="why note"> Shown while any year has a withdrawal, including $0. Clear those to hide the column.</span></p>
-<div id="conv-grid">{% include "_conv_grid.html" %}</div>
+</div>
 </form>
 {% endif %}
 {% endblock %}
