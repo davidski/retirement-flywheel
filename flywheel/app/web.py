@@ -283,9 +283,9 @@ async def body(request) -> dict[str, str]:
     return {k: v[-1] for k, v in parse_qs(raw.decode("utf-8", "replace"), keep_blank_values=True).items()}
 
 
-def back(name, tab="setup", error=None, note=None, **q):
+def back(name, tab="setup", error=None, note=None, frag="", **q):
     qs = "&".join(f"{k}={quote(str(v))}" for k, v in q.items())
-    r = RedirectResponse(f"/s/{store.slug(name)}/{tab}" + (f"?{qs}" if qs else ""), 303)
+    r = RedirectResponse(f"/s/{store.slug(name)}/{tab}" + (f"?{qs}" if qs else "") + (f"#{frag}" if frag else ""), 303)
     if note:  # a success message, shown once like an error
         r.set_cookie("flywheel_note", quote(note), max_age=60, samesite="strict")
     return flash(r, error) if error else r
@@ -944,7 +944,9 @@ async def conv_mode(request):
             d.values.update({f"conv_{r.year}": form.txt(r.conversion) for r in (alone.plan.rows if alone else ()) if r.conversion})
         d.values["conv_mode"] = mode
         d.rebuild()
-    return back(name, "conversions")
+    return back(
+        name, "conversions", frag="conv-set"
+    )  # the click was inside the settings: they stay open on a narrow window (app.js opens the address's details)
 
 
 async def csv_(request):

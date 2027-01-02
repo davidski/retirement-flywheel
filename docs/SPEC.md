@@ -827,15 +827,20 @@ bracket top that caps every year while another target binds in some of them.
   to or from blank counts; never the first row) has a heavy top rule.
 - **Layout** (Roth conversions tab): the settings (the accounts, Show withdrawals, step 1
   and step 2, with Compare) and the year table are inside the one form. When the form
-  is wide enough for both at full width (a container query, 104rem, sized for the
-  table at its narrowest: amount and withdrawal inputs showing), the settings are a
-  26rem column beside the table. Below that, including on a phone, they collapse into
+  is wide enough for both at full width (a container query in three tiers, each sized
+  from the table measured in a browser with its bar at the 12rem minimum: 87rem while
+  withdrawals are hidden and step 1 is not Amounts you enter, 95rem with withdrawals
+  showing, 105rem with amount inputs), the settings are a 26rem column beside
+  the table. Below that, including on a phone, they collapse into
   a details, "Edit conversion settings", with a one-line summary (the accounts, step 1
   and each target; kept current by an out-of-band swap as the target summaries are),
   above a full-width table. The details opens when a field of the settings (not a cell
   of the grid) has an error. Show withdrawals sits under the accounts row, above
   step 1, outside the grid. The comparison and the test's results stay full width below.
-  Nothing is pinned or sticky.
+  Nothing is pinned or sticky. A step 1 mode switch (it reloads the page) returns to
+  the settings, and ticking Show withdrawals opens them, so a change that narrows the
+  layout never hides the settings that were in use. The bracket bar and its header
+  labels fill their column.
 - **Year table**: the bar column's header holds the key (Other and Conversion swatches,
   the ACA swatch when marks show) and the rate of each mark over its place; a visible
   caption says what the marks and bars are, that figures are in each year's own

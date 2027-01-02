@@ -8,7 +8,7 @@
 <div class="scroll">
 <table class="convs">
   <caption>
-    Roth conversion by year, with where it falls in the federal brackets. Figures are in each year's own dollars, as the tax brackets are.{{ " Your amounts are entered the same way." if mode == "entered" }}
+    Roth conversion by year, with where it falls in the federal brackets. Figures and tax brackets are in each year's own dollars.{{ " Your amounts are entered the same way." if mode == "entered" }}
     Bars show taxable income after the deduction (AGI is before it): other ordinary income first, then the conversion. Marks show where the 12%, 22%, and 24% brackets start; the bar ends where the 32% bracket starts.
     {% if fill %}A heavy rule marks a year where a different target, or none, starts to set the amount.{% endif %}
     {% if has_aca %}A dashed mark shows where ACA income reaches 100% or 400% of the poverty guideline (an estimate; income is rounded to the Round to step in Setup, so leave a margin below 400%, where the credit ends).{% endif %}

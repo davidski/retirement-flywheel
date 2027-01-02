@@ -2037,7 +2037,9 @@ def test_the_conversions_intro_names_the_account_the_withdraw_column_takes_money
     assert '<span id="wd-into">Roth 1</span>, the account conversions go into, in any mode' in html
     assert "the conversion account in any mode" not in html and "Each row shows where the year" not in html
     assert (
-        "Bars show taxable income after the deduction (AGI is before it)" in html and "<caption>" in html
+        "Bars show taxable income after the deduction (AGI is before it)" in html
+        and "<caption>" in html
+        and "Figures and tax brackets are in each year's own dollars." in html
     )  # the key is the table's visible caption
 
 
@@ -2303,7 +2305,7 @@ def test_the_settings_details_opens_from_scripts_and_the_wide_layout_needs_detai
     js, css = (root / "app.js").read_text(encoding="utf-8"), (root / "input.css").read_text(encoding="utf-8")
     assert "details.convset:not([open])" in js  # a message arriving by an htmx swap opens it
     assert js.count("openSettings()") >= 2  # Compare again and Hide's focus return open the collapsed settings first
-    wide = css.split("@container (min-width: 104rem)")[1].split("\n  }\n")[0]
+    wide = css.split("@container (min-width: 105rem)")[1].split("\n  }\n")[0]
     assert "@supports selector(::details-content)" in wide and wide.index("@supports") < wide.index("summary { display: none; }")
     assert ".convset { border: 1px solid var(--color-rule); background: var(--color-paper);" in css  # error text is 4.5:1 on paper in dark
 
@@ -2334,3 +2336,30 @@ def test_the_test_from_age_placeholder_and_hint_show_the_first_age_not_0(opened)
     assert 'hx-swap-oob="true" data-from' not in page and 'placeholder="0"' not in page
     r = edit(opened, "conversions", fill_from="0", fill_to="70")  # and after an edit, by the out-of-band swap
     assert 'id="sweep-now" data-from="65" data-to="70"' in r.text and ">ages 65 to 70<" in r.text
+
+
+def test_a_mode_switch_returns_to_the_settings_so_a_narrow_window_keeps_them_open(opened):
+    for mode in ("entered", "schedule", "none"):
+        r = opened.post(f"/s/{NAME}/conversions/mode", data={"mode": mode}, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == f"/s/{NAME}/conversions#conv-set"  # app.js opens the address's details
+    js = (Path(__file__).parents[1] / "flywheel/app/static/app.js").read_text(encoding="utf-8")
+    assert "openHash" in js and "openSettings(); })" in js  # the address opens #conv-set; ticking Show withdrawals keeps it open too
+
+
+def test_the_side_by_side_layout_has_a_tier_for_each_width_of_table():
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    tiers = re.findall(r"@container \(min-width: (\d+)rem\) \{\n  (\.convwrap[^{]*) \{\n(.*?)\n  \}\n  \}", css, re.S)
+    assert [(w, sel) for w, sel, _ in tiers] == [
+        ("87", ".convwrap:not(:has(#show-wd:checked, #conv-grid input.amt:not(.wd)))"),  # withdrawals hidden, no amount inputs
+        ("95", ".convwrap:not(:has(#conv-grid input.amt:not(.wd)))"),  # withdrawals showing, no amount inputs
+        ("105", ".convwrap"),  # amount inputs, with or without withdrawals
+    ]
+    for _, _, body in tiers:
+        assert "26rem minmax(0, 1fr)" in body and "@supports selector(::details-content)" in body
+
+
+def test_the_bracket_bar_and_its_header_labels_fill_the_column_together():
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    for sel in (".bar {", ".ticklab {"):
+        rule = css.split(sel)[1].split("}")[0]
+        assert "width: 100%" in rule and "min-width: 12rem" in rule and "max-width" not in rule

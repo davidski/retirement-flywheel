@@ -275,7 +275,7 @@ document.getElementById("sweep-box")?.addEventListener("input", (e) => e.stopPro
 document.querySelector(".viewopt")?.addEventListener("input", (e) => e.stopPropagation());
 const wdBox = document.getElementById("show-wd");
 let wdChosen = false;
-wdBox?.addEventListener("change", () => { if (!wdBox.disabled) wdChosen = wdBox.checked; });
+wdBox?.addEventListener("change", () => { if (!wdBox.disabled) wdChosen = wdBox.checked; openSettings(); }); // ticking it can narrow the layout to the collapsed one: keep the settings open
 const syncWd = () => { const forced = !!document.querySelector("#conv-grid [data-wd-forced]"); wdBox.disabled = forced; wdBox.checked = forced || wdChosen; };
 document.addEventListener("htmx:afterSettle", () => { if (wdBox) syncWd(); });
 document.addEventListener("htmx:afterSettle", () => {
