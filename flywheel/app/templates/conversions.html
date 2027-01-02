@@ -36,10 +36,9 @@
   <h3>2. Then convert more, up to a target, if it isn't reached yet</h3>
   <p class="note">Unsure which target to use? Compare other targets for any target below without changing your plan.</p>
   {% macro slot(pre, n) %}
-  <div class="fslot"{% if n > 1 %} id="fslot-{{ n }}"{% endif %} role="group" aria-label="Target {{ n }}">
-  <h4 class="ttl">Target {{ n }}</h4>
-  <div class="limitrow">{{ sel(pre ~ "_kind", "Fill to", (("none", "None (only step 1)" if n == 1 else "None"), ("bracket", "Federal tax bracket"), ("irmaa", "Medicare IRMAA tier"), ("aca", "ACA income limit"), ("agi", "AGI amount"))) }}
-  <button type="button" hx-post="/s/{{ name|slug }}/removerow?remove=fill&amp;row={{ n }}" class="btn rm{% if n == 1 %} rm-first{% endif %}" aria-label="Remove target {{ n }}" title="Remove">×</button></div>
+  <div class="fslot"{% if n > 1 %} id="fslot-{{ n }}"{% endif %}>
+  <details class="sect"{% if fill_open[pre] %} open{% endif %}><summary><span>Target {{ n }}</span><span class="sum" id="sum-{{ pre }}">{{ fill_sums[pre] }}</span></summary><fieldset><legend class="sr-only">Target {{ n }}</legend>
+  <div class="limitrow">{{ sel(pre ~ "_kind", "Fill to", (("none", "None (only step 1)" if n == 1 else "None"), ("bracket", "Federal tax bracket"), ("irmaa", "Medicare IRMAA tier"), ("aca", "ACA income limit"), ("agi", "AGI amount"))) }}</div>
   <div class="when-fill">
   <div class="k-bracket">{{ sel(pre ~ "_bracket", "Fill to the top of the bracket taxed at", (("10", "10%"), ("12", "12%"), ("22", "22%"), ("24", "24%"), ("32", "32%"), ("35", "35%"))) }}</div>
   <div class="k-irmaa">{{ sel(pre ~ "_irmaa", "Stay in IRMAA tier", (("0", "0: no surcharge"), ("1", "1: first surcharge"), ("2", "2"), ("3", "3"), ("4", "4: below the top tier"))) }}{% if not s.medicare %}<p class="note irmaanote">The IRMAA target needs Model Medicare IRMAA surcharges, in <a href="/s/{{ name|slug }}/setup#f-medicare">Setup</a> under Health insurance.</p>{% endif %}</div>
@@ -47,7 +46,8 @@
   <div class="k-agi">{{ fld(pre ~ "_agi", "Keep AGI at or under, in first-year dollars", "$") }}{{ fld(pre ~ "_change", "Yearly change of that amount (0: fixed)", "%") }}</div>
   {{ fld(pre ~ "_from", "From age (of the person converting)") }}{{ fld(pre ~ "_to", "To age (blank for the end of the plan)") }}
   {% if n == 1 %}<p class="note">Fill amounts are rounded down to the Round to step in Setup (at least $1 with automatic withdrawals).</p>{% endif %}
-  </div>
+  </div></fieldset></details>
+  <button type="button" hx-post="/s/{{ name|slug }}/removerow?remove=fill&amp;row={{ n }}" class="btn rm{% if n == 1 %} rm-first{% endif %}" aria-label="Remove target {{ n }}" title="Remove">×</button>
   <p class="cmpbtn">{% if n == 1 %}<button type="button" class="btn cmp-none" data-compare="0" aria-expanded="false" aria-controls="cmp" hx-post="/s/{{ name|slug }}/conversions/compare?limit=0" hx-target="#cmp" hx-swap="innerHTML" hx-sync="closest form:queue all">Compare targets for the whole plan</button>{% endif %}<button type="button" class="btn cmp-lim" data-compare="{{ n }}" aria-expanded="false" aria-controls="cmp" hx-post="/s/{{ name|slug }}/conversions/compare?limit={{ n }}" hx-target="#cmp" hx-swap="innerHTML" hx-sync="closest form:queue all">Compare other targets for target {{ n }}</button></p>
   </div>
   {% endmacro %}

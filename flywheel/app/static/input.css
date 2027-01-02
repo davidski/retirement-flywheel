@@ -374,9 +374,12 @@
   .fslot:not(:has(option[value=aca]:checked)) .k-aca,
   .fslot:not(:has(option[value=agi]:checked)) .k-agi { display: none; }
   .stepbox:has(.fslot) { padding-right: 2.25rem; }  /* room for each limit's ×, so it stays inside the box and every field keeps one aligned column */
-  .fslot .ttl { margin: 12px 0 2px; font-size: 1rem; }
+  .fslot { position: relative; margin-top: 12px; }  /* the × and Compare button sit outside the details, so they stay when a target is collapsed */
+  .fslot > details.sect { margin: 0 0 6px; }
+  .fslot > details.sect > summary { background: none; font-size: 1rem; }  /* the step's own rule is above; no second one through each target */
+  .fslot > details.sect > summary > span { background: none; }
   .limitrow { position: relative; }
-  .limitrow .rm { position: absolute; left: 100%; top: 6px; margin-left: 6px; padding: 0 8px; }  /* in that room, just right of the control column */
+  .fslot > .rm { position: absolute; left: 100%; top: -3px; margin-left: 6px; padding: 0 8px; }  /* in that room, just right of the control column */
   .stepbox:has(#f-fill_kind option[value=none]:checked) :is(#fslot-2, #fslot-3, .addlimit, .rm-first),  /* a limit shows once the one before it has one */
   .stepbox:has(#f-fill2_kind option[value=none]:checked) :is(#fslot-2, #fslot-3, .rm-first),
   .stepbox:has(#f-fill3_kind option[value=none]:checked) #fslot-3,

@@ -433,6 +433,11 @@ def conv_ctx(ctx):
     """What the Roth conversions tab and its grid need."""
     if ctx["v"]["fill"] != "1":  # the Limit select shows None whenever the fill is off, whatever kind was last chosen
         ctx["v"] = {**ctx["v"], "fill_kind": "none"}
+    ctx["fill_sums"] = sums = views.fill_sums(ctx["v"])
+    shown = [p for p in form.FILL_PRE if sums[p]]
+    # SPEC 7.6.2: one target open with its fields; with several, the ones with a message to show (a target just added or removed
+    # opens through the page address, in app.js)
+    ctx["fill_open"] = {p: len(shown) < 2 or any(k.startswith(f"{p}_") for k in ctx.get("conv_errors", {})) for p in form.FILL_PRE}
     if ctx["sh"]:
         ctx["conv_names"] = form.conv_accounts(ctx["v"])
         ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, ctx["conv_names"])

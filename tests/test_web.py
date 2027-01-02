@@ -1156,8 +1156,8 @@ def test_step_2_calls_each_block_a_target_and_its_kind_select_fill_to(opened):
     assert "limit" not in re.sub(r"<[^>]*>", " ", step2).replace("ACA income limit", "")  # the word is gone from what is shown
     for n in (1, 2, 3):
         assert (
-            f'aria-label="Target {n}"' in step2
-            and f'<h4 class="ttl">Target {n}</h4>' in step2
+            f'<legend class="sr-only">Target {n}</legend>' in step2
+            and f"<summary><span>Target {n}</span>" in step2
             and f'aria-label="Remove target {n}"' in step2
         )
     assert step2.count(">Fill to</label>") == 3 and "None (only step 1)" in step2 and "Add another target</button>" in step2
@@ -1973,7 +1973,7 @@ def test_the_add_and_remove_buttons_are_always_in_the_markup_and_the_css_hides_t
             edit(opened, "conversions", **state)
         html = opened.get(f"/s/{NAME}/conversions").text
         step2 = html.split("<h3>2.")[1].split('id="conv-grid"')[0]
-        assert add_btn in html and 'id="fslot-2" role="group" aria-label="Target 2"' in html and 'id="fslot-3" role="group"' in html, state
+        assert add_btn in html and 'id="fslot-2"' in html and 'id="fslot-3"' in html, state
         assert " hidden" not in step2, state
         assert all(x.format(n=n, first=" rm-first" if n == 1 else "") in html for n in (1, 2, 3)), state
     css = (Path(__file__).parent.parent / "flywheel/app/static/app.css").read_text()
@@ -2068,3 +2068,62 @@ def test_the_irmaa_note_shows_only_without_medicare_inputs_and_only_in_the_irmaa
     assert "withdrawals). The IRMAA target" not in page  # the rounding sentence no longer carries it
     css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
     assert ".fslot:not(:has(option[value=irmaa]:checked)) .k-irmaa" in css  # live with the select
+
+
+def _slot(page, n):
+    """The markup of target n's block on the Roth conversions tab."""
+    return re.search(
+        rf'<div class="fslot"[^>]*?>(?:(?!<div class="fslot").)*?Target {n}</legend>.*?(?=<div class="fslot"|<p class="addlimit")',
+        page,
+        re.S,
+    )[0]
+
+
+def test_each_target_is_a_collapsible_section_whose_summary_reads_like_its_fill_to(opened):
+    edit(opened, tab="conversions", conv_mode="none", fill="1", fill_kind="bracket", fill_bracket="22", fill_from="50", fill_to="65")
+    sums = views.fill_sums(opened.app.drafts[EXAMPLE].values)
+    assert sums == {"fill": "22% bracket · ages 50 to 65", "fill2": "", "fill3": ""}
+    edit(opened, tab="conversions", fill_to="", fill_from="65", fill2_kind="irmaa", fill2_irmaa="0", fill2_from="", fill2_to="")
+    edit(opened, tab="conversions", fill3_kind="aca", fill3_aca="400", fill3_from="50", fill3_to="64")
+    sums = views.fill_sums(opened.app.drafts[EXAMPLE].values)
+    assert sums == {
+        "fill": "22% bracket · age 65 to the end of the plan",
+        "fill2": "IRMAA tier 0 · the whole plan",
+        "fill3": "ACA 400% · ages 50 to 64",
+    }
+    edit(opened, tab="conversions", fill3_kind="agi", fill3_agi="90,000", fill3_change="2", fill3_from="70", fill3_to="")
+    assert views.fill_sums(opened.app.drafts[EXAMPLE].values)["fill3"] == "AGI $90,000 (+2% a year) · age 70 to the end of the plan"
+    page = opened.get(f"/s/{NAME}/conversions").text
+    for n, pre in ((1, "fill"), (2, "fill2"), (3, "fill3")):
+        block = _slot(page, n)
+        assert f'<summary><span>Target {n}</span><span class="sum" id="sum-{pre}">' in block and "<fieldset>" in block
+        assert '<details class="sect">' in block  # three targets: each starts collapsed
+        head = block.split("</summary>")[0]
+        assert "Remove target" not in head and "data-compare" not in head  # the × and Compare are not inside the toggle
+        assert (
+            f'aria-label="Remove target {n}"' in block and f'data-compare="{n}"' in block.split("</details>")[1]
+        )  # and stay when collapsed
+    assert "22% bracket · age 65 to the end of the plan" in page
+    r = edit(opened, tab="conversions", fill_bracket="24")  # the edit response carries the new summaries out of band
+    assert '<span hx-swap-oob="innerHTML:#sum-fill">24% bracket · age 65 to the end of the plan</span>' in r.text
+
+
+def test_a_target_with_fill_to_none_has_no_summary_and_one_target_starts_open(opened):
+    edit(opened, tab="conversions", conv_mode="none", fill="0")
+    block = _slot(opened.get(f"/s/{NAME}/conversions").text, 1)
+    assert '<details class="sect" open>' in block and 'id="sum-fill"></span>' in block
+    edit(opened, tab="conversions", fill="1", fill_kind="bracket", fill_bracket="22")
+    assert '<details class="sect" open>' in _slot(opened.get(f"/s/{NAME}/conversions").text, 1)  # one target: open
+    edit(opened, tab="conversions", fill2_kind="bracket", fill2_bracket="24")
+    page = opened.get(f"/s/{NAME}/conversions").text
+    assert '<details class="sect">' in _slot(page, 1) and '<details class="sect">' in _slot(page, 2)  # two: collapsed
+    edit(opened, tab="conversions", fill2_from="70", fill2_to="60")  # a message opens the target that has it
+    page = opened.get(f"/s/{NAME}/conversions").text
+    assert '<details class="sect">' in _slot(page, 1) and '<details class="sect" open>' in _slot(page, 2)
+
+
+def test_the_page_address_of_an_added_target_opens_it(opened):
+    js = (Path(__file__).parents[1] / "flywheel/app/static/app.js").read_text(encoding="utf-8")
+    assert (
+        'closest("details")' in js and "openHash()" in js
+    )  # #f-fill2_kind opens the details holding that select (Add and Remove reload there)

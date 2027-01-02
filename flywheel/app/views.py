@@ -17,6 +17,7 @@ from html import escape
 from flywheel.app import charts, form, notes
 from flywheel.engine import Scenario, YearRow, rnd, sweep
 from flywheel.engine.compare import _sub
+from flywheel.engine.conversions import Fill
 from flywheel.engine.income import first_benefit
 from flywheel.engine.inherited import arrives
 from flywheel.engine.medicare import ACA_HIGH, ACA_LOW, aca_eligible_years, poverty_guideline
@@ -893,6 +894,44 @@ def cash_flags(cmp) -> list[dict]:
     plan, base = [c for c in out if c["case"] == "Plan"], [c for c in out if c["case"] == "Baseline"]
     if [{**c, "case": ""} for c in plan] == [{**c, "case": ""} for c in base]:
         return [{**c, "case": "Plan and baseline"} for c in plan]
+    return out
+
+
+def fill_sums(v: dict[str, str]) -> dict[str, str]:
+    """One line per step 2 target for its collapsed header, from the form's text: the level as Fill.label() words it and the ages
+    ("22% bracket · ages 50 to 65"). Empty for a target that is None, or kept behind one that is (7.6.2: a hidden slot is not read)."""
+    num = lambda k: D(re.sub(r"[,$\s]", "", v[k]))
+    out, live = {}, v["fill"] == "1"
+    for pre in form.FILL_PRE:
+        kind = v[f"{pre}_kind"]
+        live = live and kind != "none"
+        if not live:
+            out[pre] = ""
+            continue
+        plain = {"bracket": "Federal tax bracket", "irmaa": "IRMAA tier", "aca": "ACA income limit", "agi": "AGI amount"}[kind]
+        try:  # the level as typed, worded by the engine's own label; a half-typed number leaves the kind's name
+            value = {
+                "bracket": lambda: num(f"{pre}_bracket") / 100,
+                "irmaa": lambda: num(f"{pre}_irmaa"),
+                "aca": lambda: num(f"{pre}_aca") / 100,
+                "agi": lambda: num(f"{pre}_agi"),
+            }[kind]()
+            change = num(f"{pre}_change") / 100 if kind == "agi" and v[f"{pre}_change"].strip() else D(0)
+            what = Fill(kind, value, 0, None, change).label()
+            if change:
+                what += f" ({'+' if change > 0 else '−'}{float(abs(change) * 100):g}% a year)"
+        except (InvalidOperation, ValueError):
+            what = plain
+        a, b = v[f"{pre}_from"].strip(), v[f"{pre}_to"].strip()
+        if not (a or b):
+            span = "the whole plan"
+        elif not b:
+            span = f"age {a} to the end of the plan"
+        elif not a:
+            span = f"up to age {b}"
+        else:
+            span = f"age {a}" if a == b else f"ages {a} to {b}"
+        out[pre] = f"{what} · {span}"
     return out
 
 

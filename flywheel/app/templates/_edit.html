@@ -1,5 +1,5 @@
 {% set oob = true %}
-{% if tab == "conversions" %}{% include "_conv_grid.html" %}{% if sweep_now %}<span id="sweep-now" data-from="{{ sweep_now[0] }}" data-to="{{ sweep_now[1] if sweep_now[1] is not none else 'end' }}" hx-swap-oob="true"></span><span hx-swap-oob="innerHTML:#sweep-ages">{% include "_sweep_ages.html" %}</span>{% endif %}{% endif %}
+{% if tab == "conversions" %}{% for k, x in fill_sums.items() %}<span hx-swap-oob="innerHTML:#sum-{{ k }}">{{ x }}</span>{% endfor %}{% include "_conv_grid.html" %}{% if sweep_now %}<span id="sweep-now" data-from="{{ sweep_now[0] }}" data-to="{{ sweep_now[1] if sweep_now[1] is not none else 'end' }}" hx-swap-oob="true"></span><span hx-swap-oob="innerHTML:#sweep-ages">{% include "_sweep_ages.html" %}</span>{% endif %}{% endif %}
 {% include "_strip.html" %}
 {% include "_cases.html" %}
 {% include "_status.html" %}
