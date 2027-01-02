@@ -2023,11 +2023,11 @@ def test_the_grid_has_a_set_by_column_only_with_a_limit(opened):
     assert "Set by" not in opened.get(f"/s/{NAME}/conversions").text
     edit(opened, "conversions", conv_mode="none", fill_kind="bracket", fill_bracket="22", fill_from="65", fill_to="67")
     html = opened.get(f"/s/{NAME}/conversions").text
-    assert '<th scope="col" class="l">Set by</th>' in html and html.count('<td class="l">22% bracket</td>') == 3
+    assert '<th scope="col" class="l setby">Set by</th>' in html and html.count('<td class="l setby">22% bracket</td>') == 3
     assert "conversion set by 22% bracket" in html  # in the row's screen-reader text
     edit(opened, "conversions", conv_mode="entered", conv_2027="900000")  # a step 1 amount above the limit
     html = opened.get(f"/s/{NAME}/conversions").text
-    assert '<td class="l">Minimum</td>' in html
+    assert '<td class="l setby">Minimum</td>' in html
     edit(opened, "conversions", fill_kind="none")
     assert "Set by" not in opened.get(f"/s/{NAME}/conversions").text
 
