@@ -1985,7 +1985,7 @@ def test_the_add_and_remove_buttons_are_always_in_the_markup_and_the_css_hides_t
         ".stepbox:has(#f-fill_kind option[value=none]:checked) :is(#fslot-2,#fslot-3,.addlimit,.rm-first)",
         ".stepbox:has(#f-fill2_kind option[value=none]:checked) :is(#fslot-2,#fslot-3,.rm-first)",
         ".stepbox:has(#f-fill3_kind option[value=none]:checked) #fslot-3",
-        ".stepbox:has(.fslot){padding-right:2.25rem}",  # room for the ×, so it stays inside the box
+        ".fslot>.rm{padding:0 8px;position:absolute;top:-3px;right:0}",  # the × on its target's header line, inside the column
     ):
         assert hook in css, hook
 
@@ -2456,3 +2456,11 @@ def test_the_tab_names_the_other_targets_not_used_in_the_years_a_target_is_alrea
     assert "before any conversion, so nothing extra is converted (" in line and line.endswith("; target 2 is not used in those years")
     edit(opened, "conversions", fill2_kind="none")  # one target: the wording is as it was
     assert "not used" not in opened.get(f"/s/{NAME}/conversions").text
+
+
+def test_step_2_reserves_no_gutter_for_the_remove_buttons():
+    """The × sits on each target's header line inside the column, so step 2's fields share step 1's control edge."""
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ".stepbox:has(.fslot) { padding-right" not in css
+    assert ".fslot > .rm { position: absolute; right: 0;" in css
+    assert "padding-right: 2.5rem; }" in css.split(".fslot > details.sect > summary {", 1)[1].split("\n", 1)[0]
