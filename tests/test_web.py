@@ -594,6 +594,20 @@ def test_posting_the_conversions_form_unchanged_with_the_fill_off_leaves_the_dra
     assert r.status_code == 200 and not d.dirty and (d.values["fill"], d.values["fill_kind"]) == ("0", "bracket")
 
 
+def test_posting_the_whole_conversions_form_unchanged_leaves_the_draft_clean(opened):
+    """A browser posts every blank per-year cell as an empty string; blank means not set, as in the stored scenario."""
+    html = opened.get(f"/s/{NAME}/conversions").text
+    sent = {m[1]: unescape(m[2]) for m in re.finditer(r'<input [^>]*?name="([^"]+)"[^>]*?value="([^"]*)"', html)}
+    sent |= {m[1]: "" for m in re.finditer(r'<input [^>]*?name="((?:cwd|conv)_\d{4})"(?![^>]*value=)', html)}
+    sent |= {m[1]: unescape(m[2]) for m in re.finditer(r'<select [^>]*?name="([^"]+)".*?<option value="([^"]*)" selected', html, re.S)}
+    assert any(k.startswith("cwd_") and not v for k, v in sent.items())  # blank cells are in what the browser posts
+    r = edit(opened, "conversions", **sent)
+    d = opened.app.drafts[EXAMPLE]
+    assert r.status_code == 200 and not d.dirty
+    edit(opened, "conversions", **sent | {"cwd_2030": "5000"})
+    assert d.dirty
+
+
 def test_a_stale_page_posting_its_own_fill_and_fill_on_alone_still_build(opened):
     edit(opened, "conversions", fill_kind="none")
     d = opened.app.drafts[EXAMPLE]
