@@ -74,9 +74,11 @@ flywheel
 To try the app once without installing it, run
 `uvx --from "retirement-flywheel @ git+https://github.com/davidski/retirement-flywheel" flywheel`.
 
-On Linux, if the shell reports `flywheel: command not found`, add
-`~/.local/bin` to your `PATH` with `pipx ensurepath` or `uv tool update-shell`
-(whichever installer you used), then open a new terminal.
+If the install prints a "not on PATH" warning, or running `flywheel` says
+`command not found` (or `'flywheel' is not recognized…` on Windows), run
+`python3 -m pipx ensurepath` or `uv tool update-shell` (whichever installer you
+used), then open a new terminal. On Windows, use `python` or `py` in place of
+`python3` if that's the command you have.
 
 `flywheel` opens `http://127.0.0.1:8765` in your browser. To use another port
 and open the browser yourself, run `flywheel --port 9000 --no-browser`. Press
