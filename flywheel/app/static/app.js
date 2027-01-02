@@ -197,14 +197,18 @@ document.addEventListener("keydown", (e) => {
 const focusLimit = () => { const e = /^#f-fill\d?_kind$/.test(location.hash) && document.getElementById(location.hash.slice(1)); if (e) e.focus(); };
 focusLimit();
 
-// Roth conversions: compare targets for one limit (SPEC 9.5.1). One comparison shows in #cmp; its button says it is expanded.
-// Edits (debounced) and comparisons share the form's queue, so each sees the draft the one before left. A comparison or a row's button clicked
-// while an edit is pending sends that edit first ("flush"); a row's button then goes ahead only if the table is still for the draft.
+// Roth conversions: compare other targets for one target (SPEC 9.5.1) and the whole-plan test. A comparison shows in #cmp, a test in #sweep-result;
+// each carries the fingerprint of the draft it was measured on (data-fp). Edits (debounced), comparisons and tests share the conversion form's
+// queue, so each sees the draft the one before left. A comparison, a test or a row's button clicked while an edit is pending sends that edit
+// first ("flush"); a row's button then goes ahead only once that edit succeeded and the table is still for the draft.
 const cmp = () => document.getElementById("cmp");
+const sweepBox = () => document.getElementById("sweep-result");
 const cmpOpen = (limit) => document.querySelectorAll("button[data-compare]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.compare === limit)));
 const convForm = () => document.getElementById("conv-form");
 let pending = false, inflight = 0; // an edit typed and not yet sent; edits sent and not yet answered
+let waiting = null; // a row's button clicked while an edit was not yet saved
 const isEdit = (e) => e.detail.pathInfo?.requestPath.endsWith("/edit");
+const rowAction = "button[form=cmp-act], button[form=sweep-use]";
 document.addEventListener("input", (e) => { if (e.target.closest?.("#conv-form") && !e.target.closest("#sweep-box")) pending = true; });
 document.addEventListener("htmx:beforeRequest", (e) => {
   const b = e.detail.elt;
@@ -212,7 +216,7 @@ document.addEventListener("htmx:beforeRequest", (e) => {
   if (!b.matches?.("button[data-compare]")) return;
   cmp().innerHTML = "";
   const p = cmp().appendChild(document.createElement("p"));
-  p.textContent = b.textContent.replace(/^Compare/, "Comparing") + "…";
+  p.textContent = b.textContent.replace(/^Compare other targets for/, "Comparing other targets for").replace(/^Compare/, "Comparing") + "…";
   cmpOpen(b.dataset.compare);
 });
 const failed = (e) => { // a comparison that did not finish must not stay "Comparing…"
@@ -222,44 +226,43 @@ const failed = (e) => { // a comparison that did not finish must not stay "Compa
   }
 };
 ["htmx:sendError", "htmx:responseError", "htmx:sendAbort", "htmx:timeout"].forEach((n) => document.addEventListener(n, failed));
+// After each edit: count it, turn a table of another draft into its notice (the server refuses its buttons too), and let a waiting row button
+// go ahead only when the edit succeeded, no newer edit is pending, and the table is for exactly the draft the edit left.
 document.addEventListener("htmx:afterRequest", (e) => {
-  if (e.target === convForm() && isEdit(e)) inflight = Math.max(0, inflight - 1);
+  if (e.target !== convForm() || !isEdit(e)) return;
+  inflight = Math.max(0, inflight - 1);
+  const fp = e.detail.successful ? e.detail.xhr?.getResponseHeader("X-Draft") : null;
+  for (const box of [cmp(), sweepBox()]) {
+    const body = box?.querySelector("[data-fp]");
+    if (!fp || !body || fp === body.dataset.fp) continue;
+    body.replaceChildren(body.querySelector("template[data-stale]").content.cloneNode(true));
+    delete body.dataset.fp; // stale once: a later edit leaves the notice as it is
+  }
+  if (!waiting || pending || inflight) return;
+  const [act, box] = [waiting, waiting.getAttribute("form") === "sweep-use" ? sweepBox() : cmp()];
+  waiting = null;
+  if (fp && fp === box?.querySelector("[data-fp]")?.dataset.fp) act.form.requestSubmit(act);
 });
 document.addEventListener("htmx:afterSwap", (e) => {
   if (e.target === cmp()) cmpOpen(cmp().querySelector("[data-limit]")?.dataset.limit);
 });
 const flush = () => { if (pending) convForm().dispatchEvent(new Event("flush")); };
-document.addEventListener("click", (e) => { if (e.target.closest?.("button[data-compare], button[form=cmp-act]")) flush(); }, true); // before the button's own handler
+document.addEventListener("click", (e) => { if (e.target.closest?.(`button[data-compare], ${rowAction}`)) flush(); }, true); // before the button's own handler
+document.addEventListener("submit", (e) => { if (e.target.id === "sweep-form") flush(); }, true); // the test's button or Enter in its ages
 document.addEventListener("click", (e) => {
-  const act = e.target.closest?.("button[form=cmp-act]");
-  if (act && (pending || inflight)) { // apply only once the edit is saved, and only to a table that is still for this draft
-    e.preventDefault();
-    const go = (ev) => {
-      if (!ev.target.isSameNode(convForm()) || !isEdit(ev) || inflight) return;
-      document.removeEventListener("htmx:afterRequest", go);
-      setTimeout(() => { if (cmp().querySelector("[data-fp]")) act.form.requestSubmit(act); });
-    };
-    document.addEventListener("htmx:afterRequest", go);
-  }
+  const act = e.target.closest?.(rowAction);
+  if (act && (pending || inflight)) { e.preventDefault(); waiting = act; }
   if (e.target.closest?.(".cmp-hide")) {
     const n = cmp().querySelector("[data-limit]")?.dataset.limit;
     cmp().innerHTML = ""; cmpOpen(null);
     document.querySelector(`button[data-compare="${n}"]`)?.focus();
   }
   const again = e.target.closest?.("button[data-again]");
-  if (again) { // the button that shows now for that limit's place (limit 0's is limit 1's, which the plan may have given a limit since)
+  if (again) { // that target's own button if it still shows; else the first compare button that does (its Fill to may now be None)
     const slot = document.querySelectorAll(".fslot")[Math.max(0, again.dataset.again - 1)];
-    [...slot?.querySelectorAll("button[data-compare]") ?? []].find((b) => b.offsetParent)?.click();
+    const shown = (b) => b.offsetParent;
+    [...slot?.querySelectorAll("button[data-compare]") ?? []].find(shown)?.click() ?? [...document.querySelectorAll("button[data-compare]")].find(shown)?.click();
   }
-});
-// Any edit that leaves the draft different from the one compared replaces the table with a notice (the server refuses its buttons too).
-document.addEventListener("htmx:afterRequest", (e) => {
-  const body = cmp()?.querySelector("[data-fp]");
-  if (!body || !isEdit(e)) return;
-  const fp = e.detail.xhr?.getResponseHeader("X-Draft");
-  if (!fp || fp === body.dataset.fp) return;
-  body.replaceChildren(body.querySelector("template[data-stale]").content.cloneNode(true));
-  delete body.dataset.fp; // stale once: a later edit leaves the notice as it is
 });
 // The whole-plan test sits inside the edit form: typing in it is not an edit of the plan. Its blank-age placeholders follow the edits.
 document.getElementById("sweep-box")?.addEventListener("input", (e) => e.stopPropagation());

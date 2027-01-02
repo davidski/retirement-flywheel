@@ -10,7 +10,7 @@
 {# forms the comparison and the whole-plan test use through form="": their controls sit inside the edit form, and forms cannot nest #}
 <form id="cmp-act" method="post" action="/s/{{ name|slug }}/conversions/apply"></form>
 <form id="sweep-use" method="post" action="/s/{{ name|slug }}/sweep/use"></form>
-<form id="sweep-form" method="post" action="/s/{{ name|slug }}/sweep" hx-post="/s/{{ name|slug }}/sweep" hx-target="#sweep-result" hx-swap="innerHTML" hx-disabled-elt="button[form=sweep-form]"></form>
+<form id="sweep-form" method="post" action="/s/{{ name|slug }}/sweep" hx-post="/s/{{ name|slug }}/sweep" hx-target="#sweep-result" hx-swap="innerHTML" hx-sync="#conv-form:queue all" hx-disabled-elt="button[form=sweep-form]"></form>
 <form id="conv-form" class="convform" autocomplete="off" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms, flush" hx-target="#conv-grid" hx-swap="innerHTML" hx-sync="this:queue all">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="conversions">
 <div class="convrow">

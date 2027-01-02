@@ -32,7 +32,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
 from flywheel.app import form, notes, rpm, store, views
-from flywheel.engine import compare, project, sweep
+from flywheel.engine import compare, derive_baseline, project, sweep
 from flywheel.engine.serialize import results_doc
 from flywheel.engine.tax import DATA_YEARS
 
@@ -467,17 +467,24 @@ def first_age(v, s) -> int:
     return s.start_year - s.people[a.owner].birth_year if a else 0
 
 
+def last_age(v, s) -> int:
+    """The converting owner's age in the plan's final year: where a blank To age ends (SPEC 9.5.1)."""
+    return first_age(v, s) + s.years - 1
+
+
 def sweep_now(v, s) -> tuple[int, int | None]:
     """The ages the whole-plan test runs over when left blank (SPEC 9.5): the plan's conversions', else the whole plan."""
     return sweep.default_ages(s) if s.conversions else (first_age(v, s), None)
 
 
 def sweep_plan(v, s):
-    """The plan for the whole-plan test, which needs a Conversions block even with conversions off: the plan built with the fill on, so the accounts
-    are the ones selected on the tab, with no limit. ValueError names a selection the plan cannot use (nothing is substituted)."""
+    """The plan for the whole-plan test, which needs a Conversions block even with conversions off: the plan built with a fill on, so the accounts
+    are the ones selected on the tab, then with no target. Only that selection is validated: the fill is a placeholder (the test replaces fills),
+    and targets kept behind a None are not read. ValueError names a selection the plan cannot use (nothing is substituted)."""
     if s.conversions:
         return s
-    b = form.build({**v, "fill": "1"})
+    holder = dict(fill="1", fill_kind="bracket", fill_bracket="22", fill_from="0", fill_to="", fill2_kind="none", fill3_kind="none")
+    b = form.build({**v, **holder})
     if not b.cmp:
         raise ValueError(next(iter(b.errors.values()), b.problem or "The engine rejected this combination of inputs."))
     return replace(b.scenario, conversions=replace(b.scenario.conversions, fills=()))
@@ -489,6 +496,7 @@ def fingerprint(d: Draft) -> str:
 
 
 STALE = "Your plan changed since this comparison. Compare again."
+STALE_TEST = "Your plan changed since this test. Test targets again."
 
 
 async def sweep_redirect(request):
@@ -497,22 +505,33 @@ async def sweep_redirect(request):
 
 
 async def sweep_run(request):
-    """Run the whole-plan sweep (SPEC 9.5) with the form's ages and targets (blank: the defaults) and return its result; nothing is kept."""
-    ctx = scenario_ctx(request, name_of(request), "conversions")
-    editable(request, ctx["name"])
-    ctx.update(result=None, sweep_error=None, f=await body(request), can_add=no_conversions(ctx["v"]))
-    if ctx["sh"]:
-        draft, settings, f = ctx["s"], ctx["sh"].settings, ctx["f"]
-        try:
-            s = sweep_plan(ctx["v"], draft)
-            now = sweep.default_ages(s)
-            lo, hi = sweep_ages(f)
-            ages = (now[0] if lo is None else lo, now[1] if hi is None and lo is None else hi)
-            sw = sweep.sweep(s, settings, sweep.targets_for(s, f.get("irmaa") == "1", f.get("aca") == "1"), ages)
-            proj = project(draft)
-            ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(draft, proj, settings), sweep.fill_warnings(proj)))
-        except (ValueError, ArithmeticError, KeyError, IndexError) as e:
-            ctx["sweep_error"] = str(e) or "The engine rejected this sweep."
+    """Run the whole-plan sweep (SPEC 9.5) with the form's ages and targets (blank: the defaults) and return its result; nothing is kept. Only
+    for a draft that builds: the result carries the draft's fingerprint, and Add is refused for any other draft."""
+    name = name_of(request)
+    d = editable(request, name)
+    ctx = scenario_ctx(request, name, "conversions")
+    ctx.update(result=None, sweep_error=None, sweep_link=None, f=await body(request), can_add=no_conversions(d.values))
+    if not d.built.cmp:  # the tabs keep showing the last good plan, but a test of it would not be of this draft
+        ctx.update(sweep_error="Fix the highlighted input before testing", can_add=False)
+        ctx["sweep_link"] = error_link(name, d.built.errors) if d.built.errors else None
+        return request.app.templates.TemplateResponse(request, "_sweep_result.html", ctx)
+    draft, settings, f = d.built.scenario, d.built.settings, ctx["f"]
+    try:
+        s = sweep_plan(d.values, draft)
+        now = sweep.default_ages(s)
+        lo, hi = sweep_ages(f)
+        ages = (now[0] if lo is None else lo, now[1] if hi is None and lo is None else hi)
+        sw = sweep.sweep(s, settings, sweep.targets_for(s, f.get("irmaa") == "1", f.get("aca") == "1"), ages)
+        proj = project(draft)
+        # the test's plan has an account the draft lacks (a Conversion Roth with conversions off): no row of it is the draft
+        own_base = None
+        if {a.name for a in s.accounts} != {a.name for a in draft.accounts}:
+            base = derive_baseline(draft)
+            own_base = sweep.outcome(base, project(base), settings)
+        ctx["result"] = views.sweep_view(s, sw, (sweep.outcome(draft, proj, settings), sweep.fill_warnings(proj)), own_base)
+        ctx["fp"] = fingerprint(d)
+    except (ValueError, ArithmeticError, KeyError, IndexError) as e:
+        ctx["sweep_error"] = str(e) or "The engine rejected this sweep."
     return request.app.templates.TemplateResponse(request, "_sweep_result.html", ctx)
 
 
@@ -527,6 +546,10 @@ async def sweep_use(request):
     name, f = name_of(request), await body(request)
     d = editable(request, name)
     key = f.get("target", "")
+    if f.get("fp") != fingerprint(d):
+        return back(name, "conversions", error=STALE_TEST)
+    if not d.built.cmp:
+        return back(name, "conversions", error="Fix the highlighted inputs before adding a target.")
     if not no_conversions(d.values):
         return back(
             name, "conversions", error="Your plan now has conversions set. To use a target, add a target or compare other targets for one."
@@ -610,7 +633,7 @@ async def compare_run(request):
             old = s.conversions.fills[n - 1] if n else None
             ages = (old.start_age, old.end_age) if old else (first_age(d.values, s), None)
             lc = sweep.compare_limit(s, tuple(candidates), n, ages, d.built.settings)
-            ctx.update(cmp_view=views.limit_compare_view(lc, s), fp=fingerprint(d))
+            ctx.update(cmp_view=views.limit_compare_view(lc, s, last_age(d.values, s)), fp=fingerprint(d))
         except (ValueError, ArithmeticError, KeyError, IndexError) as e:
             ctx["err_text"] = str(e) or "The engine rejected this comparison."
     return request.app.templates.TemplateResponse(request, "_compare.html", ctx)

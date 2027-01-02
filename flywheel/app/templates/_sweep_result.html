@@ -1,6 +1,7 @@
-{% if sweep_error %}<p class="problem" role="alert">{{ sweep_error }}</p>{% endif %}
+{% if sweep_error %}<p class="problem" role="alert">{{ sweep_error }}{% if sweep_link %}: <a href="{{ sweep_link[0] }}">{{ sweep_link[1] }}</a>{% endif %}</p>{% endif %}
 {% if result %}
-<div class="sweep">
+<div class="sweep" data-fp="{{ fp }}">
+  <input form="sweep-use" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="fp" value="{{ fp }}">
   <input form="sweep-use" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="from" value="{{ result.start_age }}"><input form="sweep-use" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="to" value="{{ result.end_age if result.end_age is not none else '' }}">
   <p class="sub">{{ result.baseline }} Conversions ran at ages {{ result.start_age }} to {{ result.end_age if result.end_age is not none else "the end of the plan" }}.</p>
   <fieldset class="seg measure"><legend>Show in the chart</legend>
@@ -30,5 +31,6 @@
   <p class="note"><strong>Fill warnings</strong> count the years when income was already above the target before any conversion, or the IRA had nothing left to convert. After you add a target, the Roth conversions tab lists those years.</p>
   {% if can_add %}<p class="note"><strong>Add</strong> makes that row your plan's first target, over the ages tested. Nothing changes until you select <strong>Save</strong>.</p>
   {% else %}<p class="note">To use a target in your plan, add a target or open <strong>Compare other targets</strong> for one. That shows its effect alongside your other settings.</p>{% endif %}
+  <template data-stale><p class="cmpstale">Your plan changed since this test. Select <strong>Test targets</strong> to run it again.</p></template>
 </div>
 {% endif %}

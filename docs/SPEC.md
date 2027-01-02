@@ -1460,7 +1460,12 @@ buy me, with the rest of my plan as it is?"
   **Add**, shows only when the draft has no conversions (step 1
   None and no targets): it makes the draft exactly the tested plan, the tested
   target as target 1 over the tested ages, and the server refuses it for any
-  other draft. Otherwise there is no button, and a line under the table reads
+  other draft. The test needs a valid current draft (it never runs on the
+  last valid build), builds its plan from the selected accounts with every
+  target kept behind a None left out, and like the comparison it waits for a
+  pending edit, goes stale when the draft changes, and Add is refused from a
+  result measured on another draft. With conversions off and a Conversion
+  Roth balance, no row is marked as the current plan. Otherwise there is no button, and a line under the table reads
   "To use a target in your plan, add a target or open Compare other targets for
   one. That shows its effect alongside your other settings."
 

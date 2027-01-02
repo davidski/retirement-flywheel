@@ -1053,16 +1053,17 @@ def target_names(t: sweep.Target) -> tuple[str, str]:
     return f"Tier {v}", f"IRMAA tier {v}" + (" (no surcharge)" if v == 0 else "")
 
 
-def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int]) -> dict:
+def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int], own_base: sweep.Outcome | None = None) -> dict:
     """Rows, charts and the baseline line for the Sweep tab. `current` is the plan as it stands (its outcome and fill warnings), for its own row
-    when no target is the plan (entered amounts, a calculated schedule, a fill over other ages)."""
+    when no target is the plan (entered amounts, a calculated schedule, a fill over other ages). `own_base` is the draft's own baseline when the test's
+    plan has an account the draft lacks (a Conversion Roth with conversions off): then no row is the draft, and its row is measured against that."""
     measures = sweep_measures(s)
     c = s.conversions
     f = c.fills[0] if c and len(c.fills) == 1 else None  # several limits (7.6.2) are no single target
     mine = None  # the target the plan already is: the same fill over the same ages, or no conversions at all
     if f and (f.start_age, f.end_age) == (sw.start_age, sw.end_age) and not (c.schedule or any(a for _, a in c.entered)):  # no floor
         mine = (f.kind, f.value)
-    elif c and not (c.fills or c.schedule or any(a for _, a in c.entered)):
+    elif c and not (c.fills or c.schedule or any(a for _, a in c.entered)) and own_base is None:
         mine = sweep.NO_FILL
     best = {}
     for m in measures:
@@ -1089,10 +1090,10 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int])
                 key=None,
                 name="Current plan",
                 long="The plan as it stands",
-                cells=cells(_sub(current[0], sw.baseline)),
+                cells=cells(_sub(current[0], own_base or sw.baseline)),
                 warnings=current[1],
                 best=[],
-                current=True,
+                current=own_base is None,
             ),
         )
     money_fmt = lambda x: charts.money(x)
@@ -1108,7 +1109,7 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int])
     return dict(measures=measures, rows=rows, charts=out, baseline=line, start_age=sw.start_age, end_age=sw.end_age)
 
 
-def limit_compare_view(lc: sweep.LimitCompare, s: Scenario) -> dict:
+def limit_compare_view(lc: sweep.LimitCompare, s: Scenario, last_age: int) -> dict:
     """SPEC 9.5.1: the rows of a limit comparison. `act` is "use" (set limit n to the row's target; add it as limit 1 when the plan has none),
     "remove" (the Without row), or None (the draft)."""
     n = lc.n
@@ -1144,5 +1145,6 @@ def limit_compare_view(lc: sweep.LimitCompare, s: Scenario) -> dict:
         )
     span = f"age {lc.start_age} to " + ("the end of the plan" if lc.end_age is None else str(lc.end_age))
     # rows the plan has no inputs for are not compared: say so when the span reaches the years they matter (SPEC 9.5.1)
-    skipped = dict(aca=s.aca is None and lc.start_age < 65, medicare=s.medicare is None and (lc.end_age is None or lc.end_age >= 65))
+    end = last_age if lc.end_age is None else min(lc.end_age, last_age)  # a blank To age runs to the owner's age in the plan's final year
+    skipped = dict(aca=s.aca is None and lc.start_age < 65, medicare=s.medicare is None and end >= 65)
     return dict(n=n, rows=rows, heading=f"Target {n} · {span}" if n else f"Whole plan · {span}", span=span, skipped=skipped)
