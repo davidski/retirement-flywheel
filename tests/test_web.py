@@ -568,7 +568,7 @@ def test_conversions_tab_has_the_fill_controls_and_the_mode_in_use(opened):
     ):
         assert f'name="{key}"' in html
     assert 'name="fill"' not in html and 'aria-label="1. First, convert this much"' in html
-    assert "2. Then convert more, up to a limit, if it isn't reached yet" in html
+    assert "2. Then convert more, up to a target, if it isn't reached yet" in html
     assert 'option value="none" selected>None (only step 1)' in html and ">Federal tax bracket<" in html and ">Amounts you enter<" in html
     assert 'aria-pressed="true">Amounts you enter' in html and 'name="conv_amount"' not in html  # schedule inputs only in that mode
     opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "schedule"})
@@ -899,8 +899,8 @@ def one_limit(c, **kw):
 def test_compare_with_no_limit_lists_each_target_against_the_draft_and_offers_to_add_it(opened):
     edit(opened, tab="conversions", conv_mode="none", fill="0")
     r = compare(opened, 0)
-    assert r.status_code == 200 and "Your draft · Step 1 only" in r.text and "Without limit" not in r.text
-    assert r.text.count("Add as limit 1<span") == 6 + 5  # the six brackets and, with the example's Medicare inputs, the five IRMAA tiers
+    assert r.status_code == 200 and "Your draft · Step 1 only" in r.text and "Without target" not in r.text
+    assert r.text.count("Add as target 1<span") == 6 + 5  # the six brackets and, with the example's Medicare inputs, the five IRMAA tiers
     assert all(
         h in r.text for h in ("Change in value", "Change in tax incl. Medicare surcharges", "Change in heirs' tax", "Years with warnings")
     )
@@ -911,11 +911,11 @@ def test_compare_for_a_limit_keeps_the_rest_of_the_plan_and_folds_the_drafts_own
     one_limit(opened)
     r = compare(opened, 1)
     body = re.sub(r"\s+", " ", r.text)
-    assert "Limit 1 · age 65 to 74" in body and "Your draft · 22% bracket" in body
+    assert "Target 1 · age 65 to 74" in body and "Your draft · 22% bracket" in body
     assert (
-        '<th scope="row">22% bracket' not in body and body.count("Use for limit 1<span") == 5 + 5
+        '<th scope="row">22% bracket' not in body and body.count("Use for target 1<span") == 5 + 5
     )  # the 5 other brackets, the 5 IRMAA tiers
-    assert "Without limit 1" in body and body.count("Remove limit 1") == 1
+    assert "Without target 1" in body and body.count("Remove target 1") == 1
     assert body.count("highest projected value") <= 1
     draft_row = re.search(r'<tr class="cur">(.*?)</tr>', body)[1]
     assert re.findall(r'<td class="n">([^<]*)</td>', draft_row)[:3] == ["0", "0", "0"]  # the draft is the reference
@@ -927,7 +927,7 @@ def test_use_for_a_limit_changes_only_that_limits_target_and_remove_moves_the_la
     d = opened.app.drafts[EXAMPLE]
     before = dict(d.values)
     r = compare(opened, 2)
-    assert "Limit 2 · age 70 to 80" in r.text and "Your draft · IRMAA tier 1" in r.text
+    assert "Target 2 · age 70 to 80" in r.text and "Your draft · IRMAA tier 1" in r.text
     out = apply_(opened, r, 2, target="bracket:0.32")
     assert out.status_code == 303 and out.headers["location"].endswith("/conversions")
     changed = {k for k in d.values if d.values[k] != before[k]}
@@ -977,7 +977,7 @@ def test_an_edit_reports_the_drafts_fingerprint_so_a_shown_comparison_can_go_sta
 def test_compare_applies_pending_form_edits_first_and_points_to_a_field_with_a_problem(opened):
     one_limit(opened)
     r = compare(opened, 1, _tab="conversions", fill_to="70")
-    assert "Limit 1 · age 65 to 70" in r.text and opened.app.drafts[EXAMPLE].values["fill_to"] == "70"
+    assert "Target 1 · age 65 to 70" in r.text and opened.app.drafts[EXAMPLE].values["fill_to"] == "70"
     bad = compare(opened, 1, fill_from="x")
     assert (
         "Fix the highlighted input before comparing" in bad.text
@@ -994,7 +994,8 @@ def test_each_limit_has_its_own_compare_button_and_the_whole_plan_test_is_a_coll
     page = opened.get(f"/s/{NAME}/conversions").text
     for n in (1, 2, 3):
         assert (
-            f'data-compare="{n}" aria-expanded="false" aria-controls="cmp"' in page and f">Compare targets for limit {n}</button>" in page
+            f'data-compare="{n}" aria-expanded="false" aria-controls="cmp"' in page
+            and f">Compare other targets for target {n}</button>" in page
         )
     assert ">Compare targets for the whole plan</button>" in page and '<section id="cmp" class="cmp" aria-live="polite"></section>' in page
     assert re.search(r"<details class=\"sweepbox\" id=\"sweep-box\">\s*<summary>Test one target by itself</summary>", page)
@@ -1054,7 +1055,7 @@ def test_without_limit_is_the_plan_remove_leaves_including_the_conversion_roth(o
     )
     r = compare(opened, 1)
     before = opened.app.drafts[EXAMPLE].built
-    assert cells_of(r.text, "Without limit 1") == applied_cells(opened, r, 1, before, remove="1")
+    assert cells_of(r.text, "Without target 1") == applied_cells(opened, r, 1, before, remove="1")
     assert opened.app.drafts[EXAMPLE].built.scenario.conversions is None
 
 
@@ -1092,7 +1093,7 @@ def test_with_no_limit_the_span_is_the_owners_first_plan_age_to_the_end_for_the_
 
 def test_the_note_says_add_also_clears_limits_two_and_three_kept_behind_a_none(opened):
     edit(opened, tab="conversions", conv_mode="none", fill="0")
-    assert "also clears limits 2 and 3 kept behind a None" in compare(opened, 0).text
+    assert "also clears targets 2 and 3 kept behind a None" in compare(opened, 0).text
 
 
 def test_the_edit_form_queues_edits_and_comparisons_and_can_flush_a_pending_edit(opened):
@@ -1131,6 +1132,22 @@ def test_an_agi_row_applies_the_tested_yearly_change_and_the_placeholders_follow
     assert re.search(r'id="sweep-now"[^>]*data-from="61"[^>]*data-to="63"', out) or re.search(
         r'data-from="61"[^>]*data-to="63"[^>]*id="sweep-now"', out
     )
+
+
+def test_step_2_calls_each_block_a_target_and_its_kind_select_fill_to(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    step2 = page.split("<h3>2.")[1].split('id="sweep-box"')[0]
+    assert "up to a target, if it isn't reached yet" in page
+    assert "limit" not in re.sub(r"<[^>]*>", " ", step2).replace("ACA income limit", "")  # the word is gone from what is shown
+    for n in (1, 2, 3):
+        assert (
+            f'aria-label="Target {n}"' in step2
+            and f'<h4 class="ttl">Target {n}</h4>' in step2
+            and f'aria-label="Remove target {n}"' in step2
+        )
+    assert step2.count(">Fill to</label>") == 3 and "None (only step 1)" in step2 and "Add another target</button>" in step2
+    one_limit(opened)
+    assert "Where targets overlap, the lowest one sets the amount." in compare(opened, 1).text
 
 
 def test_brand_links_home_and_the_outside_links_are_in_the_footer(opened):
@@ -1605,7 +1622,7 @@ def test_there_is_no_test_targets_tab_and_the_conversions_tab_points_to_the_comp
     for fill in ("0", "1"):
         opened.post(f"/s/{NAME}/edit", data={"fill": fill, "_tab": "conversions"})
         page = opened.get(f"/s/{NAME}/conversions").text
-        assert "Compare targets for a limit without changing your plan" in page and "Test targets</a>" not in page
+        assert "Compare other targets for any target below without changing your plan" in page and "Test targets</a>" not in page
 
 
 def test_unexpected_error_renders_the_error_page(opened, monkeypatch):
@@ -1791,11 +1808,11 @@ def test_removing_then_adding_the_same_values_again_matches_the_saved_draft(open
 
 def test_the_add_and_remove_buttons_are_always_in_the_markup_and_the_css_hides_them(opened):
     """Only #conv-grid is swapped on an edit, so nothing in step 2 may depend on the stored values: a limit picked in the Limit select must
-    show Add another limit without a reload. The :has rules in app.css hide what has no limit before it."""
+    show Add another target without a reload. The :has rules in app.css hide what has no limit before it."""
     add_btn = (
-        '<p class="addlimit"><button type="button" hx-post="/s/example_couple/addrow?add=fill" class="btn">Add another limit</button></p>'
+        '<p class="addlimit"><button type="button" hx-post="/s/example_couple/addrow?add=fill" class="btn">Add another target</button></p>'
     )
-    x = 'hx-post="/s/example_couple/removerow?remove=fill&amp;row={n}" class="btn rm{first}" aria-label="Remove limit {n}" title="Remove">×</button>'
+    x = 'hx-post="/s/example_couple/removerow?remove=fill&amp;row={n}" class="btn rm{first}" aria-label="Remove target {n}" title="Remove">×</button>'
     for state in (
         {},
         {"fill_kind": "bracket"},
@@ -1806,7 +1823,7 @@ def test_the_add_and_remove_buttons_are_always_in_the_markup_and_the_css_hides_t
             edit(opened, "conversions", **state)
         html = opened.get(f"/s/{NAME}/conversions").text
         step2 = html.split("<h3>2.")[1].split('id="conv-grid"')[0]
-        assert add_btn in html and 'id="fslot-2" role="group" aria-label="Limit 2"' in html and 'id="fslot-3" role="group"' in html, state
+        assert add_btn in html and 'id="fslot-2" role="group" aria-label="Target 2"' in html and 'id="fslot-3" role="group"' in html, state
         assert " hidden" not in step2, state
         assert all(x.format(n=n, first=" rm-first" if n == 1 else "") in html for n in (1, 2, 3)), state
     css = (Path(__file__).parent.parent / "flywheel/app/static/app.css").read_text()

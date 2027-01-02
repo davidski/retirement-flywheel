@@ -2,7 +2,7 @@
 <div class="cmpbody" data-fp="{{ fp }}" data-limit="{{ limit }}">
   <input form="cmp-act" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="fp" value="{{ fp }}"><input form="cmp-act" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="limit" value="{{ limit }}">
   <div class="cmphead"><h4>{{ c.heading }}</h4><button type="button" class="cmp-hide">Hide<span class="sr-only"> comparison</span></button></div>
-  <p class="note">{% if limit %}We try each target for these ages only. Your step 1 amounts and the other limits stay in place, and the table includes effects in later years. Where another limit also applies, the one that allows less sets how much more you convert.{% else %}We add each target as limit 1 over these ages. Your step 1 amounts stay in place, and the table includes effects in later years.{% endif %}</p>
+  <p class="note">{% if limit %}We try each target for these ages only. Your step 1 amounts and the other targets stay in place, and the table includes effects in later years. Where targets overlap, the lowest one sets the amount.{% else %}We add each target as limit 1 over these ages. Your step 1 amounts stay in place, and the table includes effects in later years.{% endif %}</p>
   <div class="scroll"><table class="sweeptab cmptab">
     <caption>Change from your draft, whole plan, present value at {{ pv_rate }} a year. A positive tax change means you pay more.</caption>
     <thead><tr><th scope="col">Target</th><th scope="col" class="n">Change in value</th><th scope="col" class="n">Change in tax incl. Medicare surcharges</th><th scope="col" class="n">Change in heirs' tax</th><th scope="col" class="n">Years with warnings</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
@@ -12,18 +12,18 @@
       <th scope="row">{{ r.name }}{% if r.top %} <span class="tag top">highest projected value</span>{% endif %}</th>
       {% for text, bad in r.cells %}<td class="n{% if bad %} bad{% endif %}">{{ text }}</td>{% endfor %}
       <td class="n">{{ r.warnings }}</td>
-      <td>{% if r.act == "use" %}<button form="cmp-act" name="target" value="{{ r.key }}">{{ "Use for limit %d"|format(limit) if limit else "Add as limit 1" }}<span class="sr-only">: {{ r.name }}</span></button>
-      {% elif r.act == "remove" %}<button form="cmp-act" name="remove" value="1">Remove limit {{ limit }}</button>{% endif %}</td>
+      <td>{% if r.act == "use" %}<button form="cmp-act" name="target" value="{{ r.key }}">{{ "Use for target %d"|format(limit) if limit else "Add as target 1" }}<span class="sr-only">: {{ r.name }}</span></button>
+      {% elif r.act == "remove" %}<button form="cmp-act" name="remove" value="1">Remove target {{ limit }}</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table></div>
-  <p class="note">{% if limit %}Use for limit {{ limit }} changes only its target; its ages, the other limits and step 1 stay.{% else %}Add as limit 1 makes it the plan's first limit over these ages, and also clears limits 2 and 3 kept behind a None.{% endif %} Nothing is saved until you select <strong>Save</strong>.</p>
+  <p class="note">{% if limit %}Use for target {{ limit }} changes only what it fills to; its ages, the other targets and step 1 stay.{% else %}Add as target 1 makes it the plan's first target over these ages, and also clears targets 2 and 3 kept behind a None.{% endif %} Nothing is saved until you select <strong>Save</strong>.</p>
   <template data-stale><p class="cmpstale">Your plan changed since this comparison. <button type="button" data-again="{{ limit }}">Compare again</button></p></template>
 </div>
 {% else %}
 <div class="cmpbody" data-limit="{{ limit }}">
-  <div class="cmphead"><h4>{{ "Limit %d"|format(limit) if limit else "Whole plan" }}</h4><button type="button" class="cmp-hide">Hide<span class="sr-only"> comparison</span></button></div>
+  <div class="cmphead"><h4>{{ "Target %d"|format(limit) if limit else "Whole plan" }}</h4><button type="button" class="cmp-hide">Hide<span class="sr-only"> comparison</span></button></div>
   <p class="problem">{% if err %}Fix the highlighted input before comparing: <a href="{{ err[0] }}">{{ err[1] }}</a>{% else %}{{ err_text }}{% endif %}</p>
 </div>
 {% endif %}

@@ -129,7 +129,7 @@ def test_exceeded_with_no_fill_names_the_failing_limits_only():
     assert conv(s) == [0]
     over = warnings(s, "fill_over")
     assert [(w.data["slot"], w.data["kind"], w.data["level"]) for w in over] == [(1, "bracket", D("0.12")), (2, "aca", D(2))]
-    assert "limit 2 (12% bracket)" in over[0] and "limit 3 (ACA 200%)" in over[1]
+    assert "target 2 (12% bracket)" in over[0] and "target 3 (ACA 200%)" in over[1]
     assert warnings(scen(Fill("bracket", D("0.22")), Fill("bracket", D("0.12")), years=1, incomes=pension), "fill_capped") == []
 
 
@@ -169,9 +169,9 @@ def test_several_limits_are_named_by_slot_and_level_in_the_warnings_and_the_note
     pension = (IncomeStream("pension", D(90000)),)
     s = scen(Fill("bracket", D("0.22")), Fill("agi", D(30000)), years=1, incomes=pension)
     (w,) = warnings(s, "fill_over")
-    assert "limit 2 (AGI $30,000)" in w
+    assert "target 2 (AGI $30,000)" in w
     lines, by_year = notes.notes(s, project(s).warnings)
-    assert "limit 2 (AGI $30,000)" in by_year[2026][0] and "limit 2 (AGI $30,000)" in lines[0]["text"]
+    assert "target 2 (AGI $30,000)" in by_year[2026][0] and "target 2 (AGI $30,000)" in lines[0]["text"]
     small = scen(
         Fill("bracket", D("0.22")),
         Fill("agi", D(900000)),
@@ -179,8 +179,8 @@ def test_several_limits_are_named_by_slot_and_level_in_the_warnings_and_the_note
         accounts=(Account("ira", "ira", D(10000), D(0)), Account("conv", "roth", D(0), D(0))),
     )
     (cap,) = warnings(small, "fill_capped")
-    assert "limit 1 (22% bracket) and limit 2 (AGI $900,000) have room left" in cap
-    assert "Limit 1 (22% bracket) and limit 2 (AGI $900,000) still have room" in notes.notes(small, project(small).warnings)[1][2026][0]
+    assert "target 1 (22% bracket) and target 2 (AGI $900,000) have room left" in cap
+    assert "Target 1 (22% bracket) and target 2 (AGI $900,000) still have room" in notes.notes(small, project(small).warnings)[1][2026][0]
 
 
 def by(s):

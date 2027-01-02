@@ -17,7 +17,7 @@ financial or tax advice.
 ## Features
 
 - **Roth conversion what-ifs** - Enter conversions year by year, or fill each
-  year to a federal bracket, IRMAA tier, ACA limit, or AGI. Each limit has a
+  year to a federal bracket, IRMAA tier, ACA limit, or AGI. Each target has a
   button that tries other targets for it against your draft and applies one
   with a click; a separate test tries each target alone against the baseline.
 - **Tax-aware projections** - Federal and state income tax, NIIT, taxable

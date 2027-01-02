@@ -193,7 +193,7 @@ document.addEventListener("keydown", (e) => {
   next.focus();
 });
 
-// Roth conversions, step 2 (SPEC 7.6.2): Add or Remove limit reloads the tab at a limit's Limit select (#f-fill2_kind...); it takes focus.
+// Roth conversions, step 2 (SPEC 7.6.2): Add or Remove target reloads the tab at a target's Fill to select (#f-fill2_kind...); it takes focus.
 const focusLimit = () => { const e = /^#f-fill\d?_kind$/.test(location.hash) && document.getElementById(location.hash.slice(1)); if (e) e.focus(); };
 focusLimit();
 

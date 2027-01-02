@@ -33,12 +33,13 @@
   {% endif %}
   </div>
   <div class="stepbox">
-  <h3>2. Then convert more, up to a limit, if it isn't reached yet</h3>
-  <p class="note">Unsure which target to use? Compare targets for a limit without changing your plan.</p>
+  <h3>2. Then convert more, up to a target, if it isn't reached yet</h3>
+  <p class="note">Unsure which target to use? Compare other targets for any target below without changing your plan.</p>
   {% macro slot(pre, n) %}
-  <div class="fslot"{% if n > 1 %} id="fslot-{{ n }}"{% endif %} role="group" aria-label="Limit {{ n }}">
-  <div class="limitrow">{{ sel(pre ~ "_kind", "Limit" if n == 1 else "Limit " ~ n, (("none", "None (only step 1)" if n == 1 else "None"), ("bracket", "Federal tax bracket"), ("irmaa", "Medicare IRMAA tier"), ("aca", "ACA income limit"), ("agi", "AGI amount"))) }}
-  <button type="button" hx-post="/s/{{ name|slug }}/removerow?remove=fill&amp;row={{ n }}" class="btn rm{% if n == 1 %} rm-first{% endif %}" aria-label="Remove limit {{ n }}" title="Remove">×</button></div>
+  <div class="fslot"{% if n > 1 %} id="fslot-{{ n }}"{% endif %} role="group" aria-label="Target {{ n }}">
+  <h4 class="ttl">Target {{ n }}</h4>
+  <div class="limitrow">{{ sel(pre ~ "_kind", "Fill to", (("none", "None (only step 1)" if n == 1 else "None"), ("bracket", "Federal tax bracket"), ("irmaa", "Medicare IRMAA tier"), ("aca", "ACA income limit"), ("agi", "AGI amount"))) }}
+  <button type="button" hx-post="/s/{{ name|slug }}/removerow?remove=fill&amp;row={{ n }}" class="btn rm{% if n == 1 %} rm-first{% endif %}" aria-label="Remove target {{ n }}" title="Remove">×</button></div>
   <div class="when-fill">
   <div class="k-bracket">{{ sel(pre ~ "_bracket", "Fill to the top of the bracket taxed at", (("10", "10%"), ("12", "12%"), ("22", "22%"), ("24", "24%"), ("32", "32%"), ("35", "35%"))) }}</div>
   <div class="k-irmaa">{{ sel(pre ~ "_irmaa", "Stay in IRMAA tier", (("0", "0: no surcharge"), ("1", "1: first surcharge"), ("2", "2"), ("3", "3"), ("4", "4: below the top tier"))) }}</div>
@@ -47,19 +48,19 @@
   {{ fld(pre ~ "_from", "From age (of the person converting)") }}{{ fld(pre ~ "_to", "To age (blank for the end of the plan)") }}
   {% if n == 1 %}<p class="note">Fill amounts are rounded down to the Round to step in Setup (at least $1 with automatic withdrawals). The IRMAA target needs Model Medicare IRMAA surcharges, in Setup under Health insurance.</p>{% endif %}
   </div>
-  <p class="cmpbtn">{% if n == 1 %}<button type="button" class="btn cmp-none" data-compare="0" aria-expanded="false" aria-controls="cmp" hx-post="/s/{{ name|slug }}/conversions/compare?limit=0" hx-target="#cmp" hx-swap="innerHTML" hx-sync="closest form:queue all">Compare targets for the whole plan</button>{% endif %}<button type="button" class="btn cmp-lim" data-compare="{{ n }}" aria-expanded="false" aria-controls="cmp" hx-post="/s/{{ name|slug }}/conversions/compare?limit={{ n }}" hx-target="#cmp" hx-swap="innerHTML" hx-sync="closest form:queue all">Compare targets for limit {{ n }}</button></p>
+  <p class="cmpbtn">{% if n == 1 %}<button type="button" class="btn cmp-none" data-compare="0" aria-expanded="false" aria-controls="cmp" hx-post="/s/{{ name|slug }}/conversions/compare?limit=0" hx-target="#cmp" hx-swap="innerHTML" hx-sync="closest form:queue all">Compare targets for the whole plan</button>{% endif %}<button type="button" class="btn cmp-lim" data-compare="{{ n }}" aria-expanded="false" aria-controls="cmp" hx-post="/s/{{ name|slug }}/conversions/compare?limit={{ n }}" hx-target="#cmp" hx-swap="innerHTML" hx-sync="closest form:queue all">Compare other targets for target {{ n }}</button></p>
   </div>
   {% endmacro %}
-  {# several limits (SPEC 7.6.2): nothing here depends on the stored values, because only #conv-grid is swapped on an edit; the CSS hides a limit, its ×
-     and Add another limit from the Limit selects (a slot is in use when its Limit is not None) #}
+  {# several targets (SPEC 7.6.2): nothing here depends on the stored values, because only #conv-grid is swapped on an edit; the CSS hides a target, its ×
+     and Add another target from the Fill to selects (a slot is in use when its Fill to is not None) #}
   {{ slot("fill", 1) }}{{ slot("fill2", 2) }}{{ slot("fill3", 3) }}
-  <p class="addlimit"><button type="button" hx-post="/s/{{ name|slug }}/addrow?add=fill" class="btn">Add another limit</button></p>
+  <p class="addlimit"><button type="button" hx-post="/s/{{ name|slug }}/addrow?add=fill" class="btn">Add another target</button></p>
   </div>
 </div>
 <section id="cmp" class="cmp" aria-live="polite"></section>
 <details class="sweepbox" id="sweep-box">
   <summary>Test one target by itself</summary>
-  <p class="note">Tries each target alone for the ages you give, without step 1 or any limit, against no conversions. Every figure is present value at {{ pv_rate }} a year, plan minus baseline. Useful for a starting point; <strong>Replace all conversion settings</strong> on a row sets step 1 to None, makes that target limit 1 and removes limits 2 and 3.</p>
+  <p class="note">Tries each target alone for the ages you give, without step 1 or any target, against no conversions. Every figure is present value at {{ pv_rate }} a year, plan minus baseline. Useful for a starting point; <strong>Replace all conversion settings</strong> on a row sets step 1 to None, makes the tested one target 1 and removes targets 2 and 3.</p>
   <div class="sweepform">
     <label for="sw-from">From age</label>
     <input form="sweep-form" data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" id="sw-from" name="from" placeholder="{{ sweep_now[0] }}" inputmode="numeric" spellcheck="false" class="age2">

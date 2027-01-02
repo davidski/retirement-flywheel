@@ -1127,7 +1127,7 @@ def limit_compare_view(lc: sweep.LimitCompare, s: Scenario) -> dict:
     old = s.conversions.fills[n - 1] if n else None
 
     def name(r: sweep.SweepRow) -> str:
-        return f"Without limit {n}" if r.target == sweep.NO_FILL else sweep.Fill(*r.target).label()
+        return f"Without target {n}" if r.target == sweep.NO_FILL else sweep.Fill(*r.target).label()
 
     def cells(r: sweep.SweepRow) -> list[tuple[str, bool]]:
         return [(signed(getattr(r.diff, m)), worse(getattr(r.diff, m), sweep.HIGHER_IS_BETTER[m])) for m in ("net", "taxes", "heirs_tax")]
@@ -1154,4 +1154,4 @@ def limit_compare_view(lc: sweep.LimitCompare, s: Scenario) -> dict:
             )
         )
     span = f"age {lc.start_age} to " + ("the end of the plan" if lc.end_age is None else str(lc.end_age))
-    return dict(n=n, rows=rows, heading=f"Limit {n} · {span}" if n else f"Whole plan · {span}", span=span)
+    return dict(n=n, rows=rows, heading=f"Target {n} · {span}" if n else f"Whole plan · {span}", span=span)

@@ -167,13 +167,13 @@ portfolio can lose on years with a Medicare surcharge (IRMAA). Choose the
 measure that matches your goal. See
 [Conversion sweep](SPEC.md#95-conversion-sweep).
 
-Once your plan has a limit in step 2, select **Compare targets for limit 1**
-(or **Compare targets for the whole plan** with no limit) to try other targets
-for that limit alone. Your step 1 amounts and any other limits stay as they are.
-Each row shows the change from your draft in value, tax, and heirs' tax.
-**Use for limit 1** swaps in that target, and **Without limit 1** removes the
-limit. Nothing is saved until you select **Save**. See
-[Comparing targets for one limit](SPEC.md#951-comparing-targets-for-one-limit).
+Once your plan has a target in step 2, select **Compare other targets for
+target 1** (or **Compare targets for the whole plan** with no target) to try
+other targets in its place. Your step 1 amounts and any other targets stay as
+they are. Each row shows the change from your draft in value, tax, and heirs'
+tax. **Use for target 1** swaps in that target, and **Without target 1** removes
+it. Nothing is saved until you select **Save**. See
+[Comparing other targets for one target](SPEC.md#951-comparing-other-targets-for-one-target).
 
 Amounts are rounded to $100 by default. If you plan just under an ACA or
 IRMAA cliff, leave a margin or pick a smaller **Round to**. See
@@ -194,10 +194,10 @@ the tax it adds, and the account the tax was paid from.
    Security claim and date the early-withdrawal penalty's 59½), balances,
    spending, Social Security benefits, and state tax.
 3. In **Roth conversions**, set step 1 (none, a calculated
-   schedule, or amounts you enter), then optionally a step 2 limit to convert more up to. **Add another limit** adds a second
-   and a third, each with its own ages; where ages overlap, the smallest conversion any limit allows is made.
+   schedule, or amounts you enter), then optionally a step 2 target to convert more up to. **Add another target** adds a second
+   and a third, each with its own ages; where ages overlap, the smallest conversion any target allows is made.
    The grid's **Set by** column then says, for each year, whether the amount is the
-   minimum you entered, a limit, or all the IRA holds.
+   minimum you entered, a target, or all the IRA holds.
 4. Click **Save** to keep your changes. Results recalculate as you type, but
    nothing is stored until you save.
 5. Test the targets, then check a few years in **Year detail**.
