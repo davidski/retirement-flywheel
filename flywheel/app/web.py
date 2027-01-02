@@ -500,7 +500,7 @@ async def sweep_run(request):
     """Run the whole-plan sweep (SPEC 9.5) with the form's ages and targets (blank: the defaults) and return its result; nothing is kept."""
     ctx = scenario_ctx(request, name_of(request), "conversions")
     editable(request, ctx["name"])
-    ctx.update(result=None, sweep_error=None, f=await body(request))
+    ctx.update(result=None, sweep_error=None, f=await body(request), can_add=no_conversions(ctx["v"]))
     if ctx["sh"]:
         draft, settings, f = ctx["s"], ctx["sh"].settings, ctx["f"]
         try:
@@ -516,27 +516,31 @@ async def sweep_run(request):
     return request.app.templates.TemplateResponse(request, "_sweep_result.html", ctx)
 
 
+def no_conversions(v) -> bool:
+    """Step 1 None and no targets: the only draft a whole-plan test row can be added to (SPEC 9.5.1)."""
+    return v["conv_mode"] == "none" and v["fill"] != "1"
+
+
 async def sweep_use(request):
-    """Replace all conversion settings with one swept target, over the ages the sweep ran (SPEC 9.5.1); then show them."""
+    """Add a tested target of the whole-plan test as target 1 over the ages it ran (SPEC 9.5.1), only to a draft with no conversions: step 1
+    None and no targets. The draft is then the plan that was measured."""
     name, f = name_of(request), await body(request)
     d = editable(request, name)
     key = f.get("target", "")
+    if not no_conversions(d.values):
+        return back(
+            name, "conversions", error="Your plan now has conversions set. To use a target, add a target or compare other targets for one."
+        )
+    target = views.target_of(key)
+    if not target:
+        raise HTTPException(404)
     try:
         lo, hi = sweep_ages(f)
     except ValueError as e:
         return back(name, "conversions", error=str(e))
-    off = dict(fill2_kind="none", fill3_kind="none")  # one limit per run: slots 2 and 3 are cleared (SPEC 7.6.2)
-    if key == "none":
-        d.values.update(fill="0", conv_mode="none", **off)
-    elif target := views.target_of(key):  # a fill with no set amounts: nothing acts as a floor (SPEC 9.5)
-        kind, level = target
-        d.values.update(conv_mode="none", fill="1", fill_from=str(lo or 0), fill_to="" if hi is None else str(hi), **off)
-        d.values.update(
-            fill_target_values("fill", kind, level),
-            **({"fill_change": form.txt(views.key_change(key) * 100)} if kind == "agi" else {}),  # the rate the row was tested at
-        )
-    else:
-        raise HTTPException(404)
+    kind, level = target
+    d.values.update(fill="1", fill_from=str(lo or 0), fill_to="" if hi is None else str(hi), fill2_kind="none", fill3_kind="none")
+    d.values.update(fill_target_values("fill", kind, level))
     d.rebuild()
     return back(name, "conversions")
 

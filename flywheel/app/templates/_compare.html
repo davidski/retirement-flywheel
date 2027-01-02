@@ -9,8 +9,8 @@
     <tbody>
     {% for r in c.rows %}
     <tr{% if loop.first %} class="cur"{% endif %}>
-      <th scope="row">{{ r.name }}{% if r.top %} <span class="tag top">highest projected value</span>{% endif %}</th>
-      {% for text, bad in r.cells %}<td class="n{% if bad %} bad{% endif %}">{{ text }}</td>{% endfor %}
+      <th scope="row">{{ r.name }}</th>
+      {% for text, bad in r.cells %}<td class="n{% if bad %} bad{% endif %}">{% if loop.first and r.top %}<strong>{{ text }}</strong> <span class="hi" aria-hidden="true">highest</span><span class="sr-only"> highest projected value</span>{% else %}{{ text }}{% endif %}</td>{% endfor %}
       <td class="n">{{ r.warnings }}</td>
       <td>{% if r.act == "use" %}<button form="cmp-act" name="target" value="{{ r.key }}">{{ "Use for target %d"|format(limit) if limit else "Add as target 1" }}<span class="sr-only">: {{ r.name }}</span></button>
       {% elif r.act == "remove" %}<button form="cmp-act" name="remove" value="1">Remove target {{ limit }}</button>{% endif %}</td>
@@ -18,6 +18,8 @@
     {% endfor %}
     </tbody>
   </table></div>
+  {% if c.skipped.aca %}<p class="note">ACA income limits aren't compared because the plan has no ACA inputs. Add them in <a href="/s/{{ name|slug }}/setup#f-aca">Setup</a> under Health insurance.</p>{% endif %}
+  {% if c.skipped.medicare %}<p class="note">IRMAA tiers aren't compared because the plan has no Medicare inputs. Add them in <a href="/s/{{ name|slug }}/setup#f-medicare">Setup</a> under Health insurance.</p>{% endif %}
   <p class="note">{% if limit %}Use for target {{ limit }} changes only what it fills to; its ages, the other targets and step 1 stay.{% else %}Add as target 1 makes it the plan's first target over these ages, and also clears targets 2 and 3 kept behind a None.{% endif %} Nothing is saved until you select <strong>Save</strong>.</p>
   <template data-stale><p class="cmpstale">Your plan changed since this comparison. <button type="button" data-again="{{ limit }}">Compare again</button></p></template>
 </div>

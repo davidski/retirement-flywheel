@@ -809,6 +809,11 @@ bracket top that caps every year while another target binds in some of them.
   the last slot becomes None, and removing the only target is the same as a
   Fill to of None. The move is made by the server from the posted form, so the
   draft, Save and Discard changes treat it as any other edit.
+- **ACA without inputs**: with the ACA income limit chosen and no ACA block in the
+  plan, the target's block says "Without ACA inputs this only caps income.
+  Premium credits aren't modeled. Add them in Setup under Health insurance."
+  (Setup links to the ACA switch, `#f-aca`). The option stays listed. The line
+  shows and hides with the Fill to select, as the other kind-dependent fields do.
 - **Set by** (Roth conversions grid): with at least one target in the plan, a
   column beside the converted amount says what set each year's conversion, and
   the row's screen-reader text repeats it. "Minimum": the step 1 amount was
@@ -819,13 +824,16 @@ bracket top that caps every year while another target binds in some of them.
   converted, or no target is active that year. The engine carries it on each year
   (`YearRow.fill_by`) and changes no figure.
 - **Test one target by itself** (9.5, 9.5.1): each run still sweeps one target.
-  "Replace all conversion settings" sets step 1 to None, puts the tested target in slot 1 and clears slots 2 and 3, so
-  the plan is exactly the run that was measured and keeps following the target
-  when other inputs change. Copying a plan's converted amounts into amounts you
+  A row has **Add as target 1** only when the draft has no conversions (step 1
+  None, no targets): it puts the tested target in slot 1 over the tested ages,
+  so the plan is exactly the run that was measured and keeps following the
+  target when other inputs change. Otherwise no row has a button, and a line
+  under the table says to add a target or open Compare other targets for one.
+  Copying a plan's converted amounts into amounts you
   enter is a possible separate action, not part of this. With several targets the
   plan is no single target: no row is marked "current plan", the default ages
   span all the targets (earliest start to latest end), and an AGI row carries the first AGI target's amount and
-  yearly change; Replace all conversion settings on an AGI row sets that same yearly change.
+  yearly change (such a plan has no row to add).
 - **Compare** and the baseline: unchanged (the baseline has no fill).
 - **Not covered**: a target on a measure other than the four kinds, a
   per-target source IRA, and more than three slots.
@@ -1417,6 +1425,12 @@ buy me, with the rest of my plan as it is?"
   removed (later targets move up, 7.6.2), or with no target, no row. Targets
   overlapping target N's ages still apply: where targets overlap, the lowest
   one sets the amount (7.6.2).
+- **Rows the plan has no inputs for**: when the compared span includes an
+  age before 65 and the plan has no ACA block, a line under the table says
+  "ACA income limits aren't compared because the plan has no ACA inputs. Add
+  them in Setup under Health insurance."; when the span includes 65 or later
+  and the plan has no Medicare inputs, the same for the IRMAA tiers. "Setup"
+  links to that section's switch (the `#f-aca` or `#f-medicare` anchor).
 - **Reference**: the draft itself, shown first as "Your draft · <target
   label>" (or "Your draft · Step 1 only") with every change 0 and no
   button. An alternative identical to the draft's target is that row, not a
@@ -1441,9 +1455,13 @@ buy me, with the rest of my plan as it is?"
   from a table whose draft has since changed is refused with that same
   notice, so a result never applies to a plan it was not measured on.
 - **Test one target by itself**, collapsed below step 2, is 9.5's whole-plan
-  sweep with its own ages and its baseline columns. Its button on each row
-  is **Replace all conversion settings**: step 1 None, the tested target as
-  target 1 over the tested ages, targets 2 and 3 removed (7.6.2).
+  sweep with its own ages and its baseline columns. A row's button,
+  **Add as target 1**, shows only when the draft has no conversions (step 1
+  None and no targets): it makes the draft exactly the tested plan, the tested
+  target as target 1 over the tested ages, and the server refuses it for any
+  other draft. Otherwise there is no button, and a line under the table reads
+  "To use a target in your plan, add a target or open Compare other targets for
+  one. That shows its effect alongside your other settings."
 
 ## 10. Reference data
 
@@ -1605,9 +1623,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
   blank, from the 6.2 flags, with or without the IRMAA surcharge model or an ACA estimate), and
   the Compare tab's lifetime figures add each person's ACA-eligible years for plan and
   baseline. The whole-plan test's checkboxes (Roth conversions tab, 9.5.1) add the IRMAA tiers (with the
-  IRMAA surcharge model) and the ACA limits (with an ACA estimate). "Replace all conversion settings" sets the
-  fill fields of target 1 (on, kind, level, the swept ages; an AGI row carries the
-  yearly change it was tested at), clears targets 2 and 3, and sets the amounts mode to none, so no set amounts act as a floor.
+  IRMAA surcharge model) and the ACA limits (with an ACA estimate). "Add as target 1" sets the
+  fill fields of target 1 (on, kind, level, the swept ages) and clears targets 2 and 3 kept behind a None; step 1 is already None, so no set amounts act as a floor.
 - **Editor scope**: the demo's inputs plus income streams, inherited IRAs, both
   Social Security cases, returns and allocation (4.2 to 4.4: asset-class
   returns, a mix per account, rebalancing, the glide path, and the

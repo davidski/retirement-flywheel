@@ -493,7 +493,8 @@
   .cmp .problem { margin-bottom: 0; }
   .cmpstale { margin: 0; padding: 8px 12px; border: 1px solid var(--color-rule); border-left: 4px solid var(--color-bad); background: var(--color-surface); }
   tr.cur th, tr.cur td { background: var(--color-surface); }
-  .tag.top { color: var(--color-ink); border-color: var(--color-ink); font-weight: 700; }
+  .hi { font-size: .8125rem; font-weight: 400; color: var(--color-mute); white-space: nowrap; }  /* beside the best row's figure: one line, no badge */
+  table.cmptab thead th { max-width: 9rem; }  /* headings wrap, rows stay on one line */
   .sweepbox { margin: 16px 0; border-top: 1px solid var(--color-rule); padding-top: 8px; }
   .sweepbox > summary { cursor: pointer; font-weight: 700; }
   .ch-good { fill: var(--color-plan); }

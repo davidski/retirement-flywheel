@@ -159,8 +159,9 @@ bracket each year", and compares each run with the baseline.
 
 For the example, filling the **22% bracket** scores highest on **Value of
 conversions**: about $225,000 against the baseline, compared with about $170,000
-for the fixed $100,000. Click **Replace all conversion settings** on a row to
-make that target the plan's only conversion setting. Select **Save** to keep it.
+for the fixed $100,000. To use a target, add it in step 2 (set step 1 to
+**None** first to replace the fixed amounts). When the plan has no conversions,
+each row also has an **Add as target 1** button. Select **Save** to keep it.
 
 The test ranks one measure at a time. A target that wins on ending
 portfolio can lose on years with a Medicare surcharge (IRMAA). Choose the

@@ -1024,25 +1024,15 @@ def sweep_measures(s: Scenario) -> dict[str, tuple[str, str]]:
     return {k: m for k, m in SWEEP_MEASURES.items() if (k != "irmaa_years" or s.medicare) and (k != "aca_years" or s.aca)}
 
 
-def target_key(t: sweep.Target, change: Decimal | None = None) -> str:
-    """A target as a form value: "none", "bracket:0.22", "irmaa:2", "aca:1.5", "agi:80000:0.02" (the amount and the yearly change it was tested at)."""
-    key = "none" if t[0] is None else f"{t[0]}:{t[1].normalize():f}"
-    return f"{key}:{change.normalize():f}" if t[0] == "agi" and change is not None else key
-
-
-def key_change(key: str) -> Decimal:
-    """The yearly change an AGI key carries (a fraction); 0 when it has none or it is not a number."""
-    try:
-        c = Decimal(key.split(":")[2]) if key.startswith("agi:") and key.count(":") == 2 else Decimal(0)
-    except InvalidOperation:
-        return Decimal(0)
-    return c if c.is_finite() and -1 < c < 1 else Decimal(0)
+def target_key(t: sweep.Target) -> str:
+    """A target as a form value: "none", "bracket:0.22", "irmaa:2", "aca:1.5", "agi:80000"."""
+    return "none" if t[0] is None else f"{t[0]}:{t[1].normalize():f}"
 
 
 def target_of(key: str) -> sweep.Target | None:
     if key.startswith("agi:"):  # any amount: it is the plan's own, whatever it is
         try:
-            amount = D(key[4:].split(":")[0])
+            amount = D(key[4:])
         except InvalidOperation:
             return None
         return ("agi", amount) if amount.is_finite() and 0 <= amount < 10**12 else None
@@ -1080,10 +1070,9 @@ def sweep_view(s: Scenario, sw: sweep.Sweep, current: tuple[sweep.Outcome, int])
         if len(set(vals)) > 1:  # a measure no target moves has no best
             best[m] = sw.best(m).target
     cells = lambda d: [(signed(getattr(d, m)), worse(getattr(d, m), sweep.HIGHER_IS_BETTER[m])) for m in measures]
-    own = sweep.own_agi(s)  # an AGI row was run at the plan's own yearly change: the key carries it
     rows = [
         dict(
-            key=target_key(r.target, own.change if own else D(0)),
+            key=target_key(r.target),
             name=target_names(r.target)[0],
             long=target_names(r.target)[1],
             warnings=r.warnings,
@@ -1154,4 +1143,6 @@ def limit_compare_view(lc: sweep.LimitCompare, s: Scenario) -> dict:
             )
         )
     span = f"age {lc.start_age} to " + ("the end of the plan" if lc.end_age is None else str(lc.end_age))
-    return dict(n=n, rows=rows, heading=f"Target {n} · {span}" if n else f"Whole plan · {span}", span=span)
+    # rows the plan has no inputs for are not compared: say so when the span reaches the years they matter (SPEC 9.5.1)
+    skipped = dict(aca=s.aca is None and lc.start_age < 65, medicare=s.medicare is None and (lc.end_age is None or lc.end_age >= 65))
+    return dict(n=n, rows=rows, heading=f"Target {n} · {span}" if n else f"Whole plan · {span}", span=span, skipped=skipped)

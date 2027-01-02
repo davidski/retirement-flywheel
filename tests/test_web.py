@@ -777,7 +777,13 @@ def test_the_test_targets_address_leads_to_the_conversions_tab_which_keeps_the_w
         '<details class="sweepbox" id="sweep-box">' in page and "Test one target by itself" in box and "<svg" not in box
     )  # closed, not run
     body = sweep(opened).text  # what the form posts: the default ages and targets
-    assert "<svg" in body and body.count("Replace all conversion settings<span") == 7
+    assert "<svg" in body and "Replace all conversion settings" not in body
+    assert (
+        body.count("Add as target 1<span") == 0 and "To use a target in your plan, add a target or open" in body
+    )  # the example has amounts
+    edit(opened, tab="conversions", conv_mode="none", fill="0")
+    body = sweep(opened).text  # no conversions: each target can be added; "No conversions" is the plan as it stands
+    assert body.count("Add as target 1<span") == 6 and "To use a target in your plan" not in body
 
 
 def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened):
@@ -785,7 +791,7 @@ def test_sweep_runs_on_post_with_a_chart_per_measure_and_a_row_per_target(opened
     body = r.text
     # the example has Medicare inputs but no ACA block: four measures (no "years without the ACA credit")
     assert r.status_code == 200 and body.count('<div class="mchart') == 4 and "Years without the ACA credit" not in body
-    assert body.count("Replace all conversion settings<span") == 7 and "current plan" in body and ">best<" in body
+    assert body.count("Add as target 1<span") == 0 and "current plan" in body and ">best<" in body
     assert re.search(r'id="m-net" value="net" checked', body) and 'id="m-ending"' not in body  # net is the default
     assert not opened.app.drafts[EXAMPLE].dirty  # a sweep leaves the draft alone
     assert body.count("<tr") == 1 + 1 + 7  # header, the plan as it stands (entered amounts), 7 targets
@@ -809,7 +815,8 @@ def test_sweep_offers_the_aca_limits_only_with_an_aca_block(opened):
     assert "ACA income at 250%" in body(aca="1")
 
 
-def test_use_this_sets_the_aca_and_agi_fill_fields(opened):
+def test_add_as_target_1_sets_the_aca_and_agi_fill_fields(opened):
+    edit(opened, tab="conversions", conv_mode="none", fill="0")
     opened.post(f"/s/{NAME}/sweep/use", data={"target": "aca:2.5", "from": "60", "to": "64"})
     d = opened.app.drafts[EXAMPLE]
     assert (d.values["fill"], d.values["fill_kind"], d.values["fill_aca"], d.values["fill_from"], d.values["fill_to"]) == (
@@ -821,7 +828,7 @@ def test_use_this_sets_the_aca_and_agi_fill_fields(opened):
     )
     f = d.built.scenario.conversions.fills[0]
     assert (f.kind, f.value, f.start_age, f.end_age) == ("aca", D("2.5"), 60, 64)
-    # the plan's own AGI fill is a row of the sweep, and Use in plan over other ages keeps its amount and yearly change
+    # the plan's own AGI target is a row of the sweep, but a plan with a target has no row to add
     edit(
         opened,
         tab="conversions",
@@ -835,16 +842,17 @@ def test_use_this_sets_the_aca_and_agi_fill_fields(opened):
     )
     body = sweep(opened, **{"from": "62", "to": "66"}).text
     assert "AGI at $90,000 (the plan&#39;s own amount)" in body or "AGI at $90,000 (the plan's own amount)" in body
-    assert body.count("Replace all conversion settings<span") == 7 + 1
-    key = re.search(r'name="target" value="(agi:[^"]+)"', body)[1]
-    assert key == "agi:90000:0.02"  # the row carries the rate it was tested at
-    opened.post(f"/s/{NAME}/sweep/use", data={"target": key, "from": "62", "to": "66"})
+    assert body.count("Add as target 1<span") == 0
+    edit(opened, tab="conversions", fill="0")
+    assert "AGI at $90,000" not in sweep(opened, **{"from": "62", "to": "66"}).text  # no target, no AGI row
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
     f = d.built.scenario.conversions.fills[0]
-    assert (f.kind, f.value, f.change, f.start_age, f.end_age) == ("agi", D(90000), D("0.02"), 62, 66)
+    assert (f.kind, f.value, f.start_age, f.end_age) == ("agi", D(90000), 62, 66)
+    assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:abc"}).status_code == 200  # a target now: refused
+    edit(opened, tab="conversions", fill="0")
     assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:abc"}).status_code == 404
-    for bad in ("agi:NaN", "agi:Infinity", "agi:sNaN"):
+    for bad in ("agi:NaN", "agi:Infinity", "agi:sNaN", "aca:9"):
         assert opened.post(f"/s/{NAME}/sweep/use", data={"target": bad}).status_code == 404
-    assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "aca:9"}).status_code == 404
 
 
 def test_sweep_ages_are_checked(opened):
@@ -852,22 +860,31 @@ def test_sweep_ages_are_checked(opened):
     assert "To age is before From age" in sweep(opened, **{"from": "70", "to": "65"}).text
 
 
-def test_use_this_sets_the_fill_fields_with_no_set_amounts_and_none_turns_the_fill_off(opened):
+def test_add_as_target_1_makes_the_draft_the_tested_plan_and_only_from_a_draft_with_no_conversions(opened):
+    refused = opened.post(f"/s/{NAME}/sweep/use", data={"target": "bracket:0.22", "from": "65", "to": "74"}, follow_redirects=False)
+    d = opened.app.drafts[EXAMPLE]
+    assert (
+        refused.status_code == 303 and "conversions%20set" in refused.headers["set-cookie"] and d.values["fill"] != "1"
+    )  # entered amounts
+    assert d.values["conv_mode"] == "entered" and not d.dirty
+    edit(opened, tab="conversions", conv_mode="none", fill="0")
     r = opened.post(f"/s/{NAME}/sweep/use", data={"target": "bracket:0.22", "from": "65", "to": "74"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].endswith("/conversions")
-    d = opened.app.drafts[EXAMPLE]
     got = {k: d.values[k] for k in ("conv_mode", "fill", "fill_kind", "fill_bracket", "fill_from", "fill_to")}
     assert got == dict(conv_mode="none", fill="1", fill_kind="bracket", fill_bracket="22", fill_from="65", fill_to="74")
     c = d.built.scenario.conversions
     assert c.fills[0].value == D("0.22") and not c.entered and c.schedule is None  # nothing acts as a floor
     assert 'option value="bracket" selected>Federal tax bracket' in opened.get(f"/s/{NAME}/conversions").text
     marked = sweep(opened, **{"from": "65", "to": "74"}).text  # the plan is now the 22% fill over these ages: that row is marked
-    assert marked.count("current plan") == 1 and "The plan as it stands" not in marked
+    assert marked.count("current plan") == 1 and "The plan as it stands" not in marked and "Add as target 1<span" not in marked
+    before = dict(d.values)
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "irmaa:2", "from": "66", "to": ""})  # it has a target now: refused
+    assert d.values == before
+    edit(opened, tab="conversions", fill="0")
+    assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "none"}).status_code == 404  # no conversions is the plan, not a target
+    assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "bracket:0.99"}).status_code == 404
     opened.post(f"/s/{NAME}/sweep/use", data={"target": "irmaa:2", "from": "66", "to": ""})
     assert (d.values["fill_kind"], d.values["fill_irmaa"], d.values["fill_to"]) == ("irmaa", "2", "") and d.built.cmp
-    opened.post(f"/s/{NAME}/sweep/use", data={"target": "none"})
-    assert d.values["fill"] == "0" and d.built.scenario.conversions is None
-    assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "bracket:0.99"}).status_code == 404
 
 
 def test_sweep_table_has_a_fill_warnings_column(opened):
@@ -1007,7 +1024,10 @@ def test_each_limit_has_its_own_compare_button_and_the_whole_plan_test_is_a_coll
 def cells_of(html, name):
     """The three difference cells of the comparison row headed `name`."""
     m = re.search(rf'<th scope="row">{re.escape(name)}(?: <span[^>]*>[^<]*</span>)?</th>(.*?)</tr>', unescape(html), re.S)
-    return re.findall(r'<td class="n[^"]*">([^<]*)</td>', m[1])[:3]
+    cells = re.findall(r'<td class="n[^"]*">(.*?)</td>', m[1])[:3]
+    return [
+        re.sub(r"<[^>]*>", "", re.sub(r"<span.*?</span>", "", c)).strip() for c in cells
+    ]  # the best row's figure carries a "highest" beside it
 
 
 def built_outcome(b):
@@ -1111,7 +1131,7 @@ def test_opening_the_tab_with_conversions_off_and_a_contribution_to_roth_1_still
     assert sweep(opened).status_code == 200  # reports or runs, never a server error
 
 
-def test_an_agi_row_applies_the_tested_yearly_change_and_the_placeholders_follow_edits(opened):
+def test_the_whole_plan_tests_blank_age_placeholders_follow_edits(opened):
     edit(
         opened,
         tab="conversions",
@@ -1123,15 +1143,8 @@ def test_an_agi_row_applies_the_tested_yearly_change_and_the_placeholders_follow
         fill_from="60",
         fill_to="64",
     )
-    key = re.search(r'name="target" value="(agi:[^"]+)"', sweep(opened, **{"from": "62", "to": "66"}).text)[1]
-    edit(opened, tab="conversions", fill_change="5")  # the draft's rate moves on after the test ran
-    opened.post(f"/s/{NAME}/sweep/use", data={"target": key, "from": "62", "to": "66"})
-    f = opened.app.drafts[EXAMPLE].built.scenario.conversions.fills[0]
-    assert (f.kind, f.value, f.change) == ("agi", D(90000), D("0.02"))
     out = edit(opened, tab="conversions", fill_from="61", fill_to="63").text
-    assert re.search(r'id="sweep-now"[^>]*data-from="61"[^>]*data-to="63"', out) or re.search(
-        r'data-from="61"[^>]*data-to="63"[^>]*id="sweep-now"', out
-    )
+    assert re.search(r'id="sweep-now"[^>]*data-from="61"[^>]*data-to="63"', out) and "61 to 63" in out
 
 
 def test_step_2_calls_each_block_a_target_and_its_kind_select_fill_to(opened):
@@ -1148,6 +1161,56 @@ def test_step_2_calls_each_block_a_target_and_its_kind_select_fill_to(opened):
     assert step2.count(">Fill to</label>") == 3 and "None (only step 1)" in step2 and "Add another target</button>" in step2
     one_limit(opened)
     assert "Where targets overlap, the lowest one sets the amount." in compare(opened, 1).text
+
+
+def test_the_highest_value_row_shows_a_small_muted_highest_beside_its_figure_not_a_badge_in_the_name(opened):
+    one_limit(opened)
+    body = re.sub(r"\s+", " ", compare(opened, 1).text)
+    assert body.count('class="hi"') == 1 and 'class="tag' not in body and 'class="btag' not in body
+    row = re.search(r"<tr[^>]*>(?:(?!</tr>).)*class=\"hi\".*?</tr>", body)[0]
+    assert re.search(r'<th scope="row">[^<]*</th>', row)  # the name cell holds the name only
+    assert re.search(
+        r'<td class="n[^"]*"><strong>[^<]+</strong> <span class="hi" aria-hidden="true">highest</span><span class="sr-only"> highest projected value</span></td>',
+        row,
+    )
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ".hi { " in css and "white-space: nowrap" in css.split(".hi { ")[1].split("}")[0]
+
+
+def test_the_comparison_says_which_rows_are_missing_for_want_of_aca_or_medicare_inputs_in_the_span(opened):
+    assert (
+        "ACA income limits aren't compared" not in compare(opened, 0).text
+    )  # example: no ACA block, but the span (65 on) has no year before 65
+    edit(opened, tab="conversions", conv_mode="none", fill="1", fill_kind="bracket", fill_bracket="22", fill_from="60", fill_to="70")
+    r = compare(opened, 1).text
+    assert "ACA income limits aren't compared because the plan has no ACA inputs. Add them in" in r
+    assert (
+        f'<a href="/s/{NAME}/setup#f-aca">Setup</a> under Health insurance.' in r and "IRMAA tiers aren't compared" not in r
+    )  # has Medicare
+    edit(opened, tab="conversions", fill_from="66", fill_to="70", **{"medicare": "0"})
+    r = compare(opened, 1).text
+    assert "ACA income limits aren't compared" not in r and "IRMAA tiers aren't compared because the plan has no Medicare inputs." in r
+    assert f'<a href="/s/{NAME}/setup#f-medicare">Setup</a>' in r
+    edit(opened, tab="conversions", fill_from="55", fill_to="60")  # nothing at 65 or later, and before 65
+    r = compare(opened, 1).text
+    assert "ACA income limits aren't compared" in r and "IRMAA tiers aren't compared" not in r
+    edit(
+        opened, tab="conversions", fill_from="60", fill_to="70", **{"aca": "1", "aca_expenses": "1"}
+    )  # with an ACA block its rows are there
+    assert "ACA income limits aren't compared" not in compare(opened, 1).text
+
+
+def test_the_aca_kind_says_it_only_caps_income_when_the_plan_has_no_aca_inputs(opened):
+    page = unescape(opened.get(f"/s/{NAME}/conversions").text)
+    assert page.count("Without ACA inputs this only caps income. Premium credits aren't modeled. Add them in") == 3  # one per target block
+    assert (
+        f'<a href="/s/{NAME}/setup#f-aca">Setup</a> under Health insurance.' in page
+        and '<option value="aca">ACA income limit</option>' in page
+    )
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ".fslot:not(:has(option[value=aca]:checked)) .k-aca" in css  # shown only while the ACA kind is chosen
+    aca_on(opened)
+    assert "Without ACA inputs" not in opened.get(f"/s/{NAME}/conversions").text
 
 
 def test_brand_links_home_and_the_outside_links_are_in_the_footer(opened):
@@ -1716,16 +1779,13 @@ def test_a_bad_field_in_slot_2_shows_under_that_slot_and_a_hidden_kind_is_not_re
     assert d.built.errors == {"fill2_to": "Ends before it starts"}
 
 
-def test_use_in_plan_puts_the_tested_limit_in_slot_1_and_clears_slots_2_and_3(opened):
-    edit(opened, "conversions", conv_mode="entered", **SLOTS_23)
+def test_add_as_target_1_clears_targets_2_and_3_kept_behind_a_none(opened):
+    edit(opened, "conversions", conv_mode="none", fill="0", **SLOTS_23)
     d = opened.app.drafts[EXAMPLE]
     opened.post(f"/s/{NAME}/sweep/use", data={"target": "bracket:0.24", "from": "65", "to": "74"})
     assert (d.values["conv_mode"], d.values["fill"], d.values["fill_kind"], d.values["fill_bracket"]) == ("none", "1", "bracket", "24")
     assert (d.values["fill2_kind"], d.values["fill3_kind"]) == ("none", "none")
     assert [(f.kind, f.value) for f in d.built.scenario.conversions.fills] == [("bracket", D("0.24"))]
-    edit(opened, "conversions", **SLOTS_23)
-    opened.post(f"/s/{NAME}/sweep/use", data={"target": "none"})
-    assert d.values["fill"] == "0" and (d.values["fill2_kind"], d.values["fill3_kind"]) == ("none", "none")
 
 
 def test_posting_the_conversions_form_unchanged_leaves_the_draft_clean_with_several_limits(opened):
@@ -1858,20 +1918,6 @@ def test_removing_a_limit_leaves_a_clean_draft_clean_only_when_nothing_changes(o
     d = opened.app.drafts[EXAMPLE]
     remove(opened, 2)  # no limits at all: the scenario is as it was
     assert not d.dirty
-
-
-def test_replacing_with_an_agi_row_takes_the_yearly_change_the_row_was_tested_at_from_its_key(opened):
-    edit(
-        opened, "conversions", conv_mode="none", fill_kind="bracket", fill_change="7", fill2_kind="agi", fill2_agi="90000", fill2_change="2"
-    )
-    d = opened.app.drafts[EXAMPLE]
-    opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000:0.02", "from": "62", "to": "66"})
-    assert (d.values["fill_kind"], d.values["fill_agi"], d.values["fill_change"], d.values["fill2_kind"]) == ("agi", "90000", "2", "none")
-    f = d.built.scenario.conversions.fills
-    assert [(x.kind, x.change) for x in f] == [("agi", D("0.02"))]  # the run that was measured
-    edit(opened, "conversions", fill_kind="bracket", fill_change="7")  # the draft's own rate is not read: a key without one means 0
-    opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
-    assert d.values["fill_change"] == "0"
 
 
 def test_set_by_words():
