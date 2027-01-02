@@ -45,6 +45,12 @@ def test_library_first_run_seeds_the_example_and_shows_the_notice(c):
     assert f"{s.start_year}–{s.start_year + s.years - 1}" in r.text
 
 
+def test_results_link_down_to_downloads_and_wrap_the_year_table_for_its_export(opened):
+    html = opened.get(f"/s/{NAME}/results").text
+    assert '<a href="#h-dl">' in html and 'id="h-dl"' in html
+    assert '<div class="tfig"><div class="scroll"><table class="years">' in html
+
+
 def test_present_value_names_its_rate_and_the_chart_names_its_dollars(opened):
     html = opened.get(f"/s/{NAME}/results").text
     assert "present value at 3% a year" in html

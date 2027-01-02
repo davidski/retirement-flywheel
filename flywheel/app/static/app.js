@@ -139,8 +139,35 @@ const addExport = () => document.querySelectorAll(".fig:not(:has(> .xport))").fo
 });
 addExport();
 document.addEventListener("htmx:afterSettle", addExport);
+
+// Year table: Copy / CSV of the columns shown, as displayed. Each cell's first text node only, so a row's
+// Break-even tag and warning popover stay out. The all-columns CSV is in the downloads section.
+const tableCsv = (t) => [...t.rows].map((r) => [...r.cells].map((c) => {
+  const v = (c.firstChild?.textContent ?? "").trim().replace(/\u2212/g, "-"); // typographic minus reads as text in spreadsheets
+  return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+}).join(",")).join("\r\n");
+const tableCols = () => document.querySelector('.tabs2 [aria-current="true"]')?.dataset.label ?? "table";
+const addTableExport = () => document.querySelectorAll(".tfig:not(:has(> .xport))").forEach((f) =>
+  f.insertAdjacentHTML("afterbegin", `<div class="xport">${window.isSecureContext ? '<button type="button" data-t="copy" title="Copy the columns shown as CSV">Copy</button>' : ""}<button type="button" data-t="csv" title="Download the columns shown as CSV">CSV</button></div>`));
+addTableExport();
+document.addEventListener("htmx:afterSettle", addTableExport);
 document.addEventListener("click", async (e) => {
-  const b = e.target.closest?.(".xport button");
+  const b = e.target.closest?.(".tfig .xport button");
+  if (!b) return;
+  const csv = tableCsv(b.closest(".tfig").querySelector("table")), label = b.textContent;
+  try {
+    if (b.dataset.t === "copy") { await navigator.clipboard.writeText(csv); b.textContent = "Copied"; }
+    else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = `${slug()}-${tableCols().toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000); b.textContent = "Saved";
+    }
+  } catch (err) { console.error(err); b.textContent = "Failed"; }
+  setTimeout(() => (b.textContent = label), 1500);
+});
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.(".fig .xport button");
   if (!b) return;
   const svg = [...b.closest(".fig").querySelectorAll("svg.chart")].find((s) => s.getClientRects().length); // the visible one (sweep)
   const label = b.textContent;
