@@ -55,10 +55,13 @@ Python 3.12 or later, plus one of these installers:
 
 ### Install and run
 
-Install the `flywheel` command with `pipx`:
+Install the `flywheel` command with `pipx`, add its folder to your PATH, then
+open a new terminal and run it:
 
 ```sh
 pipx install retirement-flywheel
+pipx ensurepath
+# open a new terminal, then:
 flywheel
 ```
 
@@ -66,17 +69,18 @@ Or with `uv`:
 
 ```sh
 uv tool install retirement-flywheel
+uv tool update-shell
+# open a new terminal, then:
 flywheel
 ```
 
+The PATH step is safe to repeat; it changes nothing if the folder is already
+on your PATH. Without it, `flywheel` may say `command not found` (or
+`'flywheel' is not recognized…` on Windows). If `pipx` itself is not found,
+use `python3 -m pipx` in its place (`python` or `py` on Windows).
+
 To try the app once without installing it, run
 `uvx --from retirement-flywheel flywheel`.
-
-If the install prints a "not on PATH" warning, or running `flywheel` says
-`command not found` (or `'flywheel' is not recognized…` on Windows), run
-`python3 -m pipx ensurepath` or `uv tool update-shell` (whichever installer you
-used), then open a new terminal. On Windows, use `python` or `py` in place of
-`python3` if that's the command you have.
 
 `flywheel` opens `http://127.0.0.1:8765` in your browser. To use another port
 and open the browser yourself, run `flywheel --port 9000 --no-browser`. Press
