@@ -184,8 +184,8 @@ the tax it adds, and the account the tax was paid from.
 2. In **Setup**, enter your birth years (and birth months, which place a Social
    Security claim and date the early-withdrawal penalty's 59½), balances,
    spending, Social Security benefits, and state tax.
-3. In **Roth conversions**, set step 1 (amounts by year, a calculated
-   schedule, or none), then optionally a step 2 limit to convert more up to.
+3. In **Roth conversions**, set step 1 (none, a calculated
+   schedule, or amounts you enter), then optionally a step 2 limit to convert more up to.
 4. Click **Save** to keep your changes. Results recalculate as you type, but
    nothing is stored until you save.
 5. Test the targets, then check a few years in **Year detail**.

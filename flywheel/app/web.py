@@ -629,11 +629,16 @@ async def compare_tab(request):
 
 
 def apply(d, f):
+    kind = d.values["fill_kind"]
     for k, v in f.items():
         if form.accepts(k):
             d.values[k] = form.clean(k, v)
-    if "fill_kind" in f:  # the Limit select is the fill's on/off switch
-        d.values["fill"] = "0" if d.values["fill_kind"] == "none" else "1"
+    if "fill_kind" in f:  # the Limit select is the fill's on/off switch; "none" is never stored, the last kind stays
+        off = d.values["fill_kind"] == "none"
+        if "fill" not in f:  # a page opened before the select existed posts its own fill: that wins
+            d.values["fill"] = "0" if off else "1"
+        if off:
+            d.values["fill_kind"] = kind
 
 
 async def edit(request):

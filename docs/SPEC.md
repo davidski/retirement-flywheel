@@ -1466,8 +1466,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
   shows that amount to the cent).
   The year-by-year conversion amounts are entered
   conversions (7.6). The Roth conversions tab owns all conversion inputs, in two
-  steps: "1. First, convert this much" (the mode: Enter by year, Calculated
-  schedule, None), the converting person, the calculated schedule's fields, and
+  steps: "1. First, convert this much" (the mode: None, Calculated
+  schedule, Amounts you enter), the converting person, the calculated schedule's fields, and
   "2. Then convert more, up to a limit, if it isn't reached yet" (the fill of
   7.6.1). Step 2's Limit select is the fill's on/off switch: None (only step 1)
   is off; Federal tax bracket, Medicare IRMAA tier, ACA income limit and AGI amount

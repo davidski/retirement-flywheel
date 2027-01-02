@@ -5,17 +5,18 @@
 {% if no_results %}
 <p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to see this table.</p>
 {% else %}
-<p class="sub">{% if mode == "entered" %}Type an amount for any year. Each row updates as you type: where the conversion lands in the federal brackets, how much room is left before the next rate, and what stays in the IRA.{% elif mode == "schedule" %}These amounts come from the calculated schedule below. To type your own for each year, switch to Enter by year; the calculated amounts are kept as the starting point.{% else %}No amounts are set by year. Add a calculated schedule or amounts by year, or set a limit below.{% endif %} The Withdraw column takes money out of the conversion account in any mode, up to what it holds after the year's conversion.</p>
-<h3>1. First, convert this much</h3>
-<div class="modes" role="group" aria-label="1. First, convert this much">
-  {% for m, label in (("entered", "Enter by year"), ("schedule", "Calculated schedule"), ("none", "None")) %}
-  <form method="post" action="/s/{{ name|slug }}/conversions/mode"><input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="mode" value="{{ m }}"><button{% if m == mode %} aria-pressed="true"{% endif %}>{{ label }}</button></form>
-  {% endfor %}
-</div>
+<p class="sub">{% if mode == "entered" %}Type an amount for any year. Each row updates as you type: where the conversion lands in the federal brackets, how much room is left before the next rate, and what stays in the IRA.{% elif mode == "schedule" %}These amounts come from the calculated schedule below. To type your own for each year, switch to Amounts you enter; the calculated amounts are kept as the starting point.{% else %}No amounts are set by year. Add a calculated schedule or amounts by year, or set a limit below.{% endif %} The Withdraw column takes money out of the conversion account in any mode, up to what it holds after the year's conversion.</p>
+{% for m in ("entered", "schedule", "none") %}<form id="mode-{{ m }}" method="post" action="/s/{{ name|slug }}/conversions/mode"></form>{% endfor %}
 <form id="conv-form" class="convform" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-target="#conv-grid" hx-swap="innerHTML" hx-sync="this:replace">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="conversions">
 <div class="copts">
-  <div>
+  <div class="stepbox">
+  <h3>1. First, convert this much</h3>
+  <div class="modes" role="group" aria-label="1. First, convert this much">
+    {% for m, label in (("none", "None"), ("schedule", "Calculated schedule"), ("entered", "Amounts you enter")) %}
+    <button form="mode-{{ m }}" name="mode" value="{{ m }}"{% if m == mode %} aria-pressed="true"{% endif %}>{{ label }}</button>
+    {% endfor %}
+  </div>
   {{ sel("conv_source", "Convert from", (("p1_ira", "IRA 1"), ("p2_ira", "IRA 2"))) }}
   {{ sel("conv_target", "Into", (("p1_roth", "Roth 1"), ("p2_roth", "Roth 2"), ("conv", "Conversion Roth"))) }}
   {% if v.conv_target == "conv" %}{{ fld("conv_balance", "Conversion Roth balance", "$") }}{{ fld("conv_return", "Conversion Roth return", "%") }}{% endif %}
@@ -24,7 +25,7 @@
   {{ fld("conv_from", "From age") }}{{ fld("conv_to", "To age (blank for the end of the plan)") }}
   {% endif %}
   </div>
-  <div class="fillbox">
+  <div class="stepbox">
   <h3>2. Then convert more, up to a limit, if it isn't reached yet</h3>
   <p class="note">Unsure which target to use? <a href="/s/{{ name|slug }}/sweep">Test targets</a> without changing your plan.</p>
   {{ sel("fill_kind", "Limit", (("none", "None (only step 1)"), ("bracket", "Federal tax bracket"), ("irmaa", "Medicare IRMAA tier"), ("aca", "ACA income limit"), ("agi", "AGI amount"))) }}

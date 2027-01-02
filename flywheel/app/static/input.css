@@ -353,13 +353,13 @@
   .over { margin-left: 6px; color: var(--color-bad); font-size: .9375rem; }
   .modes { display: flex; margin-bottom: 12px; }  /* a segmented control: the pressed segment is the mode in use */
   .modes button { border-radius: 0; margin-left: -1px; }
-  .modes form:first-child button { border-radius: 3px 0 0 3px; margin-left: 0; }
-  .modes form:last-child button { border-radius: 0 3px 3px 0; }
+  .modes button:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
+  .modes button:last-child { border-radius: 0 3px 3px 0; }
   .modes button[aria-pressed=true] { background: var(--color-ink); color: var(--color-paper); }
   .bar-aca { stroke: var(--color-bad); stroke-width: 2; stroke-dasharray: 3 2; }
   .sw-aca { width: 3px; height: 14px; background: var(--color-bad); }
   .copts { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 0 44px; margin-bottom: 14px; max-width: 64rem; }
-  .fillbox { border-top: 2px solid var(--color-ink); padding-top: 6px; }
+  .stepbox { border-top: 2px solid var(--color-ink); padding-top: 6px; }
   .convform:has(#f-fill_kind option[value=none]:checked) .when-fill,
   .convform:not(:has(#f-fill_kind option[value=bracket]:checked)) .k-bracket,
   .convform:not(:has(#f-fill_kind option[value=irmaa]:checked)) .k-irmaa,

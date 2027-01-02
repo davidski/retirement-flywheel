@@ -569,8 +569,8 @@ def test_conversions_tab_has_the_fill_controls_and_the_mode_in_use(opened):
         assert f'name="{key}"' in html
     assert 'name="fill"' not in html and 'aria-label="1. First, convert this much"' in html
     assert "2. Then convert more, up to a limit, if it isn't reached yet" in html
-    assert 'option value="none" selected>None (only step 1)' in html and ">Federal tax bracket<" in html and ">Enter by year<" in html
-    assert 'aria-pressed="true">Enter by year' in html and 'name="conv_amount"' not in html  # schedule inputs only in that mode
+    assert 'option value="none" selected>None (only step 1)' in html and ">Federal tax bracket<" in html and ">Amounts you enter<" in html
+    assert 'aria-pressed="true">Amounts you enter' in html and 'name="conv_amount"' not in html  # schedule inputs only in that mode
     opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "schedule"})
     html = opened.get(f"/s/{NAME}/conversions").text
     assert 'aria-pressed="true">Calculated schedule' in html and all(f'name="conv_{k}"' in html for k in ("amount", "change", "from", "to"))
@@ -585,13 +585,39 @@ def test_the_limit_select_switches_the_fill_on_and_off(opened):
     assert 'option value="none" selected>' in opened.get(f"/s/{NAME}/conversions").text
 
 
+def test_posting_the_conversions_form_unchanged_with_the_fill_off_leaves_the_draft_clean(opened):
+    opened.get(f"/s/{NAME}/conversions")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert 'option value="none" selected>' in html
+    r = edit(opened, "conversions", fill_kind="none")
+    d = opened.app.drafts[EXAMPLE]
+    assert r.status_code == 200 and not d.dirty and (d.values["fill"], d.values["fill_kind"]) == ("0", "bracket")
+
+
+def test_a_stale_page_posting_its_own_fill_and_fill_on_alone_still_build(opened):
+    edit(opened, "conversions", fill_kind="none")
+    d = opened.app.drafts[EXAMPLE]
+    edit(opened, "conversions", fill="0", fill_kind="bracket")  # a page from before the Limit select: its fill is honoured
+    assert d.values["fill"] == "0" and d.built.scenario.conversions.fill is None
+    edit(opened, "conversions", fill_kind="none")
+    r = edit(opened, "conversions", fill="1")  # no fill_kind: the stored kind (never "none") is used
+    assert r.status_code == 200 and (d.values["fill"], d.values["fill_kind"]) == ("1", "bracket") and d.built.scenario.conversions.fill
+
+
+def test_the_mode_buttons_sit_in_step_1_and_post_through_forms_outside_the_conversions_form(opened):
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert html.index('id="mode-entered"') < html.index('id="conv-form"') < html.index('form="mode-entered"')
+    opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "none"})
+    assert 'form="mode-none" name="mode" value="none" aria-pressed="true"' in opened.get(f"/s/{NAME}/conversions").text
+
+
 def test_fill_results_are_read_only_and_entered_amounts_become_floors(opened):
     r = fill_on(opened, conv_mode="none", fill_from="65", fill_to="66")
     assert 'name="conv_2027"' not in r.text and "Converted" not in r.text  # read-only, one column
     html = opened.get(f"/s/{NAME}/conversions").text
     assert "Fill to target" in opened.get(f"/s/{NAME}/results").text and 'name="conv_2027"' not in html
     r = fill_on(opened, conv_mode="entered")
-    assert 'name="conv_2027"' in r.text and "Floor" in r.text and "Converted" in r.text
+    assert 'name="conv_2027"' in r.text and "Amount<br>you enter" in r.text and "Converted" in r.text
     row = lambda y: int(
         re.search(rf'name="conv_{y}".*?</td>\s*<td>([\d,]+)</td>', r.text, re.S).group(1).replace(",", "")
     )  # converted column
