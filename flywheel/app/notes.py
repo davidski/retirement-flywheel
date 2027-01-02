@@ -113,21 +113,27 @@ KINDS = {
         lambda d: d["account"],
         lambda f, d: f"the conversion is cut to what the {d['account']} holds",
         lambda f, d: (
-            f"{usd(d['want'])} was set to convert from the {d['account']}, but only {usd(d['take'])} is available, so that is converted."
+            f"{usd(d['want'])} was set to convert from the {d['account']}, but it is empty, so nothing is converted."
+            if not d["take"]
+            else f"{usd(d['want'])} was set to convert from the {d['account']}, but only {usd(d['take'])} is available, so that is converted."
         ),
     ),
     "cwd_cap": (
         lambda d: d["account"],
         lambda f, d: f"the withdrawal from {d['account']} is cut to what it holds after the conversion",
         lambda f, d: (
-            f"{usd(d['want'])} was set to withdraw from the {d['account']}, but it holds {usd(d['take'])} after this year's conversion, so that is withdrawn."
+            f"{usd(d['want'])} was set to withdraw from the {d['account']}, but it is empty after this year's conversion, so nothing is withdrawn."
+            if not d["take"]
+            else f"{usd(d['want'])} was set to withdraw from the {d['account']}, but it holds {usd(d['take'])} after this year's conversion, so that is withdrawn."
         ),
     ),
     "wd_cap": (
         lambda d: d["account"],
         lambda f, d: f"the scheduled withdrawal from the {d['account']} is cut to what it holds",
         lambda f, d: (
-            f"{usd(d['want'])} was scheduled to withdraw from the {d['account']}, but only {usd(d['take'])} is available at that point in the year, so that is withdrawn."
+            f"{usd(d['want'])} was scheduled to withdraw from the {d['account']}, but it is empty at that point in the year, so nothing is withdrawn."
+            if not d["take"]
+            else f"{usd(d['want'])} was scheduled to withdraw from the {d['account']}, but only {usd(d['take'])} is available at that point in the year, so that is withdrawn."
         ),
     ),
     "qcd_early": (
@@ -141,10 +147,12 @@ KINDS = {
         lambda d: d["source"],
         lambda f, d: f"the QCD from the {d['source']} is cut to what is allowed",
         lambda f, d: (
-            f"{usd(d['want'])} was set as a QCD from the {d['source']}, but only {usd(d['take'])} can be paid: "
+            f"{usd(d['want'])} was set as a QCD from the {d['source']}, but {'none' if not d['take'] else 'only ' + usd(d['take'])} can be paid: "
             + (
                 f"the owner's annual QCD limit is {usd(d['limit'])}, less any QCDs already paid this year."
                 if d["bound"] == "limit"
+                else f"the {d['source']} is empty."
+                if not d["take"]
                 else f"the {d['source']} holds only {usd(d['take'])} for it."
             )
         ),
