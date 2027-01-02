@@ -463,7 +463,10 @@
   .downloads { margin-top: 2rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 16px 32px; } .downloads h3 { grid-column: 1 / -1; margin-bottom: 0; } .downloads .btn { margin-bottom: 6px; }
   .fig { margin: 0 0 18px; position: relative; max-width: 1180px; }  /* as wide as .chart, so .xport sits on the chart */
   .xport { position: absolute; top: 0; right: 0; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; z-index: 1; }
-  .fig:hover .xport, .xport:focus-within { opacity: 1; }
+  .tfig { position: relative; width: fit-content; max-width: 100%; }  /* the year table's Copy / CSV pair, same look as the charts' */
+  .tfig > .xport { top: auto; bottom: 100%; margin-bottom: 6px; }  /* above the header row, beside the column tabs, so it covers no cell */
+  .dljump { margin: 0 0 14px; } .dljump .sum { color: var(--color-mute); font-size: .9375rem; }
+  .fig:hover .xport, .tfig:hover .xport, .xport:focus-within { opacity: 1; }
   @media (hover: none) { .xport { opacity: .6; } }
   .xport button { font-size: 12px; padding: 1px 7px; border: 1px solid var(--color-rule); border-radius: 4px; background: var(--color-paper); color: var(--color-mute); cursor: pointer; }
   .xport button:hover { color: var(--color-ink); border-color: var(--color-mute); }
