@@ -599,3 +599,10 @@ def test_shares_outside_zero_to_one_are_clamped_and_flagged():
     s, _, flags = rpm.scenario({**CELLS, "E276": float(net * D("1.38")), "E277": float(net * 2)}.get)
     assert s.allocation is None and s.qualified_share == 1  # 0 undistributed, no tax-exempt -> no allocation
     assert {(f.ref, f.category) for f in flags} == {("Setup!E276", "changed"), ("Setup!E277", "changed")}
+
+
+def test_entered_conversions_and_withdrawals_import_to_the_cent():
+    """RPM's entered amounts are often formula results (150573.97344); the import keeps cents."""
+    s = rpm.scenario({**CELLS, "E329": "e", "C344": 9000.61534, "C345": 9000.4, "D344": 1500.005}.get)[0]
+    assert s.conversions.entered[:2] == ((s.start_year, D("9000.62")), (s.start_year + 1, D("9000.40")))
+    assert s.conversions.withdrawals[0] == (s.start_year, D("1500.01"))
