@@ -17,8 +17,8 @@
 {% endif %}</div>
 <p class="sub">{{ cf.span }}, {{ dol.label|lower }}, amounts in thousands. Arrow thickness is proportional to the amount.{% if not year and not nominal %} Each year is divided by inflation since the first plan year, and the Inflation arrow is what that takes off the balances carried from one year to the next.{% endif %}</p>
 <figure class="fig">
-  {{ cf.svg|safe }}
   <ul class="key" aria-label="Key to the chart">{% for cls, text in cf.key %}<li><i class="sw {{ cls }}"></i>{{ text }}</li>{% endfor %}</ul>
+  {{ cf.svg|safe }}
 </figure>
 <section aria-labelledby="h-bal">
   <h3 id="h-bal">Each column balances: start + in − out = end</h3>
