@@ -848,6 +848,8 @@ bracket top that caps every year while another target binds in some of them.
   unfavourable colour where it is worse, the best row's bar outlined. The line above
   the table words the ages tested as the target summaries do, so a From age of 0 reads as no
   lower bound ("covered up to age 70", "covered the whole plan"), never "ages 0".
+  The From age placeholder and the "blank uses" hint show the converting person's first age
+  where the plan's own From age is blank (0).
   A row has **Add** only when the draft has no conversions (step 1
   None, no targets): it puts the tested target in slot 1 over the tested ages,
   so the plan is exactly the run that was measured and keeps following the
@@ -1710,8 +1712,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
     is ticked (view state only: it is not stored in the scenario and never makes
     the draft unsaved, and a grid update leaves it as it was). While any year has
     an amount, $0 included, the column shows and the box is on and locked, since
-    entered money is never hidden. The sentence that explains the column names
-    the selected Into account and follows it as it changes. The conversion
+    entered money is never hidden. A note under the box explains the column
+    while the box is ticked; it names the selected Into account and follows it as it changes. The conversion
     column's header reads "Converted", with the accounts in text for screen
     readers. Withdrawals work in every mode (entered, calculated, none, with or without a fill;
     with none of those, the account's opening balance is what they draw on). Blank
