@@ -138,6 +138,16 @@ To get new tax years, update your copy:
 - With `uvx`, add `--refresh` to the command once to fetch the latest version.
 - From a source checkout, run `git pull`.
 
+If you installed from GitHub (a `git+https://` address), upgrading keeps
+pulling from GitHub. To switch to the PyPI release, reinstall it once:
+
+- With `pipx`, run `pipx install --force retirement-flywheel`.
+- With `uv tool`, run `uv tool install --force retirement-flywheel`.
+- With `uvx`, use `uvx --from retirement-flywheel flywheel` in place of the
+  GitHub address.
+
+Your scenarios are kept: they are stored outside the install.
+
 Years after the last data file are projected by indexing. Federal brackets
 and deductions grow with the **Inflation** rate you set in Setup; a rate of 0
 freezes them. IRMAA tiers and state figures follow their own rules, and some
