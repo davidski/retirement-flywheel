@@ -10,7 +10,7 @@ baseline: the same plan with no Roth conversions. You see what a
 conversion schedule gains or costs in present value. It is a projection, not
 financial or tax advice.
 
-![Results tab for a sample couple: portfolio balance of the plan against the no-conversion baseline, with Social Security and first-RMD markers, above the plan-minus-baseline chart](docs/images/results.png)
+![Results tab for a sample couple: portfolio balance of the plan against the no-conversion baseline, with Social Security and first-RMD markers, above the plan-minus-baseline chart](https://raw.githubusercontent.com/davidski/retirement-flywheel/main/docs/images/results.png)
 
 *The Results tab, showing the built-in example couple.*
 
@@ -27,20 +27,20 @@ financial or tax advice.
   such as a sunset.
 - **Taxable-account cost basis** - Enter an opening basis and sales to cover
   spending realize long-term capital gains, which RPM does not model. See
-  [cost basis](docs/SPEC.md#45-taxable-account-cost-basis).
+  [cost basis](https://github.com/davidski/retirement-flywheel/blob/main/docs/SPEC.md#45-taxable-account-cost-basis).
 - **Every number shown** - A year table with CSV export, a Year detail tab
   that traces one year's cash flows and tax-return lines, and a Cash flow tab
   that shows where the money went.
 - **Checked results** - Federal tax and the ACA credit are checked against
   PolicyEngine-US, and results against RPM v27. See
-  [VALIDATION.md](docs/VALIDATION.md).
+  [VALIDATION.md](https://github.com/davidski/retirement-flywheel/blob/main/docs/VALIDATION.md).
 - **RPM workbook import** - Bring in an RPM v26 or v27 workbook's Setup
   inputs; anything it cannot map is flagged.
 
 It also models two people, Social Security claiming and spousal benefits,
 inherited IRAs, QCDs, an annuity, and cash events.
 
-The full rules are in the [specification](docs/SPEC.md).
+The full rules are in the [specification](https://github.com/davidski/retirement-flywheel/blob/main/docs/SPEC.md).
 
 ## Getting started
 
@@ -89,13 +89,13 @@ your own scenario from the scenario list (click **All scenarios** in
 the header), where you can also rename, duplicate, delete, or import an RPM
 workbook. Results recalculate as you type; click **Save** to keep your changes.
 
-![Setup tab for the example couple: the section index and the Who and when inputs, with the What you own section below](docs/images/setup.png)
+![Setup tab for the example couple: the section index and the Who and when inputs, with the What you own section below](https://raw.githubusercontent.com/davidski/retirement-flywheel/main/docs/images/setup.png)
 
 *The Setup tab for the same example.*
 
-New to the app? [Getting started](docs/GETTING-STARTED.md) walks through the
+New to the app? [Getting started](https://github.com/davidski/retirement-flywheel/blob/main/docs/GETTING-STARTED.md) walks through the
 example couple: which inputs matter most and what each result means.
-The [parameter reference](docs/PARAMETERS.md) lists every scenario input the engine takes.
+The [parameter reference](https://github.com/davidski/retirement-flywheel/blob/main/docs/PARAMETERS.md) lists every scenario input the engine takes.
 
 You can also [run the engine from the command line](#programmatic-use) or
 [connect an AI agent](#use-with-an-ai-agent).
@@ -124,8 +124,8 @@ redeploy loses them. Save your changes before you restart the server.
 
 ## Updating
 
-Tax figures live in data files, one per tax year: [`flywheel/data/2026.toml`](flywheel/data/2026.toml),
-[`flywheel/data/2027.toml`](flywheel/data/2027.toml) and so on. Each value cites its source, such
+Tax figures live in data files, one per tax year: [`flywheel/data/2026.toml`](https://github.com/davidski/retirement-flywheel/blob/main/flywheel/data/2026.toml),
+[`flywheel/data/2027.toml`](https://github.com/davidski/retirement-flywheel/blob/main/flywheel/data/2027.toml) and so on. Each value cites its source, such
 as an IRS revenue procedure. Updating to a new tax year is a data change, not a
 code change.
 
@@ -140,7 +140,7 @@ Years after the last data file are projected by indexing. Federal brackets
 and deductions grow with the **Inflation** rate you set in Setup; a rate of 0
 freezes them. IRMAA tiers and state figures follow their own rules, and some
 figures, such as Social Security and NIIT thresholds, are not indexed. See
-[indexing after the last data year](docs/SPEC.md#81-indexing-after-the-last-data-year)
+[indexing after the last data year](https://github.com/davidski/retirement-flywheel/blob/main/docs/SPEC.md#81-indexing-after-the-last-data-year)
 for the full list.
 
 To add a tax year yourself in a source checkout:
@@ -168,10 +168,10 @@ To turn it on, select **Reproduce RPM v27 quirks** in the **RPM compatibility**
 section, the last on the Setup tab. The switch turns on every reproduced quirk
 at once.
 
-Review the [list of reproduced quirks](docs/SPEC.md#13a-reproduced-behind-parity)
+Review the [list of reproduced quirks](https://github.com/davidski/retirement-flywheel/blob/main/docs/SPEC.md#13a-reproduced-behind-parity)
 to decide whether you want each behavior. Differences that remain are listed
-under [documented divergences](docs/SPEC.md#13b-divergences) and
-[RPM data differences](docs/SPEC.md#13c-known-rpm-v27-data-differences).
+under [documented divergences](https://github.com/davidski/retirement-flywheel/blob/main/docs/SPEC.md#13b-divergences) and
+[RPM data differences](https://github.com/davidski/retirement-flywheel/blob/main/docs/SPEC.md#13c-known-rpm-v27-data-differences).
 
 ## Programmatic use
 
@@ -218,7 +218,7 @@ fill to different tax targets.
 > policy before you give an agent your real figures, or use rounded or made-up
 > numbers. The app itself never sends your data anywhere.
 
-The [`flywheel` skill](skills/flywheel/SKILL.md) teaches an agent such as
+The [`flywheel` skill](https://github.com/davidski/retirement-flywheel/blob/main/skills/flywheel/SKILL.md) teaches an agent such as
 Claude Code to write scenarios, run `flywheel run`, and read its results.
 
 Install the skill globally with the [Skills CLI](https://skills.sh/docs/cli):
@@ -286,4 +286,4 @@ sensitive matters. Never post your financial information to GitHub!
 
 ### License
 
-Licensed under the [MIT License](LICENSE). Not financial or tax advice.
+Licensed under the [MIT License](https://github.com/davidski/retirement-flywheel/blob/main/LICENSE). Not financial or tax advice.
