@@ -74,7 +74,7 @@ def test_each_row_is_the_plan_run_with_that_fill():
     st = Settings()
     for r in sw.rows:
         kind, value = r.target
-        c = dataclasses.replace(s.conversions, fill=Fill(kind, value, 66, 68) if kind else None)
+        c = dataclasses.replace(s.conversions, fills=(Fill(kind, value, 66, 68),) if kind else ())
         run = dataclasses.replace(s, conversions=c)
         assert r.plan == outcome(run, project(run), st)
     assert sw.baseline == outcome(derive_baseline(s), project(derive_baseline(s)), st)
@@ -89,7 +89,10 @@ def test_entered_and_calculated_amounts_are_replaced_not_a_floor():
 
 def test_default_ages_follow_the_plans_own_conversions():
     assert default_ages(scen()) == (66, None)  # no conversions: the first plan year to the horizon
-    assert default_ages(scen(conv=dict(fill=Fill("bracket", D("0.22"), 62, 70)))) == (62, 70)
+    assert default_ages(scen(conv=dict(fills=(Fill("bracket", D("0.22"), 62, 70),)))) == (62, 70)
+    two = (Fill("bracket", D("0.12"), 60, 65), Fill("aca", D("4"), 65, 74))
+    assert default_ages(scen(conv=dict(fills=two))) == (60, 74)  # several limits: their whole span
+    assert default_ages(scen(conv=dict(fills=(*two, Fill("bracket", D("0.22"), 70, None))))) == (60, None)
     assert default_ages(scen(conv=dict(schedule=Schedule(D(1), D(0), 65, None)))) == (65, None)
     # born 1960: 2026 -> 66, 2028 -> 68; a zero amount is not a conversion
     assert default_ages(scen(conv=dict(entered=((2026, D(1)), (2027, D(0)), (2028, D(5)), (2030, D(0)))))) == (66, 68)
@@ -158,9 +161,9 @@ def test_target_list_adds_the_aca_limits_with_an_aca_block_and_the_plans_own_agi
     assert targets_for(both) == DEFAULT_TARGETS
     assert targets_for(both, aca=True) == DEFAULT_TARGETS + ACA_TARGETS
     assert targets_for(both, irmaa=True, aca=True) == DEFAULT_TARGETS + IRMAA_TARGETS + ACA_TARGETS
-    own = scen(conv=dict(fill=Fill("agi", D(90000), 66, 70, D("0.02"))))
+    own = scen(conv=dict(fills=(Fill("agi", D(90000), 66, 70, D("0.02")),)))
     assert targets_for(own) == DEFAULT_TARGETS + (("agi", D(90000)),)
-    assert targets_for(scen(conv=dict(fill=Fill("aca", D(2))))) == DEFAULT_TARGETS  # only an AGI fill adds a row
+    assert targets_for(scen(conv=dict(fills=(Fill("aca", D(2)),)))) == DEFAULT_TARGETS  # only an AGI fill adds a row
 
 
 def test_aca_rows_run_with_or_without_the_medicare_model():
@@ -170,21 +173,21 @@ def test_aca_rows_run_with_or_without_the_medicare_model():
     low, high = (r.plan for r in sw.rows)
     assert low.ending > high.ending  # 150% of 15,650 = 23,475 converted, against 62,600 at 400% (more tax)
     assert sw.rows[0].plan == outcome(
-        dataclasses.replace(s, conversions=dataclasses.replace(s.conversions, fill=Fill("aca", D("1.5"), 61, 61))),
-        project(dataclasses.replace(s, conversions=dataclasses.replace(s.conversions, fill=Fill("aca", D("1.5"), 61, 61)))),
+        dataclasses.replace(s, conversions=dataclasses.replace(s.conversions, fills=(Fill("aca", D("1.5"), 61, 61),))),
+        project(dataclasses.replace(s, conversions=dataclasses.replace(s.conversions, fills=(Fill("aca", D("1.5"), 61, 61),)))),
         Settings(),
     )
 
 
 def test_agi_row_is_the_plans_own_amount_and_yearly_change():
     own = Fill("agi", D(80000), 66, 68, D("0.05"))
-    s = scen(years=3, conv=dict(fill=own))
+    s = scen(years=3, conv=dict(fills=(own,)))
     sw = sweep(s, targets=targets_for(s), ages=(66, 68))
     r = row(sw, "agi", 80000)
     assert r.plan == outcome(s, project(s), Settings())  # the plan itself, change included
     flat = sweep(s, targets=(("agi", D(80000)),), ages=(66, 68)).rows[0]
     assert flat.plan == r.plan  # the same run: the row takes the plan's change, not 0
-    other = dataclasses.replace(s, conversions=dataclasses.replace(s.conversions, fill=Fill("agi", D(80000), 66, 68)))
+    other = dataclasses.replace(s, conversions=dataclasses.replace(s.conversions, fills=(Fill("agi", D(80000), 66, 68),)))
     assert sweep(other, targets=(("agi", D(80000)),), ages=(66, 68)).rows[0].plan != r.plan  # with no change it differs
 
 

@@ -502,17 +502,21 @@ async def sweep_use(request):
         lo, hi = sweep_ages(f)
     except ValueError as e:
         return back(name, "sweep", error=str(e))
+    off = dict(fill2_kind="none", fill3_kind="none")  # one limit per run: slots 2 and 3 are cleared (SPEC 7.6.2)
     if key == "none":
-        d.values.update(fill="0", conv_mode="none")
+        d.values.update(fill="0", conv_mode="none", **off)
     elif target := views.target_of(key):  # a fill with no set amounts: nothing acts as a floor (SPEC 9.5)
         kind, level = target
         field = {"bracket": "fill_bracket", "irmaa": "fill_irmaa", "aca": "fill_aca", "agi": "fill_agi"}[kind]
-        d.values.update(  # an AGI row is the plan's own: its yearly change stays as it is
+        own = sweep.own_agi(d.shown.scenario) if d.shown else None  # the run's yearly change: the plan's own AGI limit's (any slot), else 0
+        d.values.update(  # an AGI row is the plan's own
             conv_mode="none",
             fill="1",
             fill_kind=kind,
             fill_from=str(lo or 0),
             fill_to="" if hi is None else str(hi),
+            **off,
+            **({"fill_change": form.txt(own.change * 100) if own else "0"} if kind == "agi" else {}),
             **{field: form.txt(level if kind in ("irmaa", "agi") else level * 100)},
         )
     else:
@@ -669,14 +673,18 @@ async def edit(request):
 
 async def addrow(request):
     """The current setup fields (as an edit applies them), then one more blank row in a numbered table (steps, temporary
-    expenses, bracket tables). The page goes to the new row; a draft that was clean and is unchanged by the fields stays clean."""
+    expenses, bracket tables) or another conversion limit (add=fill). The page goes to the new row; a draft that was clean and is unchanged by the fields stays clean."""
     name = name_of(request)
     d, f = editable(request, name), await body(request)
-    if (pre := request.query_params.get("add")) not in form.ROWS:
+    if (pre := request.query_params.get("add")) not in (*form.ROWS, "fill"):
         raise HTTPException(422)
     before, was_clean = dict(d.values), not d.dirty
     apply(d, f)
     same = d.values == before
+    if pre == "fill":  # SPEC 7.6.2: another conversion limit; a real change to the plan, so the draft turns unsaved
+        key = form.add_limit(d.values)
+        d.rebuild()
+        return Response(headers={"HX-Redirect": f"/s/{store.slug(name)}/conversions#f-{key}", "HX-Refresh": "true"} if key else {})
     key = form.add_row(d.values, pre)
     if was_clean and same:
         d.saved = dict(d.values)
@@ -685,20 +693,23 @@ async def addrow(request):
 
 
 async def removerow(request):
-    """The current setup fields, then row `row` of a numbered table deleted, as addrow does. A draft that was clean stays
+    """The current setup fields, then row `row` of a numbered table (or conversion limit `row`, pre "fill") deleted, as addrow does. A draft that was clean stays
     clean when the deletion leaves the scenario as it was (a blank row)."""
     name = name_of(request)
     d, f = editable(request, name), await body(request)
     pre, row = request.query_params.get("remove"), request.query_params.get("row", "")
-    if pre not in form.ROWS or not row.isdigit():
+    if pre not in (*form.ROWS, "fill") or not row.isdigit():
         raise HTTPException(422)
     old, was_clean = d.built, not d.dirty
     apply(d, f)
-    if not form.remove_row(d.values, pre, int(row)):
+    if not (form.remove_limit(d.values, int(row)) if pre == "fill" else form.remove_row(d.values, pre, int(row))):
         raise HTTPException(422)
     d.rebuild()
     if was_clean and old.scenario and (d.built.scenario, d.built.settings) == (old.scenario, old.settings):
         d.saved = dict(d.values)
+    if pre == "fill":  # SPEC 7.6.2: the tab reloads at the limit before the one removed (the first, for the first)
+        focus = ("fill", "fill", "fill2")[int(row) - 1]
+        return Response(headers={"HX-Redirect": f"/s/{store.slug(name)}/conversions#f-{focus}_kind", "HX-Refresh": "true"})
     key = f"{pre}{min(int(row), form.rows(d.values, pre))}_{form.ROWS[pre][0][-1]}"
     # the anchor is already on the stale page, so the redirect alone would not reload it
     return Response(headers={"HX-Redirect": f"/s/{store.slug(name)}/setup#f-{key}", "HX-Refresh": "true"})

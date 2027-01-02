@@ -693,10 +693,10 @@ under its target. Plan only: the baseline has none (9.1). Not part of RPM
 parity; the `parity` switch changes nothing here, and a scenario without a fill
 gives exactly the same results as before.
 
-- **Setting** (`Conversions.fill`): a target kind and a level (below), and the
+- **Setting** (`Conversions.fills`, up to three, 7.6.2): a target kind and a level (below), and the
   source IRA owner's first and last age (as a calculated series, 7.6; blank end
-  age = to the horizon, start default = the first plan year). One kind per
-  scenario.
+  age = to the horizon, start default = the first plan year). The rest of this
+  section describes one limit.
 - **With entered or calculated conversions**: they are a floor. The year's
   conversion is the larger of the entered or calculated amount and the fill
   amount; a fill never lowers one. A calculated series keeps growing from its own
@@ -756,8 +756,79 @@ gives exactly the same results as before.
   first, a bigger conversion leaves less to draw and moves withdrawals to a
   tax-free account. The result still meets the target and the next multiple
   fails, but a larger one might also meet it.
-- Not modeled: a combined target (the lower of two measures), per-year
-  targets, and a fill from more than one source IRA.
+- Not modeled: per-year targets, and a fill from more than one source IRA.
+
+#### 7.6.2 Several limits
+
+Use: an ACA limit in the years before Medicare, then an IRMAA tier; or a
+bracket top that caps every year while another limit binds in some of them.
+
+- **Setting**: up to three limits (`Conversions.fills`), each a 7.6.1 fill with
+  its own kind, level, age range and, for `agi`, yearly change. Kinds may repeat
+  (12% to 64, then 22% from 65). Empty slots are left out; with none, the plan
+  has no fill. A plan with one limit is exactly the 7.6.1 fill.
+- **Active limits**: a limit is active in a year when the source IRA owner's
+  age is in its range. Ranges may overlap; where they do, the limit that allows
+  the smallest conversion that year sets the amount. This is intended: IRMAA looks back
+  two years (6.1), so the income at 63 sets the surcharge at 65 and an IRMAA
+  limit from 63 can run alongside an ACA limit to 64.
+- **Amount**: the largest conversion on the 7.6.1 grid for which every active
+  limit holds. Under the 7.6.1 assumption that each measure does not fall as the
+  conversion rises, that is the smallest of the amounts each active limit
+  allows alone. A year with no active limit has no fill. The floor (entered or
+  calculated amounts) and the cap are unchanged.
+- **Solving**: solve each active limit on its own as in 7.6.1, in slot order,
+  each from the year's opening state (a trial leaves no trace). The year's
+  amount is the smallest answer; one more trial at it closes the year, unless
+  the last search already ended there. No search is bounded by another, so the
+  answer of each limit is its 7.6.1 answer even where a measure does not rise
+  with the conversion (7.6.1 Limits). The year's trials stay within about 40 per
+  active limit, plus one.
+- **Warnings** (9.4): "already exceeded with no fill" is given for each limit
+  that fails. "Stops at what the IRA can convert" applies when the cap is below
+  every active limit's answer. With more than one limit in the plan, both name
+  each limit by slot and level ("limit 2 (AGI $90,000)") and the tab's notes do the
+  same; with one limit the wording is as in 7.6.1. The sweep's warning count
+  (9.5) is years with any fill warning, so a year counts once.
+- **Storage**: a scenario file holds `conversions.fills`, a list of up to three
+  limits; a file saved before this (`conversions.fill`, one limit or `null`)
+  loads as a list of one, unchanged. The editor's keys for slot 1 are
+  `fill` (on or off), `fill_kind`, `fill_bracket`, `fill_irmaa`, `fill_aca`,
+  `fill_agi`, `fill_change`, `fill_from`, `fill_to`; slots 2 and 3 repeat them as
+  `fill2_*` and `fill3_*`, as scheduled withdrawals number their slots (7.2).
+  Slot 2 and 3's `_kind` includes `none` (the default), which leaves the slot
+  out; slot 1's Limit of None sets `fill` off and keeps its kind. A slot counts
+  only when the slot before it does: a limit kept behind a None is not read.
+- **Tab** (Roth conversions, step 2): one block per slot: Limit, its level,
+  From age and To age. Slots 2 and 3 show once the slot before has a limit,
+  behind an "Add another limit" button, which turns the next slot into a
+  limit (a 22% bracket to start with) and reloads the tab, as Setup's Add row
+  does.
+  Each block has a × beside its Limit select, as Setup's rows do (slots 2 and 3
+  always; slot 1 while a second limit shows). Removing limit N moves the later limits up, so no gap is left;
+  the last slot becomes None, and removing the only limit is the same as a
+  Limit of None. The move is made by the server from the posted form, so the
+  draft, Save and Discard changes treat it as any other edit.
+- **Set by** (Roth conversions grid): with at least one limit in the plan, a
+  column beside the converted amount says what set each year's conversion, and
+  the row's screen-reader text repeats it. "Minimum": the step 1 amount was
+  more than the limits allow, so it stands as the floor. The binding limit's
+  label ("ACA 400%", "IRMAA tier 0", "22% bracket", "AGI $90,000"): a limit set
+  the amount (the first such limit when two allow the same). "All of IRA 1": the
+  IRA's cap stopped the conversion below every active limit. Blank: nothing
+  converted, or no limit is active that year. The engine carries it on each year
+  (`YearRow.fill_by`) and changes no figure.
+- **Test targets** (9.5): each run still sweeps one limit. "Use in plan" sets
+  step 1 to None, puts the tested limit in slot 1 and clears slots 2 and 3, so
+  the plan is exactly the run that was measured and keeps following the limit
+  when other inputs change. Copying a plan's converted amounts into amounts you
+  enter is a possible separate action, not part of this. With several limits the
+  plan is no single target: no row is marked "current plan", the default ages
+  span all the limits (earliest start to latest end), and an AGI row carries the first AGI limit's amount and
+  yearly change; Use in plan on an AGI row sets that same yearly change.
+- **Compare** and the baseline: unchanged (the baseline has no fill).
+- **Not covered**: a limit on a measure other than the four kinds, a
+  per-limit source IRA, and more than three slots.
 
 ### 7.7 Automatic withdrawals
 
@@ -985,7 +1056,7 @@ shortfall together.
   amounts alternate between two values; stop then too, at the larger one, so the
   taxable account keeps its minimum. Report any other non-convergence.
   Never depend on spreadsheet-style iterative calculation.
-- A fill-to-target conversion (7.6.1) is an outer search around the year: each
+- A fill-to-target conversion (7.6.1, 7.6.2) is an outer search around the year (one search per active limit): each
   trial conversion runs the whole year, this solve included, so the target holds
   after the loop settles.
 - The realized gain on taxable-account sales (4.5) is part of each trial: a
@@ -1251,8 +1322,9 @@ rounded (3.2).
   the larger of $1 and `Round_To`), and an unlisted account holding a balance
   then (7.7).
 - An entered conversion or scheduled withdrawal capped by the available balance.
-- A fill-to-target conversion (7.6.1) whose target is already exceeded with no
-  fill, or that stops at what the IRA can convert while the target has room.
+- A fill-to-target conversion (7.6.1, 7.6.2) whose target is already exceeded with no
+  fill (one warning per failing limit), or that stops at what the IRA can convert while
+  every active limit has room.
 - SPIA purchase skipped (price above the funding account's start balance).
 - QCD before the eligible age or above the annual limit.
 - Missed RMD: a 10-year inherited IRA with a balance after its deadline (other
@@ -1466,13 +1538,13 @@ Audience: an open-source successor to RPM for Bogleheads users.
   shows that amount to the cent).
   The year-by-year conversion amounts are entered
   conversions (7.6). The Roth conversions tab owns all conversion inputs, in two
-  steps: "1. First, convert this much" (the mode: None, Calculated
-  schedule, Amounts you enter), the converting person, the calculated schedule's fields, and
+  steps: "1. First, convert this much" (the mode: None, Amounts you
+  enter, Calculated schedule), the converting person, the calculated schedule's fields, and
   "2. Then convert more, up to a limit, if it isn't reached yet" (the fill of
   7.6.1). Step 2's Limit select is the fill's on/off switch: None (only step 1)
   is off; Federal tax bracket, Medicare IRMAA tier, ACA income limit and AGI amount
   are the kinds, each with a control fitted to it, the ages, and for AGI a yearly
-  change. With a fill,
+  change. Add another limit (7.6.2) adds a second and a third block of the same. With a limit, the conversions grid adds a Set by column (7.6.2). With a fill,
   entered or calculated amounts are its floor and the converted amount is shown
   read-only beside them. Setup has no conversion section; its header shows the mode. With the ACA estimate on, the bars mark where
   ACA income reaches 100% and 400% of the poverty guideline. Setup's Health
@@ -1485,8 +1557,8 @@ Audience: an open-source successor to RPM for Bogleheads users.
   the Compare tab's lifetime figures add each person's ACA-eligible years for plan and
   baseline. The Test targets tab's checkboxes add the IRMAA tiers (with the
   IRMAA surcharge model) and the ACA limits (with an ACA estimate). "Use in plan" sets the
-  fill fields (on, kind, level, the swept ages; an AGI row keeps the plan's
-  yearly change) and the amounts mode to none, so no set amounts act as a floor.
+  fill fields of limit 1 (on, kind, level, the swept ages; an AGI row keeps the plan's
+  yearly change), clears limits 2 and 3, and sets the amounts mode to none, so no set amounts act as a floor.
 - **Editor scope**: the demo's inputs plus income streams, inherited IRAs, both
   Social Security cases, returns and allocation (4.2 to 4.4: asset-class
   returns, a mix per account, rebalancing, the glide path, and the

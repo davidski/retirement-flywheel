@@ -579,9 +579,9 @@ def test_conversions_tab_has_the_fill_controls_and_the_mode_in_use(opened):
 def test_the_limit_select_switches_the_fill_on_and_off(opened):
     fill_on(opened, fill_kind="aca")
     d = opened.app.drafts[EXAMPLE]
-    assert (d.values["fill"], d.values["fill_kind"]) == ("1", "aca") and d.built.scenario.conversions.fill.kind == "aca"
+    assert (d.values["fill"], d.values["fill_kind"]) == ("1", "aca") and d.built.scenario.conversions.fills[0].kind == "aca"
     edit(opened, "conversions", fill_kind="none")
-    assert d.values["fill"] == "0" and d.built.scenario.conversions.fill is None
+    assert d.values["fill"] == "0" and d.built.scenario.conversions.fills == ()
     assert 'option value="none" selected>' in opened.get(f"/s/{NAME}/conversions").text
 
 
@@ -612,10 +612,10 @@ def test_a_stale_page_posting_its_own_fill_and_fill_on_alone_still_build(opened)
     edit(opened, "conversions", fill_kind="none")
     d = opened.app.drafts[EXAMPLE]
     edit(opened, "conversions", fill="0", fill_kind="bracket")  # a page from before the Limit select: its fill is honoured
-    assert d.values["fill"] == "0" and d.built.scenario.conversions.fill is None
+    assert d.values["fill"] == "0" and d.built.scenario.conversions.fills == ()
     edit(opened, "conversions", fill_kind="none")
     r = edit(opened, "conversions", fill="1")  # no fill_kind: the stored kind (never "none") is used
-    assert r.status_code == 200 and (d.values["fill"], d.values["fill_kind"]) == ("1", "bracket") and d.built.scenario.conversions.fill
+    assert r.status_code == 200 and (d.values["fill"], d.values["fill_kind"]) == ("1", "bracket") and d.built.scenario.conversions.fills[0]
 
 
 def test_the_mode_buttons_sit_in_step_1_and_post_through_forms_outside_the_conversions_form(opened):
@@ -815,7 +815,7 @@ def test_use_this_sets_the_aca_and_agi_fill_fields(opened):
         "60",
         "64",
     )
-    f = d.built.scenario.conversions.fill
+    f = d.built.scenario.conversions.fills[0]
     assert (f.kind, f.value, f.start_age, f.end_age) == ("aca", D("2.5"), 60, 64)
     # the plan's own AGI fill is a row of the sweep, and Use in plan over other ages keeps its amount and yearly change
     edit(
@@ -833,7 +833,7 @@ def test_use_this_sets_the_aca_and_agi_fill_fields(opened):
     assert "AGI at $90,000 (the plan&#39;s own amount)" in body or "AGI at $90,000 (the plan's own amount)" in body
     assert body.count(">Use in plan</button>") == 7 + 1
     opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
-    f = d.built.scenario.conversions.fill
+    f = d.built.scenario.conversions.fills[0]
     assert (f.kind, f.value, f.change, f.start_age, f.end_age) == ("agi", D(90000), D("0.02"), 62, 66)
     assert opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:abc"}).status_code == 404
     for bad in ("agi:NaN", "agi:Infinity", "agi:sNaN"):
@@ -853,7 +853,7 @@ def test_use_this_sets_the_fill_fields_with_no_set_amounts_and_none_turns_the_fi
     got = {k: d.values[k] for k in ("conv_mode", "fill", "fill_kind", "fill_bracket", "fill_from", "fill_to")}
     assert got == dict(conv_mode="none", fill="1", fill_kind="bracket", fill_bracket="22", fill_from="65", fill_to="74")
     c = d.built.scenario.conversions
-    assert c.fill.value == D("0.22") and not c.entered and c.schedule is None  # nothing acts as a floor
+    assert c.fills[0].value == D("0.22") and not c.entered and c.schedule is None  # nothing acts as a floor
     assert 'option value="bracket" selected>Federal tax bracket' in opened.get(f"/s/{NAME}/conversions").text
     marked = sweep(opened, **{"from": "65", "to": "74"}).text  # the plan is now the 22% fill over these ages: that row is marked
     assert marked.count("current plan") == 1 and "The plan as it stands" not in marked
@@ -1390,3 +1390,229 @@ def test_setup_notes_are_tied_to_their_fields(opened):
         ("ssp1_extra", "hint-ss-extra_to"),
     ):
         assert re.search(rf'id="f-{key}"[^>]*aria-describedby="err-{key} {hint}"', html)
+
+
+SLOTS_23 = dict(
+    fill_kind="bracket", fill_bracket="12", fill_from="62", fill_to="64",
+    fill2_kind="aca", fill2_aca="250", fill2_from="60", fill2_to="64",
+    fill3_kind="agi", fill3_agi="90000", fill3_change="2", fill3_from="65", fill3_to="70",
+)  # fmt: skip
+
+
+def test_limits_2_and_3_save_and_load(opened):
+    r = edit(opened, "conversions", conv_mode="none", **SLOTS_23)
+    d = opened.app.drafts[EXAMPLE]
+    assert r.status_code == 200 and d.dirty
+    got = [(f.kind, f.value, f.start_age, f.end_age, f.change) for f in d.built.scenario.conversions.fills]
+    assert got == [("bracket", D("0.12"), 62, 64, 0), ("aca", D("2.5"), 60, 64, 0), ("agi", D(90000), 65, 70, D("0.02"))]
+    opened.post(f"/s/{NAME}/save")
+    saved, st = store.load(EXAMPLE, folder=opened.app.folder)
+    assert len(saved.conversions.fills) == 3
+    opened.app.drafts.clear()
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert 'option value="aca" selected>' in html and 'option value="agi" selected>' in html
+    assert 'name="fill2_aca" value="250"' in html and 'name="fill3_agi" value="90000"' in html and 'name="fill3_to" value="70"' in html
+    v = form.values_of(saved, st)
+    assert {k: v[k] for k in SLOTS_23 if k != "fill3_change"} == {k: s for k, s in SLOTS_23.items() if k != "fill3_change"}
+    assert opened.app.drafts[EXAMPLE].values["fill"] == "1" and not opened.app.drafts[EXAMPLE].dirty  # loads as it was saved
+
+
+def test_a_slot_set_to_none_is_cleared_and_slots_2_and_3_follow_slot_1(opened):
+    edit(opened, "conversions", conv_mode="none", **SLOTS_23)
+    d = opened.app.drafts[EXAMPLE]
+    edit(opened, "conversions", fill2_kind="none")  # the second is cleared: the chain stops there, so the third is not read either
+    assert [f.kind for f in d.built.scenario.conversions.fills] == ["bracket"] and d.values["fill2_kind"] == "none"
+    edit(opened, "conversions", fill2_kind="aca", fill3_kind="none")
+    assert [f.kind for f in d.built.scenario.conversions.fills] == ["bracket", "aca"]
+    edit(opened, "conversions", fill_kind="none")  # no first limit: no limits, whatever the others hold
+    assert d.values["fill"] == "0" and d.built.scenario.conversions is None and d.values["fill2_kind"] == "aca"
+
+
+def test_a_bad_field_in_slot_2_shows_under_that_slot_and_a_hidden_kind_is_not_read(opened):
+    edit(opened, "conversions", conv_mode="none", fill_kind="bracket", fill2_kind="aca", fill2_aca="x", fill3_kind="agi", fill3_agi="y")
+    d = opened.app.drafts[EXAMPLE]
+    assert set(d.built.errors) == {"fill2_aca", "fill3_agi"}
+    edit(opened, "conversions", fill2_kind="none")
+    assert d.built.errors == {}  # the third is behind a None second: hidden, so not read
+    edit(opened, "conversions", fill2_kind="bracket", fill3_kind="none", fill_from="70", fill2_from="70", fill2_to="65")
+    assert d.built.errors == {"fill2_to": "Ends before it starts"}
+
+
+def test_use_in_plan_puts_the_tested_limit_in_slot_1_and_clears_slots_2_and_3(opened):
+    edit(opened, "conversions", conv_mode="entered", **SLOTS_23)
+    d = opened.app.drafts[EXAMPLE]
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "bracket:0.24", "from": "65", "to": "74"})
+    assert (d.values["conv_mode"], d.values["fill"], d.values["fill_kind"], d.values["fill_bracket"]) == ("none", "1", "bracket", "24")
+    assert (d.values["fill2_kind"], d.values["fill3_kind"]) == ("none", "none")
+    assert [(f.kind, f.value) for f in d.built.scenario.conversions.fills] == [("bracket", D("0.24"))]
+    edit(opened, "conversions", **SLOTS_23)
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "none"})
+    assert d.values["fill"] == "0" and (d.values["fill2_kind"], d.values["fill3_kind"]) == ("none", "none")
+
+
+def test_posting_the_conversions_form_unchanged_leaves_the_draft_clean_with_several_limits(opened):
+    opened.get(f"/s/{NAME}/conversions")  # no limits: the three Limit selects all show None
+    assert edit(opened, "conversions", fill_kind="none", fill2_kind="none", fill3_kind="none").status_code == 200
+    assert not opened.app.drafts[EXAMPLE].dirty
+    edit(opened, "conversions", conv_mode="none", **SLOTS_23)
+    opened.post(f"/s/{NAME}/save")
+    opened.app.drafts.clear()
+    opened.get(f"/s/{NAME}/conversions")
+    d = opened.app.drafts[EXAMPLE]
+    same = {k: d.values[k] for k in SLOTS_23}
+    assert edit(opened, "conversions", **same).status_code == 200 and not d.dirty
+
+
+def remove(c, n, **kw):
+    return c.post(f"/s/{NAME}/removerow?remove=fill&row={n}", data={"_tab": "conversions", **kw})
+
+
+def add(c, **kw):
+    return c.post(f"/s/{NAME}/addrow?add=fill", data={"_tab": "conversions", **kw})
+
+
+def limits(d):
+    return [(f.kind, f.value, f.start_age, f.end_age) for f in d.built.scenario.conversions.fills]
+
+
+def test_removing_limit_2_of_3_moves_3_up_and_clears_the_last(opened):
+    edit(opened, "conversions", conv_mode="none", **SLOTS_23)
+    d = opened.app.drafts[EXAMPLE]
+    r = remove(opened, 2, **SLOTS_23)  # the browser posts the whole form with the button's value
+    assert r.headers["HX-Redirect"].endswith("/conversions#f-fill_kind") and r.headers["HX-Refresh"] == "true"
+    assert limits(d) == [("bracket", D("0.12"), 62, 64), ("agi", D(90000), 65, 70)]
+    assert (d.values["fill2_kind"], d.values["fill2_agi"], d.values["fill2_change"], d.values["fill2_from"]) == ("agi", "90000", "2", "65")
+    assert {k: v for k, v in d.values.items() if k.startswith("fill3_")} == {f"fill3_{k}": v for k, v in form.FILL_SLOT.items()}
+
+
+def test_removing_limit_1_of_2_moves_2_into_1(opened):
+    edit(opened, "conversions", conv_mode="none", **SLOTS_23)
+    d = opened.app.drafts[EXAMPLE]
+    remove(opened, 2, **SLOTS_23)
+    r = remove(opened, 1)
+    assert r.headers["HX-Redirect"].endswith("#f-fill_kind")
+    assert limits(d) == [("agi", D(90000), 65, 70)] and (d.values["fill"], d.values["fill_kind"], d.values["fill2_kind"]) == (
+        "1",
+        "agi",
+        "none",
+    )
+    assert d.values["fill_change"] == "2" and d.values["fill_from"] == "65"
+
+
+def test_removing_the_only_limit_is_limit_none_and_removing_3_focuses_limit_2(opened):
+    edit(opened, "conversions", conv_mode="none", fill_kind="aca", fill_aca="250")
+    d = opened.app.drafts[EXAMPLE]
+    remove(opened, 1)
+    assert (
+        d.values["fill"] == "0" and d.built.scenario.conversions is None and (d.values["fill_kind"], d.values["fill_aca"]) == ("aca", "250")
+    )
+    edit(opened, "conversions", **SLOTS_23)
+    r = remove(opened, 3)
+    assert r.headers["HX-Redirect"].endswith("#f-fill2_kind") and [x[0] for x in limits(d)] == ["bracket", "aca"]
+    assert remove(opened, 9).status_code == 422 and remove(opened, 0).status_code == 422  # not a slot
+
+
+def test_removing_then_adding_the_same_values_again_matches_the_saved_draft(opened):
+    edit(opened, "conversions", conv_mode="none", **SLOTS_23)
+    opened.post(f"/s/{NAME}/save")
+    d = opened.app.drafts[EXAMPLE]
+    assert not d.dirty
+    remove(opened, 2, **SLOTS_23)
+    assert d.dirty and len(limits(d)) == 2
+    # the limits typed back in; a browser posts every field, so the second's leftover AGI fields (from the third moved up) are reset too
+    edit(opened, "conversions", **SLOTS_23, fill2_agi="100000", fill2_change="0")
+    assert limits(d) == [("bracket", D("0.12"), 62, 64), ("aca", D("2.5"), 60, 64), ("agi", D(90000), 65, 70)] and not d.dirty
+    remove(opened, 1, **SLOTS_23)
+    assert d.dirty and d.values["fill_kind"] == "aca"
+    opened.post(f"/s/{NAME}/discard")  # Discard changes restores the saved limits
+    assert len(opened.app.drafts[EXAMPLE].built.scenario.conversions.fills) == 3
+
+
+def test_the_add_and_remove_buttons_are_always_in_the_markup_and_the_css_hides_them(opened):
+    """Only #conv-grid is swapped on an edit, so nothing in step 2 may depend on the stored values: a limit picked in the Limit select must
+    show Add another limit without a reload. The :has rules in app.css hide what has no limit before it."""
+    add_btn = (
+        '<p class="addlimit"><button type="button" hx-post="/s/example_couple/addrow?add=fill" class="btn">Add another limit</button></p>'
+    )
+    x = 'hx-post="/s/example_couple/removerow?remove=fill&amp;row={n}" class="btn rm{first}" aria-label="Remove limit {n}" title="Remove">×</button>'
+    for state in (
+        {},
+        {"fill_kind": "bracket"},
+        {"fill_kind": "bracket", "fill2_kind": "aca"},
+        {"fill_kind": "bracket", "fill2_kind": "aca", "fill3_kind": "agi"},
+    ):
+        if state:
+            edit(opened, "conversions", **state)
+        html = opened.get(f"/s/{NAME}/conversions").text
+        step2 = html.split("<h3>2.")[1].split('id="conv-grid"')[0]
+        assert add_btn in html and 'id="fslot-2" role="group" aria-label="Limit 2"' in html and 'id="fslot-3" role="group"' in html, state
+        assert " hidden" not in step2, state
+        assert all(x.format(n=n, first=" rm-first" if n == 1 else "") in html for n in (1, 2, 3)), state
+    css = (Path(__file__).parent.parent / "flywheel/app/static/app.css").read_text()
+    for hook in (
+        ".stepbox:has(#f-fill_kind option[value=none]:checked) :is(#fslot-2,#fslot-3,.addlimit,.rm-first)",
+        ".stepbox:has(#f-fill2_kind option[value=none]:checked) :is(#fslot-2,#fslot-3,.rm-first)",
+        ".stepbox:has(#f-fill3_kind option[value=none]:checked) #fslot-3",
+        ".stepbox:has(.fslot){padding-right:2.25rem}",  # room for the ×, so it stays inside the box
+    ):
+        assert hook in css, hook
+
+
+def test_add_another_limit_fills_the_next_slot_with_a_default_and_reloads_at_it(opened):
+    assert add(opened).headers.get("HX-Redirect") is None  # no first limit yet: nothing to add to
+    edit(opened, "conversions", conv_mode="none", fill_kind="aca", fill_aca="250")
+    opened.post(f"/s/{NAME}/save")
+    d = opened.app.drafts[EXAMPLE]
+    r = add(opened, fill_kind="aca", fill_aca="250")
+    assert r.headers["HX-Redirect"].endswith("/conversions#f-fill2_kind") and r.headers["HX-Refresh"] == "true"
+    assert (
+        [x[0] for x in limits(d)] == ["aca", "bracket"] and (d.values["fill2_bracket"], d.values["fill2_from"]) == ("22", "65") and d.dirty
+    )
+    assert add(opened).headers["HX-Redirect"].endswith("#f-fill3_kind") and len(limits(d)) == 3
+    assert add(opened).headers.get("HX-Redirect") is None and len(limits(d)) == 3  # three is the most
+    remove(opened, 3)
+    remove(opened, 2)
+    assert not d.dirty  # back to the saved single limit
+
+
+def test_removing_a_limit_leaves_a_clean_draft_clean_only_when_nothing_changes(opened):
+    opened.get(f"/s/{NAME}/conversions")
+    d = opened.app.drafts[EXAMPLE]
+    remove(opened, 2)  # no limits at all: the scenario is as it was
+    assert not d.dirty
+
+
+def test_use_in_plan_for_an_agi_row_takes_the_yearly_change_of_the_plans_agi_limit_in_any_slot(opened):
+    edit(
+        opened, "conversions", conv_mode="none", fill_kind="bracket", fill_change="7", fill2_kind="agi", fill2_agi="90000", fill2_change="2"
+    )
+    d = opened.app.drafts[EXAMPLE]
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
+    assert (d.values["fill_kind"], d.values["fill_agi"], d.values["fill_change"], d.values["fill2_kind"]) == ("agi", "90000", "2", "none")
+    f = d.built.scenario.conversions.fills
+    assert [(x.kind, x.change) for x in f] == [("agi", D("0.02"))]  # the run that was measured
+    edit(opened, "conversions", fill_kind="bracket", fill_change="7")  # no AGI limit left in the plan: the sweep used no yearly change
+    opened.post(f"/s/{NAME}/sweep/use", data={"target": "agi:90000", "from": "62", "to": "66"})
+    assert d.values["fill_change"] == "0"
+
+
+def test_set_by_words():
+    assert [views.set_by(x) for x in (None, ("minimum", ""), ("limit", "ACA 400%"), ("all", "IRA 1"))] == [
+        "",
+        "Minimum",
+        "ACA 400%",
+        "All of IRA 1",
+    ]
+
+
+def test_the_grid_has_a_set_by_column_only_with_a_limit(opened):
+    assert "Set by" not in opened.get(f"/s/{NAME}/conversions").text
+    edit(opened, "conversions", conv_mode="none", fill_kind="bracket", fill_bracket="22", fill_from="65", fill_to="67")
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert '<th scope="col" class="l">Set by</th>' in html and html.count('<td class="l">22% bracket</td>') == 3
+    assert "conversion set by 22% bracket" in html  # in the row's screen-reader text
+    edit(opened, "conversions", conv_mode="entered", conv_2027="900000")  # a step 1 amount above the limit
+    html = opened.get(f"/s/{NAME}/conversions").text
+    assert '<td class="l">Minimum</td>' in html
+    edit(opened, "conversions", fill_kind="none")
+    assert "Set by" not in opened.get(f"/s/{NAME}/conversions").text

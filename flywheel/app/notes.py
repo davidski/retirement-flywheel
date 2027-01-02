@@ -15,15 +15,32 @@ def _up(t: str) -> str:
     return t[0].upper() + t[1:]
 
 
-def _limit_words(f) -> str:
-    """The fill's limit in words (the dollars are in each year's note)."""
+def _limit_words(fills, slot=0) -> str:
+    """The limit of fill `slot` in words (the dollars are in each year's note). A warning that names no slot is the first's."""
+    f = fills[slot] if slot < len(fills) else None
     if f is None:
         return "its limit"
+    if len(fills) > 1:  # several limits (7.6.2): named by slot and level
+        return f"limit {slot + 1} ({f.label()})"
     if f.kind == "bracket":
         return f"the top of the {f.value * 100:.0f}% bracket"
     if f.kind == "irmaa":
         return "the IRMAA threshold with no surcharge" if f.value == 0 else f"the top of IRMAA tier {int(f.value)}"
     return f"{f.value * 100:.0f}% of the poverty guideline" if f.kind == "aca" else "your AGI target"
+
+
+def _cap(fills, d) -> str:
+    """The dollar limit's source: its words in brackets for the one limit, 'ceiling set by limit 2 (AGI $90,000)' with several."""
+    words = _limit_words(fills, d.get("slot", 0))
+    return f"ceiling set by {words}" if len(fills) > 1 else f"limit ({words})"
+
+
+def _under(fills, d, cap=False) -> str:
+    """What has room left when the fill stopped at what the IRA can convert: the target, or with several limits (7.6.2) each of them."""
+    words = [_limit_words(fills, i) for i in d.get("slots", ())]
+    if not words:
+        return "The target" if cap else "the target"
+    return _up(" and ".join(words)) if cap else " and ".join(words)
 
 
 def _age(x) -> str:
@@ -34,20 +51,24 @@ def _are(names) -> tuple[str, str]:
     return (", ".join(names), "is" if len(names) == 1 else "are")
 
 
-# kind: (what groups a run, the run's phrase, the year's note). `f` is the plan's fill, `d` the warning's figures.
+# kind: (what groups a run, the run's phrase, the year's note). `f` is the plan's fills, `d` the warning's figures.
 # A run is consecutive years with the same kind and the same key (the account the warning is about).
 KINDS = {
     "fill_over": (
-        lambda d: d["kind"],
-        lambda f, d: f"{_up(MEASURES[d['kind']])} already above {_limit_words(f)} before any conversion, so nothing extra is converted",
+        lambda d: (d["kind"], d.get("slot")),
         lambda f, d: (
-            f"{_up(MEASURES[d['kind']])} is {usd(d['measure'])}, above the {usd(d['limit'])} limit ({_limit_words(f)}) before any conversion, so nothing extra is converted this year."
+            f"{_up(MEASURES[d['kind']])} already above {_limit_words(f, d.get('slot', 0))} before any conversion, so nothing extra is converted"
+        ),
+        lambda f, d: (
+            f"{_up(MEASURES[d['kind']])} is {usd(d['measure'])}, above the {usd(d['limit'])} {_cap(f, d)} before any conversion, so nothing extra is converted this year."
         ),
     ),
     "fill_capped": (
-        lambda d: d["source"],
-        lambda f, d: f"the fill stopped at what the {d['source']} can convert, with room left under the target",
-        lambda f, d: f"The fill converted {usd(d['converted'])}, all that the {d['source']} can convert. The target still has room.",
+        lambda d: (d["source"], d.get("slots")),
+        lambda f, d: f"the fill stopped at what the {d['source']} can convert, with room left under {_under(f, d)}",
+        lambda f, d: (
+            f"The fill converted {usd(d['converted'])}, all that the {d['source']} can convert. {_under(f, d, True)} still {'have' if len(d.get('slots', ())) > 1 else 'has'} room."
+        ),
     ),
     "conv_cap": (
         lambda d: d["account"],
@@ -146,7 +167,7 @@ def notes(s: Scenario, warnings: list, kinds=None) -> tuple[list[dict], dict[int
     being the row to link to; a warning with no year (plan-wide, or text the engine gave no figures for) is a line with
     year None and no row. `by_year`: the plain-language notes with figures for that year's popover or panel, in the
     year's own dollars. `kinds` limits it to some kinds (and drops the rest, plan-wide ones included)."""
-    f = s.conversions.fill if s.conversions else None
+    fills = s.conversions.fills if s.conversions else ()
     by_year: dict[int, list[str]] = {}
     runs = []  # (first year, kind order, years, key, the first figures)
     plain = []  # (year or None, text)
@@ -163,7 +184,7 @@ def notes(s: Scenario, warnings: list, kinds=None) -> tuple[list[dict], dict[int
         if kinds is not None and kind not in kinds:
             continue
         key_of, _, note = KINDS[kind]
-        by_year.setdefault(w.year, []).append(note(f, w.data))
+        by_year.setdefault(w.year, []).append(note(fills, w.data))
         key = (kind, key_of(w.data))
         run = open_run.get(key)
         if run and run[2][-1] == w.year - 1:
@@ -177,5 +198,5 @@ def notes(s: Scenario, warnings: list, kinds=None) -> tuple[list[dict], dict[int
     for first, k, years, key, d in runs:
         span = str(years[0]) if len(years) == 1 else f"{years[0]}-{years[-1]}"
         n = f" ({len(years)} years)" if len(years) > 1 else ""
-        lines.append((first, k, {"text": f"{span}: {KINDS[key[0]][1](f, d)}{n}", "year": first}))
+        lines.append((first, k, {"text": f"{span}: {KINDS[key[0]][1](fills, d)}{n}", "year": first}))
     return [ln for _, _, ln in sorted(lines, key=lambda t: t[:2])], by_year

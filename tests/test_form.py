@@ -465,17 +465,17 @@ def test_prior_magi_sets_first_year_irmaa():
 def test_fill_fields_build_the_engine_fill():
     f = form.build(
         values(fill="1", fill_kind="agi", fill_agi="123000", fill_change="2.5", fill_from="60", fill_to="70")
-    ).scenario.conversions.fill
+    ).scenario.conversions.fills[0]
     assert (f.kind, f.value, f.change, f.start_age, f.end_age) == ("agi", D(123000), D("0.025"), 60, 70)
-    f = form.build(values(fill="1", fill_kind="aca", fill_aca="250", fill_to="")).scenario.conversions.fill
+    f = form.build(values(fill="1", fill_kind="aca", fill_aca="250", fill_to="")).scenario.conversions.fills[0]
     assert (f.kind, f.value, f.end_age) == ("aca", D("2.5"), None)
     c = form.build(values(fill="1", conv_mode="none")).scenario.conversions
-    assert c.fill.kind == "bracket" and c.fill.value == D("0.22") and c.entered == () and c.schedule is None  # fill alone
+    assert c.fills[0].kind == "bracket" and c.fills[0].value == D("0.22") and c.entered == () and c.schedule is None  # fill alone
     c = form.build(values(fill="1", conv_mode="schedule")).scenario.conversions
-    assert c.schedule and c.fill  # the schedule is the floor
+    assert c.schedule and c.fills  # the schedule is the floor
     c = form.build(values(fill="1")).scenario.conversions
-    assert c.entered and c.fill
-    assert form.build(values(fill="0", fill_kind="aca")).scenario.conversions.fill is None
+    assert c.entered and c.fills
+    assert form.build(values(fill="0", fill_kind="aca")).scenario.conversions.fills == ()
 
 
 def test_fill_fields_that_do_not_apply_are_not_checked():
@@ -501,7 +501,7 @@ def test_a_fill_that_the_engine_runs_changes_the_conversions():
     off = form.build(values()).scenario
     on = form.build(values(fill="1", conv_mode="none", fill_from="65", fill_to="66")).cmp.plan.rows
     assert sum(r.conversion for r in on) > 0 and sum(r.conversion for r in form.build(values(conv_mode="none")).cmp.plan.rows) == 0
-    assert off.conversions.fill is None
+    assert off.conversions.fills == ()
 
 
 def test_aca_fields_build_the_engine_config():
@@ -989,7 +989,9 @@ def test_strip_heirs_tax_matches_the_sweep_in_present_value():
     c = s.conversions
     plan = dataclasses.replace(
         s,
-        conversions=dataclasses.replace(c, entered=(), schedule=None, fill=sweep.Fill("bracket", D("0.22"), *sweep.default_ages(s), D(0))),
+        conversions=dataclasses.replace(
+            c, entered=(), schedule=None, fills=(sweep.Fill("bracket", D("0.22"), *sweep.default_ages(s), D(0)),)
+        ),
     )
     heirs = next(x for x in views.strip(compare(plan, settings=st), plan, False, st) if x["label"].startswith("Heirs"))
     assert heirs["label"] == "Heirs' tax avoided"

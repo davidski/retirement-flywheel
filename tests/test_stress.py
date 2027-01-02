@@ -55,10 +55,10 @@ def random_scenario(seed: int) -> Scenario:
             "ira",
             "conv",
             schedule=pick(None, Schedule(money(80000), D("0.02"), g.randrange(55, 70), g.randrange(70, 85))),
-            fill=pick(
-                None,
-                Fill("bracket", pick(D("0.12"), D("0.22"), D("0.24")), g.randrange(55, 70), g.randrange(70, 80)),
-                Fill("agi", money(300000), 60, 75),
+            fills=pick(
+                (),
+                (Fill("bracket", pick(D("0.12"), D("0.22"), D("0.24")), g.randrange(55, 70), g.randrange(70, 80)),),
+                (Fill("agi", money(300000), 60, 75),),
             ),
         )
     flat = StateRules("Flatland", flat_rate=D("0.04"), flat_base="taxable", standard_deduction=D(5000))

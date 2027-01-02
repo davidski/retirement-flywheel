@@ -65,6 +65,8 @@ STEP_SLOTS, TEMP_SLOTS, BRACKET_ROWS, ADJ_SLOTS = (
     12,
     2,
 )  # rows shown to start with: expense steps, temporary expenses, state bracket rows (SPEC 8.2.1), one-off adjustments
+FILL_PRE = ("fill", "fill2", "fill3")  # SPEC 7.6.2: a limit's keys; slot 1's are the ones from before there were several
+FILL_SLOT = dict(kind="none", bracket="22", irmaa="0", aca="400", agi="100000", change="0", **{"from": "65", "to": "74"})  # slots 2, 3
 FX_SLOTS, ACAE_SLOTS = 2, 2  # excluded foreign income (SPEC 6.1) and entered ACA benchmarks (SPEC 6.2)
 # Numbered tables grow by "Add row" (and to fit a scenario that has more rows) up to MAX_ROWS. Key prefix -> (its fields, rows to start with);
 # "m_" prefixes the second state's inputs (the move, SPEC 8.2.1).
@@ -198,6 +200,7 @@ def _defaults() -> dict[str, str]:
         "fill_change": "0",
         "fill_from": "65",
         "fill_to": "74",
+        **{f"{pre}_{k}": d for pre in FILL_PRE[1:] for k, d in FILL_SLOT.items()},
         "discount_rate": "3",
         "heirs_rate": "20",
         "heirs_divisor": "14.8",
@@ -369,9 +372,9 @@ CHOICES = {
     "conv_target": ("p1_roth", "p2_roth", "conv"),
     **{k: ("", *WO_NAMES) for k in WO_KEYS},
     **{f"{slug}_owner": ("1", "2") for slug, _, _ in ACCOUNT_SLOTS},
-    "fill_kind": FILL_CHOICES,
-    "fill_bracket": FILL_RATES,
-    "fill_irmaa": ("0", "1", "2", "3", "4"),
+    **{f"{pre}_kind": FILL_CHOICES for pre in FILL_PRE},
+    **{f"{pre}_bracket": FILL_RATES for pre in FILL_PRE},
+    **{f"{pre}_irmaa": ("0", "1", "2", "3", "4") for pre in FILL_PRE},
     "heirs_pattern": ("even", "rmd"),
     "inh1_owner": ("1", "2"),
     "inh2_owner": ("1", "2"),
@@ -453,6 +456,34 @@ def accepts(key: str) -> bool:
 def conv_accounts(v: dict[str, str]) -> tuple[str, str]:
     """The conversion's source and target account names as the Roth conversions tab sets them."""
     return SLOT_NAME[v["conv_source"]], SLOT_NAME[v["conv_target"]]
+
+
+def add_limit(v: dict[str, str]) -> str | None:
+    """SPEC 7.6.2: turn the first empty slot after the limits in use into a limit (a 22% bracket to start with); its Limit key, or None
+    when all three are in use or there is no first limit."""
+    if v["fill_kind"] == "none" or v["fill"] != "1":
+        return None
+    pre = next((p for p in FILL_PRE[1:] if v[f"{p}_kind"] == "none"), None)
+    if pre is None:
+        return None
+    v.update({f"{pre}_{k}": d for k, d in FILL_SLOT.items()} | {f"{pre}_kind": "bracket"})
+    return f"{pre}_kind"
+
+
+def remove_limit(v: dict[str, str], n: int) -> bool:
+    """SPEC 7.6.2: remove limit `n` (1 to 3) from the values, shifting the later ones up so no gap is left; the last becomes None with its
+    defaults. Removing the only limit is the Limit select's None. False if there is no such slot."""
+    if n not in (1, 2, 3):
+        return False
+    if n == 1 and v["fill2_kind"] == "none":
+        v["fill"] = "0"
+        return True
+    if n == 1:  # limit 2 becomes the first, which is on
+        v["fill"] = "1"
+    for i in range(n - 1, 2):
+        v.update({f"{FILL_PRE[i]}_{k}": v[f"{FILL_PRE[i + 1]}_{k}"] for k in FILL_SLOT})
+    v.update({f"fill3_{k}": d for k, d in FILL_SLOT.items()})
+    return True
 
 
 def is_conv_key(key: str) -> bool:
@@ -584,28 +615,29 @@ def _allocation(p: _Parse, v: dict[str, str], names: set[str]) -> Allocation | N
         p._fail("ret_method", "The engine rejected this allocation")
 
 
-def _fill(p: _Parse, v: dict[str, str], law: LawChange | None) -> Fill | None:
-    """SPEC 7.6.1 inputs. Only the chosen kind's fields are read: the others are hidden, so a bad one must not block the plan."""
-    kind = v["fill_kind"]
+def _fill(p: _Parse, v: dict[str, str], law: LawChange | None, pre: str = "fill") -> Fill | None:
+    """SPEC 7.6.1 inputs of the limit whose keys start `pre` (7.6.2). Only the chosen kind's fields are read: the others are hidden, so a
+    bad one must not block the plan."""
+    kind = v[f"{pre}_kind"]
     if kind == "irmaa" and v["medicare"] != "1":
-        return p._fail("fill_kind", "This target needs Model Medicare IRMAA surcharges (Setup, Health insurance, From 65)")
+        return p._fail(f"{pre}_kind", "This target needs Model Medicare IRMAA surcharges (Setup, Health insurance, From 65)")
     value = {
-        "bracket": lambda: D(v["fill_bracket"]) / 100,
-        "irmaa": lambda: D(v["fill_irmaa"]),
-        "aca": lambda: p.pct("fill_aca", 1, 1000),
-        "agi": lambda: p.dec("fill_agi"),
+        "bracket": lambda: D(v[f"{pre}_bracket"]) / 100,
+        "irmaa": lambda: D(v[f"{pre}_irmaa"]),
+        "aca": lambda: p.pct(f"{pre}_aca", 1, 1000),
+        "agi": lambda: p.dec(f"{pre}_agi"),
     }[kind]()
     if (
         kind == "bracket" and value is not None and law and law.rates and value not in law.rates[:-1]
     ):  # the engine wants a top in every plan year
         p._fail(
-            "fill_bracket",
+            f"{pre}_bracket",
             f"Change in tax law ({law.year}) has no {value * 100:.0f}% bracket with a top. Pick a rate in its new rates, or change them",
         )
-    change = p.pct("fill_change", -50, 50) if kind == "agi" else D(0)
-    a, b = p.whole("fill_from", 0, 120, blank_ok=True), p.whole("fill_to", 0, 120, blank_ok=True)
+    change = p.pct(f"{pre}_change", -50, 50) if kind == "agi" else D(0)
+    a, b = p.whole(f"{pre}_from", 0, 120, blank_ok=True), p.whole(f"{pre}_to", 0, 120, blank_ok=True)
     if b is not None and b < (a or 0):
-        p._fail("fill_to", "Ends before it starts")
+        p._fail(f"{pre}_to", "Ends before it starts")
     if value is None or change is None or p.err:
         return None
     return Fill(kind, value, a or 0, b, change)
@@ -1126,10 +1158,14 @@ def build(v: dict[str, str]) -> Built:
                 a = p.dec(f"conv_{y}") if v.get(f"conv_{y}", "").strip() else None
                 if a:
                     entered.append((y, a))
-        fill = _fill(p, v, law) if fill_on and ok else None
+        fills, live = [], ok  # 7.6.2: a slot counts when the one before it does; a hidden one is not read
+        for first, pre in zip((True, False, False), FILL_PRE):
+            live = live and (fill_on if first else v[f"{pre}_kind"] != "none")
+            if live and (f := _fill(p, v, law, pre)):
+                fills.append(f)
         if not p.err:
             conv = Conversions(
-                src.name, SLOT_NAME[v["conv_target"]], entered=tuple(entered), schedule=sched, withdrawals=tuple(wds), fill=fill
+                src.name, SLOT_NAME[v["conv_target"]], entered=tuple(entered), schedule=sched, withdrawals=tuple(wds), fills=tuple(fills)
             )
 
     states, move_year = _states(p, v, inflation, start)
@@ -1634,19 +1670,13 @@ def values_of(s: Scenario, st: Settings) -> dict[str, str]:
                     conv_to="" if sc.end_age is None else str(sc.end_age),
                 )
             else:
-                v["conv_mode"] = "entered" if c.entered or not c.fill else "none"
+                v["conv_mode"] = "entered" if c.entered or not c.fills else "none"
                 v.update({f"conv_{y}": txt(a) for y, a in c.entered})
-            if f := c.fill:
-                v.update(
-                    fill="1",
-                    fill_kind=f.kind,
-                    fill_from=str(f.start_age),
-                    fill_to="" if f.end_age is None else str(f.end_age),
-                    fill_change=pct(f.change),
-                )
-                v[{"bracket": "fill_bracket", "irmaa": "fill_irmaa", "aca": "fill_aca", "agi": "fill_agi"}[f.kind]] = txt(
-                    f.value if f.kind in ("irmaa", "agi") else f.value * 100
-                )
+            for pre, f in zip(FILL_PRE, c.fills):
+                v.update({f"{pre}_kind": f.kind, f"{pre}_from": str(f.start_age), f"{pre}_to": "" if f.end_age is None else str(f.end_age)})
+                v[f"{pre}_change"] = pct(f.change)
+                v[f"{pre}_{f.kind}"] = txt(f.value if f.kind in ("irmaa", "agi") else f.value * 100)
+                v["fill"] = "1"
             v.update({f"cwd_{y}": txt(a) for y, a in c.withdrawals})
         b = build(v)
         canon = replace(
