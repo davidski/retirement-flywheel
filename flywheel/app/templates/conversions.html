@@ -5,7 +5,7 @@
 {% if no_results %}
 <p>Fix the highlighted inputs in <a href="/s/{{ name|slug }}/setup">Setup</a> to see this table.</p>
 {% else %}
-<p class="sub">{% if mode == "entered" %}Type an amount for any year. Each row updates as you type: where the conversion lands in the federal brackets, how much room is left before the next rate, and what stays in the IRA.{% elif mode == "schedule" %}These amounts come from the calculated schedule below. To type your own for each year, switch to Amounts you enter; the calculated amounts are kept as the starting point.{% else %}No amounts are set by year. Add a calculated schedule or amounts by year, or set a limit below.{% endif %} The Withdraw column takes money out of the conversion account in any mode, up to what it holds after the year's conversion.</p>
+<p class="sub">Each row shows where the year's conversion lands in the federal brackets, how much room is left before the next rate, and what stays in the IRA. The Withdraw column takes money out of the conversion account in any mode, up to what it holds after the year's conversion.</p>
 {% for m in ("entered", "schedule", "none") %}<form id="mode-{{ m }}" method="post" action="/s/{{ name|slug }}/conversions/mode"></form>{% endfor %}
 <form id="conv-form" class="convform" hx-post="/s/{{ name|slug }}/edit" hx-trigger="input delay:300ms" hx-target="#conv-grid" hx-swap="innerHTML" hx-sync="this:replace">
 <input data-1p-ignore data-lpignore="true" data-bwignore autocomplete="off" type="hidden" name="_tab" value="conversions">
@@ -25,6 +25,7 @@
   {% if mode == "schedule" %}
   {{ fld("conv_amount", "First amount", "$") }}{{ fld("conv_change", "Yearly change", "%") }}
   {{ fld("conv_from", "From age") }}{{ fld("conv_to", "To age (blank for the end of the plan)") }}
+  <p class="note">To type your own amount for each year, switch to Amounts you enter; these calculated amounts are kept as the starting point.</p>
   {% endif %}
   </div>
   <div class="stepbox">
