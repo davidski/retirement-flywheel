@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.8.0](https://github.com/davidski/retirement-flywheel/compare/v0.7.0...v0.8.0) (2027-01-02)
+
+
+### Features
+
+* several Roth conversion limits, each with its own ages ([#211](https://github.com/davidski/retirement-flywheel/issues/211)) ([f989c55](https://github.com/davidski/retirement-flywheel/commit/f989c55d352df5e4a0a8181c5b9963bdd3dfce1a))
+* **web:** compare targets on the Roth conversions tab ([#216](https://github.com/davidski/retirement-flywheel/issues/216)) ([cc1698d](https://github.com/davidski/retirement-flywheel/commit/cc1698d8d2cbcb89d231b4b0c522f77fba9728b2))
+* **web:** copy or download the year table as shown, and link to the downloads ([#222](https://github.com/davidski/retirement-flywheel/issues/222)) ([1bbdef9](https://github.com/davidski/retirement-flywheel/commit/1bbdef9512f2cc7b73e62707e01a46e1d3ff041c))
+* **web:** open scenarios by name and move their actions into a menu ([3c92188](https://github.com/davidski/retirement-flywheel/commit/3c92188f0f9c54000287179f43b716d3816729ae))
+* **web:** put the Roth conversions table first, settings beside it ([#217](https://github.com/davidski/retirement-flywheel/issues/217)) ([087ba8e](https://github.com/davidski/retirement-flywheel/commit/087ba8eb1a0e3ff510c7d2ee396ff8a24cae2317))
+* **web:** show the taxable account's earnings as on a 1099 in Year detail's tax return ([#226](https://github.com/davidski/retirement-flywheel/issues/226)) ([0eecee0](https://github.com/davidski/retirement-flywheel/commit/0eecee06d193f34c55e73ade4c5dcb12aaa7e96d))
+* **web:** split the Roth conversions tab into numbered steps ([#208](https://github.com/davidski/retirement-flywheel/issues/208)) ([ad24355](https://github.com/davidski/retirement-flywheel/commit/ad243557118d44d2f4a51c2dd80e06afb1019b96))
+
+
+### Bug Fixes
+
+* **docker:** copy README and LICENSE so the project installs ([#218](https://github.com/davidski/retirement-flywheel/issues/218)) ([3151a4b](https://github.com/davidski/retirement-flywheel/commit/3151a4b7594df475fcb716fc14c8da9baec5e808))
+* **import:** keep RPM's entered conversions to the cent ([#225](https://github.com/davidski/retirement-flywheel/issues/225)) ([be5a8a8](https://github.com/davidski/retirement-flywheel/commit/be5a8a8096a6c9ced5aac6b828c3fb66a9e89be5))
+* **rpm:** clamp imported earnings shares to 0-1 instead of failing ([#203](https://github.com/davidski/retirement-flywheel/issues/203)) ([c4ff610](https://github.com/davidski/retirement-flywheel/commit/c4ff610e1d1d580f01cd443ae0b83ca8ef07eac4))
+* **web:** align step 2's fields with step 1's by putting each target's × on its header line ([#219](https://github.com/davidski/retirement-flywheel/issues/219)) ([11df143](https://github.com/davidski/retirement-flywheel/commit/11df1439fd809c164977058c1e1ea0471210e095))
+* **web:** reserve scrollbar gutter so views do not shift ([#221](https://github.com/davidski/retirement-flywheel/issues/221)) ([d81d96d](https://github.com/davidski/retirement-flywheel/commit/d81d96d2ea6a92e6cc5884ee0a64758c97e846b1))
+* **web:** scroll only the accounts table on year detail ([#215](https://github.com/davidski/retirement-flywheel/issues/215)) ([91cb19e](https://github.com/davidski/retirement-flywheel/commit/91cb19e13e8217688695a43e10a0189a6b0f9866))
+* **web:** show dev | &lt;sha&gt; in the footer for builds without a release version ([3c92188](https://github.com/davidski/retirement-flywheel/commit/3c92188f0f9c54000287179f43b716d3816729ae))
+* **web:** show thousands separators in the Converted inputs ([3c92188](https://github.com/davidski/retirement-flywheel/commit/3c92188f0f9c54000287179f43b716d3816729ae))
+* **web:** treat a blank per-year conversion cell as not set ([#210](https://github.com/davidski/retirement-flywheel/issues/210)) ([aae8216](https://github.com/davidski/retirement-flywheel/commit/aae8216bc7d5231d5defb376bfca5f6434bf5ca2))
+
+
+### Performance Improvements
+
+* **engine:** skip deep copy of year data in ACA applicable percentage ([#207](https://github.com/davidski/retirement-flywheel/issues/207)) ([5812cb1](https://github.com/davidski/retirement-flywheel/commit/5812cb157b18265a52fe9ee4828ab87fec466e83))
+
+
+### Documentation
+
+* cover Windows and pip-installed pipx in PATH guidance ([#209](https://github.com/davidski/retirement-flywheel/issues/209)) ([36c22f0](https://github.com/davidski/retirement-flywheel/commit/36c22f0558533d7e845011b94c6477dc56afa7c7))
+* explain switching a GitHub install to the PyPI release ([#227](https://github.com/davidski/retirement-flywheel/issues/227)) ([6ed9a4f](https://github.com/davidski/retirement-flywheel/commit/6ed9a4fdb6506f5d23f38bff8f411de2365f52e1))
+* install from PyPI instead of git ([#214](https://github.com/davidski/retirement-flywheel/issues/214)) ([57b4d9f](https://github.com/davidski/retirement-flywheel/commit/57b4d9f2830039e8d20d836c3373c867542e352a))
+* make the PATH step part of installing ([#224](https://github.com/davidski/retirement-flywheel/issues/224)) ([61fe463](https://github.com/davidski/retirement-flywheel/commit/61fe4632b8c7a51d854427941ef7cd98aa0a252e))
+* note git requirement and Linux PATH setup ([#205](https://github.com/davidski/retirement-flywheel/issues/205)) ([6be97b4](https://github.com/davidski/retirement-flywheel/commit/6be97b4eebdd51d305b86a20a5769ae3ed600fdd))
+* refresh screenshots and the year table guide for 0.8.0 ([#229](https://github.com/davidski/retirement-flywheel/issues/229)) ([1bf249b](https://github.com/davidski/retirement-flywheel/commit/1bf249bac3a94a758637e40c7143e0c6022e049c))
+* **web:** say what each taxable earnings share is a share of ([#228](https://github.com/davidski/retirement-flywheel/issues/228)) ([49af446](https://github.com/davidski/retirement-flywheel/commit/49af4465fd14bf18a7ae1aaf612c794bd09bf18a))
+
+
+### Dependencies
+
+* **deps:** update actions/create-github-app-token action to v3.5.0 ([#206](https://github.com/davidski/retirement-flywheel/issues/206)) ([b149829](https://github.com/davidski/retirement-flywheel/commit/b1498299266c7a602ba7e68f3159cedd2893def2))
+
 ## [0.7.0](https://github.com/davidski/retirement-flywheel/compare/v0.6.0...v0.7.0) (2027-01-01)
 
 
