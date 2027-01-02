@@ -106,8 +106,10 @@ conversions**, next in the list, takes that tax off each year. Both show
 inflation-adjusted dollars without the extra discount, so their last points
 are larger than the strip's figures.
 
-Below the charts, **Year by year** has every column the engine computes.
-Download it as CSV for your own analysis.
+Below the charts, **Year by year** shows the plan a year to a row, in tabs of
+columns. Hover over the table to copy it or save it as CSV, with the columns
+shown. For every column, or the whole run as JSON, use **Download the results**
+under the assumptions, or at the bottom of the tab.
 
 ## 4. Which inputs matter most
 
