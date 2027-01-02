@@ -194,6 +194,7 @@
   .sect .sect > summary { background: none; font-size: .9375rem; }
   .fld { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; column-gap: 12px; align-items: center; padding: 3px 0 0; }
   .fld:not(.bare) { padding: 6px 0 2px; }  /* room between stacked field rows; table cells keep their own padding */
+  .stepbox .fld { grid-template-columns: minmax(0, 1fr) 13rem; }  /* the Limit and IRMAA options need more than the usual width; every row in the steps matches */
   .fld.bare { grid-template-columns: 10.5rem; }  /* label kept for screen readers; the column headers say it */
   .fld.bare > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .fld .inp { display: grid; grid-template-columns: minmax(0, 1fr) 1ch; align-items: center; column-gap: 4px; }  /* every row keeps the unit column, so right edges line up */
@@ -353,14 +354,19 @@
   .over { margin-left: 6px; color: var(--color-bad); font-size: .9375rem; }
   .modes { display: flex; margin-bottom: 12px; }  /* a segmented control: the pressed segment is the mode in use */
   .modes button { border-radius: 0; margin-left: -1px; }
-  .modes form:first-child button { border-radius: 3px 0 0 3px; margin-left: 0; }
-  .modes form:last-child button { border-radius: 0 3px 3px 0; }
+  .modes form:first-child button, .modes > button:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
+  .modes form:last-child button, .modes > button:last-child { border-radius: 0 3px 3px 0; }  /* buttons in their own forms, or bare ones posting through form= */
   .modes button[aria-pressed=true] { background: var(--color-ink); color: var(--color-paper); }
   .bar-aca { stroke: var(--color-bad); stroke-width: 2; stroke-dasharray: 3 2; }
   .sw-aca { width: 3px; height: 14px; background: var(--color-bad); }
-  .copts { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 0 44px; margin-bottom: 14px; max-width: 64rem; }
-  .fillbox { border-top: 2px solid var(--color-ink); padding-top: 6px; }
-  .convform:has(#f-fill:not(:checked)) .when-fill,
+  .copts { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 28px 44px; margin-bottom: 14px; max-width: 64rem; }
+  .convrow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 32px; max-width: 64rem; margin-bottom: 16px; }  /* shared by both steps: source and destination read as one sentence */
+  .convrow .fld { grid-template-columns: auto 10.5rem; }
+  .convrow .fld { position: relative; }
+  .convrow .err { position: absolute; top: 100%; left: 0; width: min(40rem, calc(100vw - 3rem)); text-align: left; }  /* a message sits under its field, outside the row layout, so nothing moves sideways */
+  .convrow:has(.err:not(:empty)) { margin-bottom: 40px; }  /* room for it below the row */
+  .stepbox { border-top: 2px solid var(--color-ink); padding-top: 6px; }
+  .convform:has(#f-fill_kind option[value=none]:checked) .when-fill,
   .convform:not(:has(#f-fill_kind option[value=bracket]:checked)) .k-bracket,
   .convform:not(:has(#f-fill_kind option[value=irmaa]:checked)) .k-irmaa,
   .convform:not(:has(#f-fill_kind option[value=aca]:checked)) .k-aca,

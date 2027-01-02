@@ -432,6 +432,8 @@ async def setup(request):
 
 def conv_ctx(ctx):
     """What the Roth conversions tab and its grid need."""
+    if ctx["v"]["fill"] != "1":  # the Limit select shows None whenever the fill is off, whatever kind was last chosen
+        ctx["v"] = {**ctx["v"], "fill_kind": "none"}
     if ctx["sh"]:
         ctx["conv_names"] = form.conv_accounts(ctx["v"])
         ctx["conv"] = views.conversion_rows(ctx["s"], ctx["cmp"].plan.rows, ctx["conv_names"])
@@ -627,9 +629,16 @@ async def compare_tab(request):
 
 
 def apply(d, f):
+    kind = d.values["fill_kind"]
     for k, v in f.items():
         if form.accepts(k):
             d.values[k] = form.clean(k, v)
+    if "fill_kind" in f:  # the Limit select is the fill's on/off switch; "none" is never stored, the last kind stays
+        off = d.values["fill_kind"] == "none"
+        if "fill" not in f:  # a page opened before the select existed posts its own fill: that wins
+            d.values["fill"] = "0" if off else "1"
+        if off:
+            d.values["fill_kind"] = kind
 
 
 async def edit(request):
