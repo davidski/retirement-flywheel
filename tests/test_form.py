@@ -1385,3 +1385,21 @@ def test_only_targets_active_in_a_warned_year_are_named_and_a_partial_overlap_sa
     # a single target has no others, and the wording without a slot stays as it was
     one = _several(fill2_kind="none", fill3_kind="none")
     assert "not used" not in views.conversion_notes(one, _over(0, 2034, 2035))[0][0]["text"]
+
+
+def test_targets_exceeded_in_the_same_years_do_not_call_each_other_unused():
+    s = _several()
+    lines = views.conversion_notes(s, _over(0, 2038, 2039, 2040) + _over(1, 2038, 2039, 2040))[0]
+    assert [ln["text"].split("; ", 1)[1] for ln in lines] == ["target 3 is not used in those years"] * 2  # only the one not itself exceeded
+    # target 2 exceeded in only part of the run: named for the years it is not itself exceeded
+    (first, second) = views.conversion_notes(s, _over(0, 2038, 2039, 2040) + _over(1, 2039))[0]
+    assert first["text"].endswith("; targets 2 (2038, 2040) and 3 are not used")  # not "2038-2040": 2039 is target 2's own
+
+
+def test_the_settings_summary_keeps_the_amount_as_precise_as_typed():
+    names = ("IRA 1", "Roth 1")
+    v = lambda a: {**values(conv_mode="schedule", conv_change="0", conv_from="65", conv_to="74"), "conv_amount": a}
+    assert views.conv_sum(v("12345.67"), names, {}).startswith("IRA 1 into Roth 1 · $12,345.67 · ")
+    assert views.conv_sum(v("$40000"), names, {}).startswith("IRA 1 into Roth 1 · $40,000 · ")
+    assert views.conv_sum(v("1,250.5"), names, {}).startswith("IRA 1 into Roth 1 · $1,250.5 · ")
+    assert "$12,346" not in views.conv_sum(v("12345.67"), names, {})

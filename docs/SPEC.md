@@ -794,7 +794,9 @@ bracket top that caps every year while another target binds in some of them.
   the other targets active in any of those years, which the year's floor makes unused:
   "; targets 2 and 3 are not used in those years". A target active in only some of them
   is named with those years, "target 2 (2034-2036) is not used"; with none active the
-  clause is left out.
+  clause is left out. A target that is itself already exceeded in a year is not named
+  for that year (each line would call the other's target unused); years are given as
+  runs, "target 2 (2038, 2040)".
 - **Storage**: a scenario file holds `conversions.fills`, a list of up to three
   targets; a file saved before this (`conversions.fill`, one target or `null`)
   loads as a list of one, unchanged. The editor's keys for slot 1 are

@@ -950,7 +950,7 @@ def conv_sum(v: dict[str, str], names: tuple[str, str], sums: dict[str, str]) ->
     if step1 is None:
         amount, change = v["conv_amount"].strip().lstrip("$"), v["conv_change"].strip().rstrip("%")
         try:  # with thousands separators unless it is not a plain number yet
-            amount = f"{D(re.sub(r'[,\s]', '', amount)):,.0f}"
+            amount = f"{D(re.sub(r'[,\s]', '', amount)):,f}"  # as typed: cents only if typed
         except InvalidOperation:
             pass
         step1 = f"${amount}" + (f" ({change}% a year)" if change.strip("0.") else "") + f" · {age_span(v['conv_from'], v['conv_to'])}"
