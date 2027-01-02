@@ -2,12 +2,18 @@ name: Release Please
 on:
   push:
     branches: [main]
+  workflow_dispatch: # publish an existing tag to PyPI
+    inputs:
+      tag:
+        description: Release tag to publish, for example v0.7.0
+        required: true
 concurrency:
   group: release
   cancel-in-progress: false
 permissions: {}
 jobs:
   release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions: {} # uses the GitHub App token, so release PRs trigger CI
     outputs:
@@ -71,7 +77,9 @@ jobs:
       version: ${{ needs.release-please.outputs.version }}
   pypi:
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    if: >-
+      !cancelled() && (needs.release-please.outputs.release_created == 'true'
+      || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -80,6 +88,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag || github.sha }}
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv build
