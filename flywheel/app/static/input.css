@@ -134,7 +134,7 @@
   .notice p { margin: 0; max-width: 100ch; }
   main { flex: 1; padding: 22px 28px 12px; }
   .foot { padding: 14px 28px 28px; color: var(--color-mute); font-size: .9375rem; }
-  ::placeholder { color: var(--color-mute); opacity: .8; font-family: var(--font-sans); font-style: italic; }  /* a blank field reads as blank, not as a typed value */
+  ::placeholder { color: var(--color-mute); opacity: .8; font-family: var(--font-sans); }  /* a blank field reads as blank, not as a typed value; not italic: a right-aligned field clips the slant */
   .sub { color: var(--color-mute); max-width: 78ch; margin: 0 0 14px; }
   .lead { max-width: 78ch; margin: 0 0 10px; }  /* an intro paragraph above a .sub, same measure */
   .note { color: var(--color-mute); font-size: .9375rem; margin: 2px 0 6px; max-width: 70ch; }
