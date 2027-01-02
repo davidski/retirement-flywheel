@@ -346,8 +346,9 @@
   /* conversions */
   .bar { width: 100%; min-width: 12rem; height: 16px; overflow: visible; vertical-align: middle; }  /* the bar column takes the width the other columns leave */
   table.convs th.barcol { width: 100%; }
-  .barkey { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; margin-bottom: 4px; }
-  .barkey > span { font-weight: 400; font-size: .8125rem; }
+  .barkey { display: block; margin-bottom: 4px; }  /* the title, then the key on a line of its own above the rate labels */
+  .barkey .keys { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; font-weight: 400; font-size: .8125rem; }  /* together on one line; wrapping only as a group */
+  .barkey .keys > span { white-space: nowrap; }
   .barkey .sw { margin-right: 5px; }
   table.convs caption { caption-side: bottom; max-width: min(64rem, 100cqw); padding: 10px 0 0; font-weight: 400; font-size: .9375rem; color: var(--color-mute); }
   table.convs tr[data-setchg] > * { border-top: 2px solid var(--color-ink); }  /* a different target takes over */
@@ -360,8 +361,9 @@
   .bar-other { fill: var(--color-other); stroke: color-mix(in srgb, var(--color-ink) 30%, transparent); }
   .bar-conv { fill: var(--color-plan); }
   .bar-tick { stroke: var(--color-ink); stroke-width: 2; vector-effect: non-scaling-stroke; }  /* above and below the bar, never over a fill: no fill gives ink 3:1 */
-  table.convs:has(.over) :is(.bar, .ticklab) { width: calc(100% - 5.5rem); }  /* room beside every bar for "past 32%", so the marks stay aligned */
-  .over { margin-left: 6px; color: var(--color-bad); font-size: .9375rem; }
+  table.convs:has(.over) :is(.bar, .ticklab) { width: calc(100% - 5.5rem); }
+  table.convs:has(.over) .bar { display: inline-block; }  /* svg is a block by default: "past 32%" sits beside the bar, in the room just left */  /* room beside every bar for "past 32%", so the marks stay aligned */
+  .over { margin-left: 6px; color: var(--color-bad); font-size: .9375rem; white-space: nowrap; }
   .modes { display: flex; margin-bottom: 12px; }  /* a segmented control: the pressed segment is the mode in use */
   .modes button { border-radius: 0; margin-left: -1px; }
   .modes form:first-child button, .modes > button:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
@@ -369,12 +371,9 @@
   .modes button[aria-pressed=true] { background: var(--color-ink); color: var(--color-paper); }
   .bar-aca { stroke: var(--color-bad); stroke-width: 2; stroke-dasharray: 3 2; }
   .sw-aca { width: 3px; height: 14px; background: var(--color-bad); }
-  .copts { display: grid; gap: 28px; margin-bottom: 14px; max-width: 38rem; }  /* step 1 above step 2: step 2 grows with each limit */
-  .convrow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 32px; max-width: 64rem; margin-bottom: 16px; }  /* shared by both steps: source and destination read as one sentence */
-  .convrow .fld { grid-template-columns: auto 10.5rem; }
-  .convrow .fld { position: relative; }
-  .convrow .err { position: absolute; top: 100%; left: 0; width: min(40rem, calc(100vw - 3rem)); text-align: left; }  /* a message sits under its field, outside the row layout, so nothing moves sideways */
-  .convrow:has(.err:not(:empty)) { margin-bottom: 40px; }  /* room for it below the row */
+  .copts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; margin-bottom: 14px; max-width: 38rem; }  /* the track may be narrower than a target's one-line summary, which then ellipsises: the column's width never depends on what is collapsed */  /* step 1 above step 2: step 2 grows with each limit */
+  .convrow { max-width: 38rem; margin-bottom: 16px; }  /* the accounts (and a Conversion Roth's balance and return) stacked on the step fields' label and control columns, so every control shares one edge; a message shows under its field as the step fields' do */
+  .convrow .fld { grid-template-columns: minmax(0, 1fr) 13rem; }
   .stepbox { border-top: 2px solid var(--color-ink); padding-top: 6px; }
   /* Roth conversions layout: the settings sit beside the table when it fits at full width, else they collapse into a details above it (no JS sizing) */
   .convwrap { container-type: inline-size; }

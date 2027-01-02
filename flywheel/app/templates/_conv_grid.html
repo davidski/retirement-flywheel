@@ -19,7 +19,7 @@
     {% if fill %}<th scope="col" class="l setby">Set by</th>{% endif %}
     <th scope="col" class="wdcol">Withdraw<br>from {{ tgt }}</th>
     <th scope="col" class="l barcol"><span class="barkey">Ordinary taxable income in the brackets
-      <span><i class="sw sw-other"></i>Other</span><span><i class="sw sw-conv"></i>Conversion</span>{% if has_aca %}<span><i class="sw sw-aca"></i>ACA</span>{% endif %}</span>
+      <span class="keys"><span><i class="sw sw-other"></i>Other</span><span><i class="sw sw-conv"></i>Conversion</span>{% if has_aca %}<span><i class="sw sw-aca"></i>ACA</span>{% endif %}</span></span>
       {# where the rate marks sit, read from the first row; a mark too close to the one before it is left out #}
       <svg class="ticklab" aria-hidden="true">{% set last = namespace(x=-1) %}{% for x, rate in conv[0].ticks %}{% if x - last.x >= 0.16 %}{% set last.x = x %}<text x="{{ (x * 100)|round(1) }}%" y="12" text-anchor="middle">{{ rate|pct }}</text>{% endif %}{% endfor %}</svg>
     </th>

@@ -835,14 +835,16 @@ bracket top that caps every year while another target binds in some of them.
   a details, "Edit conversion settings", with a one-line summary (the accounts, step 1
   and each target; kept current by an out-of-band swap as the target summaries are),
   above a full-width table. The details opens when a field of the settings (not a cell
-  of the grid) has an error. Show withdrawals sits under the accounts row, above
+  of the grid) has an error. The accounts row (Convert from, Into and, for a Conversion Roth, its balance and return)
+  uses the step fields' label and control columns. Show withdrawals sits under it, above
   step 1, outside the grid. The comparison and the test's results stay full width below.
   Nothing is pinned or sticky. A step 1 mode switch (it reloads the page) returns to
   the settings, and ticking Show withdrawals opens them, so a change that narrows the
   layout never hides the settings that were in use. The bracket bar and its header
   labels fill their column.
 - **Year table**: the bar column's header holds the key (Other and Conversion swatches,
-  the ACA swatch when marks show) and the rate of each mark over its place; a visible
+  the ACA swatch when marks show) as one group on a line under the title, above the rate of
+  each mark over its place; a visible
   caption says what the marks and bars are, that figures are in each year's own
   dollars, and, as they apply, what the heavy rule and the ACA marks mean (this is the
   text key for screen readers). The two year-end balances are one column, "At year
@@ -1652,9 +1654,9 @@ Audience: an open-source successor to RPM for Bogleheads users.
   shows that amount to the cent).
   The year-by-year conversion amounts are entered
   conversions (7.6). The Roth conversions tab owns all conversion inputs, in two
-  steps: "1. First, convert this much" (the mode: None, Amounts you
-  enter, Calculated schedule), the converting person, the calculated schedule's fields, and
-  "2. Then convert more, up to a target, if it isn't reached yet" (the fill of
+  steps: "1. Minimum to convert each year" (the mode: None, Calculated
+  schedule, Amounts you enter, in that order), the converting person, the calculated schedule's fields, and
+  "2. Top up to a target" (the fill of
   7.6.1). Step 2's Fill to select (Target 1) is the fill's on/off switch: None (only step 1)
   is off; Federal tax bracket, Medicare IRMAA tier, ACA income limit and AGI amount
   are the kinds, each with a control fitted to it, the ages, and for AGI a yearly

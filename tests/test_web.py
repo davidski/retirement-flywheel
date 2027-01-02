@@ -567,8 +567,8 @@ def test_conversions_tab_has_the_fill_controls_and_the_mode_in_use(opened):
         "conv_target",
     ):
         assert f'name="{key}"' in html
-    assert 'name="fill"' not in html and 'aria-label="1. First, convert this much"' in html
-    assert "2. Then convert more, up to a target, if it isn't reached yet" in html
+    assert 'name="fill"' not in html and 'aria-label="1. Minimum to convert each year"' in html
+    assert "2. Top up to a target" in html
     assert 'option value="none" selected>None (only step 1)' in html and ">Federal tax bracket<" in html and ">Amounts you enter<" in html
     assert 'aria-pressed="true">Amounts you enter' in html and 'name="conv_amount"' not in html  # schedule inputs only in that mode
     opened.post(f"/s/{NAME}/conversions/mode", data={"mode": "schedule"})
@@ -1152,7 +1152,7 @@ def test_the_whole_plan_tests_blank_age_placeholders_follow_edits(opened):
 def test_step_2_calls_each_block_a_target_and_its_kind_select_fill_to(opened):
     page = opened.get(f"/s/{NAME}/conversions").text
     step2 = page.split("<h3>2.")[1].split('id="sweep-box"')[0]
-    assert "up to a target, if it isn't reached yet" in page
+    assert "<h3>2. Top up to a target</h3>" in page and "<h3>1. Minimum to convert each year</h3>" in page
     assert "limit" not in re.sub(r"<[^>]*>", " ", step2).replace("ACA income limit", "")  # the word is gone from what is shown
     for n in (1, 2, 3):
         assert (
@@ -2363,3 +2363,56 @@ def test_the_bracket_bar_and_its_header_labels_fill_the_column_together():
     for sel in (".bar {", ".ticklab {"):
         rule = css.split(sel)[1].split("}")[0]
         assert "width: 100%" in rule and "min-width: 12rem" in rule and "max-width" not in rule
+
+
+def test_step_1_is_headed_minimum_to_convert_each_year_with_its_modes_in_order_amounts_last(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    group = page.split('role="group" aria-label="1. Minimum to convert each year"')[1].split("</div>")[0]
+    assert re.findall(r">([^<]+)</button>", group) == ["None", "Calculated schedule", "Amounts you enter"]  # the widening one last
+    assert "First, convert this much" not in page and "Then convert more" not in page
+
+
+def test_past_32_sits_beside_the_bar_in_the_room_the_bar_leaves_it():
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert (
+        "table.convs:has(.over) .bar { display: inline-block; }" in css
+        and "white-space: nowrap; }" in css.split(".over {")[1].split("}")[0] + "}"
+    )
+    assert "table.convs:has(.over) :is(.bar, .ticklab) { width: calc(100% - 5.5rem); }" in css
+
+
+def test_the_bar_header_key_is_one_group_on_its_own_line_under_the_title(opened):
+    page = opened.get(f"/s/{NAME}/conversions").text
+    key = re.search(r'<span class="barkey">(.*?)<svg class="ticklab"', page, re.S)[1]
+    assert key.strip().startswith("Ordinary taxable income in the brackets") and key.index("Ordinary") < key.index('class="keys"')
+    assert re.findall(r"</i>([^<]+)</span>", key.split('class="keys"')[1]) == [
+        "Other",
+        "Conversion",
+    ]  # one group: ACA joins it only with marks
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert ".barkey { display: block;" in css and ".barkey .keys > span { white-space: nowrap; }" in css
+
+
+def test_the_settings_column_does_not_widen_for_a_collapsed_targets_one_line_summary():
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert (
+        ".copts { display: grid; grid-template-columns: minmax(0, 1fr);" in css
+    )  # the track may be narrower than the summary, which ellipsises
+
+
+def test_the_accounts_row_uses_the_step_fields_label_and_control_columns():
+    css = (Path(__file__).parents[1] / "flywheel/app/static/input.css").read_text(encoding="utf-8")
+    assert (
+        ".stepbox .fld { grid-template-columns: minmax(0, 1fr) 13rem; }" in css
+        and ".convrow .fld { grid-template-columns: minmax(0, 1fr) 13rem; }" in css
+    )
+    assert ".convrow .err" not in css  # a message flows under its field, as the step fields' do
+
+
+def test_a_conversion_roths_fields_and_their_messages_sit_in_the_accounts_row(opened):
+    edit(opened, "conversions", conv_target="conv", conv_balance="abc", conv_return="4")
+    page = opened.get(f"/s/{NAME}/conversions").text
+    row = page.split('<div class="convrow">')[1].split('<p class="viewopt">')[0]
+    assert all(f'id="f-{k}"' in row for k in ("conv_source", "conv_target", "conv_balance", "conv_return"))
+    assert '<div id="err-conv_balance" class="err"><span class="sr-only">Problem: </span>' in row
+    assert '<details class="convset" id="conv-set" open>' in page  # and the message opens the settings

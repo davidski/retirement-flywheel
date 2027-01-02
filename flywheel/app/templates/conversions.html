@@ -28,9 +28,9 @@
 <p class="note wdnote">Adds a column that takes money out of <span id="wd-into">{{ conv_names[1] }}</span>, the account conversions go into, in any mode, up to what it holds after the year's conversion.</p>
 <div class="copts">
   <div class="stepbox">
-  <h3>1. First, convert this much</h3>
-  <div class="modes" role="group" aria-label="1. First, convert this much">
-    {% for m, label in (("none", "None"), ("entered", "Amounts you enter"), ("schedule", "Calculated schedule")) %}
+  <h3>1. Minimum to convert each year</h3>
+  <div class="modes" role="group" aria-label="1. Minimum to convert each year">
+    {% for m, label in (("none", "None"), ("schedule", "Calculated schedule"), ("entered", "Amounts you enter")) %}
     <button form="mode-{{ m }}" name="mode" value="{{ m }}"{% if m == mode %} aria-pressed="true"{% endif %}>{{ label }}</button>
     {% endfor %}
   </div>
@@ -41,7 +41,7 @@
   {% endif %}
   </div>
   <div class="stepbox">
-  <h3>2. Then convert more, up to a target, if it isn't reached yet</h3>
+  <h3>2. Top up to a target</h3>
   <p class="note">Unsure which target to use? Compare other targets for any target below without changing your plan.</p>
   {% macro slot(pre, n) %}
   <div class="fslot"{% if n > 1 %} id="fslot-{{ n }}"{% endif %}>
