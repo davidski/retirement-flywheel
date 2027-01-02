@@ -1772,7 +1772,11 @@ Audience: an open-source successor to RPM for Bogleheads users.
   - Where they show: Year detail lists the annuity payments, cash events, the
     RMDs paid as QCDs, and the annuity purchase from the taxable account in the
     money lines, and the QCDs, annuity income, and capital gains in the tax
-    return; Year by year's Income set gains QCD, annuity, and cash-event
+    return. The tax return also splits the taxable account's earnings as a
+    1099-DIV/1099-INT would (4.4), each line only when it is not zero:
+    ordinary dividends and interest (non-qualified plus qualified dividends),
+    of which qualified dividends, tax-exempt interest, and earnings not taxed
+    this year; Money in's "Interest and dividends" line is unchanged; Year by year's Income set gains QCD, annuity, and cash-event
     columns, and the income chart the annuity payments, when the plan has
     them.
 - **Behavior**: any input change recalculates and swaps in the results

@@ -314,13 +314,17 @@ def detail(s: Scenario, rows: list[YearRow], plan: list[dict], i: int, dol: Doll
         ("Deduction", d(t.deduction)),
         ("Taxable income", f["taxable_income"]),
         ("Tax on ordinary income", d(t.ordinary_tax)),
-        ("Tax on qualified dividends", d(t.qd_tax)),
+        ("Tax on qualified dividends and long-term gains", d(t.qd_tax)),
         ("Net investment income tax", f["niit"]),
         ("Federal tax", f["federal"]),
         ("State tax", f["state"]),
         ("Marginal federal rate", f["marginal"]),
     ]
     extra = [  # the lines of the return that exist only with these inputs
+        ("Ordinary dividends and interest", d(r.interest + r.qualified_dividends)),  # 1099-DIV box 1a includes the qualified part
+        ("Qualified dividends (included above)", d(r.qualified_dividends)),
+        ("Tax-exempt interest", d(r.tax_exempt)),
+        ("Earnings not taxed this year", d(r.undistributed)),
         ("QCDs paid to charity", d(r.qcd)),
         ("QCD not excluded (IRA contribution offset)", d(r.qcd_taxable)),
         ("Taxable part of annuity payments (SPIA)", d(r.spia.taxable if r.spia else ZERO)),
